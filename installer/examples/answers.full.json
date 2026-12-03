@@ -1,6 +1,7 @@
 {
   "version": 1,
   "home": "/srv/moonpie-data",
+  "storage": { "models_dir": "/mnt/nvme/moonpie" },
   "service": { "mode": "system", "user": "moonpie", "install": true, "start": true },
   "runtime": { "download_concurrency": 2, "hf_token_file": "/root/hf-token" },
   "llm": {

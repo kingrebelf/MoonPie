@@ -77,6 +77,10 @@ toolkit (the official prebuilt binary otherwise). Each download is pinned and ch
 and Debian it also offers to install the missing system packages (git, build tools, bubblewrap, ffmpeg and, on
 Ubuntu 24.04 with a GPU, the CUDA toolkit) with `sudo apt-get`; it asks before it runs sudo.
 
+Models are big and are read whole on every load, so the wizard asks which drive they go on: it lists the
+drives with their type and free space, tests the read speed of the one you pick, and warns when the models you
+choose will not fit or the drive is slow.
+
 Then open `http://<this machine>:7700` in a browser. The wizard ends with your owner account, a first API key and a
 smoke test. Any OpenAI or Anthropic SDK works with `base_url = http://<this machine>:7700/v1` and that key:
 

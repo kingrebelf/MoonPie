@@ -242,6 +242,15 @@ while [ ! -d "$DATA_PARENT" ] && [ "$DATA_PARENT" != / ]; do DATA_PARENT="$(dirn
 FREE_GB=$(( $(df -Pk "$DATA_PARENT" | awk 'NR==2 {print $4}') / 1048576 ))
 if [ "$FREE_GB" -lt 30 ]; then warn "$FREE_GB GB free where the data directory would go ($DATA_PARENT). One LLM needs 17 GB; a full set of models about 150 GB."
 else ok "$FREE_GB GB free under $DATA_PARENT (the default place for the data directory; the wizard lets you choose another)"; fi
+# Other drives: the wizard can put the model files on one of them (step 1), so say which have room.
+if have df; then
+  OTHER_DRIVES="$(df -P -k -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x vfat 2>/dev/null \
+    | awk -v here="$(df -P -k "$DATA_PARENT" | awk 'NR==2 {print $6}')" 'NR>1 && $6 != here && $6 !~ /^\/(boot|snap|var\/lib\/docker)/ && $4 > 31457280 {printf "%s (%d GB free)  ", $6, $4/1048576}')"
+  if [ -n "$OTHER_DRIVES" ]; then
+    hint "Other drives with room: ${OTHER_DRIVES%  }"
+    hint "The wizard asks where model files go (step 1), lists the drives, and tests the read speed of the one you pick."
+  fi
+fi
 
 # ---- NVIDIA -------------------------------------------------------------------------------------------------------
 head_ "GPU"

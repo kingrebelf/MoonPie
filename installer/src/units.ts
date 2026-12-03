@@ -76,7 +76,7 @@ export function renderUnits(answers: Answers, layout: Layout, options: { node?: 
   const userHome = options.userHome ?? (answers.service.mode === 'user' ? homedir() : `/home/${user}`);
   const units = [
     renderServerUnit(
-      { mode: answers.service.mode, user, group: user, userHome, home: layout.home, repo: layout.repo, node: options.node ?? process.execPath, rwPaths: [layout.runtime, layout.hf_home] },
+      { mode: answers.service.mode, user, group: user, userHome, home: layout.home, repo: layout.repo, node: options.node ?? process.execPath, rwPaths: [layout.runtime, layout.hf_home, ...(layout.storage ? [join(layout.storage, 'models')] : [])] },
       templatesDir,
     ),
   ];

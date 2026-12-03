@@ -131,9 +131,15 @@ Summary
 `installer/bin/moonpie-setup` (also started by `install.sh`). Enter accepts a suggestion; Ctrl+C leaves without
 changing anything; nothing is written until you approve the review at the end.
 
-1. **Data directory and service user.** Where everything lives (default `~/moonpie-data`, with the free space
-   shown). Who runs the server: you (a systemd user service), a dedicated `moonpie` user (a system service with a
-   stricter sandbox), or no service.
+1. **Data directory, model files and service user.** Where everything lives (default `~/moonpie-data`, with the
+   free space shown). **Where the model files go**: the wizard lists the drives of the machine (mount point, NVMe /
+   SSD / spinning disk / network, free space), suggests a fast one with room, and lets you pick one, keep them with
+   the data directory, or type any folder. It offers a read-speed test of the drive you pick (a 256 MB test file,
+   deleted afterwards) and warns when the drive is slow (under 150 MB/s, or a spinning or network disk: a 17 GB LLM
+   then takes minutes to load) or too small. After you choose the models (step 3) it checks again that their
+   downloads fit there, and offers another drive when they do not. A folder you cannot create is shown with the
+   `sudo mkdir` / `chown` line to run. Who runs the server: you (a systemd user service), a dedicated `moonpie` user
+   (a system service with a stricter sandbox), or no service.
 2. **Hardware.** GPUs with VRAM, power cap and temperature; RAM; CPU threads.
 3. **Models.** For each model: what it does, its licence and whether commercial use is allowed, the download size,
    what it needs, whether it fits here. *Install now*, *use files already on this machine* (linked, not copied) or
@@ -174,6 +180,7 @@ The review and the end of a real unattended run (no model chosen; test port 7720
 
 ```
 Data directory   /home/you/moonpie-data
+Model files      /home/you/moonpie-data/models (NVMe SSD /, 223 GB free; the downloads need 0 B)
 Service          no systemd unit
 Listeners        127.0.0.1:7720 full
 Public access    none
@@ -412,13 +419,14 @@ two sound engines and voice, and `GET /v1/capabilities` (what agent sessions off
 | Key | Values | Default |
 |---|---|---|
 | `home` | data directory | `~/moonpie-data` |
+| `storage.models_dir` | a folder on another (fast, roomy) drive for model files and worker environments: `<home>/models` becomes a link to `<models_dir>/models`, and the runtime defaults to `<models_dir>/runtime`. The review shows the drive, its free space and what the downloads need | none: all in `<home>` |
 | `service.mode`, `.user` | `user` \| `system` \| `none`; the account | `user`, you |
 | `service.install`, `.start` | install and enable the units; start now | `false`, `false` |
 | `service.units_out` | where rendered units go | `<home>/install/units` |
 | `hardware.homes` | `{ "<model id>": [gpu, ...] }` to override the proposal | `{}` |
 | `hardware.externals` | `[{ id, gpu, vram_mb }]`: VRAM used by programs Moon-Pie does not manage | `[]` |
 | `hardware.simulate`, `.gpus` | development: pretend this is the machine | `false` |
-| `runtime.root`, `.hf_home` | worker environments and sources; Hugging Face cache | `<home>/runtime`, `<home>/models/hf` |
+| `runtime.root`, `.hf_home` | worker environments and sources; Hugging Face cache | `<home>/runtime` (`<storage.models_dir>/runtime` when that is set), `<home>/models/hf` |
 | `runtime.hf_token_file`, `.download_concurrency` | token file for gated repositories; parallel downloads | none, `2` |
 | `llm.binary` | `llama-server` path | found on `PATH` and in the usual build directories |
 | `llm.models[]` | `id`, `choice` (`install` \| `existing` \| `skip`), `variant`, `path`, `link`, `mmproj` / `mtp` (`{ choice, path }`), `ctx_per_slot`, `parallel`, `max_replicas`, `enabled` | |
@@ -554,6 +562,7 @@ the internet.
 | Other devices cannot open the LAN address | The listener is on 127.0.0.1 (`moonpie-setup network` → local network), or the firewall drops the port (`sudo ufw allow from 192.168.0.0/16 to any port 7700 proto tcp`) |
 | A public address does not work | `moonpie-setup network --check` says which part fails (DNS, tunnel, certificate, forwarding) and what to do |
 | A download fails with "access denied ... gated" | Accept the licence on the model's Hugging Face page, set `HF_TOKEN`, run again. Finished files are skipped; partial files resume |
+| The install finished without models, or models load very slowly | The drive of the data directory is too small or slow. Run `installer/bin/moonpie-setup` again and, in step 1, put the model files on another drive (it lists them and tests their speed). If `<data>/models` already holds files, move them to `<new folder>/models` first: the installer never moves or deletes them |
 | "sha256 mismatch" (models) | The file was corrupted or changed upstream; it was removed. Run again |
 | `llama-server was not found` | `./install.sh` (it builds or downloads one), or set `llm.binary` (wizard step 3) |
 | The LLM runs on the CPU with an NVIDIA GPU | The prebuilt CPU build was used (no CUDA toolkit and no Vulkan loader). Install the CUDA toolkit, then `./install.sh --llama=build`, and set `llm.binary` to `~/llama.cpp/build/bin/llama-server` |
