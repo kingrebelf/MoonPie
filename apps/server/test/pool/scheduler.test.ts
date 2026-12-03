@@ -341,6 +341,50 @@ describe('the scheduler driving real processes on a simulated machine', () => {
     server = undefined as unknown as GenServer;
   });
 
+  it('ends a parked worker whose leftover VRAM blocks the load that evicted it, instead of failing the load', async () => {
+    const models = { image: fakeModel({ kind: 'image', home: [0], vram_mb: 22500, files: [{ name: 'image.png' }], extra: { park: true } }), '3d': fakeModel({ kind: '3d', home: [0], vram_mb: 24000, files: [{ name: 'mesh.npz' }] }) };
+    server = await startGenServer({ gpus: 1, models, pool: { wait_free_s: 30 } });
+    const { key } = server.createKey({});
+    expect((await waitJob(server, key, (await server.call('/v1/images/generations', { key, body: { prompt: 'cold' } })).json.id, { timeoutMs: 20000 })).state).toBe('succeeded');
+    const pid = server.pool.scheduler.snapshot().replicas[0]!.pid!;
+    // A parked worker keeps its CUDA context and cache on the card: 12 GB here, which leaves 3D short of 24 GB.
+    server.probe.ours = { 0: [{ pid, usedMb: 12000 }] };
+    const gone = setInterval(() => {
+      if (!alive(pid)) server.probe.ours = {};
+    }, 20);
+    try {
+      const started = Date.now();
+      const asset = await server.call('/v1/assets', { key, body: { image_base64: png().toString('base64') } });
+      expect((await waitJob(server, key, asset.json.id, { timeoutMs: 20000 })).state).toBe('succeeded');
+      // No wait for `wait_free_s` and no failed load: the parked process was ended and 3D loaded where it was asked to.
+      expect(Date.now() - started).toBeLessThan(15000);
+      expect(alive(pid)).toBe(false);
+      expect(server.pool.scheduler.switches().filter((entry) => entry.action === 'load' && !entry.ok)).toEqual([]);
+      expect(server.pool.scheduler.snapshot().replicas.map((replica) => replica.id)).toEqual(['3d@gpu0']);
+    } finally {
+      clearInterval(gone);
+    }
+  });
+
+  it('does not avoid a GPU whose VRAM was not given back in time, so the model does not move to other GPUs', async () => {
+    const models = { image: fakeModel({ kind: 'image', home: [0], vram_mb: 22500, files: [{ name: 'image.png' }] }), '3d': fakeModel({ kind: '3d', home: [0], vram_mb: 24000, files: [{ name: 'mesh.npz' }] }) };
+    server = await startGenServer({ gpus: 1, models, pool: { wait_free_s: 0.5, load_retry: { max_failures: 5, backoff_s: 0.2, avoid_gpu_s: 600, unhealthy_retry_s: 0 } } });
+    const { key } = server.createKey({});
+    expect((await waitJob(server, key, (await server.call('/v1/assets', { key, body: { image_base64: png().toString('base64') } })).json.id, { timeoutMs: 20000 })).state).toBe('succeeded');
+    // 3D's process is gone after the eviction, but the driver still shows 12 GB of it in use (a late release).
+    const pid = server.pool.scheduler.snapshot().replicas[0]!.pid!;
+    server.probe.ours = { 0: [{ pid, usedMb: 12000 }] };
+    const job = await server.call('/v1/images/generations', { key, body: { prompt: 'x' } });
+    const failedLoad = () => server.pool.scheduler.switches().find((entry) => entry.action === 'load' && entry.model === 'image' && !entry.ok);
+    await waitFor(() => failedLoad() !== undefined, 10000, 'the failed load');
+    expect(failedLoad()!.detail!.error).toMatch(/GPU 0 has only/);
+    server.probe.ours = {};
+    // Before: GPU 0 was avoided for avoid_gpu_s (600 s here), which on a bigger machine sent the model to another GPU
+    // group and evicted whoever lived there. Now it loads on GPU 0 as soon as the memory is back.
+    expect((await waitJob(server, key, job.json.id, { timeoutMs: 20000 })).state).toBe('succeeded');
+    expect(server.pool.scheduler.switches().find((entry) => entry.action === 'load' && entry.model === 'image' && entry.ok)).toMatchObject({ gpu: 0 });
+  });
+
   it('owns the LLM replicas: minimum at home, scale-out under load, scale-in, and model swap', async () => {
     server = await startGenServer({
       gpus: 2,

@@ -266,7 +266,10 @@ CPU workers ignore constraints.
 ### After a decision: loading, failing, parking
 
 - **Loading**: after an unload the executor waits up to `wait_free_s` for the VRAM to really be free (the driver
-  releases memory late), allowing `vram_slack_mb` of slack, then loads.
+  releases memory late), allowing `vram_slack_mb` of slack, then loads. A parked process keeps a CUDA context and
+  some cache on its card: when a card is short, the parked processes on it are ended first. If the memory is still
+  not free after `wait_free_s`, the load fails with back-off but without avoiding those GPUs (it is not their fault,
+  and avoiding them would send the model to another GPU group and evict whoever lives there).
 - **Load failure**: the half-loaded process is killed. The model avoids that GPU for `load_retry.avoid_gpu_s`,
   waits `load_retry.backoff_s` (doubling each time: 30, 60, 120 s), and may try another eligible GPU. Whoever was
   evicted for it is brought back by the next decision. Jobs and LLM requests that wait for the model **stay

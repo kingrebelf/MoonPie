@@ -209,6 +209,9 @@ export interface PoolThermalSource {
   marginC(): number | null;
 }
 
+/** The VRAM an eviction should have freed was still in use after `wait_free_s`. */
+class WaitFreeError extends Error {}
+
 export class PoolScheduler extends EventEmitter<PoolEvents> implements SchedulerPolicy, SlotSource {
   /** The generator queue: one logical queue per generator model, same classes and fairness as LLM requests. */
   readonly queue: QueueManager;
@@ -219,7 +222,7 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
   private cfg: PoolConfig = parsePoolConfig({});
   private registry: Registry = { models: {}, workers: {}, llm: new Set(), problems: [] };
   private readonly replicas = new Map<string, WorkerReplica>();
-  private readonly parked = new Map<string, { procs: WorkerProc[]; timer: NodeJS.Timeout; since: number }>();
+  private readonly parked = new Map<string, { procs: WorkerProc[]; timer: NodeJS.Timeout; since: number; gpus: number[] }>();
   /** LLM loads in flight (the replica manager does not list them until the evictions are done). */
   private readonly llmPending = new Map<string, ReplicaState>();
   /** Loads that have not started yet: replica id -> the evictions it still waits for. They hold no VRAM so far. */
@@ -691,7 +694,7 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
         if (snapshot?.pid) this.rememberChild(`llm:${id}`, snapshot.pid);
       })()
         .then(() => this.loadSucceeded(spec.id))
-        .catch((error: unknown) => this.loadFailed(spec, action.gpus, errorMessage(error)))
+        .catch((error: unknown) => this.loadFailed(spec, action.gpus, errorMessage(error), { avoid: !(error instanceof WaitFreeError) }))
         .finally(() => {
           this.llmPending.delete(id);
           this.schedule();
@@ -744,7 +747,9 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
         if (!this.stopped) {
           // Before anything asynchronous: the next decision must already see the back-off and the GPU to avoid.
           this.recordSwitch({ model: spec.id, replica: id, gpu: action.gpus[0] ?? null, action: 'load', cause: action.cause, duration_ms: Date.now() - started, ok: false, detail: { gpus: action.gpus, from, error: message.slice(0, 300) } });
-          this.loadFailed(spec, action.gpus, message);
+          // VRAM that was not given back in time is no fault of these GPUs: avoiding them would push the model onto
+          // another group and evict whoever lives there (the 27B chat model on GPU 0 for video's pair [1, 0]).
+          this.loadFailed(spec, action.gpus, message, { avoid: !(error instanceof WaitFreeError) });
         }
         if (mine) await this.killProcs(replica.procs);
       })
@@ -785,9 +790,15 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
     this.health.set(spec.id, entry);
   }
 
-  /** Poll the GPUs until the memory an unload should have freed is really free (legacy `wait_free`). */
+  /**
+   * Poll the GPUs until the memory an unload should have freed is really free (legacy `wait_free`). An evicted model
+   * that parks keeps its process, and with it a CUDA context and allocator cache on the card (about 3.4 GB was seen on
+   * GPUs 2 + 3): when a card is short, parked processes on it are ended once, so their memory goes to the load that
+   * evicted them instead of failing it.
+   */
   private async waitFree(spec: ModelSpec, gpus: number[]): Promise<void> {
     const deadline = Date.now() + this.cfg.wait_free_s * 1000;
+    let released = false;
     for (;;) {
       const readings = await this.readGpus(true);
       const short = gpus
@@ -795,11 +806,32 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
           const reading = readings.find((entry) => entry.index === gpu);
           return reading ? { gpu, free: reading.totalMb - reading.usedMb, need: this.need(spec, gpu) } : null;
         })
-        .find((entry) => entry !== null && entry.free < entry.need - this.cfg.vram_slack_mb);
-      if (!short) return;
-      if (Date.now() >= deadline || this.stopped) throw new Error(`GPU ${short.gpu} has only ${short.free} MiB free; ${short.need} MiB is required`);
+        .filter((entry): entry is { gpu: number; free: number; need: number } => entry !== null && entry.free < entry.need - this.cfg.vram_slack_mb);
+      const first = short[0];
+      if (!first) return;
+      if (!released) {
+        released = true;
+        if (await this.releaseParked(short.map((entry) => entry.gpu), replicaId(spec.id, gpus), `${spec.id} needs GPU ${gpus.join(' + ')}`)) continue;
+      }
+      if (Date.now() >= deadline || this.stopped) throw new WaitFreeError(`GPU ${first.gpu} has only ${first.free} MiB free; ${first.need} MiB is required`);
       await sleep(Math.min(2000, Math.max(100, this.cfg.tick_ms)));
     }
+  }
+
+  /** End the parked processes on any of `gpus` (except `keep`, the replica being loaded). Resolves once they exited. */
+  private async releaseParked(gpus: number[], keep: string, cause: string): Promise<boolean> {
+    const victims = [...this.parked].filter(([id, entry]) => id !== keep && entry.gpus.some((gpu) => gpus.includes(gpu)));
+    if (!victims.length) return false;
+    this.ctx?.log.info({ parked: victims.map(([id]) => id), gpus, cause }, 'ending parked workers to free VRAM');
+    await Promise.all(
+      victims.map(async ([id, entry]) => {
+        if (this.parked.get(id) !== entry) return;
+        this.parked.delete(id);
+        clearTimeout(entry.timer);
+        await this.killProcs(entry.procs);
+      }),
+    );
+    return true;
   }
 
   // ---- worker processes -----------------------------------------------------------------------------------
@@ -1004,7 +1036,7 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
         void this.killProcs(procs);
       }, this.cfg.park_ttl_s * 1000);
       timer.unref();
-      this.parked.set(id, { procs, timer, since: nowS() });
+      this.parked.set(id, { procs, timer, since: nowS(), gpus: replica.gpus });
     } else {
       // Ask nicely first (the worker frees its memory and exits 0), then make sure the group is gone.
       await Promise.all(replica.procs.map((proc) => proc.client.unload('exit', true, 5).catch(() => undefined)));
