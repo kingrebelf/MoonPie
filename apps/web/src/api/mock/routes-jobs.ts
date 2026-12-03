@@ -21,7 +21,7 @@ import type { Ctx, Handler, MockFlags, Router } from './router';
 import type { World } from './world';
 
 const STUDIO_PREFIX = '/api/studio';
-const KINDS: JobKind[] = ['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice'];
+const KINDS: JobKind[] = ['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'render'];
 const STATES: JobState[] = ['queued', 'loading', 'running', 'succeeded', 'failed', 'cancelled'];
 const STUDIO_TITLE: Record<StudioId, string> = { images: 'Image Studio', '3d': '3D Studio', sound: 'Sound Studio', video: 'Video Studio' };
 
@@ -34,6 +34,7 @@ const LANE: Record<string, { gpu: number; run: [number, number]; steps: number; 
   'sound-sa3': { gpu: 2, run: [3, 5], steps: 8, label: 'sound-sa3' },
   voice: { gpu: 2, run: [1, 2], steps: 1, label: 'voice' },
   video: { gpu: 3, run: [24, 40], steps: 8, label: 'video' },
+  render: { gpu: 3, run: [22, 34], steps: 6, label: 'render' },
 };
 const SWITCH_S = 3;
 
@@ -231,6 +232,10 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
         return [{ name: 'audio.wav', kind: 'wav', bytes: wavOf(rec).bytes.byteLength, mime: 'audio/wav' }];
       case 'voice':
         return [{ name: 'speech.wav', kind: 'wav', bytes: wavOf(rec).bytes.byteLength, mime: 'audio/wav' }];
+      case 'render':
+        return rec.params['mode'] === 'animation'
+          ? [{ name: 'video.mp4', kind: 'video', bytes: 2_100_000 + (rec.seed % 700_000), mime: 'video/mp4' }, { name: 'frames.zip', kind: 'frames', bytes: 61_000_000, mime: 'application/zip' }, { name: 'poster.jpg', kind: 'poster', bytes: 52_000, mime: 'image/jpeg' }, { name: 'scene.json', kind: 'data', bytes: 260, mime: 'application/json' }]
+          : [{ name: 'image.png', kind: 'image', bytes: 2_600_000 + (rec.seed % 400_000), mime: 'image/png' }, { name: 'poster.jpg', kind: 'poster', bytes: 48_000, mime: 'image/jpeg' }, { name: 'scene.json', kind: 'data', bytes: 260, mime: 'application/json' }];
       default:
         return [
           { name: 'video.mp4', kind: 'mp4', bytes: 1_480_000 + (rec.seed % 900_000), mime: 'video/mp4' },
@@ -254,6 +259,15 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
         const w = wavOf(rec);
         return { duration: w.duration_s, sample_rate: w.sample_rate, channels: 1, seed: rec.seed, mock: true };
       }
+      case 'render': {
+        const p = rec.params;
+        const gpus = Number(p['gpus'] ?? 1);
+        const frames = Number(p['frames'] ?? 1);
+        return {
+          mode: p['mode'], format: p['format'], width: rec.width, height: rec.height, samples: p['samples'], ...(p['mode'] === 'animation' ? { frames, fps: 24, duration: Math.round((frames / 24) * 100) / 100 } : { frame: 1 }),
+          pieces: Number(p['pieces'] ?? gpus), gpus, gpus_used: [3, 2, 1].slice(0, gpus).sort(), preview: p['preview'] === true, engine: 'CYCLES', blender: '4.2.23 LTS', elapsed_seconds: Math.round((rec.endAt - rec.runAt) * 10) / 10, mock: true,
+        };
+      }
       default:
         return { frames: Math.round(rec.seconds * 16) + 1, duration: rec.seconds, seed: rec.seed, mock: true };
     }
@@ -262,6 +276,15 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
   /** As the server: images and cutouts, a 3D asset whose render was saved, a video (its poster), a sound (its waveform). */
   const hasThumb = (rec: Rec, done: boolean): boolean =>
     done && (rec.kind === 'image' || rec.kind === 'cutout' || rec.kind === 'video' || rec.kind === 'sound' || rec.kind === 'music' || (rec.kind === '3d' && rec.thumb));
+
+  /** What the server says while a render runs: pieces done and the GPUs that run them. */
+  const renderMessage = (rec: Rec, step: number): string => {
+    const pieces = Number(rec.params['pieces'] ?? 1);
+    const gpus = Number(rec.params['gpus'] ?? 1);
+    const done = Math.min(pieces - 1, Math.floor(((step - 1) / rec.steps) * pieces));
+    const what = rec.params['mode'] === 'animation' ? `${String(rec.params['frames'])} frames` : `${rec.width}x${rec.height}`;
+    return `Rendering ${what}: ${done} of ${pieces} pieces done, ${Math.min(gpus, pieces - done)} running (GPUs ${[3, 2, 1].slice(0, gpus).sort().join(', ')})`;
+  };
 
   const view = (rec: Rec): JobView => {
     const state = stateOf(rec);
@@ -282,7 +305,7 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
       class: 'interactive',
       key_id: null,
       progress: state === 'running' ? Math.max(0, Math.min(0.99, (t - rec.runAt) / Math.max(0.1, rec.endAt - rec.runAt))) : done ? 1 : 0,
-      message: state === 'queued' ? 'queued' : state === 'loading' ? `GPU ${rec.gpu} is switching to ${rec.model}` : state === 'running' ? `step ${step}/${rec.steps}` : done ? 'complete' : state,
+      message: state === 'queued' ? 'queued' : state === 'loading' ? `GPU ${rec.gpu} is switching to ${rec.model}` : state === 'running' ? (rec.kind === 'render' ? renderMessage(rec, step) : `step ${step}/${rec.steps}`) : done ? 'complete' : state,
       params: rec.params,
       outputs: done ? filesOf(rec).map((f) => f.name) : [],
       files: done ? filesOf(rec) : [],
@@ -417,6 +440,9 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
     foxNext.params = { ...foxNext.params, mode: 'extend', inputs: [0, 1, 2, 3].map((i) => ({ kind: 'keyframe', frame: i, name: `keyframe-${i}.png` })), extend: { of: fox.id, mode: 'smooth', overlap: 4, sequence_id: fox.id, index: 1 } };
     vid('Campfire at night, sparks drifting up', 26_000, '9:16', { name: 'Campfire loop' });
     vid('Slow push-in on a ringed planet', 70_000, '16:9', { cancelled: true });
+    // Two renders (docs/RENDER.md): a turntable over three GPUs and a still in two strips.
+    make({ kind: 'render', op: 'render', params: { mode: 'animation', format: 'mp4', gpus: 3, pieces: 12, preview: false, scene: 'script', frames: 48, frame_start: 1, frame_end: 48, width: 1280, height: 720, samples: 64 }, name: 'Spheres turntable', seed: 4242, width: 1280, height: 720, seconds: 2, ago: 2600 });
+    make({ kind: 'render', op: 'render', params: { mode: 'still', format: 'png', gpus: 2, pieces: 2, preview: false, scene: 'blend', frames: 1, frame_start: 1, frame_end: 1, width: 1920, height: 1080, samples: 256 }, name: 'Kitchen interior', seed: 977, width: 1920, height: 1080, seconds: 1, ago: 18_000 });
     const say = (input: string, ago: number, voice = 'af_heart'): Rec =>
       make({ kind: 'voice', params: { input, voice, response_format: 'wav', speed: 1 }, seed: 900 + ago, seconds: Math.max(1.2, input.length / 15), ago });
     say('Your render is ready. I saved it to the gallery.', 2000);
@@ -669,6 +695,41 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
     const length = Math.round(((frames - 1) / 16) * 100) / 100;
     admit('video', 1);
     return created([make({ kind: 'video', params: { ...parent.params, prompt, mode: 'extend', num_frames: frames, seconds: length, seed, inputs, extend }, parent_id: parent.id, name, seed, width: parent.width, height: parent.height, seconds: length })]);
+  });
+  // Render (server: generators/render.ts, docs/RENDER.md): a Blender scene on up to three GPUs. Nothing is rendered
+  // here; the job runs like any other and its picture is the mock's drawn art.
+  on('GET', '/v1/renders', () => json({
+    enabled: true, available: true, reason: null, max_gpus: 3, default_gpus: 2, gpu0: false, scripts: true, sandbox: 'required', device: 'CUDA',
+    modes: ['still', 'animation'], formats: { still: ['png', 'jpg', 'exr'], animation: ['mp4', 'png', 'exr'] },
+    limits: { blend_mb: 256, script_chars: 200000, min_side: 16, max_side: 8192, samples: [1, 8192], max_frames: 2400, max_frame_number: 1048574, fps: [1, 120], strip_overlap: 24, pieces_per_gpu: 4 },
+    preview: { samples: 16, scale: 0.5 },
+  }));
+  on('POST', '/v1/renders', ({ body }) => {
+    if (requestIncognito) throw new Bad(409, 'incognito_unavailable', 'A render cannot be made in incognito: it is stored by design. Leave incognito to do this.');
+    const script = typeof body['script'] === 'string' ? body['script'] : '';
+    const blend = typeof body['blend'] === 'string' ? body['blend'] : '';
+    if (!script.trim() && !blend) throw unprocessable('Send the scene: a .blend file as `blend`, and / or a Python script that builds it as `script`');
+    if (script.length > 200_000) throw unprocessable('script is longer than 200000 characters');
+    const preview = body['preview'] === true;
+    const mode = preview ? 'still' : body['mode'] === 'animation' ? 'animation' : 'still';
+    const formats = mode === 'still' ? ['png', 'jpg', 'exr'] : ['mp4', 'png', 'exr'];
+    const format = typeof body['format'] === 'string' ? body['format'] : (formats[0] as string);
+    if (!formats.includes(format)) throw unprocessable(`format of a ${mode} must be one of: ${formats.join(', ')}`);
+    const scale = preview ? 0.5 : 1;
+    const width = Math.round(intField(body['width'], 'width', 1280, 16, 8192) * scale);
+    const height = Math.round(intField(body['height'], 'height', 720, 16, 8192) * scale);
+    const samples = Math.min(intField(body['samples'], 'samples', 64, 1, 8192), preview ? 16 : 8192);
+    const gpusAsked = intField(body['gpus'], 'gpus', mode === 'animation' ? 2 : 1, 1, 64);
+    if (gpusAsked > 3) throw unprocessable('gpus must be from 1 to 3 on this server');
+    const gpus = preview || (mode === 'still' && format === 'exr') ? 1 : gpusAsked;
+    const start = intField(body['frame_start'], 'frame_start', 1, 0, 1048574);
+    const end = intField(body['frame_end'], 'frame_end', mode === 'animation' ? 48 : start, start, 1048574);
+    const frames = mode === 'animation' ? end - start + 1 : 1;
+    if (frames > 2400) throw unprocessable(`An animation may have at most 2400 frames; this one has ${frames}`);
+    const pieces = mode === 'animation' ? Math.min(frames, gpus * 4) : gpus;
+    admit('render', 1);
+    const name = nameField(body['name']);
+    return created([make({ kind: 'render', op: 'render', params: { mode, format, gpus, pieces, preview, scene: blend ? 'blend' : 'script', frames, frame_start: start, frame_end: end, width, height, samples }, name, seed: randomSeed(), width, height, seconds: frames / 24 })]);
   });
   // Recast (server: generators/recast.ts, docs/RECAST.md). The upload is multipart, which the mock transport does not
   // read: every recast is of "a 12 s clip" with the defaults; a JSON body (tests, scripts) is checked like the server.

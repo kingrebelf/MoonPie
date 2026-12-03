@@ -6,6 +6,7 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import clsx from 'clsx';
 import {
+  Aperture,
   AudioWaveform,
   Ban,
   Bot,
@@ -60,6 +61,7 @@ export const kindVisuals: Record<VisualKind, KindVisual> = {
   voice: { label: 'Voice', icon: Mic, tone: kindMeta.voice.color },
   decisions: { label: 'Decisions', icon: Split, tone: kindMeta.decisions.color },
   train: { label: 'Training', icon: GraduationCap, tone: kindMeta.train.color },
+  render: { label: 'Render', icon: Aperture, tone: kindMeta.render.color },
   external: { label: 'External', icon: Globe, tone: kindMeta.external.color },
   text: { label: 'Text', icon: FileText, tone: 'neutral' },
   file: { label: 'File', icon: File, tone: 'neutral' },

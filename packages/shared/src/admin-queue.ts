@@ -34,7 +34,7 @@ export const ADMIN_QUEUE_UNDO_MAX_S = 60;
 /** Most ids one bulk cancel takes. */
 export const ADMIN_QUEUE_BULK_MAX = 200;
 
-const JobKindSchema = z.enum(['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train']);
+const JobKindSchema = z.enum(['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'render']);
 const ActiveStateSchema = z.enum(['queued', 'loading', 'running']);
 
 export const AdminQueueOwnerSchema = z.object({

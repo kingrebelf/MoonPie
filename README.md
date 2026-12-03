@@ -21,9 +21,10 @@ the page header. The same videos are linked below, and all of them are in the [g
 |---|---|
 | **Chat** | Chat with your local models (Qwen, Gemma, DeepSeek, Inkling and any GGUF you add): pictures and files, web and media tools, thinking on or off, incognito, a context meter, memory that follows you |
 | **Studios** | Images (FLUX.2 with references, cut-outs, an editor), 3D (TRELLIS.2, multi-view, exports), sound effects (MOSS, Stable Audio 3), music (ACE-Step, LeVo: songs, covers, stems, voice swap, a mixer), video (Wan 2.2: text, image and keyframe video, extend, join, Recast), a live talking avatar and talking videos, voices (Kokoro, Chatterbox, CosyVoice, IndexTTS: clones, blends, emotion), decisions and training |
-| **Workflows** | Bigger jobs built from the studios: Showrunner (a premise becomes a narrated short film), Cast (a character used everywhere), Foley (sound for a silent video), Lyric Video, Recast (swap the person in a video), Prop Shop (a pack of game-ready 3D props), Recipes, Moonlight Shift (a night shift for idle GPUs), Daily Slice, Pie Radio, Taste Test, Library Brain, Share Slices, Oven Window, Interpreter |
+| **Workflows** | Bigger jobs built from the studios: Showrunner (a premise becomes a narrated short film), Cast (a character used everywhere), Foley (sound for a silent video), Lyric Video, Recast (swap the person in a video), Render (Blender scenes rendered by Cycles on up to three GPUs at once), Prop Shop (a pack of game-ready 3D props), Recipes, Moonlight Shift (a night shift for idle GPUs), Daily Slice, Pie Radio, Taste Test, Library Brain, Share Slices, Oven Window, Interpreter |
 | **Library** | Everything you made in one place: search by description, tags, collections, favourites, downloads, compare grids, clean-up |
 | **Agents** | Projects where AI agents work inside a sandbox: plan mode, approvals, undo, fleets of agents, schedules, webhooks, and chat apps (Telegram, Discord, Slack, Matrix) |
+| **Render** | Put the GPUs to work on 3D: send a `.blend` or a Blender Python script, and Cycles renders it on one, two or three GPUs at once (a still in strips, an animation by frames), joined into a picture or a video. Agents get a `render_scene` tool, so they can build and render scenes themselves. Sandboxed, and the GPU of the chat model is left alone |
 | **API** | OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/embeddings` ...) and Anthropic (`/v1/messages`) dialects, plus every studio: one key, scopes, limits, quotas, an API explorer |
 | **GPU pool** | One scheduler owns every GPU: each model has a home card, idle cards are lent out and taken back, big models span cards, video runs on a pair, and a queue with fair turns between people |
 | **Monitor** | GPUs, power and cost, heat, token rates, queues, alerts and a watchdog that tells you when something is wrong |
@@ -59,6 +60,8 @@ Each video is under a minute, narrated, with a worked example. Click a picture t
 | **Pie Radio**: stations from your own songs | **Taste Test**: blind comparisons between models | **Library Brain**: find anything by describing it |
 | [![Share Slices](apps/web/public/explainers/share-slices.jpg)](apps/web/public/explainers/share-slices.mp4) | [![Oven Window](apps/web/public/explainers/oven-window.jpg)](apps/web/public/explainers/oven-window.mp4) | [![Interpreter](apps/web/public/explainers/interpreter.jpg)](apps/web/public/explainers/interpreter.mp4) |
 | **Share Slices**: read-only links with expiry | **Oven Window**: a wall view of what the GPUs are making | **Interpreter**: your avatar speaks another language |
+| [![Render](apps/web/public/explainers/render.jpg)](apps/web/public/explainers/render.mp4) | | |
+| **Render**: a Blender scene on up to three GPUs at once | | |
 
 Videos for every other page (Monitor, Chat, each studio, Library, Agents, Models, Settings ...) are in the
 [guided tour](docs/TOUR.md).
@@ -171,7 +174,7 @@ processes on loopback only: `llama-server` for language models and one Python wo
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | Repository layout, building, testing, the release gate, adding a worker |
 
 Each studio and workflow has its own guide in [docs/](docs) (for example [SHOWRUNNER](docs/SHOWRUNNER.md),
-[RECAST](docs/RECAST.md), [VOICE-STUDIO](docs/VOICE-STUDIO.md), [LIBRARY](docs/LIBRARY.md)).
+[RECAST](docs/RECAST.md), [RENDER](docs/RENDER.md), [VOICE-STUDIO](docs/VOICE-STUDIO.md), [LIBRARY](docs/LIBRARY.md)).
 
 ## Status
 

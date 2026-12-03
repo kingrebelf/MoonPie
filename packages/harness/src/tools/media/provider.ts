@@ -1,7 +1,7 @@
 import type { CapabilitiesResponse, MediaAddSoundRequest, MediaMusicVoiceRequest, MediaVoiceListing } from './types.js';
 
 /** The generator kinds a job can be created for. */
-export type MediaJobKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video';
+export type MediaJobKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'render';
 
 /** The parts of the server's job object (`JobView`) the tools use. */
 export interface MediaJob {

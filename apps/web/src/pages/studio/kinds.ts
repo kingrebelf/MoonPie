@@ -70,7 +70,7 @@ export const KINDS: Record<StudioTabId, StudioKind> = {
 
 export const CREATE_ROUTE: Record<JobKind, string> = {
   image: '/v1/images/generations', cutout: '/v1/images/cutout', '3d': '/v1/assets', sound: '/v1/sounds', music: '/v1/music', video: '/v1/videos',
-  avatar: '/v1/avatars/turn', voice: '/v1/audio/speech', train: '/v1/training/runs',
+  avatar: '/v1/avatars/turn', voice: '/v1/audio/speech', train: '/v1/training/runs', render: '/v1/renders',
 };
 
 /** Tab a job kind lives in. */
@@ -78,6 +78,8 @@ export const TAB_OF: Record<JobKind, StudioTabId> = {
   image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', video: 'video', avatar: 'avatar', voice: 'voice',
   // Training runs live in the Train tab (never listed with the media studios' jobs).
   train: 'train',
+  // Renders have their own page (Workflows > Render); the 3D tab is the closest studio.
+  render: '3d',
 };
 
 export function isStudioKindId(v: string | undefined): v is StudioTabId {

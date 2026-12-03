@@ -11,7 +11,7 @@ import { musicStems } from './stems.js';
 const MIB = 1024 * 1024;
 /** Uploads travel as base64 inside JSON (4 x 16 MiB reference images) or as multipart. */
 const UPLOAD_LIMIT = 128 * MIB;
-const ALL: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'training'];
+const ALL: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render', 'training'];
 
 type Handler = (rc: RouteContext, principal: Principal) => unknown | Promise<unknown>;
 

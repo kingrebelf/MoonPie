@@ -82,9 +82,9 @@ describe.skipIf(!HAS_FFMPEG)('library brain: index, look, search and suggestions
 
   const make = (owner: string, kind: JobKind, options: { name?: string; prompt?: string; favorite?: boolean; hidden?: boolean; state?: string; file?: Buffer; public?: Record<string, unknown>; result?: Record<string, unknown> } = {}): string => {
     seq += 1;
-    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_' }[kind];
+    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_', render: 'rnd_' }[kind];
     const id = `${prefix}${String(seq).padStart(4, '0')}brainabc`;
-    const file = { image: 'image.png', cutout: 'image.png', '3d': 'mesh.npz', sound: 'audio.wav', music: 'audio.wav', video: 'video.mp4', avatar: 'speak.mp4', voice: 'speech.mp3', train: 'run.json' }[kind];
+    const file = { image: 'image.png', cutout: 'image.png', '3d': 'mesh.npz', sound: 'audio.wav', music: 'audio.wav', video: 'video.mp4', avatar: 'speak.mp4', voice: 'speech.mp3', train: 'run.json', render: 'image.png' }[kind];
     const state = options.state ?? 'succeeded';
     const bytes = options.file ?? Buffer.alloc(64, seq);
     const params = {

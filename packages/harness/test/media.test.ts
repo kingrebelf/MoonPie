@@ -89,7 +89,7 @@ class FakeProvider implements MediaProvider {
   async create(kind: MediaJobKind, body: Record<string, unknown>): Promise<MediaJob[]> {
     this.created.push({ kind, body });
     const count = typeof body.variations === 'number' ? body.variations : 1;
-    const prefix = { image: 'img', cutout: 'img', '3d': 'a3d', sound: 'snd', music: 'mus', video: 'vid' }[kind];
+    const prefix = { image: 'img', cutout: 'img', '3d': 'a3d', sound: 'snd', music: 'mus', video: 'vid', render: 'rnd' }[kind];
     const out: MediaJob[] = [];
     for (let i = 0; i < count; i++) {
       const id = `${prefix}_${String(++this.n).padStart(20, '0')}`;

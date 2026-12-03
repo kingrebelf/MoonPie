@@ -436,7 +436,7 @@ own model, tool allow-list, permission cap, instructions and turn limit, and onl
 ### Media tools
 
 Sessions also get the **media tools** when the server has generators installed and the session's owner key holds
-their scopes (`images`, `3d`, `sound`, `video`, `voice`). Which tools exist, and the ranges and choices in their
+their scopes (`images`, `3d`, `sound`, `video`, `voice`, `render`). Which tools exist, and the ranges and choices in their
 schemas, come from [`GET /v1/capabilities`](API.md#capabilities): nothing is offered that is not installed or not
 allowed. The same tools run in the desktop app (over HTTP with its key) and in the harness CLI.
 
@@ -454,6 +454,7 @@ allowed. The same tools run in the desktop app (over HTTP with its key) and in t
 | `list_voices` | Nothing (text only): the owner's voice library (clones, blends) and the built-in voices by language | `show` (all, library, builtin), `language` |
 | `generate_video` | MP4 + poster in `media/video/` | `prompt`, `image` (start frame), `keyframes`, `references`, `aspect`, `resolution` (480p, 720p), `seconds` (1-5), `quality` (fast, quality) |
 | `add_sound_to_video` | The clip with sound, as a new MP4 in `media/video/` (the original clip is unchanged) | `video` (the `vid_` job id of a finished video), `cues` (optional: your own `{description, start, end, engine?, gain_db?}`; without them the server looks at the clip and uses the cues it proposes), `name`. Needs the `video` and `sound` scopes. [FOLEY.md](FOLEY.md) |
+| `render_scene` | A picture (`image.png`, `.jpg` or `.exr`), or `video.mp4` and `frames.zip`, in `media/render/` | `script` or `script_file` (Blender Python that builds the scene), `blend_file`, `mode` (still, animation), `format`, `frame`, `frame_start`, `frame_end`, `width`, `height`, `samples`, `fps`, `gpus` (1 to the server's maximum), `preview`, `transparent`, `seed`. Needs the `render` scope. [RENDER.md](RENDER.md) |
 | `decide` | Nothing (text only): yes/no, pick-one and score answers about a text from OpenJev (`POST /v1/decisions`, scope `decisions`), in about 0.1 s | `state`, `questions` (`{name: {type, instructions, criteria}}`, up to 32) |
 
 Inputs are workspace paths or job ids of earlier results. How they behave:

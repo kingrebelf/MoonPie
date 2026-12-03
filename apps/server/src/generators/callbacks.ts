@@ -26,9 +26,10 @@ export const CALLBACK_CREATE_PATHS: ReadonlySet<string> = new Set([
   '/v1/jobs/:id/translate',
   '/v1/videos',
   '/v1/videos/recast',
+  '/v1/renders',
 ]);
 
-const ALL: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice'];
+const ALL: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render'];
 /** What is read of the receiver's answer. */
 const MAX_ANSWER_BYTES = 16 * 1024;
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Activity, Bot, Boxes, Eye, MessageCircle, ShieldCheck, Upload } from 'lucide-react';
 import {
-  Icon3d, IconAgent, IconAvatar, IconImage, IconKey, IconLlm, IconProject, IconShield, IconSound, IconThinking, IconTrain, IconVideo, IconVoice,
+  Icon3d, IconAgent, IconAvatar, IconImage, IconKey, IconLlm, IconProject, IconShield, IconSound, IconThinking, IconTrain, IconRender, IconVideo, IconVoice,
   type IconComponent,
 } from '@moonpie/ui';
 import type { ApiKey, ApiKeyCreate, PriorityClass, Scope, User } from '../../api';
@@ -34,6 +34,7 @@ export const SCOPE_META: Record<Scope, ScopeMeta> = {
   avatar: { id: 'avatar', label: 'Avatar', description: 'Lip-synced talking head videos.', color: 'var(--mp-series-7)', group: 'Generators', icon: product(IconAvatar, 'var(--mp-series-7)') },
   voice: { id: 'voice', label: 'Voice', description: 'Text to speech.', color: 'var(--mp-series-2)', group: 'Generators', icon: product(IconVoice, 'var(--mp-series-2)') },
   training: { id: 'training', label: 'Training', description: 'Datasets and fine-tuning runs on the GPUs (/v1/training).', color: 'var(--mp-aurora-2)', group: 'Generators', icon: product(IconTrain, 'var(--mp-aurora-2)') },
+  render: { id: 'render', label: 'Render', description: 'Blender + Cycles renders on the GPUs (/v1/renders). Runs scene scripts in a sandbox.', color: 'var(--mp-gold)', group: 'Generators', icon: product(IconRender, 'var(--mp-gold)') },
   agents: { id: 'agents', label: 'Agents', description: 'Run agent sessions and fleets on the server.', color: 'var(--mp-violet)', group: 'Workspace', icon: product(IconAgent, 'var(--mp-violet)') },
   projects: { id: 'projects', label: 'Projects', description: 'Read and write project files.', color: 'var(--mp-series-8)', group: 'Workspace', icon: product(IconProject, 'var(--mp-series-8)') },
   'monitor:read': { id: 'monitor:read', label: 'Monitor (read)', description: 'Read live telemetry and usage. Changes nothing.', color: 'var(--mp-info)', group: 'Admin', icon: (s) => <Activity size={s - 2} /> },

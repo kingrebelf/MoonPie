@@ -1,7 +1,7 @@
 import { useId, type ReactElement } from 'react';
-import { Icon3d, IconAvatar, IconCutout, IconDecisions, IconExternal, IconTrain, IconImage, IconLlm, IconMusic, IconSound, IconVideo, IconVoice, type IconComponent } from './ProductIcons';
+import { Icon3d, IconAvatar, IconCutout, IconDecisions, IconExternal, IconTrain, IconRender, IconImage, IconLlm, IconMusic, IconSound, IconVideo, IconVoice, type IconComponent } from './ProductIcons';
 
-export type ModelKind = 'llm' | 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'decisions' | 'train' | 'external';
+export type ModelKind = 'llm' | 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'decisions' | 'train' | 'render' | 'external';
 
 export type KindMeta = {
   label: string;
@@ -24,6 +24,7 @@ export const kindMeta: Record<ModelKind, KindMeta> = {
   voice: { label: 'Voice', color: '#7fa8ff', from: '#b5cdff', to: '#4674e6' },
   decisions: { label: 'Decisions', color: '#b9dc5c', from: '#e2f5a6', to: '#86b832' },
   train: { label: 'Training', color: '#3ec6e0', from: '#9ae8f5', to: '#1597b8' },
+  render: { label: 'Render', color: '#e8c547', from: '#f7e49a', to: '#c99a14' },
   external: { label: 'External', color: '#a7a3bd', from: '#d3d0e2', to: '#827e9b' },
 };
 
@@ -42,6 +43,7 @@ const KIND_ICONS: Record<ModelKind, IconComponent> = {
   voice: IconVoice,
   decisions: IconDecisions,
   train: IconTrain,
+  render: IconRender,
   external: IconExternal,
 };
 

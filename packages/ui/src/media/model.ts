@@ -10,6 +10,7 @@ export const MEDIA_KIND_LABEL: Record<MediaResultKind, string> = {
   music: 'Song',
   speech: 'Speech',
   video: 'Video',
+  render: 'Render',
 };
 
 /** The KindBadge tile of a result kind. */
@@ -28,6 +29,7 @@ const TOOL_KIND: Record<string, MediaResultKind> = {
   generate_video: 'video',
   voice_swap: 'music',
   add_sound_to_video: 'video',
+  render_scene: 'render',
 };
 /** The library voice a song was sung in (`generate_music` `singer_voice`, `voice_swap`), or null. */
 export function singerOf(meta: Pick<MediaResultMeta, 'settings'>): string | null {
@@ -53,6 +55,7 @@ export const MEDIA_TOOL_LABEL: Record<string, string> = {
   list_voices: 'List voices',
   voice_swap: 'Sing in a voice',
   add_sound_to_video: 'Add sound to a video',
+  render_scene: 'Render a 3D scene',
 };
 
 export const QUICK_ACTION_LABEL: Record<MediaQuickAction, string> = {
@@ -72,6 +75,7 @@ const ACTIONS: Record<MediaResultKind, MediaQuickAction[]> = {
   music: ['variations'],
   speech: ['variations'],
   video: ['variations', 'higher_quality', 'add_sound'],
+  render: [],
 };
 /** The follow-up chips of a result kind, in order. */
 export function quickActionsFor(kind: MediaResultKind): MediaQuickAction[] {
@@ -106,6 +110,9 @@ export function mainFiles(meta: Pick<MediaResultMeta, 'kind' | 'files'>): MediaF
         return isAudio(f);
       case 'video':
         return isVideo(f);
+      case 'render':
+        // An animation's MP4, else the rendered picture (never the poster or the frames' zip).
+        return meta.files.some((g) => g.role === 'main' && isVideo(g)) ? isVideo(f) : isImage(f);
     }
   };
   const main = meta.files.filter((f) => f.role === 'main' && want(f));

@@ -80,3 +80,4 @@ export * from './oven.js';
 export * from './recipes.js';
 export * from './moonlight.js';
 export * from './recast.js';
+export * from './render.js';

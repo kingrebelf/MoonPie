@@ -5,7 +5,7 @@
  */
 
 /** Kind of a media result card. */
-export type MediaResultKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'speech' | 'video';
+export type MediaResultKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'speech' | 'video' | 'render';
 
 /** One file a media tool saved (workspace-relative `path`, absolute `abs_path`). */
 export interface MediaFile {
@@ -13,7 +13,7 @@ export interface MediaFile {
   abs_path: string;
   mime: string;
   bytes: number;
-  role: 'main' | 'glb' | 'poster' | 'thumb' | 'export';
+  role: 'main' | 'glb' | 'poster' | 'thumb' | 'export' | 'extra';
   width?: number;
   height?: number;
   /** Seconds (sound, music, speech, video). */

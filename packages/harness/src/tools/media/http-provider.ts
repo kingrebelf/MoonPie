@@ -23,6 +23,7 @@ const CREATE_PATH: Record<MediaJobKind, string> = {
   sound: '/v1/sounds',
   music: '/v1/music',
   video: '/v1/videos',
+  render: '/v1/renders',
 };
 
 const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>

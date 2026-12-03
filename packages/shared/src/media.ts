@@ -8,7 +8,7 @@
  */
 
 /** A generator family the media tools know. `cutout` and `3d` share the image upload rules; `voice` is speech; `music` is songs. */
-export type CapabilityKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'voice' | 'avatar' | 'decisions';
+export type CapabilityKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'voice' | 'avatar' | 'render' | 'decisions';
 
 /** Readiness of a generator model right now. `cold`: installed, not loaded; the first job loads it (see `wait_s`). */
 export type CapabilityState = 'ready' | 'loading' | 'cold' | 'failed';
@@ -93,11 +93,13 @@ export const MEDIA_TOOL_NAMES = [
   'voice_swap',
   /** Foley: sounds proposed for a finished video, made and mixed into a new clip (`POST /v1/jobs/{id}/foley`). */
   'add_sound_to_video',
+  /** A Blender scene (a bpy script and/or a .blend) rendered by Cycles on up to N GPUs (`POST /v1/renders`). */
+  'render_scene',
 ] as const;
 export type MediaToolName = (typeof MEDIA_TOOL_NAMES)[number];
 
 /** Kind of a media result card. */
-export type MediaResultKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'speech' | 'video';
+export type MediaResultKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'speech' | 'video' | 'render';
 
 /** One file a media tool saved into the workspace. */
 export interface MediaFile {
@@ -108,7 +110,7 @@ export interface MediaFile {
   mime: string;
   bytes: number;
   /** `main` (the result), `glb`, `poster`, `thumb`, `export`. */
-  role: 'main' | 'glb' | 'poster' | 'thumb' | 'export';
+  role: 'main' | 'glb' | 'poster' | 'thumb' | 'export' | 'extra';
   width?: number;
   height?: number;
   /** Seconds (sound, music, speech, video). */

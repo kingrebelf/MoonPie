@@ -54,7 +54,7 @@ async function openPlanned(path: string, planned: number): Promise<Readable | nu
   return handleSource(handle, size);
 }
 
-const ZIP_FOLDER: Record<JobKind, string> = { image: 'images', cutout: 'cutouts', '3d': '3d', sound: 'sound', music: 'music', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training' };
+const ZIP_FOLDER: Record<JobKind, string> = { image: 'images', cutout: 'cutouts', '3d': '3d', sound: 'sound', music: 'music', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training', render: 'renders' };
 
 interface CollectionRow {
   id: string;
@@ -540,7 +540,7 @@ export class MediaLibrary {
   }
 }
 
-const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice'];
+const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render'];
 
 /**
  * Routes of the media library. On the main API: everything. On a studio page (`only`, under `/api/studio`): the bulk
