@@ -117,7 +117,8 @@ export function hfCachePath(hfHome: string, repo: string, revision: string, path
   return join(hfHome, 'hub', `models--${repo.replace(/\//g, '--')}`, 'snapshots', revision, path);
 }
 
-const USUAL_LLAMA = ['~/llama.cpp/build/bin/llama-server', '~/llama.cpp-qwen38/build/bin/llama-server', '/opt/llama.cpp/build/bin/llama-server', '/usr/local/bin/llama-server', '{home}/bin/llama-server', '{home}/runtime/src/llama.cpp/build/bin/llama-server'];
+// ~/.local/share/moonpie/llama.cpp is where install.sh puts the official prebuilt binary when it downloads one.
+const USUAL_LLAMA = ['~/llama.cpp/build/bin/llama-server', '~/.local/share/moonpie/llama.cpp/llama-server', '~/llama.cpp-qwen38/build/bin/llama-server', '/opt/llama.cpp/build/bin/llama-server', '/usr/local/bin/llama-server', '{home}/bin/llama-server', '{home}/runtime/src/llama.cpp/build/bin/llama-server'];
 
 export function findLlamaServer(explicit: string | null, home: string): string | null {
   if (explicit) return which(expandHome(explicit));

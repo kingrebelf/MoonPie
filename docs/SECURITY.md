@@ -981,7 +981,8 @@ These are decisions, not defects. Each is a consequence of who Moon-Pie trusts (
 
 What the installer fetches is pinned to one artefact: cloudflared by version and a sha256 per architecture
 (`CLOUDFLARED` in `installer/src/steps/network.ts`), every git source in `installer/catalog/generators.json` and
-the llama.cpp build of `install.sh` by a full commit, model files by revision and sha256, JavaScript packages by
+the llama.cpp build of `install.sh` by a full commit, the Node.js and prebuilt llama.cpp downloads of `install.sh` by
+version and a sha256 per architecture (checked before anything is unpacked), model files by revision and sha256, JavaScript packages by
 `package-lock.json` (`npm ci`). Every line of `workers/*/requirements*.txt` is `==`, a git commit, a wheel with
 its sha256, or a local build from a pinned checkout; `--extra-index-url` (the PyTorch index) appears only in uv
 environments, where uv takes a package from the first index that has it. `installer/test/supply-chain.test.ts`

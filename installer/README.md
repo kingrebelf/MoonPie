@@ -4,7 +4,7 @@ The guided installer: `../install.sh` (bootstrap) and `moonpie-setup` (the wizar
 User-facing instructions are in [docs/INSTALL.md](../docs/INSTALL.md); this file is for people changing the installer.
 
 ```
-install.sh              (repo root) checks the machine, builds the workspace, starts the wizard
+install.sh              (repo root) checks the machine, installs Node.js and llama.cpp if missing, builds, starts the wizard
 bin/moonpie-setup       entry point; runs dist/cli.js
 catalog/llm.json        language models: files, sizes, hashes, licences
 catalog/generators.json image, 3D, sound, video, avatar, voice: licence, fit, environment recipe (the rest comes from the worker manifest)
