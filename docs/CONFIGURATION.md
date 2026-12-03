@@ -846,6 +846,14 @@ Everything here applies at once.
 | `settings.incognito.enabled` | boolean | `true` |  | Clients may mark requests, studio jobs and agent sessions incognito (`X-MoonPie-Incognito`): no prompts, answers, client address or transcripts are stored, and generated media is kept apart and deleted when the session ends. |
 | `settings.incognito.media_ttl_s` | integer | `3600` | min 60, max 604800 | Seconds incognito media (images, sounds, speech, videos, 3D) is kept at most; deleted sooner when its incognito session ends, and always at server start. |
 
+### `settings.mcp`
+
+| Key | Type | Default | Constraints | Description |
+|---|---|---|---|---|
+| `settings.mcp.enabled` | boolean | `true` |  | Serve the MCP endpoint `POST /mcp` (docs/MCP.md): coding agents such as Claude Code, Codex or Antigravity connect with an API key and get Moon-Pie's tools (chat, the generators, jobs, and every API route the key may call). Each call does only what the key could already do over the API. |
+| `settings.mcp.remote` | boolean | `false` |  | Also answer MCP requests that come from outside: through the Cloudflare tunnel or a reverse proxy, or on a `public-api` or `public-ui` listener. Off, `/mcp` answers only requests made straight to a `full` listener (this machine, your LAN, Tailscale or a VPN) and 404 to the rest. Takes effect at once. |
+| `settings.mcp.call_api` | boolean | `true` |  | Offer the `call_api` tool, which calls any route of this listener that the key may call (the other tools cover chat, generators and jobs). Off, agents get only the named tools. |
+
 ### `settings.llm`
 
 | Key | Type | Default | Constraints | Description |

@@ -355,6 +355,17 @@ export const SettingsSchema = z.object({
       media_ttl_s: z.number().int().min(60).max(604_800).default(3600).describe('Seconds incognito media (images, sounds, speech, videos, 3D) is kept at most; deleted sooner when its incognito session ends, and always at server start.'),
     })
     .prefault({}),
+  /** The MCP server (`POST /mcp`, docs/MCP.md): coding agents use Moon-Pie's tools with an API key. */
+  mcp: z
+    .object({
+      /** Serve `POST /mcp` at all. */
+      enabled: z.boolean().default(true).describe('Serve the MCP endpoint `POST /mcp` (docs/MCP.md): coding agents such as Claude Code, Codex or Antigravity connect with an API key and get Moon-Pie\'s tools (chat, the generators, jobs, and every API route the key may call). Each call does only what the key could already do over the API.'),
+      /** Also from outside: through the tunnel or a reverse proxy, or on `public-api` / `public-ui` listeners. */
+      remote: z.boolean().default(false).describe('Also answer MCP requests that come from outside: through the Cloudflare tunnel or a reverse proxy, or on a `public-api` or `public-ui` listener. Off, `/mcp` answers only requests made straight to a `full` listener (this machine, your LAN, Tailscale or a VPN) and 404 to the rest. Takes effect at once.'),
+      /** The generic `call_api` tool. */
+      call_api: z.boolean().default(true).describe('Offer the `call_api` tool, which calls any route of this listener that the key may call (the other tools cover chat, generators and jobs). Off, agents get only the named tools.'),
+    })
+    .prefault({}),
   llm: z
     .object({
       /** Default llama-server binary for managed models. */

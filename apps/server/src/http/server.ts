@@ -4,6 +4,7 @@ import { runIncognito } from '../incognito.js';
 import type { Socket } from 'node:net';
 import { Transform } from 'node:stream';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { inject } from 'light-my-request';
 import { HEADER_INCOGNITO, HEADER_REQUEST_ID, MAX_BODY_BYTES, SESSION_COOKIE, parseIncognitoHeader, type Dialect, type ListenerConfig, type Profile } from '@moonpie/shared';
 import { checkAccountRate } from '../auth/accounts.js';
 import { authorize, presentedKey } from '../auth/guard.js';
@@ -120,6 +121,25 @@ function tagOf(req: FastifyRequest): RequestTag {
   return tag;
 }
 
+/** A request made inside the server (`ctx.dispatch`), on behalf of a request that came in on a listener. */
+export interface InternalRequest {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Path and query string. */
+  url: string;
+  /** The request it is made for: its listener, profile and client address are reused. */
+  from: Pick<RouteContext, 'listener' | 'profile' | 'client'>;
+  /** Headers to send (the caller's credential among them). */
+  headers: Record<string, string>;
+  /** A JSON body (sent as `application/json`). */
+  body?: unknown;
+}
+
+export interface InternalResponse {
+  status: number;
+  headers: Record<string, string | string[] | number | undefined>;
+  body: Buffer;
+}
+
 /**
  * The HTTP front: one router per profile, built from the route registry, and one socket per configured listener.
  * A listener hands each request to the router of its profile (or of the profile its `Host` header maps to), so a
@@ -138,10 +158,33 @@ export class HttpServer {
   private readonly hostGuard: HostGuard;
 
   constructor(private readonly ctx: AppContext) {
+    ctx.dispatch = (request) => this.dispatch(request);
     this.hostGuard = new HostGuard(
       () => ctx.config.value,
       (host, mode) => ctx.log.warn({ host, mode }, mode === 'enforce' ? 'refused a request for a host name this server is not known by (421)' : 'a request named a host this server is not known by; host_check would refuse it'),
     );
+  }
+
+  /**
+   * `ctx.dispatch`: the request goes to the router of `from.profile` tagged with the listener and client address of
+   * the request it is made for, so authentication, scopes, rate limits and the per-address checks see the same caller.
+   */
+  async dispatch(request: InternalRequest): Promise<InternalResponse> {
+    const router = this.routers.get(request.from.profile);
+    if (!router) throw new ApiError(404, 'not_found', 'not found');
+    const requestId = `req_${randomId(20)}`;
+    const payload = request.body === undefined ? undefined : JSON.stringify(request.body);
+    const headers: Record<string, string> = { ...request.headers };
+    if (payload !== undefined) headers['content-type'] = 'application/json';
+    const answer = await inject(
+      (req, res) => {
+        (req as TaggedRequest)[TAG] = { listener: request.from.listener, profile: request.from.profile, client: request.from.client, requestId };
+        res.setHeader(HEADER_REQUEST_ID, requestId);
+        requestContext.run({ requestId }, () => router.handle(req, res));
+      },
+      { method: request.method, url: request.url, headers, ...(payload !== undefined ? { payload } : {}), remoteAddress: request.from.client.ip },
+    );
+    return { status: answer.statusCode, headers: answer.headers, body: answer.rawPayload };
   }
 
   private bodyLimitFor(def: RouteDef): number {
