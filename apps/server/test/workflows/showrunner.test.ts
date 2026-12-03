@@ -344,6 +344,23 @@ describe.skipIf(!hasFfmpeg)('showrunner end to end (fake workers, real ffmpeg)',
     expect((await server.call(`/v1/films/${filmId}`, { key, method: 'PATCH', body: { shots: done.shots.map((s: { id: string }, i: number) => (i === 1 ? { id: s.id, take: 7 } : { id: s.id })) } })).status).toBe(422);
   }, 120_000);
 
+  it('a retake on an animatic switched to moving shots films that shot only; the others stay pans over their pictures', async () => {
+    const made = await server.call('/v1/films', { key, body: { premise: PREMISE, length: 30, mode: 'animatic', title: 'Retake one' } });
+    const id = made.json.id as string;
+    await waitStatus(id, 'storyboard', 30_000);
+    expect((await server.call(`/v1/films/${id}/roll`, { key, body: {} })).status).toBe(202);
+    const animatic = await waitStatus(id, ['done', 'failed', 'cancelled']);
+    expect(animatic.status, animatic.message).toBe('done');
+    const switched = await server.call(`/v1/films/${id}`, { key, method: 'PATCH', body: { mode: 'film' } });
+    expect(switched.status, switched.text).toBe(200);
+    const again = await server.call(`/v1/films/${id}/shots/${animatic.shots[0].id}/retake`, { key, body: {} });
+    expect(again.status, again.text).toBe(202);
+    const done = await waitStatus(id, ['done', 'failed', 'cancelled']);
+    expect(done.status, done.message).toBe('done');
+    expect(done.shots.map((s: { takes: unknown[] }) => s.takes.length)).toEqual([1, ...animatic.shots.slice(1).map(() => 0)]);
+    expect(done.shots[0].takes[0].state).toBe('ready');
+  }, 120_000);
+
   it('makes an animatic without the video model: a pan over each picture, the same voice and score', async () => {
     const made = await server.call('/v1/films', { key, body: { premise: PREMISE, length: 30, mode: 'animatic', aspect: '9:16', title: 'Tall animatic' } });
     const id = made.json.id as string;

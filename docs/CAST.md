@@ -77,8 +77,8 @@ A character:
 }
 ```
 
-- `pictures[].state`: `ready`, `drawing` (a new picture is being made; the old `url` stays until it is done) or
-  `failed` (with `error`). `job_id` is null for a character shared with you: fetch the picture by its `url`.
+- `pictures[].state`: `ready`, `drawing` (a new picture is being made; the old `url` stays until it is done),
+  `failed` (with `error`) or `empty` (none drawn yet; `url` is null). `job_id` is null for a character shared with you: fetch the picture by its `url`.
 - `voice.usable` is false, with a `reason`, when the caller cannot speak with the voice.
 - `owner`: `you`, `shared` (somebody else's, shared with everyone) or `other` (an admin looking at somebody else's).
 

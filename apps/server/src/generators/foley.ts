@@ -360,7 +360,9 @@ export class FoleyService {
     const takeCues: FoleyTakeCue[] = cues.map((cue) => ({
       id: cue.id, start: cue.start, end: cue.end, description: cue.description, engine: cue.engine, gain_db: cue.gain_db, enabled: cue.enabled,
       sound: reuse.has(cue.id) ? 'reused' : 'waiting',
-      seed: reuse.has(cue.id) ? (previous.get(cue.id)?.seed ?? null) : cue.seed,
+      // A redo sent back with the old take's own seed would make the same sound again, so that seed is dropped.
+      seed: reuse.has(cue.id) ? (previous.get(cue.id)?.seed ?? null)
+        : cue.redo && cue.seed != null && cue.seed === previous.get(cue.id)?.seed ? null : cue.seed,
     }));
     const saw = typeof input.saw === 'string' && input.saw.trim() ? input.saw.trim() : (take?.saw ?? null);
     const info: FoleyInfo = { source_job_id: base.id, from_take: take ? record.id : null, cues: takeCues, master_db: master, original_db: original, saw };

@@ -229,7 +229,7 @@ export class CastService {
       return {
         slot,
         job_id: seen && ready ? ready.job.id : null,
-        state: drawing ? 'drawing' : !ready && row.data.failed[slot] ? 'failed' : 'ready',
+        state: drawing ? 'drawing' : ready ? 'ready' : row.data.failed[slot] ? 'failed' : 'empty',
         url: ready ? `/v1/cast/${row.id}/pictures/${slot}?v=${ready.job.id.slice(-6)}` : null,
         error: !drawing && !ready ? (row.data.failed[slot] ?? null) : null,
       };

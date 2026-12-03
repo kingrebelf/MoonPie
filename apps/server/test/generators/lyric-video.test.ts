@@ -86,6 +86,20 @@ describe('timed lines (pure)', () => {
     ]);
   });
 
+  it('uses the listener\'s own word times, so an instrumental intro inside a segment does not pull the first line early', () => {
+    // The listener's first segment starts at 0 and covers a 9-second intro; the singing starts at 9.1.
+    const words = [['Flour', 9.1, 9.5], ['on', 9.5, 9.7], ['the', 9.7, 9.8], ['window', 9.8, 10.3], ['sill', 10.3, 10.8]] as const;
+    const heard = [
+      { start: 0, end: 10.8, text: 'Flour on the window sill', words: words.map(([text, start, end]) => ({ text, start, end })) },
+      { start: 11.0, end: 12.5, text: 'The oven hums a lullaby,' },
+      { start: 12.9, end: 14.6, text: 'and the moon comes in for pie.' },
+    ];
+    const lines = alignLyrics(LYRICS, heard, 15)!;
+    expect(lines[0]!.start).toBeCloseTo(9.1, 1);
+    // Without word times the same segment is shared out evenly and the first line starts near 0.
+    expect(alignLyrics(LYRICS, heard.map(({ start, end, text }) => ({ start, end, text })), 15)![0]!.start).toBeLessThan(1);
+  });
+
   it('cuts a song into sections for scenes, a returning chorus keeping its scene', () => {
     const line = (start: number, text: string, section: string): LyricLine => ({ start, end: start + 3, text, section });
     const lines = [

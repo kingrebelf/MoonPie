@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import SECTIONS from '../../src/api/mock/section-schemas.json';
 import { HELP_KEYS, helpAt } from '../../src/pages/settings/help';
 import { isObj, itemsOf, kindOf, plain, schemaAt, serverIssues, validate, type SchemaNode } from '../../src/pages/settings/schema';
+import { helpFor } from '@moonpie/shared/help';
 
 const root: SchemaNode = { type: 'object', properties: SECTIONS as unknown as Record<string, SchemaNode> };
 
@@ -87,7 +88,7 @@ describe('schema-driven settings forms', () => {
     expect(helpAt(['pool', 'nope'])).toBeUndefined();
     // A scalar setting without a word of explanation, in the schema or here, is a gap in the form.
     const scalar = new Set(['boolean', 'choice', 'numchoice', 'number', 'string', 'strings', 'numbers']);
-    const bare = nodes.filter((n) => n.path[n.path.length - 1] !== '*').filter((n) => !n.path.includes('*') || n.path[0] === 'pool').filter((n) => scalar.has(kindOf(n.node)) && !n.node.description && !helpAt(n.path.map((p) => (p === '*' ? 'x' : p)))).map((n) => n.path.join('.'));
+    const bare = nodes.filter((n) => n.path[n.path.length - 1] !== '*').filter((n) => !n.path.includes('*') || n.path[0] === 'pool').filter((n) => scalar.has(kindOf(n.node)) && !n.node.description && !helpAt(n.path.map((p) => (p === '*' ? 'x' : p))) && !helpFor(n.path.map((p) => (p === '*' ? 'x' : p)))?.summary).map((n) => n.path.join('.'));
     expect(bare.filter((p) => !/^(pool\.gpus|pool\.externals|pool\.models\.\*\.(spawn|ops)|monitor\.prices|generators\.max_active|agents\.sessions\.(key_max_mode|context_windows)\.\*)/.test(p))).toEqual([]);
   });
 });

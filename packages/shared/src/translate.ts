@@ -144,6 +144,8 @@ export interface TimedSegment {
   text: string;
   /** Who says it (scripts with several voices); passed through unchanged. */
   speaker?: string;
+  /** Each word's own time, when the listener was asked for them (lyric videos). */
+  words?: { start: number; end: number; text: string }[];
 }
 
 /** One language a clip or song can be translated into, and how. */

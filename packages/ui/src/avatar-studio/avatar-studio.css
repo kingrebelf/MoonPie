@@ -109,3 +109,7 @@
 .mp-avs-script__opts summary { cursor: pointer; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
 .mp-avs-script__optsrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; align-items: center; padding-top: 8px; }
 @media (max-width: 860px) { .mp-avs-script__optsrow { grid-template-columns: 1fr; } }
+/* A video card's buttons (Download, Translate, Remake, delete) wrap under the title instead of squeezing it out. */
+.mp-avs-vcard .mp-card__head { flex-wrap: wrap; }
+.mp-avs-vcard .mp-card__head > :first-child { min-width: min(220px, 100%); flex: 1 1 220px; }
+.mp-avs-vcard .mp-avs-row { flex-wrap: wrap; }

@@ -44,7 +44,7 @@ export interface CastPictureView {
   /** The picture job. Null for a caller who may see the character but not the job behind it. */
   job_id: string | null;
   /** `drawing`: a picture is being made for this slot (the old one, if any, is still shown). */
-  state: 'ready' | 'drawing' | 'failed';
+  state: 'ready' | 'drawing' | 'failed' | 'empty';
   /** The picture through the cast routes (works for shared characters too). Null until one is ready. */
   url: string | null;
   error: string | null;

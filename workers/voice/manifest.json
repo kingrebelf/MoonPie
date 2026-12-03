@@ -183,11 +183,12 @@
         "properties": {
           "audio": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}], "description": "Blob reference. Default format: raw mono 16-bit little-endian PCM at 16 kHz."},
           "format": {"type": "string", "enum": ["pcm_s16le_16k", "auto"], "default": "pcm_s16le_16k", "description": "auto: any file ffmpeg can decode (WAV, MP3, M4A, WebM, ...)"},
-          "language": {"type": "string", "maxLength": 8, "pattern": "^[A-Za-z-]*$", "default": "", "description": "Whisper language code; empty = detect"}
+          "language": {"type": "string", "maxLength": 8, "pattern": "^[A-Za-z-]*$", "default": "", "description": "Whisper language code; empty = detect"},
+          "words": {"type": "boolean", "default": false, "description": "Also time each word: every segment gets words [{start, end, text}] (slower; lyric videos use it)"}
         }
       },
       "outputs": [],
-      "result_metadata": {"text": "string", "language": "detected or given code", "seconds": "transcription time (0 when the audio was under 0.2 s)", "tone": {"seconds": "float", "loud_db": "float", "pitch_hz": "float", "pitch_spread": "float", "end_rise": "float", "speaking_part": "float"}, "segments": "[{start, end, text}]: the same words with their times in seconds"}
+      "result_metadata": {"text": "string", "language": "detected or given code", "seconds": "transcription time (0 when the audio was under 0.2 s)", "tone": {"seconds": "float", "loud_db": "float", "pitch_hz": "float", "pitch_spread": "float", "end_rise": "float", "speaking_part": "float"}, "segments": "[{start, end, text, words?}]: the same words with their times in seconds; words only when asked"}
     },
     "voices": {
       "description": "The Kokoro voice list (the legacy voice worker's GET /voices). Works without a loaded model: then it is the built-in list of 36, or the hub list when refresh is true.",

@@ -402,6 +402,8 @@
 .mp-menu__detail { display: block; margin-top: 1px; font-size: var(--mp-text-xs); font-weight: 400; color: var(--mp-ink-3); }
 .mp-menu__item[aria-checked='true'] { color: var(--mp-accent); }
 .mp-menu__check { flex: none; }
+.mp-menu__text { min-width: 0; }
+.mp-menu__hint { flex: none; white-space: nowrap; }
 .mp-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .mp-menu__sep { height: 1px; margin: 5px 4px; background: var(--mp-line-1); }
 .mp-menu__label { padding: 6px 9px 3px; font-size: var(--mp-text-2xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mp-ink-4); }

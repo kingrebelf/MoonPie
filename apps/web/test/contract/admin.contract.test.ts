@@ -203,7 +203,7 @@ describe('admin routes', () => {
     const bad = conforms(MoonPieErrorSchema, await h.json('/api/settings', { method: 'PATCH', body: { pool: { tick_ms: 1, load_retry: { max_failures: 0 } }, generators: { max_attempts: 99 } }, status: 400 }), 'bad sections');
     expect(bad.error.message).toBe('config is not valid: pool.tick_ms: Too small: expected number to be >=50; pool.load_retry.max_failures: Too small: expected number to be >=1; generators.max_attempts: Too big: expected number to be <=5');
     const mode = conforms(MoonPieErrorSchema, await h.json('/api/settings', { method: 'PATCH', body: { agents: { sessions: { max_mode: 'nope' } } }, status: 400 }), 'bad enum');
-    expect(mode.error.message).toBe('config is not valid: agents.sessions.max_mode: Invalid option: expected one of "ask"|"auto"|"bypass"');
+    expect(mode.error.message).toBe('config is not valid: agents.sessions.max_mode: Invalid option: expected one of "plan"|"ask"|"auto"|"bypass"');
     const ok = conforms(SettingsResponseSchema, await h.json('/api/settings', { method: 'PATCH', body: { pool: { min_yield_idle_s: 45, load_retry: { backoff_s: 12 } }, monitor: { fast_interval_s: 3 } } }), 'good sections');
     expect((ok.config.pool as { min_yield_idle_s?: number; load_retry?: { backoff_s?: number } }).load_retry?.backoff_s).toBe(12);
   });

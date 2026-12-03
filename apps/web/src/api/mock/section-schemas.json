@@ -233,9 +233,12 @@
         "cutout",
         "3d",
         "sound",
+        "music",
         "video",
         "avatar",
         "voice",
+        "train",
+        "decisions",
         "external"
        ]
       },
@@ -316,6 +319,45 @@
       "solo_after_s": {
        "type": "number"
       },
+      "quads": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        ],
+        "items": false,
+        "minItems": 4,
+        "maxItems": 4
+       }
+      },
+      "quad_when": {
+       "type": "string",
+       "enum": [
+        "free",
+        "idle",
+        "never"
+       ]
+      },
       "min_replicas": {
        "type": "integer",
        "minimum": 0,
@@ -325,6 +367,13 @@
        "type": "integer",
        "minimum": 1,
        "maximum": 9007199254740991
+      },
+      "placement": {
+       "type": "string",
+       "enum": [
+        "order",
+        "most_free"
+       ]
       },
       "idle_ttl_s": {
        "type": "number",
@@ -624,6 +673,45 @@
      }
     }
    },
+   "oven": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Serve the Oven Window (`/oven`). Off: its routes answer 404.",
+      "type": "boolean"
+     },
+     "pictures": {
+      "default": true,
+      "description": "Show pictures of finished results on the Oven Window. Off: names only, on every screen.",
+      "type": "boolean"
+     },
+     "show_others": {
+      "default": true,
+      "description": "Show other accounts' jobs on the Oven Window as a kind and a progress, never their words. Off: a screen shows only the jobs of the account signed in on it.",
+      "type": "boolean"
+     }
+    }
+   },
+   "voice_model": {
+    "default": "voice",
+    "type": "string"
+   },
+   "voice_split_helpers": {
+    "default": 2,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 7
+   },
+   "music_engine": {
+    "default": "ace",
+    "type": "string",
+    "enum": [
+     "ace",
+     "levo"
+    ]
+   },
    "batch_variations": {
     "default": {},
     "type": "object",
@@ -634,86 +722,6 @@
      "type": "integer",
      "minimum": 1,
      "maximum": 8
-    }
-   },
-   "voice_model": {
-    "default": "voice",
-    "type": "string"
-   },
-   "voice_engines": {
-    "default": {},
-    "type": "object",
-    "properties": {
-     "cosyvoice": {
-      "type": "string"
-     },
-     "indextts": {
-      "type": "string"
-     }
-    }
-   },
-   "voices": {
-    "default": {},
-    "type": "object",
-    "properties": {
-     "max_per_owner": {
-      "default": 30,
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 1000
-     },
-     "creates_per_hour": {
-      "default": 20,
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 1000
-     },
-     "min_seconds": {
-      "default": 5,
-      "type": "number",
-      "minimum": 3,
-      "maximum": 30
-     },
-     "max_seconds": {
-      "default": 20,
-      "type": "number",
-      "minimum": 5,
-      "maximum": 60
-     },
-     "max_upload_mb": {
-      "default": 40,
-      "type": "number",
-      "minimum": 1,
-      "maximum": 200
-     }
-    }
-   },
-   "callbacks": {
-    "default": {},
-    "type": "object",
-    "properties": {
-     "allow_private": {
-      "default": false,
-      "type": "boolean"
-     },
-     "timeout_s": {
-      "default": 10,
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 60
-     },
-     "max_attempts": {
-      "default": 5,
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 10
-     },
-     "retry_base_s": {
-      "default": 10,
-      "type": "number",
-      "minimum": 1,
-      "maximum": 3600
-     }
     }
    },
    "prop_shop": {
@@ -780,6 +788,652 @@
       "type": "integer",
       "minimum": 5,
       "maximum": 1440
+     }
+    }
+   },
+   "music_variations": {
+    "default": 2,
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 4
+   },
+   "music_lyrics_model": {
+    "default": null,
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "music_covers": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "auto": {
+      "default": true,
+      "type": "boolean"
+     },
+     "draft_quality": {
+      "default": "fast",
+      "type": "string",
+      "enum": [
+       "tiny",
+       "fast",
+       "better"
+      ]
+     },
+     "upgrade_quality": {
+      "default": "high",
+      "type": "string",
+      "enum": [
+       "standard",
+       "high"
+      ]
+     },
+     "llm_prompt": {
+      "default": true,
+      "type": "boolean"
+     },
+     "prompt_model": {
+      "default": null,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "prompt_timeout_s": {
+      "default": 8,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 60
+     }
+    }
+   },
+   "recast": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "type": "boolean"
+     },
+     "max_seconds": {
+      "default": 30,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 600
+     },
+     "overlap_frames": {
+      "default": 5,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+     },
+     "engine": {
+      "default": "vace",
+      "type": "string",
+      "enum": [
+       "vace",
+       "animate"
+      ]
+     },
+     "queue_class": {
+      "default": "batch",
+      "type": "string",
+      "enum": [
+       "interactive",
+       "standard",
+       "batch"
+      ]
+     },
+     "mask_grow": {
+      "default": 0.04,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.25
+     }
+    }
+   },
+   "voice_engines": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "cosyvoice": {
+      "type": "string"
+     },
+     "indextts": {
+      "type": "string"
+     }
+    }
+   },
+   "voices": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_per_owner": {
+      "default": 30,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "creates_per_hour": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "min_seconds": {
+      "default": 5,
+      "type": "number",
+      "minimum": 3,
+      "maximum": 30
+     },
+     "max_seconds": {
+      "default": 20,
+      "type": "number",
+      "minimum": 5,
+      "maximum": 60
+     },
+     "max_upload_mb": {
+      "default": 40,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "profiles": {
+      "default": {},
+      "type": "object",
+      "properties": {
+       "max_samples": {
+        "default": 60,
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 500
+       },
+       "samples_per_hour": {
+        "default": 120,
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 2000
+       },
+       "train_min_seconds": {
+        "default": 60,
+        "type": "number",
+        "minimum": 10,
+        "maximum": 3600
+       },
+       "train_steps": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 5000
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "reference_seconds": {
+        "default": 20,
+        "type": "number",
+        "minimum": 5,
+        "maximum": 60
+       },
+       "max_upload_mb": {
+        "default": 40,
+        "type": "number",
+        "minimum": 1,
+        "maximum": 200
+       },
+       "speech_engine": {
+        "default": "auto",
+        "type": "string",
+        "enum": [
+         "auto",
+         "chatterbox"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "training": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "model": {
+      "default": "train",
+      "type": "string",
+      "minLength": 1
+     },
+     "upload_max_mb": {
+      "default": 512,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 16384
+     },
+     "log_lines": {
+      "default": 2000,
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 100000
+     },
+     "synth_max_rows": {
+      "default": 20000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50000
+     },
+     "download_connections": {
+      "default": 2,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+     },
+     "download_max_mb_s": {
+      "default": 5,
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 1000
+     },
+     "caption_model": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+     },
+     "image_upload_max_mb": {
+      "default": 256,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 4096
+     },
+     "hub_token_for": {
+      "default": "admin",
+      "description": "Who the Dataset Library uses the server's Hugging Face token (secrets/hf-token) for: `admin` keys and owners only, or `all` training callers. Without it, private and gated datasets are refused.",
+      "type": "string",
+      "enum": [
+       "admin",
+       "all"
+      ]
+     }
+    }
+   },
+   "callbacks": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "allow_private": {
+      "default": false,
+      "type": "boolean"
+     },
+     "timeout_s": {
+      "default": 10,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "max_attempts": {
+      "default": 5,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+     },
+     "retry_base_s": {
+      "default": 10,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 3600
+     }
+    }
+   },
+   "taste_test": {
+    "description": "Taste Test ([TASTE-TEST.md](TASTE-TEST.md)): blind tastings between chat models, voice, sound and song engines, with a leaderboard per person.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Blind tastings (`/v1/taste/*`, the Taste Test workflow). Off: the routes answer 503 and nothing is replayed at night.",
+      "type": "boolean"
+     },
+     "max_contestants": {
+      "default": 3,
+      "description": "Most contestants in one round (two to four). The server picks this many when a round names none, loaded ones first.",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 4
+     },
+     "max_tokens": {
+      "default": 400,
+      "description": "Longest answer a chat contestant may give, in tokens. The same cap for every contestant, so length is not what wins.",
+      "type": "integer",
+      "minimum": 32,
+      "maximum": 4096
+     },
+     "answer_timeout_s": {
+      "default": 300,
+      "description": "Seconds one contestant may take (a cold model loads first). After that its answer counts as failed and the round goes on without it.",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 3600
+     },
+     "max_open_rounds": {
+      "default": 3,
+      "description": "Rounds one account may have running at once.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "keep_rounds": {
+      "default": 300,
+      "description": "Rounds kept per account; the oldest are deleted beyond this (their ratings stay).",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 5000
+     },
+     "night_only_models": {
+      "default": [],
+      "description": "Chat models that join only the nightly re-tastings, and run last there: models that take every GPU and evict the others when they load.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "retaste": {
+      "description": "Re-tasting: when a model, a new quantisation or a LoRA is added, replay prompts already voted on against the current favourites.",
+      "default": {},
+      "type": "object",
+      "properties": {
+       "auto": {
+        "default": false,
+        "description": "Each night, replay saved prompts for chat models an account has not tasted yet (batch class), and leave the rounds waiting for a vote.",
+        "type": "boolean"
+       },
+       "hour": {
+        "default": 3,
+        "description": "Hour of the day (server time) the nightly re-tasting starts.",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 23
+       },
+       "prompts": {
+        "default": 6,
+        "description": "Saved prompts replayed for one new model (the most recently voted ones, one per task first).",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30
+       }
+      }
+     }
+    }
+   },
+   "library_brain": {
+    "description": "Library Brain ([LIBRARY-BRAIN.md](LIBRARY-BRAIN.md)): descriptions and tags written in idle moments, and search by description.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Index the Library for search by description (`/v1/library/brain/*`). Off: nothing is indexed or looked at and the routes answer 503.",
+      "type": "boolean"
+     },
+     "look": {
+      "default": true,
+      "description": "Let a vision model look at pictures, 3D previews and video frames and write a description and tags, in idle moments. Off: only words that already exist (prompts, names, lyrics, spoken text, your tags) are searched.",
+      "type": "boolean"
+     },
+     "model": {
+      "default": null,
+      "description": "The model that looks and tags (an LLM library model with vision). Null: the default model if it can see pictures, else the first one that can.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "only_when_loaded": {
+      "default": true,
+      "description": "Only work while that model is in memory already: the indexer never makes the pool load a model, it rides along on one people use anyway.",
+      "type": "boolean"
+     },
+     "concurrency": {
+      "default": 1,
+      "description": "Results looked at at once. Each one is a `batch` class request, so a person chatting never waits for it.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+     },
+     "interval_s": {
+      "default": 30,
+      "description": "Seconds between passes of the indexer.",
+      "type": "number",
+      "minimum": 2,
+      "maximum": 3600
+     },
+     "per_pass": {
+      "default": 8,
+      "description": "Most results looked at in one pass.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "max_attempts": {
+      "default": 2,
+      "description": "Tries per result before it is marked as failed (it can be asked for again by hand).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+     },
+     "image_px": {
+      "default": 768,
+      "description": "Longest side of the picture sent to the model, in pixels.",
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1536
+     },
+     "embeddings": {
+      "default": null,
+      "description": "Optional: an LLM library model with `embeddings` on. When set, descriptions are also embedded and search and \"More like this\" go by meaning as well as by words. Null: full-text search only.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "collection_min": {
+      "default": 5,
+      "description": "A tag suggests a collection once this many results carry it.",
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 200
+     },
+     "reel": {
+      "description": "The weekly reel of starred results.",
+      "default": {},
+      "type": "object",
+      "properties": {
+       "enabled": {
+        "default": true,
+        "description": "Offer the weekly reel: starred results cut into a short video on the CPU (ffmpeg), with a tune.",
+        "type": "boolean"
+       },
+       "seconds": {
+        "default": 30,
+        "description": "Length of a reel.",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 90
+       },
+       "max_items": {
+        "default": 10,
+        "description": "Most results in one reel.",
+        "type": "integer",
+        "minimum": 3,
+        "maximum": 30
+       }
+      }
+     }
+    }
+   },
+   "cast": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_per_owner": {
+      "default": 100,
+      "description": "Characters one key or user may keep. 0 = no limit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "llm_model": {
+      "default": null,
+      "description": "LLM model that drafts a character sheet from a sentence; null = the default model.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "showrunner": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "llm_model": {
+      "default": null,
+      "description": "LLM model that writes storyboards; null = the default model.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "max_films_per_owner": {
+      "default": 50,
+      "description": "Films one key or user may keep. 0 = no limit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "video_window": {
+      "default": 4,
+      "description": "Clips of one film that wait or run at once; the rest are queued as these finish.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+     },
+     "max_clips_per_shot": {
+      "default": 2,
+      "description": "Clips a long shot may be made of (each clip is at most 5 seconds; the later ones continue the first).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "clip_quality": {
+      "default": "quality",
+      "description": "Quality of the clips: fast (4 steps) or quality (8 steps).",
+      "type": "string",
+      "enum": [
+       "fast",
+       "quality"
+      ]
+     },
+     "auto_retakes": {
+      "default": 1,
+      "description": "Times a failed picture, line or clip is tried again before the film goes on without it.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+     },
+     "dailies_check": {
+      "default": false,
+      "description": "Let the vision model look at every finished clip and film a bad one again (once).",
+      "type": "boolean"
+     },
+     "dailies_model": {
+      "default": null,
+      "description": "Vision model of the dailies check; null = the default model.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "clip_minutes": {
+      "default": 8,
+      "description": "Minutes one clip takes on this machine, for the time estimate shown while filming.",
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 120
+     },
+     "assemble_threads": {
+      "default": 4,
+      "description": "ffmpeg threads used to assemble a film.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+     }
+    }
+   },
+   "foley": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "vision_model": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+     },
+     "frames": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 16
+     },
+     "max_cues": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+     },
+     "propose_score": {
+      "default": true,
+      "type": "boolean"
+     }
+    }
+   },
+   "lyric_video": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_renders": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+     },
+     "threads": {
+      "default": 4,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+     },
+     "max_scenes": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+     },
+     "scene_model": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+     },
+     "scene_quality": {
+      "default": "fast",
+      "type": "string",
+      "enum": [
+       "fast",
+       "quality"
+      ]
      }
     }
    }
@@ -1022,6 +1676,11 @@
       "default": true,
       "type": "boolean"
      },
+     "security": {
+      "default": false,
+      "description": "Alerts for security events (SEC-F09): an owner signing in from a new address, an API key created or changed with `admin` or `downloads:publish`, a dangerous setting turned on, repeated CSRF failures (a flood of recovery requests has its own rule, `recovery_flood`, on by default). Off: none of these rules runs (each can still be switched on alone in `rules`).",
+      "type": "boolean"
+     },
      "webhook_url": {
       "default": null,
       "description": "POST every alert transition here as JSON. Public http(s) URLs only.",
@@ -1052,11 +1711,6 @@
         }
        }
       }
-     },
-     "security": {
-      "default": false,
-      "description": "Alerts for security events (SEC-F09): an owner signing in from a new address, an API key created or changed with `admin` or `downloads:publish`, a dangerous setting turned on, repeated CSRF failures (a flood of recovery requests has its own rule, `recovery_flood`, on by default). Off: none of these rules runs (each can still be switched on alone in `rules`).",
-      "type": "boolean"
      }
     }
    }
@@ -1128,6 +1782,27 @@
        "off"
       ]
      },
+     "egress_hosts": {
+      "default": null,
+      "description": "Host names sandboxes may reach through the egress proxy (`*.example.com` for subdomains, not the domain itself). Null: any public host, as before. A list (even empty): only those; everything else is refused with 403 and counted per project.",
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.?$|^[0-9a-f:.]+$"
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "seccomp": {
+      "default": false,
+      "description": "Load a seccomp filter into every bubblewrap sandbox: ptrace, mount, keyctl, bpf, io_uring, perf_event_open, new user namespaces and similar calls fail with EPERM. x86_64 and arm64 only. Off: no filter, as before.",
+      "type": "boolean"
+     },
      "limits": {
       "default": {},
       "type": "object",
@@ -1193,27 +1868,6 @@
         "maximum": 9007199254740991
        }
       }
-     },
-     "egress_hosts": {
-      "default": null,
-      "description": "Host names sandboxes may reach through the egress proxy (`*.example.com` for subdomains, not the domain itself). Null: any public host, as before. A list (even empty): only those; everything else is refused with 403 and counted per project.",
-      "anyOf": [
-       {
-        "type": "array",
-        "items": {
-         "type": "string",
-         "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.?$|^[0-9a-f:.]+$"
-        }
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "seccomp": {
-      "default": false,
-      "description": "Load a seccomp filter into every bubblewrap sandbox: ptrace, mount, keyctl, bpf, io_uring, perf_event_open, new user namespaces and similar calls fail with EPERM. x86_64 and arm64 only. Off: no filter, as before.",
-      "type": "boolean"
      }
     }
    },
@@ -1294,6 +1948,7 @@
       "default": "auto",
       "type": "string",
       "enum": [
+       "plan",
        "ask",
        "auto",
        "bypass"
@@ -1308,6 +1963,7 @@
       "additionalProperties": {
        "type": "string",
        "enum": [
+        "plan",
         "ask",
         "auto",
         "bypass"
@@ -1318,6 +1974,7 @@
       "default": "ask",
       "type": "string",
       "enum": [
+       "plan",
        "ask",
        "auto",
        "bypass"
@@ -1431,6 +2088,72 @@
        "type": "string"
       },
       "additionalProperties": {}
+     },
+     "profiles": {
+      "description": "Named sub-agent profiles the `agent` and `batch` tools can target: `name`, `description`, `model`, `tools` (allow-list), `permission_mode` (`inherit`, `read-only`, `ask`, `auto`), `system_prompt`, `max_turns`. A profile only narrows what the session has. See docs/AGENT-PROFILES.md.",
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+         "description": "What the model passes as `profile`: lower case letters, digits, `-` and `_`."
+        },
+        "description": {
+         "default": "",
+         "description": "One line the model reads when it picks a profile.",
+         "type": "string",
+         "maxLength": 300
+        },
+        "model": {
+         "description": "Model id for this profile's sub-agents. Unset: the session's model.",
+         "type": "string",
+         "maxLength": 200
+        },
+        "tools": {
+         "description": "Tools it may use (`prefix*` allowed). Unset: all of the session's tools; never more than the session has.",
+         "maxItems": 64,
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         }
+        },
+        "permission_mode": {
+         "default": "inherit",
+         "description": "`inherit`, `read-only` (no file changes, read-only commands only), `ask` or `auto`; never above the session's mode.",
+         "type": "string",
+         "enum": [
+          "inherit",
+          "read-only",
+          "ask",
+          "auto"
+         ]
+        },
+        "system_prompt": {
+         "description": "Instructions added to the sub-agent's system prompt.",
+         "type": "string",
+         "maxLength": 8000
+        },
+        "max_turns": {
+         "description": "Turn limit of one run. Unset: half the session's limit, at least 10.",
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 500
+        }
+       },
+       "required": [
+        "name"
+       ]
+      }
+     },
+     "builtin_profiles": {
+      "default": true,
+      "description": "Offer the built-in sub-agent profiles `reviewer` (read-only), `researcher` (web, read-only) and `coder`.",
+      "type": "boolean"
      }
     }
    },

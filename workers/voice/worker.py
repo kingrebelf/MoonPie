@@ -1028,9 +1028,11 @@ class VoiceWorker(Worker):
         self.acquire(self.stt_lock, ctx)
         try:
             try:
+                # `words`: each word's own time too (lyric videos: a segment can start long before its first word).
                 segments, info = self.M["stt"].transcribe(audio, language=language or None, beam_size=1,
                                                           condition_on_previous_text=False, vad_filter=False,
-                                                          no_speech_threshold=0.6)
+                                                          no_speech_threshold=0.6,
+                                                          word_timestamps=bool(spec.get("words")))
             except ValueError as exc:
                 if "language" in str(exc).lower():
                     raise SpecError(f"language: {language!r} is not a language code the listening model knows",
@@ -1042,7 +1044,11 @@ class VoiceWorker(Worker):
                 if s.no_speech_prob < 0.8:
                     parts.append(s.text.strip())
                     if s.text.strip():
-                        timed.append({"start": round(float(s.start), 3), "end": round(float(s.end), 3), "text": s.text.strip()})
+                        item = {"start": round(float(s.start), 3), "end": round(float(s.end), 3), "text": s.text.strip()}
+                        if spec.get("words") and getattr(s, "words", None):
+                            item["words"] = [{"start": round(float(w.start), 3), "end": round(float(w.end), 3),
+                                              "text": w.word.strip()} for w in s.words if w.word.strip()]
+                        timed.append(item)
             text, lang = " ".join(p for p in parts if p), info.language
         finally:
             self.stt_lock.release()

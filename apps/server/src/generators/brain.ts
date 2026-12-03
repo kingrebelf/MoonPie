@@ -375,7 +375,7 @@ export class LibraryBrain {
     const result = await this.ctx.llm.runJson({
       admission,
       requestId: `req_brn${randomId(17)}`,
-      route: BRAIN_ROUTES.status,
+      route: BRAIN_ROUTES.look,
       kind: 'chat',
       body: { model: admission.model.id, messages: [{ role: 'user', content }], max_tokens: maxTokens, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } },
       clientIp: null,

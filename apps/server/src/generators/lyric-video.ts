@@ -248,7 +248,7 @@ export class LyricVideoService {
     const path = this.jobs.file(record, 'vocals.wav') ?? this.jobs.file(record, 'audio.wav');
     if (!path) throw new ApiError(404, 'not_found', 'This song has no audio file');
     const job = this.jobs.submit({
-      id: this.jobs.newId('voice'), kind: 'voice', model, op: 'stt', spec: { audio: { path }, format: 'auto' },
+      id: this.jobs.newId('voice'), kind: 'voice', model, op: 'stt', spec: { audio: { path }, format: 'auto', words: true },
       public: { op: 'transcription', for: 'lyric video' }, meta: { hidden: true, logical_op: 'stt', parent_id: record.id },
       principal: caller.principal, cls: caller.cls, owner: { keyId: record.keyId, userId: record.userId },
     });
@@ -266,6 +266,10 @@ export class LyricVideoService {
       const result = done.params.result;
       return Array.isArray(result.segments)
         ? (result.segments as unknown[]).filter((s): s is TimedSegment => isRecord(s) && typeof s.start === 'number' && typeof s.end === 'number' && typeof s.text === 'string' && s.text.trim() !== '')
+          .map(({ words, ...s }) => {
+            const timed = Array.isArray(words) ? (words as unknown[]).filter((w): w is { start: number; end: number; text: string } => isRecord(w) && typeof w.start === 'number' && typeof w.end === 'number' && typeof w.text === 'string') : [];
+            return timed.length ? { ...s, words: timed } : s;
+          })
         : [];
     } finally {
       if (!this.jobs.isActive(done.id)) {

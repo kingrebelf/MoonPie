@@ -208,7 +208,7 @@ describe.skipIf(!HAS_FFMPEG)('library brain: index, look, search and suggestions
     expect(item.description).toContain('copper watering can');
     expect(item.auto_tags).toEqual(['blue', 'garden', 'robot', 'seedlings', 'watering can']);
     // Every request was a batch request of the result's owner.
-    const usage = server.app.ctx.db.all<{ class: string }>("SELECT class FROM requests WHERE route = '/v1/library/brain/status'");
+    const usage = server.app.ctx.db.all<{ class: string }>("SELECT class FROM requests WHERE route = '/v1/library/brain/items/:id/look'");
     expect(usage.length).toBe(8);
     expect(usage.every((row) => row.class === 'batch')).toBe(true);
     // The person's own tags were not touched: there are none.

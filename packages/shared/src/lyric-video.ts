@@ -266,7 +266,9 @@ export function alignLyrics(lyrics: string, heard: readonly TimedSegment[], dura
   if (!written.length) return null;
   const heardWords: { time: number; end: number; word: string }[] = [];
   for (const segment of heard) {
-    for (const word of wordsOf({ start: segment.start, end: segment.end, text: segment.text })) {
+    // The listener's own word times when it gave them: a segment can start long before its first word (an intro).
+    const timed = segment.words?.length ? segment.words : wordsOf({ start: segment.start, end: segment.end, text: segment.text });
+    for (const word of timed) {
       const key = bare(word.text);
       if (key) heardWords.push({ time: word.start, end: word.end, word: key });
     }

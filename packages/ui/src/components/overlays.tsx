@@ -580,6 +580,11 @@ export function nextByPrefix(labels: readonly string[], typed: string, from: num
   return -1;
 }
 
+/** A menu hint longer than a shortcut or a word or two: shown on its own line under the label. */
+function longHint(hint: ReactNode): boolean {
+  return typeof hint === 'string' && hint.length > 16;
+}
+
 export interface MenuItem {
   id: string;
   label: ReactNode;
@@ -723,11 +728,13 @@ export function Menu({ trigger, items, align = 'end', label, tooltip, className 
                   onClick={() => { close(); it.onSelect?.(); }}
                 >
                   {it.icon}
-                  <span className="mp-grow">
+                  <span className="mp-grow mp-menu__text">
                     {it.label}
                     {it.detail != null && <small className="mp-menu__detail">{it.detail}</small>}
+                    {/* A sentence of a hint goes under the label; a short one (a shortcut) stays on the right. */}
+                    {it.hint && longHint(it.hint) && <small className="mp-menu__detail">{it.hint}</small>}
                   </span>
-                  {it.hint && <span className="mp-muted">{it.hint}</span>}
+                  {it.hint && !longHint(it.hint) && <span className="mp-muted mp-menu__hint">{it.hint}</span>}
                   {it.checked && <Check size={14} aria-hidden className="mp-menu__check" />}
                 </button>
               ),

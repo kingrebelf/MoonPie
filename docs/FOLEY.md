@@ -54,7 +54,7 @@ caller's own clips (admins: anyone's).
 
 A cue: `start` and `end` in seconds, `description` (2 to 300 characters), and optionally `id`, `engine` (`moss`,
 `sa3`, `ace`; default: `moss` for a cue that covers most of the clip, else `sa3`), `gain_db` (-30 to 12, default -6),
-`enabled` (default true), `seed`, `redo`.
+`enabled` (default true), `seed`, `redo`. A cue marked `redo` that still carries the seed of the take it came from gets a fresh seed, so the redo really is a new sound.
 
 Posting to a **sounded** clip makes another new clip from it. A cue keeps its sound when its `id`, `description`,
 `engine` and length are unchanged and it does not say `"redo": true`; every other ticked cue is made. So:

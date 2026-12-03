@@ -111,6 +111,8 @@ interface FilmData {
   start_at: number | null;
   /** Draw the pictures as soon as the storyboard is written. */
   pictures: boolean;
+  /** Filming started from a retake: only shots with a take are filmed; the others stay slow pans over their pictures. */
+  retake_only?: boolean;
   cut: { job: string; seconds: number; made_at: number; sig: string; subtitles: boolean } | null;
 }
 
@@ -717,6 +719,8 @@ export class Showrunner {
       if (shot.takes.length >= 8) throw new ApiError(409, 'conflict', 'This shot has 8 takes, the most one shot keeps');
       this.model('video', 'Moving shots need the video model, which is not installed on this server');
       shot.takes.push(this.newTake(shot));
+      // A retake films this shot only, not every shot of an animatic that was switched to moving shots.
+      if (row.status !== 'filming') row.data.retake_only = true;
       row.data.message = null;
       row.data.start_at = null;
       row.status = 'filming';
@@ -758,6 +762,7 @@ export class Showrunner {
       }
       if (data.music.state === 'failed') Object.assign(data.music, { state: 'none', tries: 0, error: null, job: null });
       data.notes = data.notes.filter((note) => /storyboard/.test(note));
+      delete data.retake_only;
       data.start_at = startAt;
       data.message = null;
       row.status = startAt ? 'scheduled' : 'filming';
@@ -1133,7 +1138,10 @@ export class Showrunner {
     if (data.mode === 'film') {
       for (const [index, shot] of data.shots.entries()) {
         if (shot.keyframe.state !== 'ready' || !voiceSettled(shot)) continue;
-        if (!shot.takes.length) shot.takes.push(this.newTake(shot)), (changed = true);
+        if (!shot.takes.length) {
+          if (data.retake_only) continue;
+          shot.takes.push(this.newTake(shot)), (changed = true);
+        }
         for (const take of shot.takes) {
           if (take.state !== 'waiting') continue;
           const last = take.clips[take.clips.length - 1];
@@ -1187,7 +1195,8 @@ export class Showrunner {
     const done = data.shots.every((shot) => {
       if (shot.keyframe.state !== 'ready' || !voiceSettled(shot)) return false;
       if (shot.sound.trim() && !(shot.sfx.state === 'ready' || this.gaveUp(shot.sfx))) return false;
-      return data.mode !== 'film' || (shot.takes.length > 0 && shot.takes.every((take) => take.state !== 'waiting'));
+      if (data.mode !== 'film') return true;
+      return shot.takes.length ? shot.takes.every((take) => take.state !== 'waiting') : data.retake_only === true;
     }) && (!data.score.trim() || music.state === 'ready' || this.gaveUp(music));
     if (done) {
       this.beginAssembly(row);

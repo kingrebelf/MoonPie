@@ -335,6 +335,9 @@ describe.skipIf(!hasFfmpeg)('foley end to end (fake workers)', () => {
     expect(foleyInfoOf(second.params)!.cues.map((cue) => [cue.id, cue.sound])).toEqual([['c1', 'reused'], ['c2', 'made'], ['c3', 'waiting']]);
     expect(sounds).toHaveBeenCalledTimes(1);
     expect(sounds.mock.calls[0]![1]).toMatchObject({ prompt: 'Old wooden door creaks open', engine: 'sa3', seconds: 1 });
+    // The cue came back with the seed of the sound it is redoing: that seed is not used again, so the sound is new.
+    expect(typeof info.cues.find((cue) => cue.id === 'c2')!.seed).toBe('number');
+    expect(sounds.mock.calls[0]![1]).not.toHaveProperty('seed');
 
     // New levels and a moved cue: nothing is made, the mix is new.
     sounds.mockClear();

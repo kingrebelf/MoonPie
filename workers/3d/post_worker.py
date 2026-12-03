@@ -40,6 +40,51 @@ def _post():
     return studio_post
 
 
+def _export_child(ref, fmt: str, opts: dict[str, Any], out_path: str, conn) -> None:
+    """Runs in a child process: one export, written to `out_path`; sends back (name, mime) or the error."""
+    try:
+        data, name, mime = _post().export_asset(ref, fmt, opts)
+        Path(out_path).write_bytes(data)
+        conn.send(("ok", name, mime))
+    except BaseException as exc:  # noqa: BLE001 - everything goes back to the worker as a job error
+        conn.send(("error", type(exc).__name__, str(exc)[:2000]))
+    finally:
+        conn.close()
+
+
+def export_in_child(ref, fmt: str, opts: dict[str, Any], out_path: Path, ctx) -> tuple[str, str]:
+    """An export in its own process: a big mesh keeps CPUs busy for many minutes, and in a thread of this process it
+    starved the health check, so the server took the worker for dead and sent the same export again. Cancelling the
+    job ends the child."""
+    import multiprocessing as mp
+    spawn = mp.get_context("spawn")
+    parent, child = spawn.Pipe(duplex=False)
+    proc = spawn.Process(target=_export_child, args=(ref, fmt, opts, str(out_path), child), daemon=True)
+    proc.start()
+    child.close()
+    try:
+        while not parent.poll(1.0):
+            ctx.check_cancelled()
+            if not proc.is_alive() and not parent.poll(0):
+                raise JobError(f"The export process stopped (exit code {proc.exitcode})", code="failed", http_status=500)
+        reply = parent.recv()
+    finally:
+        if proc.is_alive():
+            proc.terminate()
+        proc.join(10)
+        if proc.is_alive():
+            proc.kill()
+        parent.close()
+    if reply[0] == "ok":
+        return reply[1], reply[2]
+    kind, message = reply[1], reply[2]
+    if kind == "FileNotFoundError":
+        raise FileNotFoundError(message)
+    if kind == "ValueError":
+        raise ValueError(message)
+    raise RuntimeError(f"{kind}: {message}" if kind != "RuntimeError" else message)
+
+
 def pbr_edited(spec: dict[str, Any], has_parts_file: bool) -> bool:
     """studio_post.export_asset: does a PBR export have to go through split_pbr_glb (parts, cut boxes, transform)?"""
     state = spec.get("part_state") or {}
@@ -222,12 +267,17 @@ class PostWorker(Worker):
         opts = self._options(spec)
         fmt = spec["fmt"]
         ctx.stage(f"exporting {fmt}", 0.05)
-        data, name, mime = post.export_asset(ref, fmt, opts)
-        ctx.check_cancelled()
-        ctx.stage("writing", 0.95)
-        self._write(ctx, name, data)
+        temp = ctx.path(".export.tmp")
+        try:
+            name, mime = export_in_child(ref, fmt, opts, temp, ctx)
+            ctx.check_cancelled()
+            ctx.stage("writing", 0.95)
+            size = temp.stat().st_size
+            temp.replace(ctx.path(name))
+        finally:
+            temp.unlink(missing_ok=True)
         ctx.add_output(name, fmt, mime=mime)
-        meta = {"file": name, "filename": name, "mime": mime, "format": fmt, "size_bytes": len(data)}
+        meta = {"file": name, "filename": name, "mime": mime, "format": fmt, "size_bytes": size}
         if opts["texture"] == "pbr" and fmt not in ("npz", "gaussian"):
             faces, size = post.pbr_bake_request(opts)
             meta["pbr_bake"] = {"target_faces": faces, "texture_size": size}
