@@ -259,6 +259,51 @@ export const REQUESTS_HELP: HelpTable = {
     range: { unit: 'seconds', typical: '900 to 14400', low: '60: results vanish a minute after they are made, possibly before they are downloaded.', high: 'At most 604800 (a week): incognito media then sits on the server disk that long when a session is not ended.' },
   },
 
+  // ---- MCP server -----------------------------------------------------------------------------------------------
+  'settings.mcp': {
+    title: 'MCP server',
+    summary: 'The `/mcp` endpoint: coding agents (Claude Code, Codex, Antigravity, Cursor...) connect with an API key and use Moon-Pie\'s tools.',
+    details: 'Moon-Pie speaks the Model Context Protocol over Streamable HTTP at `POST /mcp`. An agent connects with `Authorization: Bearer <key>` and is offered the tools that key may use: chat, one tool per installed generator, jobs and their files, a search of the API, and `call_api` for any other route. Every tool call goes through the same route, scope, model allow-list and rate-limit checks as a direct API call. Setup snippets for each client: docs/MCP.md.',
+    when: 'Leave it on to let your agents work with Moon-Pie; turn it off if nobody uses agents.',
+    risk: 'safe',
+    recommended: 'On, with a dedicated key per agent that holds only the scopes it needs.',
+    related: [{ label: 'MCP guide', doc: 'docs/MCP.md' }, { label: 'API keys', page: '/keys' }],
+    keywords: ['mcp', 'model context protocol', 'claude code', 'codex', 'antigravity', 'cursor', 'agent', 'tools'],
+  },
+  'settings.mcp.enabled': {
+    title: 'Serve MCP',
+    summary: 'Answer `POST /mcp` to requests made straight to a `full` listener (and from outside too when `remote` is on). On by default.',
+    details: 'Off, `/mcp` answers 404 everywhere. The endpoint never needs a credential of its own: it takes the same API keys (or a signed-in session) as the API, and each tool does only what that credential could already do. Applies at once.',
+    when: 'Turn it off if no agent uses Moon-Pie over MCP.',
+    risk: 'safe',
+    recommended: 'On.',
+    related: [{ label: 'MCP guide', doc: 'docs/MCP.md' }],
+    keywords: ['mcp', 'agents'],
+  },
+  'settings.mcp.remote': {
+    title: 'MCP from outside',
+    summary: 'Also answer `/mcp` for requests from outside: through the tunnel or a reverse proxy, or on a `public-api` or `public-ui` listener. Off by default.',
+    details: 'Off, `/mcp` answers only requests made straight to a `full` listener (this machine, your LAN, Tailscale or a VPN); everything else gets 404, as if the endpoint did not exist. On, agents anywhere on the internet can connect with one of your API keys. Each tool call is an ordinary request of the listener the agent reached, so through a `public-api` listener it reaches only the `/v1` routes, and a key never does more than it could already do with curl. Applies at once.',
+    when: 'Turn it on when agents run elsewhere (a cloud coding agent, a laptop away from home) and can reach only your public hostname.',
+    risk: 'caution',
+    risks: ['Anyone holding one of your API keys can drive its tools from an agent: chat, generators and every route its scopes allow, until a rate limit or quota stops it.'],
+    examples: ['A key pasted into a public repository\'s MCP config is found by a scanner, which uses it to generate images on your GPUs until you revoke the key.'],
+    recommended: 'On only with dedicated agent keys that have no `admin` scope, an expiry and a monthly token quota.',
+    related: [{ label: 'MCP guide', doc: 'docs/MCP.md' }, { label: 'Listeners and profiles', doc: 'docs/SECURITY.md#listeners-and-profiles' }, { label: 'API keys', page: '/keys' }],
+    riskyWhen: { equals: [true] },
+    keywords: ['mcp', 'internet', 'tunnel', 'public hostname', 'remote agents'],
+  },
+  'settings.mcp.call_api': {
+    title: 'MCP call_api tool',
+    summary: 'Offer agents the generic `call_api` tool, which calls any route the key may call. On by default.',
+    details: 'The named tools cover chat, models, the generators and jobs. `call_api` reaches everything else (settings, pool, library, agents, recipes...) with the method, path and body the agent picks, after `search_api` and `describe_api` tell it what exists. It goes through the same route and scope checks as a direct call. Applies at once.',
+    when: 'Turn it off to limit agents to the named tools.',
+    risk: 'safe',
+    recommended: 'On; limit what a key may do with its scopes instead.',
+    related: [{ label: 'MCP guide', doc: 'docs/MCP.md' }],
+    keywords: ['mcp', 'call api', 'generic tool'],
+  },
+
   // ---- web tools ------------------------------------------------------------------------------------------------
   'settings.web_tools': {
     title: 'Web tools',

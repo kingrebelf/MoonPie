@@ -18,3 +18,10 @@ React web UI; `installer/`: the `moonpie-setup` wizard; `docs/`).
 [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): build with `npm run build`,
 test with `npm test`, typecheck with `npm run typecheck`. Every setting needs a help entry
 (`packages/shared/src/help/settings/`); `docs/CONFIGURATION.md` is generated (`node docs/gen-config-reference.mjs`).
+
+## Asked to use Moon-Pie (make images, video, 3D, music, chat with its models)?
+
+Connect to its MCP server: `POST /mcp` with `Authorization: Bearer <key>`. Setup for Claude Code, Codex, Antigravity,
+Cursor, VS Code and Gemini CLI, the tool list and the settings: [docs/MCP.md](docs/MCP.md). Once connected, call
+`whoami`, then `list_generators`; anything without a named tool is reachable through `search_api` → `describe_api` →
+`call_api`.

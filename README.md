@@ -25,6 +25,7 @@ the page header. The same videos are linked below, and all of them are in the [g
 | **Library** | Everything you made in one place: search by description, tags, collections, favourites, downloads, compare grids, clean-up |
 | **Agents** | Projects where AI agents work inside a sandbox: plan mode, approvals, undo, fleets of agents, schedules, webhooks, and chat apps (Telegram, Discord, Slack, Matrix) |
 | **Render** | Put the GPUs to work on 3D: send a `.blend` or a Blender Python script, and Cycles renders it on one, two or three GPUs at once (a still in strips, an animation by frames), joined into a picture or a video. Agents get a `render_scene` tool, so they can build and render scenes themselves. Sandboxed, and the GPU of the chat model is left alone |
+| **MCP for agents** | Claude Code, Codex, Antigravity, Cursor and any MCP client connect with one key and use every studio, the library, the pool and the rest of the API as tools that explain themselves ([MCP.md](docs/MCP.md)) |
 | **API** | OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/embeddings` ...) and Anthropic (`/v1/messages`) dialects, plus every studio: one key, scopes, limits, quotas, an API explorer |
 | **GPU pool** | One scheduler owns every GPU: each model has a home card, idle cards are lent out and taken back, big models span cards, video runs on a pair, and a queue with fair turns between people |
 | **Monitor** | GPUs, power and cost, heat, token rates, queues, alerts and a watchdog that tells you when something is wrong |
@@ -163,6 +164,7 @@ processes on loopback only: `llama-server` for language models and one Python wo
 | [MODELS](docs/MODELS.md) | The model catalogue with licences, sizes and requirements |
 | [CONFIGURATION](docs/CONFIGURATION.md) | Every config key, generated from the schema |
 | [API](docs/API.md) | Every route, with curl and SDK examples |
+| [MCP](docs/MCP.md) | Connect Claude Code, Codex, Antigravity, Cursor and other agents: every tool, one key |
 | [OPERATIONS](docs/OPERATIONS.md) | Start and stop, logs, backup and restore, upgrades, the monitor, alerts, common failures |
 | [SECURITY](docs/SECURITY.md) | Threat model, sign-in, keys, the sandbox, a hardening checklist |
 | [GPU-POOL](docs/GPU-POOL.md) | How scheduling works, with worked scenarios and tunables |

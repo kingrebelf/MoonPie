@@ -7,7 +7,7 @@ documents. The contract behind them is [ARCHITECTURE.md](ARCHITECTURE.md); reque
 
 Contents:
 
-- [Basics](#basics): base URL, credentials, listener profiles, headers, open streams, [OpenAPI document](#openapi-document)
+- [Basics](#basics): base URL, credentials, listener profiles, headers, open streams, [OpenAPI document](#openapi-document), [MCP server](#mcp-server)
 - [Errors](#errors)
 - [LLM](#llm): models, chat, completions, responses, messages, embeddings
 - [SDK examples](#sdk-examples): OpenAI and Anthropic SDKs
@@ -165,6 +165,14 @@ with your session. Routes that change something ask you to confirm first. The ol
 ```sh
 curl -s $MOONPIE_URL/v1/openapi.json -H "Authorization: Bearer $MOONPIE_API_KEY" > moonpie-openapi.json
 ```
+
+### MCP server
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/mcp` | The MCP server for coding agents (Streamable HTTP, stateless JSON-RPC): Moon-Pie's tools for the presented key. Any valid key or session; only straight to a `full` listener unless `settings.mcp.remote` is on. See [MCP.md](MCP.md) |
+| GET | `/mcp` | 405: the server has no event stream |
+| DELETE | `/mcp` | 405: the server keeps no sessions |
 
 ## Errors
 

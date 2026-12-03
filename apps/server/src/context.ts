@@ -93,6 +93,12 @@ export interface AppContext {
   modelLibrary?: import('./models/library.js').ModelLibrary;
   /** Test hooks of the Dataset Library's Hub client (a local fake hub); never set from config or requests. */
   datasetHubHooks?: import('./generators/training/library/hub.js').DatasetHubHooks;
+  /**
+   * Run one request through the router of a profile, as if it had arrived on the listener of `from` with the same
+   * client address (the MCP server's tools, docs/MCP.md): every route, scope, rate-limit and body check applies.
+   * Set by the HTTP front; absent in apps built without one.
+   */
+  dispatch?: (request: import('./http/server.js').InternalRequest) => Promise<import('./http/server.js').InternalResponse>;
   /** Addresses the listeners are bound to, filled in by `App.start`. */
   listeners: { name: string; host: string; port: number; profile: string }[];
   /**
