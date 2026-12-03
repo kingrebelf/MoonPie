@@ -30,7 +30,7 @@ export const VOICES_TREE = ['avatar', 'voices'] as const;
  * Library folders below `outputs/` that hold one folder per job (`KIND_DIR` of generators/jobs.ts; a unit test keeps
  * the two equal). Starred results are archived from these, never from `outputs/incognito/`.
  */
-export const MEDIA_DIRS = ['images', '3d', 'sound', 'music', 'video', 'avatar', 'voice'] as const;
+export const MEDIA_DIRS = ['images', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'render'] as const;
 const JOB_ID = /^[a-z0-9]{3}_[A-Za-z0-9]{8,40}$/;
 
 export function restoreStagingFile(paths: Paths): string {

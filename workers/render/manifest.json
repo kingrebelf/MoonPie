@@ -1,0 +1,135 @@
+{
+  "id": "render",
+  "kind": "render",
+  "title": "Blender + Cycles",
+  "description": "Blender scenes rendered by Cycles on one GPU per worker. Op scene: open a .blend and/or run a Python script that builds the scene, pack it into scene.blend and report its frame range, size and samples. Op render: render frames start..end (or one strip of a picture through the render border) of that scene. Blender runs in a bubblewrap sandbox: no network, only the job's folders. The server splits a render over several of these workers (docs/RENDER.md).",
+  "license": "MIT (own code); Blender 4.2 (GPL, run as an external program)",
+  "version": "1.0.0",
+  "model_id": "blender-cycles",
+  "python_env": "${MOONPIE_RUNTIME}/envs/trellis1",
+  "python_version": "3.10.22",
+  "entry": "workers/render/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "STUDIO_TOOLS_DIR": "${MOONPIE_RUNTIME}/tools"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_RUNTIME}/tools/blender-4.2.23-linux-x64/blender",
+      "required": false,
+      "note": "Blender (shared with the 3D workbench); found by glob $STUDIO_TOOLS_DIR/blender*/blender, or BLENDER_BIN"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": null,
+      "url": "https://download.blender.org/release/Blender4.2/blender-4.2.23-linux-x64.tar.xz",
+      "files": "*",
+      "revision": "4.2.23",
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "${MOONPIE_RUNTIME}/tools/blender-4.2.23-linux-x64",
+      "note": "Not a Hugging Face download: unpack the Blender 4.2 LTS Linux tarball under $STUDIO_TOOLS_DIR (the 3D workbench uses the same one)."
+    }
+  ],
+  "vram_mb": 12000,
+  "host_ram_mb": 6000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [3, 2, 1],
+  "idle_ttl_s": 120,
+  "priority": 6,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 3,
+  "startup_timeout_s": 120,
+  "shutdown_grace_s": 15,
+  "supports_park": false,
+  "unload_exits": false,
+  "load_estimate_s": 5,
+  "run_estimate_s": 60,
+  "companions": [],
+  "default_op": "render",
+  "job_schema": {
+    "$ref": "#/ops/render/job_schema"
+  },
+  "outputs": [
+    {"name": "frame-0000001.png", "kind": "frame", "mime": "image/png", "optional": true}
+  ],
+  "ops": {
+    "scene": {
+      "description": "Open the scene once: a .blend (its own scripts never run) and/or a Python script that builds it. Packs external files into scene.blend and writes scene.json.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "blend": {"type": ["string", "null"], "default": null, "description": "Path of the uploaded .blend (inside the job folders)."},
+          "script": {"type": ["string", "null"], "default": null, "description": "Path of the Python script that builds or changes the scene; runs after the .blend is opened."},
+          "sandbox": {"type": "boolean", "default": true, "description": "Run Blender in bubblewrap (no network, only the job's folders)."},
+          "timeout_s": {"type": "integer", "minimum": 10, "maximum": 86400, "default": 3600}
+        }
+      },
+      "outputs": [
+        {"name": "scene.blend", "kind": "blend", "mime": "application/x-blender"},
+        {"name": "scene.json", "kind": "data", "mime": "application/json"}
+      ],
+      "result_metadata": {"scene": "frame_start, frame_end, frame_current, frame_step, fps, width, height, samples, camera, engine, blender, objects"}
+    },
+    "render": {
+      "description": "Render frames start..end by step of scene.blend with Cycles on this worker's GPU; with border, only that strip of the picture (cropped to it).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scene", "frames", "width", "height", "samples"],
+        "properties": {
+          "scene": {"type": "string", "minLength": 1, "description": "Path of scene.blend from the scene op."},
+          "frames": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end"],
+            "properties": {
+              "start": {"type": "integer", "minimum": 0, "maximum": 1048574},
+              "end": {"type": "integer", "minimum": 0, "maximum": 1048574},
+              "step": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 1}
+            }
+          },
+          "width": {"type": "integer", "minimum": 16, "maximum": 8192},
+          "height": {"type": "integer", "minimum": 16, "maximum": 8192},
+          "samples": {"type": "integer", "minimum": 1, "maximum": 8192},
+          "denoise": {"type": "boolean", "default": true},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "default": null},
+          "transparent": {"type": "boolean", "default": false},
+          "border": {
+            "type": ["object", "null"],
+            "default": null,
+            "additionalProperties": false,
+            "required": ["min_y", "max_y"],
+            "properties": {
+              "min_y": {"type": "number", "minimum": 0, "maximum": 1},
+              "max_y": {"type": "number", "minimum": 0, "maximum": 1}
+            }
+          },
+          "format": {"type": "string", "enum": ["png", "jpg", "exr"], "default": "png"},
+          "device": {"type": "string", "enum": ["CUDA", "OPTIX"], "default": "CUDA"},
+          "sandbox": {"type": "boolean", "default": true},
+          "timeout_s": {"type": "integer", "minimum": 10, "maximum": 86400, "default": 14400}
+        }
+      },
+      "outputs": [
+        {"name": "frame-<number>.<png|jpg|exr>", "kind": "frame", "mime": "image/png"}
+      ],
+      "result_metadata": {"frames": "number rendered", "first": "first frame", "last": "last frame", "devices": "Cycles devices used", "seconds": "render time"}
+    }
+  },
+  "self_check": {"imports": [], "binaries": []},
+  "installer_notes": [
+    "Needs Blender 4.2 LTS (or newer) for Linux under $STUDIO_TOOLS_DIR, and bubblewrap (bwrap) for the sandbox.",
+    "Runs in any Python environment with starlette and uvicorn (the 3D workbench's trellis1 environment by default); Blender brings its own Python."
+  ]
+}

@@ -11,7 +11,7 @@ export const isActive = (j: Job): boolean => !TERMINAL.includes(j.state);
 /** Server times are epoch seconds; the formatters of `@moonpie/ui` take milliseconds. */
 export const ms = (seconds: number | null | undefined): number | null => (seconds === null || seconds === undefined ? null : seconds * 1000);
 
-const KIND_WORD: Record<JobKind, string> = { image: 'Image', cutout: 'Cutout', '3d': 'Model', sound: 'Sound', music: 'Song', video: 'Clip', avatar: 'Avatar', voice: 'Line', train: 'Training run' };
+const KIND_WORD: Record<JobKind, string> = { image: 'Image', cutout: 'Cutout', '3d': 'Model', sound: 'Sound', music: 'Song', video: 'Clip', avatar: 'Avatar', voice: 'Line', train: 'Training run', render: 'Render' };
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 

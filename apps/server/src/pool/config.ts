@@ -28,7 +28,7 @@ export const PoolModelConfigSchema = z.object({
   enabled: z.boolean().default(true),
   /** `manifest.json` of the worker (absolute, or relative to `workers_dir`). Default `<workers_dir>/<id>/manifest.json`. */
   manifest: z.string().optional(),
-  kind: z.enum(['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'decisions', 'external']).optional(),
+  kind: z.enum(['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'render', 'decisions', 'external']).optional(),
   /** Home GPUs, in order. Default: the manifest's `home_gpu_default`. `[]` = no home (loaded on demand, always borrowed). */
   home: z.array(z.number().int().min(0)).optional(),
   /** Every GPU the model may use, in order of preference. Default: home, then the manifest's `eligible_gpus_default`. */

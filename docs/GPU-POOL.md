@@ -26,10 +26,16 @@ pinning, failures), [API.md](API.md#pool-admin) (routes).
 
 Priorities by default: a generator's is `100 - 10 x` the legacy priority in its manifest, an LLM's is
 `60 + models.llm[].priority`. With the shipped manifests: `3d` 100, `image` 90, `sound` and `sound-sa3` 80,
-`cutout` 70, LLM 60, `video` 50, `avatar` and `voice` 40.
+`cutout` 70, LLM 60, `video` 50, `avatar`, `voice` and `render` 40.
 
-A manifest's home GPU counts as a home only for a model without an idle TTL. `video`, `avatar` and `voice` have
-an idle TTL, so they have no home: they are loaded on demand, always borrow, and leave when idle.
+A manifest's home GPU counts as a home only for a model without an idle TTL. `video`, `avatar`, `voice` and
+`render` have an idle TTL, so they have no home: they are loaded on demand, always borrow, and leave when idle.
+
+A render ([RENDER.md](RENDER.md)) uses several GPUs without any special rule: it is split into pieces, each a job
+of the one-GPU model `render` (up to three replicas), and at most as many pieces as the user asked for GPUs wait at
+a time, so the pool scales `render` out to that many cards when they are free. Each piece carries
+`exclude_gpus: [0]` (see [per-job GPU constraints](#per-job-gpu-constraints)) unless
+`generators.render.allow_gpu0` is on.
 
 ## How it decides
 
