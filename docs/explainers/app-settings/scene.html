@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<script src="img/rects.js"></script>
+<script src="engine.js"></script>
+<script>
+const { around, rect } = window.kit;
+const PAGE = [414, 270, 1464, 654]; // the section list and the top of a section
+const PALETTES = [744, 150, 1140, 560];
+const FIELDS = [790, 150, 1100, 500];
+const BAR = [760, 300, 1140, 760];
+window.series({
+  duration: 59,
+  tag: 'Manage · Settings',
+  intro: {
+    to: 5.6,
+    title: 'Settings',
+    sub: 'Your account, and how this server is set up.',
+    chips: [['Account', 'password, two-factor'], ['Appearance', 'theme, palette'], ['Server', 'owner only'], ['Search', 'every setting'], ['Help', 'on each one']],
+  },
+  shots: [
+    { from: 5.6, to: 8.6, step: 'Your account', src: 'img/account.jpg', focus: PAGE, ring: rect('account.nav'), ringAt: 0.3,
+      caption: '<em>Your account</em>: who you are signed in as.' },
+    { from: 8.6, to: 11.6, step: 'Your account', src: 'img/security.jpg', start: [774, 60, 1100, 600], focus: [774, 130, 1100, 500], ring: rect('security.twofactor'), ringAt: 0.4,
+      caption: 'Change your <em>password</em>, turn on <em>two-factor sign-in</em>.' },
+    { from: 11.6, to: 13.8, step: 'Your account', src: 'img/sessions.jpg', start: [774, 330, 1100, 500], focus: [774, 330, 1100, 500],
+      caption: 'See <em>where you are signed in</em>, and sign out elsewhere.' },
+    { from: 13.8, to: 17.2, step: 'Appearance', src: 'img/appearance-1.jpg', start: PALETTES, focus: PALETTES, ring: rect('appearance.second'), ringAt: 0.5,
+      caption: 'Light or dark, and a <em>palette</em>.' },
+    { from: 17.2, to: 20.6, step: 'Appearance', src: 'img/appearance-2.jpg', start: PALETTES, focus: PALETTES,
+      caption: 'Pick one: <em>it applies at once</em>, and follows your account.' },
+    { from: 20.6, to: 22.7, step: 'For the owner', src: 'img/pool.jpg', start: PAGE, focus: PAGE, ring: rect('pool.nav'), ringAt: 0.2, caption: 'The <em>GPU pool</em>…' },
+    { from: 22.7, to: 24.7, step: 'For the owner', src: 'img/network.jpg', start: PAGE, focus: PAGE, caption: '…the <em>network</em>…' },
+    { from: 24.7, to: 26.8, step: 'For the owner', src: 'img/backup.jpg', start: PAGE, focus: PAGE, caption: '…<em>backups</em>, users, security and more.' },
+    { from: 26.8, to: 34, step: '1 · Find a setting', src: 'img/search.jpg', start: PAGE, focus: [774, 250, 1110, 700], ring: rect('search.box'), ringAt: 0.2, ringTo: 0.6,
+      caption: 'Search: <em>“idle”</em> finds every setting about idle time, in any section.' },
+    { from: 34, to: 36.4, step: '2 · Read its help', src: 'img/field.jpg', start: FIELDS, focus: FIELDS, ring: around(rect('field.help'), 6), ringAt: 0.15,
+      caption: 'Every setting has a small <em>help button</em>.' },
+    { from: 36.4, to: 41.4, step: '2 · Read its help', src: 'img/help.jpg', start: [260, 0, 1500, 700], focus: [260, 0, 1240, 700],
+      caption: 'Plain words: <em>what it does</em>, when to change it, and the risk.' },
+    { from: 41.4, to: 47, step: '3 · Change it and save', src: 'img/changed.jpg', start: FIELDS, focus: BAR, ring: around([rect('changed.unsaved'), rect('changed.save')], 22), ringAt: 0.4,
+      caption: 'A bar appears: <em>Review</em>, then <em>Save</em>.' },
+    { from: 47, to: 52.6, step: '3 · Change it and save', src: 'img/changed.jpg', start: BAR, focus: [790, 110, 1100, 420], ring: [1142, 184, 118, 42], ringAt: 0.36,
+      caption: 'Most changes apply at once. A badge says when one needs a <em>restart</em>.' },
+  ],
+  outro: {
+    from: 52.6,
+    title: 'Where next',
+    cards: [
+      ['▦', 'Models', 'Find, download and test language models.', '/models'],
+      ['✱', 'API keys', 'Let your apps and tools use this server.', '/keys'],
+      ['☰', 'Logs', 'What the server and each worker wrote.', '/logs'],
+    ],
+    foot: 'Find it under <em>Manage → Settings</em>',
+  },
+});
+</script>
+</body>
+</html>

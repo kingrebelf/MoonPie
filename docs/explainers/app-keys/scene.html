@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API keys: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<script src="img/rects.js"></script>
+<script src="engine.js"></script>
+<script>
+const { around, rect } = window.kit;
+const DIALOG = [180, 24, 1560, 700];
+window.series({
+  duration: 56.5,
+  tag: 'Manage · API keys',
+  intro: {
+    to: 6.2,
+    title: 'API keys',
+    sub: 'Every app that calls this server gets its own key.',
+    chips: [['Create', 'name it'], ['Scopes', 'what it may call'], ['Limits', 'how much'], ['Copy', 'shown once'], ['Connect', 'your tools']],
+  },
+  shots: [
+    { from: 6.2, to: 13.2, step: 'Every key at a glance', src: 'img/list.jpg', focus: [414, 430, 1464, 650], ring: [432, 860, 1428, 108], ringAt: 0.42,
+      caption: 'Each key: <em>what it may do</em>, its limits, and its last day of use.' },
+    { from: 13.2, to: 21.6, step: '1 · Create key', src: 'img/create-name.jpg', start: DIALOG, focus: [180, 300, 1120, 500], ring: around([rect('create.presets'), rect('create.presets.end')], 8), ringAt: 0.5,
+      caption: 'Name it, then choose its <em>scopes</em>: start from a preset.' },
+    { from: 21.6, to: 28.4, step: '2 · Limits', src: 'img/create-limits.jpg', start: [180, 300, 1120, 500], focus: [180, 210, 1120, 590], ring: [222, 640, 330, 150], ringAt: 0.45,
+      caption: 'Optional: its <em>place in the queue</em> and <em>requests a minute</em>.' },
+    { from: 28.4, to: 35.8, step: '3 · Copy the secret', src: 'img/made.jpg', start: [390, 24, 1140, 620], focus: [390, 30, 1140, 560], ring: [424, 268, 1072, 218], ringAt: 0.2,
+      caption: 'Shown <em>once</em>. Copy it somewhere safe; if you lose it, rotate the key.' },
+    { from: 35.8, to: 44.2, step: '4 · Connect your tools', src: 'img/connect.jpg', focus: [414, 330, 1464, 654], ring: rect('connect.snippets'), ringAt: 0.42,
+      caption: 'Ready snippets for <em>curl, Python and more</em>, with this server\'s address.' },
+    { from: 44.2, to: 50, step: 'Later', src: 'img/detail.jpg', start: [640, 0, 1280, 720], focus: [640, 90, 1280, 640], ring: around([rect('detail.rotate'), rect('detail.toggle')], 6), ringAt: 0.5,
+      caption: 'Open a key for its <em>usage and failures</em>, or to rotate or disable it.' },
+  ],
+  outro: {
+    from: 50,
+    title: 'Where next',
+    cards: [
+      ['⇄', 'API explorer', 'Try a call with your key, right in the browser.', '/api-explorer'],
+      ['▣', 'Desktop app', 'Paste the key into the app on your own computer.', '/downloads'],
+      ['☰', 'API docs', 'Every route, with examples to copy.', '/docs'],
+    ],
+    foot: 'Find it under <em>Manage → API keys</em>',
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,2055 @@
+{
+ "pool": {
+  "type": "object",
+  "properties": {
+   "enabled": {
+    "default": true,
+    "type": "boolean"
+   },
+   "gpus": {
+    "default": [],
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "index": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "vram_mb": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "index",
+      "vram_mb"
+     ]
+    }
+   },
+   "simulate": {
+    "default": false,
+    "type": "boolean"
+   },
+   "nvidia_smi": {
+    "default": "nvidia-smi",
+    "type": "string"
+   },
+   "tick_ms": {
+    "default": 1000,
+    "type": "integer",
+    "minimum": 50,
+    "maximum": 9007199254740991
+   },
+   "probe_ttl_ms": {
+    "default": 2000,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "min_residency_s": {
+    "default": 60,
+    "type": "number",
+    "minimum": 0
+   },
+   "max_service_s": {
+    "default": 300,
+    "type": "number",
+    "minimum": 1
+   },
+   "host_ram_reserve_mb": {
+    "default": 4096,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "scale_in_idle_s": {
+    "default": 120,
+    "type": "number",
+    "minimum": 1
+   },
+   "scale_out_wait_s": {
+    "default": 3,
+    "type": "number",
+    "minimum": 0
+   },
+   "min_yield_idle_s": {
+    "default": 20,
+    "type": "number",
+    "minimum": 0
+   },
+   "min_return_idle_s": {
+    "default": 300,
+    "type": "number",
+    "minimum": 0
+   },
+   "warm_start_delay_s": {
+    "default": 60,
+    "type": "number",
+    "minimum": 0
+   },
+   "idle_ttl_follows_use": {
+    "default": false,
+    "type": "boolean"
+   },
+   "idle_follow_ram_floor_mb": {
+    "default": 16384,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "mps_pipe_dirs": {
+    "default": {},
+    "type": "object",
+    "propertyNames": {
+     "type": "string",
+     "pattern": "^\\d+$"
+    },
+    "additionalProperties": {
+     "type": "string"
+    }
+   },
+   "wait_free_s": {
+    "default": 180,
+    "type": "number",
+    "minimum": 0
+   },
+   "vram_slack_mb": {
+    "default": 256,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "load_retry": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_failures": {
+      "default": 3,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "backoff_s": {
+      "default": 30,
+      "type": "number",
+      "minimum": 0
+     },
+     "avoid_gpu_s": {
+      "default": 600,
+      "type": "number",
+      "minimum": 0
+     },
+     "unhealthy_retry_s": {
+      "default": 1800,
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   },
+   "park_ttl_s": {
+    "default": 1800,
+    "type": "number",
+    "minimum": 0
+   },
+   "worker_port_base": {
+    "default": 9300,
+    "type": "integer",
+    "minimum": 1024,
+    "maximum": 65000
+   },
+   "workers_dir": {
+    "type": "string"
+   },
+   "paths": {
+    "default": {},
+    "type": "object",
+    "propertyNames": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "additionalProperties": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "externals": {
+    "default": [],
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1
+      },
+      "gpu": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "vram_mb": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "note": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "gpu",
+      "vram_mb"
+     ]
+    }
+   },
+   "models": {
+    "default": {},
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "object",
+     "properties": {
+      "enabled": {
+       "default": true,
+       "type": "boolean"
+      },
+      "manifest": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "llm",
+        "image",
+        "cutout",
+        "3d",
+        "sound",
+        "video",
+        "avatar",
+        "voice",
+        "external"
+       ]
+      },
+      "home": {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      },
+      "eligible": {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      },
+      "vram_mb": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "vram_mb_by_gpu": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      },
+      "host_ram_mb": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "gpus_per_replica": {
+       "anyOf": [
+        {
+         "type": "number",
+         "const": 0
+        },
+        {
+         "type": "number",
+         "const": 1
+        },
+        {
+         "type": "number",
+         "const": 2
+        }
+       ]
+      },
+      "pairs": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       }
+      },
+      "solo_after_s": {
+       "type": "number"
+      },
+      "min_replicas": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "max_replicas": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "idle_ttl_s": {
+       "type": "number",
+       "minimum": 0
+      },
+      "return_idle_s": {
+       "type": "number",
+       "minimum": 0
+      },
+      "warm_start": {
+       "type": "boolean"
+      },
+      "mps": {
+       "type": "boolean"
+      },
+      "priority": {
+       "type": "number"
+      },
+      "capacity": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "copies": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 8
+      },
+      "load_timeout_s": {
+       "type": "number",
+       "minimum": 1
+      },
+      "park": {
+       "type": "boolean"
+      },
+      "spawn": {
+       "default": {},
+       "type": "object",
+       "properties": {
+        "cmd": {
+         "type": "string"
+        },
+        "args": {
+         "default": [],
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "env": {
+         "default": {},
+         "type": "object",
+         "propertyNames": {
+          "type": "string"
+         },
+         "additionalProperties": {
+          "type": "string"
+         }
+        },
+        "cwd": {
+         "type": "string"
+        }
+       }
+      },
+      "load_options": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {}
+      },
+      "ops": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {
+        "type": "object",
+        "properties": {
+         "gpu": {
+          "type": "object",
+          "properties": {
+           "exclude_gpus": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 9007199254740991
+            }
+           },
+           "vram_mb": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+           },
+           "min_free_vram_mb": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+           },
+           "rules": {
+            "default": [],
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "over": {
+               "type": "number"
+              },
+              "exclude_gpus": {
+               "type": "array",
+               "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+               }
+              },
+              "vram_mb": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 9007199254740991
+              },
+              "min_free_vram_mb": {
+               "type": "integer",
+               "minimum": 0,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "over"
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "dev_spec": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {}
+      }
+     }
+    }
+   },
+   "llm": {
+    "default": {},
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "object",
+     "properties": {
+      "eligible": {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      },
+      "priority": {
+       "type": "number"
+      }
+     }
+    }
+   },
+   "drained": {
+    "default": [],
+    "type": "array",
+    "items": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    }
+   },
+   "pinned": {
+    "default": [],
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "additionalProperties": {},
+  "default": {}
+ },
+ "generators": {
+  "type": "object",
+  "properties": {
+   "max_attempts": {
+    "default": 2,
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 5
+   },
+   "cancel_grace_s": {
+    "default": 30,
+    "type": "number",
+    "minimum": 0
+   },
+   "max_active": {
+    "default": {
+     "image": 12,
+     "3d": 8
+    },
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    }
+   },
+   "retention": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "succeeded_days": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0
+     },
+     "failed_days": {
+      "default": 7,
+      "type": "number",
+      "minimum": 0
+     },
+     "utility_hours": {
+      "default": 24,
+      "type": "number",
+      "minimum": 0
+     },
+     "sweep_interval_s": {
+      "default": 3600,
+      "type": "number",
+      "minimum": 10,
+      "maximum": 2147483
+     }
+    }
+   },
+   "gpu_constraint_wait_s": {
+    "default": 1800,
+    "type": "number",
+    "minimum": 0
+   },
+   "ffmpeg": {
+    "default": "ffmpeg",
+    "type": "string"
+   },
+   "studio_3d_url": {
+    "default": "/",
+    "type": "string"
+   },
+   "avatar": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "idle_off_s": {
+      "default": 900,
+      "type": "number",
+      "minimum": 10
+     },
+     "llm_model": {
+      "default": null,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "max_looks_per_owner": {
+      "default": 50,
+      "description": "Looks one key or user may upload (shared and built-in looks are not counted). 0 = no limit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "max_presets_per_owner": {
+      "default": 100,
+      "description": "Avatar presets one key or user may save. 0 = no limit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "max_call_sessions": {
+      "default": 64,
+      "description": "Avatar conversations remembered at once (each keeps up to 90 s of microphone audio); the least recently used is forgotten first, and one key or user keeps at most 8.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "batch_variations": {
+    "default": {},
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 8
+    }
+   },
+   "voice_model": {
+    "default": "voice",
+    "type": "string"
+   },
+   "voice_engines": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "cosyvoice": {
+      "type": "string"
+     },
+     "indextts": {
+      "type": "string"
+     }
+    }
+   },
+   "voices": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_per_owner": {
+      "default": 30,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "creates_per_hour": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "min_seconds": {
+      "default": 5,
+      "type": "number",
+      "minimum": 3,
+      "maximum": 30
+     },
+     "max_seconds": {
+      "default": 20,
+      "type": "number",
+      "minimum": 5,
+      "maximum": 60
+     },
+     "max_upload_mb": {
+      "default": 40,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 200
+     }
+    }
+   },
+   "callbacks": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "allow_private": {
+      "default": false,
+      "type": "boolean"
+     },
+     "timeout_s": {
+      "default": 10,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "max_attempts": {
+      "default": 5,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+     },
+     "retry_base_s": {
+      "default": 10,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 3600
+     }
+    }
+   },
+   "prop_shop": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Prop Shop (Workflows): describe a set of props, approve the concept pictures, get a pack of game-ready 3D models. Off: the page says so and no pack can be started.",
+      "type": "boolean"
+     },
+     "max_props": {
+      "default": 16,
+      "description": "Most props one pack may hold. Each one is a 3D job of several minutes.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 48
+     },
+     "max_packs_building": {
+      "default": 1,
+      "description": "Packs that build at the same time on the whole server; more wait their turn. 3D makes one model at a time, so more than 1 rarely helps.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+     },
+     "max_packs_per_owner": {
+      "default": 30,
+      "description": "Packs one user or key may keep. Delete one to make room.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "planner_model": {
+      "default": null,
+      "description": "The language model that writes the prop list and the style sentence. Null: the default model.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "concept_size": {
+      "default": 1024,
+      "description": "Width and height of a concept picture, in pixels.",
+      "type": "integer",
+      "minimum": 512,
+      "maximum": 1536,
+      "multipleOf": 16
+     },
+     "night_start": {
+      "default": "22:00",
+      "description": "When \"build tonight\" packs may start, server time (HH:MM).",
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+     },
+     "night_end": {
+      "default": "06:00",
+      "description": "When the night ends, server time (HH:MM). A pack that started keeps going past it; one that has not waits for the next night.",
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+     },
+     "step_timeout_min": {
+      "default": 180,
+      "description": "Minutes one prop may wait for and spend in a step (cut-out, 3D, export) before it is marked failed and the pack moves on. Long, because batch work waits behind everybody else.",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 1440
+     }
+    }
+   }
+  },
+  "additionalProperties": {},
+  "default": {}
+ },
+ "monitor": {
+  "type": "object",
+  "properties": {
+   "enabled": {
+    "default": true,
+    "description": "Run the sampler. Off keeps the routes but they report no live data.",
+    "type": "boolean"
+   },
+   "fast_interval_s": {
+    "default": 2,
+    "description": "Seconds between samples while someone watches the live stream.",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 60
+   },
+   "idle_interval_s": {
+    "default": 5,
+    "description": "Seconds between samples while nobody watches.",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 300
+   },
+   "slow_interval_s": {
+    "default": 10,
+    "description": "Seconds between slow collections (processes, disks, services, pool, alerts).",
+    "type": "number",
+    "minimum": 2,
+    "maximum": 600
+   },
+   "store_interval_s": {
+    "default": 5,
+    "description": "Seconds between stored raw samples of fast metrics.",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 300
+   },
+   "slow_store_interval_s": {
+    "default": 30,
+    "description": "Seconds between stored raw samples of slow metrics.",
+    "type": "number",
+    "minimum": 5,
+    "maximum": 3600
+   },
+   "gpu_power_interval_s": {
+    "default": 10,
+    "description": "Seconds between GPU power readings while nobody watches (the one costly nvidia-smi field).",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 300
+   },
+   "gpu_power_watched_interval_s": {
+    "default": 5,
+    "description": "Seconds between GPU power readings while someone watches the live stream.",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 300
+   },
+   "process_scan_interval_s": {
+    "default": 30,
+    "description": "Seconds between scans of /proc for descendants of supervised children.",
+    "type": "number",
+    "minimum": 5,
+    "maximum": 600
+   },
+   "retention": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "raw_hours": {
+      "default": 24,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 336
+     },
+     "rollup_1m_days": {
+      "default": 30,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 365
+     },
+     "rollup_1h_days": {
+      "default": 365,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 3650
+     }
+    }
+   },
+   "nvidia_smi": {
+    "default": "nvidia-smi",
+    "description": "nvidia-smi binary. Empty disables GPU sampling.",
+    "type": "string"
+   },
+   "sensors_file": {
+    "default": null,
+    "description": "JSON written by moonpie-sensors. Default: <MOONPIE_HOME>/state/sensors.json, then /run/moonpie-sensors/sensors.json.",
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "sensors_stale_s": {
+    "default": 30,
+    "description": "A sensors file older than this is ignored.",
+    "type": "number",
+    "minimum": 5
+   },
+   "legacy_power_file": {
+    "default": null,
+    "description": "Optional: the legacy power.json, read when no sensors file exists (before cutover).",
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "disks": {
+    "default": [],
+    "description": "Extra paths whose mounts are watched, besides the data directory and model files.",
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   },
+   "price_per_kwh": {
+    "default": null,
+    "description": "Electricity price. Default: prices.electricity_per_kwh.",
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "prices": {
+    "description": "What a comparable hosted API would charge: the basis of the savings estimate.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "currency": {
+      "default": "USD",
+      "type": "string"
+     },
+     "llm_model": {
+      "default": "Qwen3.8-Flash (Alibaba Model Studio)",
+      "type": "string"
+     },
+     "llm_input_per_m": {
+      "default": 0.15,
+      "type": "number",
+      "minimum": 0
+     },
+     "llm_cached_input_per_m": {
+      "default": 0.016,
+      "type": "number",
+      "minimum": 0
+     },
+     "llm_output_per_m": {
+      "default": 0.47,
+      "type": "number",
+      "minimum": 0
+     },
+     "image_each": {
+      "default": 0.012,
+      "type": "number",
+      "minimum": 0
+     },
+     "image_basis": {
+      "default": "FLUX.2 [dev] on fal.ai, ~1 MP",
+      "type": "string"
+     },
+     "asset_3d_each": {
+      "default": 0.1,
+      "type": "number",
+      "minimum": 0
+     },
+     "asset_3d_basis": {
+      "default": "TRELLIS.2 hosted APIs (~$0.10 per model)",
+      "type": "string"
+     },
+     "sound_each": {
+      "default": 0.02,
+      "type": "number",
+      "minimum": 0
+     },
+     "sound_basis": {
+      "default": "rough estimate for a hosted SFX clip",
+      "type": "string"
+     },
+     "video_per_second": {
+      "default": 0.04,
+      "type": "number",
+      "minimum": 0
+     },
+     "video_basis": {
+      "default": "Wan 2.2 A14B on fal.ai, 480p",
+      "type": "string"
+     },
+     "electricity_per_kwh": {
+      "default": 0.12,
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   },
+   "tunnel_check": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": false,
+      "description": "Fetch each tunnel hostname from the server now and then to see whether it answers.",
+      "type": "boolean"
+     },
+     "interval_s": {
+      "default": 300,
+      "type": "number",
+      "minimum": 60
+     },
+     "path": {
+      "default": "/health",
+      "type": "string"
+     }
+    }
+   },
+   "alerts": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "type": "boolean"
+     },
+     "webhook_url": {
+      "default": null,
+      "description": "POST every alert transition here as JSON. Public http(s) URLs only.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rules": {
+      "default": {},
+      "description": "Per-rule overrides: { \"<rule id>\": { enabled, threshold, for_s } }.",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "object",
+       "properties": {
+        "enabled": {
+         "type": "boolean"
+        },
+        "threshold": {
+         "type": "number"
+        },
+        "for_s": {
+         "type": "number",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "security": {
+      "default": false,
+      "description": "Alerts for security events (SEC-F09): an owner signing in from a new address, an API key created or changed with `admin` or `downloads:publish`, a dangerous setting turned on, repeated CSRF failures (a flood of recovery requests has its own rule, `recovery_flood`, on by default). Off: none of these rules runs (each can still be switched on alone in `rules`).",
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "default": {}
+ },
+ "agents": {
+  "default": {},
+  "type": "object",
+  "properties": {
+   "enabled": {
+    "default": true,
+    "type": "boolean"
+   },
+   "expose_public_api": {
+    "default": false,
+    "type": "boolean"
+   },
+   "allow_unsandboxed": {
+    "default": false,
+    "type": "boolean"
+   },
+   "sandbox": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "backend": {
+      "default": "auto",
+      "type": "string",
+      "enum": [
+       "auto",
+       "bubblewrap",
+       "restricted"
+      ]
+     },
+     "bwrap_path": {
+      "default": "bwrap",
+      "type": "string"
+     },
+     "default_network": {
+      "default": "egress",
+      "type": "string",
+      "enum": [
+       "none",
+       "egress",
+       "host"
+      ]
+     },
+     "allow_host_network": {
+      "default": false,
+      "type": "boolean"
+     },
+     "extra_ro_binds": {
+      "default": [],
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "bind_node": {
+      "default": true,
+      "type": "boolean"
+     },
+     "cgroup": {
+      "default": "auto",
+      "type": "string",
+      "enum": [
+       "auto",
+       "off"
+      ]
+     },
+     "limits": {
+      "default": {},
+      "type": "object",
+      "properties": {
+       "exec_timeout_s": {
+        "default": 600,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       },
+       "background_timeout_s": {
+        "default": 3600,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       },
+       "background_max": {
+        "default": 8,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "cpu_seconds": {
+        "default": 900,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       },
+       "max_processes": {
+        "default": 256,
+        "type": "integer",
+        "minimum": 8,
+        "maximum": 9007199254740991
+       },
+       "open_files": {
+        "default": 4096,
+        "type": "integer",
+        "minimum": 64,
+        "maximum": 9007199254740991
+       },
+       "max_file_mb": {
+        "default": 1024,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       },
+       "memory_mb": {
+        "default": 4096,
+        "type": "integer",
+        "minimum": 64,
+        "maximum": 9007199254740991
+       },
+       "cpu_percent": {
+        "default": 400,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "tmp_mb": {
+        "default": 512,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "egress_hosts": {
+      "default": null,
+      "description": "Host names sandboxes may reach through the egress proxy (`*.example.com` for subdomains, not the domain itself). Null: any public host, as before. A list (even empty): only those; everything else is refused with 403 and counted per project.",
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.?$|^[0-9a-f:.]+$"
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "seccomp": {
+      "default": false,
+      "description": "Load a seccomp filter into every bubblewrap sandbox: ptrace, mount, keyctl, bpf, io_uring, perf_event_open, new user namespaces and similar calls fail with EPERM. x86_64 and arm64 only. Off: no filter, as before.",
+      "type": "boolean"
+     }
+    }
+   },
+   "projects": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_per_key": {
+      "default": 20,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "max_bytes": {
+      "default": 1073741824,
+      "type": "integer",
+      "minimum": 1048576,
+      "maximum": 9007199254740991
+     },
+     "max_files": {
+      "default": 20000,
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 9007199254740991
+     },
+     "max_file_bytes": {
+      "default": 52428800,
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 9007199254740991
+     },
+     "max_inline_bytes": {
+      "default": 2097152,
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 9007199254740991
+     },
+     "trash_retention_days": {
+      "default": 7,
+      "type": "number",
+      "minimum": 0
+     },
+     "quota_check_interval_s": {
+      "default": 10,
+      "type": "number",
+      "minimum": 1
+     },
+     "git": {
+      "default": {},
+      "type": "object",
+      "properties": {
+       "enabled": {
+        "default": true,
+        "type": "boolean"
+       },
+       "timeout_s": {
+        "default": 180,
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 9007199254740991
+       },
+       "allowed_hosts": {
+        "default": [],
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "sessions": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_mode": {
+      "default": "auto",
+      "type": "string",
+      "enum": [
+       "ask",
+       "auto",
+       "bypass"
+      ]
+     },
+     "key_max_mode": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "enum": [
+        "ask",
+        "auto",
+        "bypass"
+       ]
+      }
+     },
+     "default_mode": {
+      "default": "ask",
+      "type": "string",
+      "enum": [
+       "ask",
+       "auto",
+       "bypass"
+      ]
+     },
+     "deny_rules": {
+      "default": [
+       "write(.git/hooks/**)",
+       "edit(.git/hooks/**)",
+       "multi_edit(.git/hooks/**)",
+       "write(.git/config)",
+       "edit(.git/config)",
+       "multi_edit(.git/config)",
+       "write(.moonpie/**)",
+       "edit(.moonpie/**)",
+       "multi_edit(.moonpie/**)"
+      ],
+      "description": "Permission rules (`tool(pattern)`, paths relative to the project) refused in every mode, bypass included. Default: no writes to git hooks, git config or `.moonpie/`.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[^()\\s]+(\\s*\\([\\s\\S]*\\))?$"
+      }
+     },
+     "default_max_turns": {
+      "default": 50,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "max_turns": {
+      "default": 200,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "max_concurrent": {
+      "default": 16,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "max_concurrent_per_key": {
+      "default": 4,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "max_per_project": {
+      "default": 500,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "awaiting_timeout_s": {
+      "default": 3600,
+      "type": "number",
+      "minimum": 1
+     },
+     "idle_unload_s": {
+      "default": 600,
+      "type": "number",
+      "minimum": 1
+     },
+     "event_buffer": {
+      "default": 4000,
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 9007199254740991
+     },
+     "event_log": {
+      "default": {},
+      "type": "object",
+      "properties": {
+       "segment_bytes": {
+        "default": 1048576,
+        "type": "integer",
+        "minimum": 4096,
+        "maximum": 9007199254740991
+       },
+       "max_segments": {
+        "default": 32,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "default_context_window": {
+      "default": 32768,
+      "type": "integer",
+      "minimum": 2048,
+      "maximum": 9007199254740991
+     },
+     "context_windows": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "integer",
+       "minimum": 2048,
+       "maximum": 9007199254740991
+      }
+     },
+     "extra_body": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {}
+     }
+    }
+   },
+   "fleets": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "max_tasks": {
+      "default": 200,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "max_concurrency": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "retention_days": {
+      "default": 30,
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   },
+   "workspace": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "type": "boolean"
+     },
+     "max_connections_per_project": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "memory": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "save_before_compaction": {
+      "default": true,
+      "description": "Before compaction summarises old messages, give the agent one turn with only the memory tool to save durable facts from them (at most 3 writes; skipped in plan and ask mode and in incognito).",
+      "type": "boolean"
+     },
+     "session_recall": {
+      "default": true,
+      "description": "Let agents search the words of their own past sessions of the same project (memory tool, action `recall`). Only the session owner's sessions; incognito sessions are never indexed; deleted sessions leave the index.",
+      "type": "boolean"
+     },
+     "embeddings": {
+      "default": "off",
+      "description": "Embedding model for memory search and recall, fused with keyword (BM25) scores: `off`, or the id of a local embedding model this server serves at `/v1/embeddings`. Off by default; no outside service is used.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "embeddings_weight": {
+      "default": 0.6,
+      "description": "Weight of embedding similarity against the keyword score (score = keyword score scaled to 0..1 + weight x cosine). Only with `embeddings` on.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5
+     }
+    }
+   },
+   "mcp": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "allow_stdio": {
+      "default": true,
+      "type": "boolean"
+     },
+     "allow_http": {
+      "default": true,
+      "type": "boolean"
+     },
+     "max_servers_per_project": {
+      "default": 8,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     }
+    }
+   }
+  }
+ },
+ "preload": {
+  "type": "object",
+  "properties": {
+   "enabled": {
+    "default": true,
+    "description": "Master switch. Off: nothing is warmed or pinned, and pinned copies are removed.",
+    "type": "boolean"
+   },
+   "default_mode": {
+    "default": "off",
+    "description": "Mode of every model whose own mode is `default`.",
+    "type": "string",
+    "enum": [
+     "off",
+     "warm",
+     "pin"
+    ]
+   },
+   "models": {
+    "default": {},
+    "description": "Per-model settings, by LLM or generator model id.",
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": "object",
+     "properties": {
+      "mode": {
+       "default": "default",
+       "description": "`off`, `warm`, `pin`, or `default` (use `preload.default_mode`).",
+       "type": "string",
+       "enum": [
+        "default",
+        "off",
+        "warm",
+        "pin"
+       ]
+      },
+      "paths": {
+       "description": "Files (or directories, walked for weight files) to preload instead of the ones derived from the model.",
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     }
+    }
+   },
+   "order": {
+    "default": [],
+    "description": "Priority order, most important first. Unlisted models follow: the default LLM, other LLMs by recent use, then generators by recent use. The planner fills RAM in this order; pinned copies are released in the reverse order.",
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   },
+   "on_start": {
+    "default": true,
+    "description": "Warm and pin in the background after the server started.",
+    "type": "boolean"
+   },
+   "start_delay_s": {
+    "default": 60,
+    "description": "Seconds after start before the first preload pass.",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "resume_after_heavy_s": {
+    "default": 0,
+    "description": "After a model that runs from RAM (a quarter of all RAM or more, such as DeepSeek V4.1) unloads, automatic warm passes wait this long so its pages stay in RAM for a quick return. Ends early when the pool holds a model back for host RAM. 0 = warm the other models again at once.",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "rewarm_interval_s": {
+    "default": 600,
+    "description": "Seconds between checks of warm models; evicted pages are read again.",
+    "type": "integer",
+    "minimum": 30,
+    "maximum": 9007199254740991
+   },
+   "rewarm_below_pct": {
+    "default": 95,
+    "description": "A warm file whose cached share drops below this percentage is read again.",
+    "type": "number",
+    "minimum": 1,
+    "maximum": 100
+   },
+   "floor": {
+    "description": "Free RAM preloading always leaves. Warming stops at it; pinned copies are released to get back above it.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "min_free_mb": {
+      "default": 24576,
+      "description": "Free RAM (MemAvailable, MiB) preloading never goes below.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "min_free_pct": {
+      "default": 10,
+      "description": "The same floor as a percentage of total RAM; the larger of the two applies.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90
+     }
+    }
+   },
+   "process_headroom_mb": {
+    "default": null,
+    "description": "RAM the budget keeps for model processes that may still start. Null: the largest host-RAM need (host_ram_mb + cache_ram_mb) of a model that is not running.",
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "pin": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "dir": {
+      "default": "/dev/shm/moonpie-preload",
+      "description": "Directory of the pinned copies; must be on tmpfs. Created with mode 0700.",
+      "type": "string"
+     },
+     "max_mb": {
+      "default": 0,
+      "description": "Most RAM all pinned copies may use (MiB). 0 = limited only by the RAM budget and the tmpfs size.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "when_tight": {
+      "default": "release_lowest",
+      "description": "`release_lowest`: when the pool cannot start a model for lack of host RAM, or free RAM falls below the floor, pinned copies are released lowest priority first (never one a loading model is reading). `keep`: never release automatically.",
+      "type": "string",
+      "enum": [
+       "release_lowest",
+       "keep"
+      ]
+     },
+     "verify_sha_on_start": {
+      "default": false,
+      "description": "Re-hash each pinned copy at start and compare with the hash taken while copying. Off: size and modification time are compared.",
+      "type": "boolean"
+     }
+    }
+   },
+   "throttle": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "mb_per_s": {
+      "default": 400,
+      "description": "Read rate cap per stream in MB/s.",
+      "type": "number",
+      "minimum": 1
+     },
+     "device_mb_per_s": {
+      "default": {},
+      "description": "Rate caps by mount point or path prefix (longest prefix wins), MB/s.",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "number",
+       "minimum": 1
+      }
+     },
+     "max_streams": {
+      "default": 1,
+      "description": "Read streams at once (never two on one physical disk). 1 = one file at a time.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+     },
+     "exclusive_paths": {
+      "default": [],
+      "description": "Path prefixes never read while any other preload stream runs, whatever `max_streams` says.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "chunk_mb": {
+      "default": 16,
+      "description": "Size of one read in MiB.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 256
+     },
+     "pause_ms": {
+      "default": 250,
+      "description": "Pause between two files in ms.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "psi": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Watch `/proc/pressure/memory` and stop warming under memory pressure.",
+      "type": "boolean"
+     },
+     "max_some_avg10": {
+      "default": 5,
+      "description": "Warming pauses while memory PSI `some avg10` is above this percentage.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     }
+    }
+   },
+   "ram_read_mb_per_s": {
+    "default": 1300,
+    "description": "Load speed with the files in RAM, for the load-time estimate (MB/s; 19 GB in 15 s measured).",
+    "type": "number",
+    "minimum": 1
+   }
+  },
+  "default": {}
+ },
+ "thermal": {
+  "type": "object",
+  "properties": {
+   "enabled": {
+    "default": true,
+    "description": "Send profiles to the root helper `moonpie-thermal` and show its state. Off: Moon-Pie leaves the helper alone (it keeps the last profile it was given).",
+    "type": "boolean"
+   },
+   "profile": {
+    "default": "balanced",
+    "description": "The profile in use outside quiet hours: `quiet`, `balanced` or `performance`.",
+    "type": "string",
+    "enum": [
+     "quiet",
+     "balanced",
+     "performance"
+    ]
+   },
+   "profiles": {
+    "description": "Power cap, target temperatures and batch hold of each profile.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "quiet": {
+      "description": "The quiet profile.",
+      "default": {},
+      "type": "object",
+      "properties": {
+       "power_cap_w": {
+        "default": 145,
+        "description": "Power limit per GPU in watts. The governor never goes above it (nor above the helper's hard maximum).",
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 300
+       },
+       "target_c": {
+        "default": 74,
+        "description": "GPU core temperature (°C) the governor holds each card at or below. The V100 starts slowing itself down at about 83 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 83
+       },
+       "memory_target_c": {
+        "default": 80,
+        "description": "GPU memory (HBM) temperature (°C) the governor also keeps below. Rated maximum 85 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 85
+       },
+       "hold_batch": {
+        "default": false,
+        "description": "Hold back queued work of the `batch` class (the batch API, scheduled agent runs) while this profile is active. Interactive and standard requests still run.",
+        "type": "boolean"
+       }
+      }
+     },
+     "balanced": {
+      "description": "The balanced profile.",
+      "default": {},
+      "type": "object",
+      "properties": {
+       "power_cap_w": {
+        "default": 185,
+        "description": "Power limit per GPU in watts. The governor never goes above it (nor above the helper's hard maximum).",
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 300
+       },
+       "target_c": {
+        "default": 78,
+        "description": "GPU core temperature (°C) the governor holds each card at or below. The V100 starts slowing itself down at about 83 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 83
+       },
+       "memory_target_c": {
+        "default": 82,
+        "description": "GPU memory (HBM) temperature (°C) the governor also keeps below. Rated maximum 85 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 85
+       },
+       "hold_batch": {
+        "default": false,
+        "description": "Hold back queued work of the `batch` class (the batch API, scheduled agent runs) while this profile is active. Interactive and standard requests still run.",
+        "type": "boolean"
+       }
+      }
+     },
+     "performance": {
+      "description": "The performance profile.",
+      "default": {},
+      "type": "object",
+      "properties": {
+       "power_cap_w": {
+        "default": 250,
+        "description": "Power limit per GPU in watts. The governor never goes above it (nor above the helper's hard maximum).",
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 300
+       },
+       "target_c": {
+        "default": 80,
+        "description": "GPU core temperature (°C) the governor holds each card at or below. The V100 starts slowing itself down at about 83 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 83
+       },
+       "memory_target_c": {
+        "default": 83,
+        "description": "GPU memory (HBM) temperature (°C) the governor also keeps below. Rated maximum 85 °C.",
+        "type": "number",
+        "minimum": 60,
+        "maximum": 85
+       },
+       "hold_batch": {
+        "default": false,
+        "description": "Hold back queued work of the `batch` class (the batch API, scheduled agent runs) while this profile is active. Interactive and standard requests still run.",
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "quiet_hours": {
+    "description": "A daily window that switches to a quieter profile.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": false,
+      "description": "Switch to the quiet-hours profile every day between `start` and `end`.",
+      "type": "boolean"
+     },
+     "start": {
+      "default": "23:00",
+      "description": "Local time quiet hours begin (HH:MM, 24-hour).",
+      "type": "string"
+     },
+     "end": {
+      "default": "07:00",
+      "description": "Local time quiet hours end (HH:MM). Earlier than `start` means the next morning.",
+      "type": "string"
+     },
+     "days": {
+      "default": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "description": "Days (0 = Sunday ... 6 = Saturday) on which quiet hours start. A window that crosses midnight ends the next morning.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 6
+      }
+     },
+     "timezone": {
+      "default": null,
+      "description": "IANA time zone of `start` and `end`. Null: the server's own.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "profile": {
+      "default": "quiet",
+      "description": "The profile used during quiet hours.",
+      "type": "string",
+      "enum": [
+       "quiet",
+       "balanced",
+       "performance"
+      ]
+     }
+    }
+   },
+   "governor": {
+    "description": "The GPU thermal governor of the root helper.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "description": "Adjust each GPU's power limit to hold it at the profile's target temperature. Off: the cards run at the profile's fixed power cap.",
+      "type": "boolean"
+     },
+     "power_budget_w": {
+      "default": 740,
+      "description": "Most power the GPUs may be allowed together (sum of all limits), watts. The helper also has its own hard maximum, which wins.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 2000
+     },
+     "min_power_w": {
+      "default": 110,
+      "description": "The governor never lowers a GPU below this, watts.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 250
+     },
+     "slew_down_w": {
+      "default": 12,
+      "description": "Largest step down per governor tick (2 s), watts.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "slew_up_w": {
+      "default": 4,
+      "description": "Largest step up per governor tick (2 s), watts. Slow on purpose: heat builds up slowly.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25
+     },
+     "hysteresis_c": {
+      "default": 2,
+      "description": "Width of the band below the target (°C) in which the governor holds the limit still, so it does not hunt.",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 6
+     }
+    }
+   },
+   "pool": {
+    "description": "How temperatures steer the GPU pool.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "prefer_cooler": {
+      "default": true,
+      "description": "When the GPU pool can choose between GPUs, prefer the cooler one and avoid cards the governor is holding back.",
+      "type": "boolean"
+     },
+     "cooler_margin_c": {
+      "default": 8,
+      "description": "How much cooler (°C) another GPU must be before it is preferred over the model's usual order.",
+      "type": "number",
+      "minimum": 1,
+      "maximum": 30
+     }
+    }
+   },
+   "bios": {
+    "description": "The BIOS fan profile (ThermalConfig).",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "allow_reboot": {
+      "default": false,
+      "description": "Show and allow \"Reboot now\" (typed confirmation) to apply a staged BIOS fan profile. The helper must also have been started with --allow-reboot.",
+      "type": "boolean"
+     }
+    }
+   },
+   "helper": {
+    "description": "Where the root helper and the sensors file are.",
+    "default": {},
+    "type": "object",
+    "properties": {
+     "socket": {
+      "default": "/run/moonpie-thermal/control.sock",
+      "description": "Unix socket of the root helper `moonpie-thermal`.",
+      "type": "string"
+     },
+     "state_file": {
+      "default": "/run/moonpie-thermal/state.json",
+      "description": "State file the helper writes (root-owned, checked before it is read).",
+      "type": "string"
+     },
+     "sensors_file": {
+      "default": null,
+      "description": "The moonpie-sensors JSON (fans, BMC temperatures). Null: `monitor.sensors_file`, then <MOONPIE_HOME>/state/sensors.json, then /run/moonpie-sensors/sensors.json.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "default": {}
+ }
+}

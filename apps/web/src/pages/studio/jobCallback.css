@@ -1,0 +1,23 @@
+/* The job drawer's "Webhook" section (JobCallback.tsx). */
+.st-cb { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); min-width: 0; }
+.st-cb__icon { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--st-cb-color, var(--mp-ink-2)); background: color-mix(in oklab, var(--st-cb-color, var(--mp-ink-3)) 14%, transparent); }
+.st-cb.is-delivered { --st-cb-color: var(--mp-ok, #2f9e6b); }
+.st-cb.is-failed { --st-cb-color: var(--mp-danger, #d9534f); }
+.st-cb.is-retrying { --st-cb-color: var(--mp-warn, #d99a2b); }
+.st-cb.is-delivering { --st-cb-color: var(--mp-info, #3b82c4); }
+.st-cb__ping { position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--st-cb-color); animation: st-cb-ping 1.4s ease-out infinite; }
+@keyframes st-cb-ping { from { transform: scale(0.85); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }
+.st-cb__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.st-cb__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st-cb__signed { display: inline-flex; align-items: center; gap: 4px; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.st-cb__url { display: block; font-family: var(--mp-font-mono); font-size: var(--mp-text-xs); color: var(--mp-ink-2); }
+.st-cb__note { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.st-cb__error { font-size: var(--mp-text-xs); color: var(--mp-danger, #d9534f); overflow-wrap: anywhere; }
+.st-cb__dots { display: inline-flex; gap: 4px; }
+.st-cb__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mp-line-3); }
+.st-cb__dot.is-ok { background: var(--mp-ok, #2f9e6b); }
+.st-cb__dot.is-bad { background: var(--mp-danger, #d9534f); }
+.st-cb__dot.is-now { background: var(--mp-info, #3b82c4); animation: st-pulse 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .st-cb__ping, .st-cb__dot.is-now { animation: none; }
+}

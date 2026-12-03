@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Train studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .loss { position: absolute; padding: 20px 22px; width: 520px; }
+  .loss svg { display: block; width: 476px; height: 200px; }
+  .loss .cap { font-size: 18px; color: var(--ink3); margin-top: 8px; display: flex; justify-content: space-between; }
+  .loss .cap b { color: var(--mint); font-family: 'JetBrains Mono', monospace; }
+  .lora { position: absolute; display: flex; align-items: center; gap: 14px; }
+  .lora .base { width: 190px; height: 96px; border-radius: 18px; background: var(--s2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 20px; font-weight: 700; text-align: center; line-height: 1.2; }
+  .lora .base small { display: block; font-size: 15px; font-weight: 500; color: var(--ink3); }
+  .lora .add { width: 120px; height: 62px; border-radius: 14px; background: rgba(242, 189, 107, 0.16); border: 1px solid var(--gold); color: var(--gold); display: grid; place-items: center; font-size: 19px; font-weight: 700; text-align: center; line-height: 1.15; }
+  .lora .add small { display: block; font-size: 14px; font-weight: 500; }
+  .lora .plus { font-size: 30px; color: var(--ink3); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="6.2">
+    <div class="abs" style="left:80px; top:150px; width:540px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Train</h1>
+      <p class="lead" data-at="1.0">Teach a language model your own data,<br>on this server's GPUs.</p>
+      <p data-at="2.4" style="display:flex; gap:8px; flex-wrap:wrap"><span class="chip mint">fine-tune</span><span class="chip gold">preferences</span><span class="chip ice">teacher → student</span><span class="chip violet">from scratch</span></p>
+    </div>
+    <div class="card loss" data-at="1.6" style="left:680px; top:160px">
+      <svg viewBox="0 0 476 200"><path d="M0 199.5H476M0 133H476M0 66H476" stroke="rgba(190,180,255,0.14)" fill="none"/><path id="curve" fill="none" stroke="#9d8cff" stroke-width="3" stroke-linecap="round"/></svg>
+      <div class="cap"><span>training loss</span><b id="lossnum">2.10</b></div>
+    </div>
+  </section>
+
+  <!-- 2. The overview -->
+  <section data-from="6.2" data-to="13">
+    <div class="shot" id="ov" data-shot="overview" data-crop="0,56,1016,620" data-pan="10.4:56,11.4:690" style="left:40px; top:50px; width:800px"></div>
+    <div class="ring" data-on="ov:gpus" data-ring="6.8,8.6"></div>
+    <div class="ring" data-on="ov:gpu3" data-ring="6.8,8.6"></div>
+    <div class="ring" data-on="ov:active" data-ring="8.7,10.3"></div>
+    <div class="ring" data-on="ov:sft" data-ring="11.5,12.7"></div>
+    <div class="abs eyebrow" data-at="6.4" style="left:870px; top:60px; color:var(--ice)">Overview</div>
+    <div class="callout" data-at="6.8" style="left:870px; top:100px; width:380px; --tone:var(--ice)"><b>1</b><span>The graphics cards<small>free, busy, or training</small></span></div>
+    <div class="callout" data-at="8.7" style="left:870px; top:200px; width:380px; --tone:var(--mint)"><b>2</b><span>What is training now<small>its loss, step and time left</small></span></div>
+    <div class="callout" data-at="11.4" style="left:870px; top:300px; width:380px; --tone:var(--gold)"><b>3</b><span>Recipes to start from<small>each sets sensible values; change them later</small></span></div>
+  </section>
+
+  <!-- 3. Datasets -->
+  <section data-from="13" data-to="21.8">
+    <div class="shot" id="ds" data-shot="datasets" data-crop="0,50,1016,278" style="left:40px; top:40px; width:720px"></div>
+    <div class="shot" id="hf" data-at="16.6" data-shot="datasets-hf" data-crop="0,96,1016,450" style="left:40px; top:256px; width:720px"></div>
+    <div class="ring" data-on="ds:library" data-ring="13.6,16.2"></div>
+    <div class="ring" data-on="ds:hf" data-ring="16.6,18.8"></div>
+    <div class="ring" data-on="ds:make" data-ring="19,21.4"></div>
+    <div class="abs eyebrow" data-at="13.2" style="left:800px; top:50px; color:var(--mint)">Datasets</div>
+    <div class="callout" data-at="13.6" style="left:800px; top:90px; width:440px; --tone:var(--mint)"><b>1</b><span>The dataset library<small>your sets stay here until you delete them</small></span></div>
+    <div class="callout" data-at="16.6" style="left:800px; top:196px; width:440px; --tone:var(--gold)"><b>2</b><span>Browse Hugging Face<small>chat sets, preference pairs, picture sets: download with one click</small></span></div>
+    <div class="callout" data-at="19" style="left:800px; top:330px; width:440px; --tone:var(--violet)"><b>3</b><span>Or make one<small>type rows, paste a table, upload a file, or have a teacher model write it</small></span></div>
+  </section>
+
+  <!-- 4. A new run: method, base model, data -->
+  <section data-from="21.8" data-to="30.8">
+    <h2 class="abs" data-at="22" style="left:40px; top:26px; font-size:36px">An example: a support bot for a bike shop</h2>
+    <div class="shot" id="wz" data-shot="run-1" data-swap="run-2@25.6,run-3@28" data-crop="0,50,1016,570" style="left:40px; top:92px; width:800px"></div>
+    <div class="ring" data-on="wz:sft" data-ring="23.6,25.4"></div>
+    <div class="ring" data-on="wz:run-2/base" data-ring="26,27.8" data-pad="14"></div>
+    <div class="ring" data-on="wz:run-3/data" data-ring="28.4,30.4" data-pad="14"></div>
+    <div class="callout" data-at="23.6" style="left:870px; top:110px; width:380px; --tone:var(--violet)"><b>1</b><span>Method: fine-tune<small>it learns from examples of the answers you want</small></span></div>
+    <div class="callout" data-at="26" style="left:870px; top:236px; width:380px; --tone:var(--ice)"><b>2</b><span>A small base model<small>small ones train in minutes</small></span></div>
+    <div class="callout" data-at="28.4" style="left:870px; top:340px; width:380px; --tone:var(--mint)"><b>3</b><span>Data: the shop's answers<small>4,212 rows; a few are held back to test it</small></span></div>
+  </section>
+
+  <!-- 5. Estimate, review, start -->
+  <section data-from="30.8" data-to="36.2">
+    <div class="shot" id="rv" data-shot="run-3" data-swap="run-5@32.8" data-crop="0,50,1016,660" style="left:40px; top:40px; width:800px"></div>
+    <div class="ring" data-on="rv:estimate" data-ring="31.2,33.4"></div>
+    <div class="ring" data-on="rv:run-5/start" data-ring="33.6,35.8"></div>
+    <div class="cursor" data-path="33.2:520:300,34:rv:run-5/start"></div>
+    <div class="callout" data-at="31.2" style="left:870px; top:80px; width:380px; --tone:var(--mint)"><b>✓</b><span>The estimate<small>2.3 of 32 GB: it fits on one card. About 18 minutes.</small></span></div>
+    <div class="callout" data-at="33.6" style="left:870px; top:230px; width:380px; --tone:var(--gold)"><b>▶</b><span>Start training<small>it begins as soon as a GPU is free</small></span></div>
+  </section>
+
+  <!-- 6. Watch it learn -->
+  <section data-from="36.2" data-to="44">
+    <div class="shot" id="rl" data-at="36.2" data-until="40.2" data-shot="run-live" data-crop="0,50,1016,660" style="left:40px; top:40px; width:770px"></div>
+    <div class="shot" id="rd" data-at="40.2" data-shot="run-learned" data-crop="0,0,1016,470" style="left:40px; top:60px; width:770px"></div>
+    <div class="ring" data-on="rd:evolve" data-ring="40.6,43.6"></div>
+    <div class="abs eyebrow" data-at="36.4" style="left:840px; top:60px; color:var(--violet)">The run's page</div>
+    <div class="callout" data-at="36.8" style="left:840px; top:100px; width:410px; --tone:var(--violet)"><b>↘</b><span>Loss should fall, then level off<small>if test loss rises, it is memorising: stop</small></span></div>
+    <div class="callout" data-at="40.6" style="left:840px; top:226px; width:410px; --tone:var(--gold)"><b>⚑</b><span>Checkpoints answer your questions<small>read across and watch the answers get better</small></span></div>
+    <div class="callout" data-at="42.2" style="left:840px; top:352px; width:410px; --tone:var(--mint)"><b>?</b><span>Try it<small>next to the model it started from</small></span></div>
+  </section>
+
+  <!-- 7. Export: a LoRA -->
+  <section data-from="44" data-to="51.6">
+    <div class="shot" id="ex" data-shot="export" style="left:50px; top:36px; width:470px"></div>
+    <div class="abs eyebrow" data-at="44.2" style="left:570px; top:50px; color:var(--gold)">Export</div>
+    <div class="note" data-at="44.6" style="left:570px; top:86px; width:660px; font-size:23px">What you trained is a <b>LoRA</b>: a small add-on that sits on top of the base model.</div>
+    <div class="lora" data-at="45.4" style="left:570px; top:176px">
+      <div class="base">Base model<small>unchanged</small></div><span class="plus">+</span>
+      <div class="add">Bike support<small>126 MB</small></div>
+      <div class="add" data-at="47" style="border-color:var(--ice); color:var(--ice); background:rgba(124,196,255,0.14)">Polite tone<small>another add-on</small></div>
+    </div>
+    <div class="callout" data-at="47.6" style="left:570px; top:310px; width:330px; --tone:var(--gold)"><b>1</b><span>GGUF files<small>for chat here, llama.cpp, Ollama</small></span></div>
+    <div class="callout" data-at="48.6" style="left:570px; top:410px; width:330px; --tone:var(--mint)"><b>2</b><span>Add to my models<small>it shows up in the chat's model picker</small></span></div>
+    <div class="callout" data-at="49.8" style="left:920px; top:310px; width:320px; --tone:var(--ice)"><b>+</b><span>Adapters from outside<small>import one, or mix several</small></span></div>
+  </section>
+
+  <!-- 8. Where it is -->
+  <section data-from="51.6" data-to="57.5">
+    <div class="center" style="top:180px">
+      <h1 data-at="51.8">Train</h1>
+      <p class="lead" data-at="52.3">Studio › Train · <span style="color:var(--mint)">Datasets</span> · <span style="color:var(--violet)">New run</span> · <span style="color:var(--gold)">Runs</span></p>
+      <p data-at="53.2"><span class="chip mint">Chat: talk to what you trained</span> <span class="chip ice">Models: it is in the library</span></p>
+      <p data-at="54.2"><span class="chip">Also here: a singing voice from your own recordings</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/coords.js"></script>
+<script src="fx.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { prog, rand } = kit;
+  window.DURATION = 57.5;
+  fx.setup();
+  const lossAt = (x) => 0.35 + 1.75 * Math.exp(-x * 4.2) + 0.05 * (rand(Math.round(x * 90), 3) - 0.5);
+  window.seek = (t) => {
+    fx.draw(t);
+    // The title card: a loss curve drawing itself.
+    const upto = prog(t, 1.8, 5.4);
+    let d = '';
+    for (let i = 0; i <= 90 * upto; i++) d += `${i ? 'L' : 'M'}${(i / 90) * 476} ${200 - (lossAt(i / 90) / 2.2) * 190}`;
+    document.getElementById('curve').setAttribute('d', d || 'M0 0');
+    document.getElementById('lossnum').textContent = lossAt(upto).toFixed(2);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

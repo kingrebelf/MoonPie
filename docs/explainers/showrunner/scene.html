@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Showrunner explainer</title>
+<style>
+  @font-face { font-family: Fraunces; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Figtree; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --ink: #fbf3e4; --ink2: #c9c2e0; --ink3: #8f88b3; --gold: #f2bd6b; --violet: #9d8cff; --mint: #6fe0b5; --surface: #1a1640; --surface2: #231d55; --line: rgba(190, 180, 255, 0.24); }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0a0920; color: var(--ink); font-family: Figtree, system-ui, sans-serif; }
+  #stage { position: absolute; inset: 0; background: radial-gradient(110% 80% at 70% 0%, #33214f 0%, #151238 48%, #0a0920 100%); overflow: hidden; }
+  .star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+  .layer { position: absolute; inset: 0; opacity: 0; }
+  h1 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 86px; margin: 0; letter-spacing: -0.02em; line-height: 1; }
+  h2 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 40px; margin: 0; letter-spacing: -0.01em; }
+  .eyebrow { font-size: 19px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+  .caption { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 27px; font-weight: 600; opacity: 0; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8); }
+  .caption small { display: block; font-weight: 400; font-size: 20px; color: var(--ink2); margin-top: 4px; }
+  .card { position: absolute; background: var(--surface); border: 1.5px solid var(--line); border-radius: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
+  .field { position: absolute; left: 40px; right: 40px; border-radius: 14px; background: #100d2c; border: 1.5px solid var(--line); padding: 16px 20px; font-size: 25px; line-height: 1.35; }
+  .label { position: absolute; left: 40px; font-size: 18px; font-weight: 600; color: var(--ink2); }
+  .btn { position: absolute; padding: 13px 24px; border-radius: 14px; font-size: 22px; font-weight: 700; background: linear-gradient(180deg, #a999ff, #7d6bf0); color: #fff; box-shadow: 0 8px 26px rgba(125, 107, 240, 0.5); white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px; border-radius: 999px; background: var(--surface2); border: 1.5px solid var(--line); font-size: 21px; font-weight: 600; margin-right: 12px; opacity: 0; }
+  .pill b { color: var(--ink3); font-weight: 500; }
+  .pill img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+  .shot { position: absolute; width: 186px; height: 188px; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1.5px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); opacity: 0; }
+  .shot .pic { position: relative; width: 100%; height: 105px; overflow: hidden; background: #100d2c; }
+  .shot .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .shot .n { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: rgba(12, 10, 34, 0.82); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .shot .badge { position: absolute; right: 6px; bottom: 7px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(12, 10, 34, 0.82); color: var(--ink2); }
+  .shot .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); width: 0; }
+  .shot .line { padding: 9px 11px; font-size: 15.5px; line-height: 1.3; color: var(--ink); }
+  .lane { position: absolute; left: 52px; width: 1176px; height: 26px; border-radius: 8px; background: #100d2c; overflow: hidden; }
+  .lane span { position: absolute; left: 12px; top: 3px; font-size: 14px; font-weight: 600; color: var(--ink); z-index: 1; }
+  .lane i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+  .frame { position: absolute; border-radius: 20px; overflow: hidden; border: 1.5px solid var(--line); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5); background: #0d0b24; }
+  .frame img { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .ring { position: absolute; border: 3px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 5px rgba(242, 189, 107, 0.22); opacity: 0; }
+  .tip { position: absolute; padding: 9px 16px; border-radius: 12px; background: rgba(12, 10, 34, 0.94); border: 1.5px solid var(--gold); font-size: 21px; font-weight: 700; white-space: nowrap; opacity: 0; }
+  .part { position: absolute; font-size: 21px; font-weight: 700; color: var(--gold); white-space: nowrap; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1: title -->
+  <div class="layer" id="s1">
+    <div class="frame" id="t-frame" style="left: 80px; top: 150px; width: 520px; height: 292px;"><img id="t-img" src="art/film-frame.svg" style="width: 520px; height: 292px;" alt=""></div>
+    <div style="position: absolute; left: 80px; top: 452px; width: 520px; display: flex; gap: 8px;" id="t-holes"></div>
+    <div style="position: absolute; left: 660px; top: 196px; width: 560px;">
+      <div class="eyebrow">Moon-Pie · Workflows</div>
+      <h1 style="margin-top: 14px;">Showrunner</h1>
+      <p style="font-size: 33px; color: var(--ink2); margin: 22px 0 0; line-height: 1.25;">One paragraph in.<br><b style="color: var(--ink);">A narrated short film out.</b></p>
+    </div>
+  </div>
+
+  <!-- 2: the premise -->
+  <div class="layer" id="s2">
+    <div class="card" id="n-card" style="left: 190px; top: 76px; width: 900px; height: 500px;">
+      <div style="position: absolute; left: 40px; top: 30px;"><div class="eyebrow">Showrunner · New film</div></div>
+      <div class="label" style="top: 84px;">Premise</div>
+      <div class="field" style="top: 116px; height: 138px;"><span id="n-text"></span><span id="n-caret" style="display: inline-block; width: 3px; height: 28px; background: var(--gold); vertical-align: -5px; margin-left: 2px;"></span></div>
+      <div id="n-pills" style="position: absolute; left: 40px; top: 316px; width: 820px;">
+        <span class="pill"><b>Length</b> 60 s</span><span class="pill"><b>Look</b> gouache storybook</span><span class="pill"><b>Narrator</b> George</span><span class="pill"><b>Cast</b> <img src="../cast/art/biscuit-portrait.svg" alt=""> Pip</span>
+      </div>
+      <div class="btn" id="n-btn" style="left: 40px; top: 410px;">🎬 Write the storyboard</div>
+    </div>
+  </div>
+
+  <!-- 3 and 4: the storyboard, then Roll camera -->
+  <div class="layer" id="s3">
+    <div style="position: absolute; left: 52px; top: 34px; right: 52px; display: flex; align-items: baseline; gap: 18px;">
+      <h2>The Lighthouse Keeper’s Robot</h2>
+      <span style="font-size: 20px; color: var(--ink3);">60 s · 12 shots · 480p</span>
+      <span id="g-count" style="margin-left: auto; font-size: 21px; font-weight: 700; color: var(--gold); opacity: 0;"></span>
+    </div>
+    <div id="grid"></div>
+    <div class="part" id="pt-pic">← a picture</div>
+    <div class="part" id="pt-line">← a line of narration</div>
+    <div class="part" id="pt-cam">← a camera note: “gentle drift upward”</div>
+    <div class="ring" id="g-ring"></div>
+    <div class="tip" id="g-tip"></div>
+    <div class="btn" id="g-roll" style="right: 52px; top: 30px; opacity: 0;">🎬 Roll camera</div>
+    <div id="lanes" style="opacity: 0;">
+      <div class="lane" style="top: 520px;"><span>Narration · spoken by George</span><i id="ln-voice" style="background: #7d6bf0;"></i></div>
+      <div class="lane" style="top: 553px;"><span>Score · slow piano, sea wind</span><i id="ln-score" style="background: #2f8f76;"></i></div>
+      <div class="lane" style="top: 586px;"><span>Sound · waves, a knock, a door</span><i id="ln-sound" style="background: #a8793a;"></i></div>
+    </div>
+  </div>
+
+  <!-- 5: a night job -->
+  <div class="layer" id="s5">
+    <div id="night" style="position: absolute; inset: 0; background: linear-gradient(180deg, #05051a 0%, #0d0b2a 60%, #151238 100%);"></div>
+    <div id="moon" style="position: absolute; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fffbe6, #f5d98c 70%, #e2b866); box-shadow: 0 0 80px rgba(245, 217, 140, 0.55);"></div>
+    <div style="position: absolute; left: 110px; top: 190px; width: 620px;">
+      <div class="eyebrow">Tonight</div>
+      <h2 style="font-size: 58px; margin-top: 10px;">A perfect night job</h2>
+      <p style="font-size: 26px; color: var(--ink2); line-height: 1.4; margin: 16px 0 0;">Filming runs in the background at batch priority, so nobody is slowed down. Start it at bedtime.</p>
+      <div style="margin-top: 28px; display: flex; align-items: center; gap: 22px;">
+        <div id="clock" style="font-family: Fraunces, Georgia, serif; font-size: 70px; font-weight: 600; color: var(--gold); width: 210px;">23:00</div>
+        <div style="flex: 1;">
+          <div style="height: 14px; border-radius: 7px; background: #100d2c; overflow: hidden;"><div id="n-bar" style="height: 100%; width: 0; background: linear-gradient(90deg, #7d6bf0, #f2bd6b);"></div></div>
+          <div id="n-count" style="font-size: 22px; margin-top: 10px; color: var(--ink2);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6: the timeline (a screenshot of the page) -->
+  <div class="layer" id="s6">
+    <div class="frame" id="tl-frame" style="left: 72px; top: 40px; width: 1136px; height: 570px;"><img id="tl-img" src="shots/timeline.jpg" alt=""></div>
+    <div class="ring" id="tl-ring"></div>
+    <div class="tip" id="tl-tip"></div>
+  </div>
+
+  <!-- 7: the film -->
+  <div class="layer" id="s7">
+    <div class="frame" id="f-frame" style="left: 224px; top: 34px; width: 832px; height: 468px;">
+      <img id="f-img" src="art/film-frame.svg" style="width: 832px; height: 468px;" alt="">
+      <div id="f-sub" style="position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 26px; font-weight: 600; text-shadow: 0 2px 8px #000, 0 0 2px #000;">And the moon followed the little boat home.</div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.2);"><div id="f-bar" style="height: 100%; width: 0; background: var(--gold);"></div></div>
+    </div>
+    <div id="f-end" style="position: absolute; left: 0; right: 0; top: 518px; text-align: center; opacity: 0;">
+      <span style="font-size: 24px; color: var(--ink2);">The Lighthouse Keeper’s Robot · 1:00 · in your video library</span>
+      <p style="font-size: 30px; margin: 12px 0 0;"><b style="color: var(--gold);">Workflows › Showrunner</b></p>
+    </div>
+  </div>
+
+  <div class="caption" id="cap"></div>
+</div>
+<script>
+  window.DURATION = 52;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const out = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+  const back = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const p = (t, a, b) => clamp((t - a) / (b - a));
+  const win = (t, a, b, fi = 0.5, fo = 0.5) => Math.min(ease(p(t, a, a + fi)), 1 - ease(p(t, b - fo, b)));
+  const lerp = (a, b, x) => a + (b - a) * x;
+
+  const stars = $('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.dataset.i = i;
+    s.style.left = `${(i * 211) % 1280}px`;
+    s.style.top = `${(i * 127) % 720}px`;
+    stars.appendChild(s);
+  }
+  for (let i = 0; i < 18; i++) {
+    const hole = document.createElement('div');
+    Object.assign(hole.style, { width: '21px', height: '12px', borderRadius: '3px', background: 'rgba(255,255,255,0.14)', flex: 'none' });
+    $('t-holes').appendChild(hole);
+  }
+
+  const LINES = [
+    'Every night at dusk, the lighthouse lamp was lit.', 'So did Pip, the small tin robot who kept it burning.', 'The sea was never the same twice.',
+    'One evening, a knock came at the door.', 'Nobody knocks on a lighthouse.', 'Pip opened the door.',
+    'Outside: a very small boat, lost in the fog.', 'It had lost its way home.', 'Pip knew about light.',
+    'They turned the lamp toward the harbour.', 'And the moon followed the little boat home.', 'The town slept through all of it.',
+  ];
+  const EDITED = 'One foggy evening, someone knocked at the door.';
+  const grid = $('grid');
+  const cards = LINES.map((line, i) => {
+    const el = document.createElement('div');
+    el.className = 'shot';
+    const n = String(i + 1).padStart(2, '0');
+    el.innerHTML = `<div class="pic"><img class="a" src="art/shot-${n}.svg" alt="">${i === 3 ? '<img class="b" src="art/shot-04-b.svg" alt="" style="opacity: 0;">' : ''}<span class="n">${i + 1}</span><span class="badge">keyframe</span><i class="bar"></i></div><div class="line"></div>`;
+    el.style.left = `${52 + (i % 6) * 198}px`;
+    el.style.top = `${108 + Math.floor(i / 6) * 202}px`;
+    grid.appendChild(el);
+    return { el, line: el.querySelector('.line'), badge: el.querySelector('.badge'), bar: el.querySelector('.bar'), b: el.querySelector('.b') };
+  });
+
+  const PREMISE = 'A small tin robot keeps a lighthouse. One evening a lost boat knocks at the door, and the robot turns the lamp to guide it home.';
+  const CAPTIONS = [
+    [0.4, 4.6, 'A paragraph in, a film out', ''],
+    [4.9, 10.5, '1 · Write a premise', 'Pick a length, a look, a narrator and a cast'],
+    [10.9, 17.8, '2 · A storyboard appears', 'Each shot: a line of narration, a picture, a camera note'],
+    [18.1, 22.9, 'Edit any line · redo a picture', 'Pictures take seconds'],
+    [23.2, 32.2, '3 · Roll camera', 'Shots are animated while the narration is spoken and a score is composed'],
+    [32.5, 38.1, 'Long film? Roll it tonight', ''],
+    [38.4, 45.3, '4 · The timeline', 'Swap a take · move a cut · lower the music under the voice'],
+    [45.6, 51.6, 'Export: the film is in your library', ''],
+  ];
+  const view = (img, x, y, zoom) => { img.style.transform = `translate(${-x * zoom}px, ${-y * zoom}px) scale(${zoom})`; };
+  const place = (el, box, alpha) => Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, opacity: alpha });
+  /** When shot i starts filming and is filmed (two at a time, sped up for the video). */
+  const filmStart = (i) => 24.4 + Math.floor(i / 2) * 1.1;
+  const FILM_S = 1.5;
+
+  window.seek = (t) => {
+    for (const s of stars.children) s.style.opacity = 0.15 + 0.35 * Math.abs(Math.sin(Number(s.dataset.i) * 1.7 + t * 0.6));
+
+    // 1: title
+    $('s1').style.opacity = win(t, 0, 4.9, 0.7, 0.5);
+    $('t-img').style.transform = `scale(${1 + 0.1 * p(t, 0, 5)})`;
+    $('t-frame').style.transform = `translateY(${lerp(30, 0, out(p(t, 0, 1)))}px)`;
+    $('t-holes').style.transform = `translateX(${-(t * 14) % 29}px)`;
+
+    // 2: the premise
+    $('s2').style.opacity = win(t, 4.7, 10.9, 0.5, 0.5);
+    $('n-card').style.transform = `translateY(${lerp(30, 0, out(p(t, 4.7, 5.5)))}px)`;
+    $('n-text').textContent = PREMISE.slice(0, Math.round(PREMISE.length * p(t, 5.1, 7.7)));
+    $('n-caret').style.opacity = Math.floor(t * 2.5) % 2 === 0 ? 1 : 0.15;
+    [...$('n-pills').children].forEach((pill, i) => {
+      const x = back(p(t, 7.9 + i * 0.5, 8.4 + i * 0.5));
+      pill.style.opacity = clamp(x * 1.4);
+      pill.style.transform = `scale(${lerp(0.6, 1, x)})`;
+    });
+    const press = win(t, 10.1, 10.6, 0.15, 0.25);
+    $('n-btn').style.transform = `scale(${1 - 0.06 * press})`;
+    $('n-btn').style.boxShadow = `0 8px ${26 + 30 * p(t, 9.8, 10.2)}px rgba(125, 107, 240, ${0.5 + 0.4 * p(t, 9.8, 10.2)})`;
+
+    // 3 and 4: storyboard, edits, Roll camera
+    $('s3').style.opacity = win(t, 10.7, 32.5, 0.5, 0.5);
+    const rolling = t >= 23.9;
+    // The grid moves up a little when the lanes come in.
+    const lift = ease(p(t, 23.2, 24.0));
+    grid.style.transform = `translateY(${lerp(0, -6, lift)}px) scale(1)`;
+    let filmed = 0;
+    cards.forEach((card, i) => {
+      const at = 11.0 + i * 0.27;
+      const x = back(p(t, at, at + 0.6));
+      card.el.style.opacity = ease(p(t, at, at + 0.3));
+      card.el.style.transform = `translateY(${lerp(26, 0, x)}px) scale(${lerp(0.9, 1, x)})`;
+      // Shot 4's line is edited, then its picture is drawn again.
+      let line = LINES[i];
+      if (i === 3) {
+        const erase = p(t, 18.4, 19.0);
+        const type = p(t, 19.0, 20.3);
+        line = t < 18.4 ? LINES[3] : type > 0 ? EDITED.slice(0, Math.round(EDITED.length * type)) : LINES[3].slice(0, Math.round(LINES[3].length * (1 - erase)));
+        if (t >= 20.3) line = EDITED;
+        card.b.style.opacity = ease(p(t, 21.4, 22.0));
+        card.el.style.borderColor = t > 18.2 && t < 22.8 ? '#f2bd6b' : '';
+      }
+      card.line.textContent = line;
+      // Badges: keyframe -> filming n% -> filmed.
+      const start = filmStart(i);
+      const prog = p(t, start, start + FILM_S);
+      let label = 'keyframe';
+      let color = 'var(--ink2)';
+      if (i === 3 && t > 20.5 && t < 21.9) { label = 'drawing…'; color = 'var(--gold)'; }
+      if (rolling) { label = 'in the queue'; color = 'var(--violet)'; }
+      if (rolling && prog > 0) { label = `filming ${Math.round(prog * 100)}%`; color = 'var(--gold)'; }
+      if (prog >= 1) { label = 'filmed'; color = 'var(--mint)'; filmed += 1; }
+      card.badge.textContent = label;
+      card.badge.style.color = color;
+      card.bar.style.width = prog > 0 && prog < 1 ? `${prog * 100}%` : '0';
+      card.el.querySelector('.a').style.transform = prog > 0 ? `scale(${1 + 0.1 * Math.min(1, p(t, start, start + 6))})` : 'none';
+    });
+    // The three parts of a shot, pointed out on shot 2.
+    const parts = win(t, 14.6, 17.9, 0.4, 0.4);
+    place($('g-ring'), t < 18 ? { x: 246, y: 96, w: 190, h: 176 } : { x: 642, y: 96, w: 190, h: 176 }, 0);
+    Object.assign($('pt-pic').style, { left: '452px', top: '148px', opacity: parts * ease(p(t, 14.6, 15.0)) });
+    Object.assign($('pt-line').style, { left: '452px', top: '234px', opacity: parts * ease(p(t, 15.6, 16.0)) });
+    Object.assign($('pt-cam').style, { left: '452px', top: '191px', opacity: parts * ease(p(t, 16.6, 17.0)) });
+    cards[1].el.style.borderColor = parts > 0.1 ? '#f2bd6b' : '';
+    cards[2].el.style.opacity = Math.min(Number(cards[2].el.style.opacity), 1 - parts);
+    cards[3].el.style.opacity = Math.min(Number(cards[3].el.style.opacity), 1 - 0.8 * parts);
+    const tip = $('g-tip');
+    const editing = win(t, 18.2, 20.4, 0.3, 0.3);
+    const redo = win(t, 20.5, 22.8, 0.3, 0.3);
+    tip.textContent = redo > editing ? '↻ Redo picture' : '✎ Edit the line';
+    Object.assign(tip.style, { left: '646px', top: '304px', opacity: Math.max(editing, redo) });
+    // Roll camera.
+    $('g-roll').style.opacity = ease(p(t, 22.9, 23.3)) * (1 - ease(p(t, 24.2, 24.8)));
+    $('g-roll').style.transform = `scale(${1 - 0.07 * win(t, 23.6, 24.1, 0.15, 0.25)})`;
+    $('g-count').style.opacity = ease(p(t, 24.6, 25.0));
+    $('g-count').textContent = filmed >= 12 ? '12 of 12 filmed' : `${filmed} of 12 filmed`;
+    $('lanes').style.opacity = ease(p(t, 23.6, 24.3));
+    $('ln-voice').style.width = `${100 * out(p(t, 24.3, 26.6))}%`;
+    $('ln-score').style.width = `${100 * p(t, 24.6, 29.4)}%`;
+    $('ln-sound').style.width = `${100 * p(t, 25.0, 28.0)}%`;
+
+    // 5: a night job
+    $('s5').style.opacity = win(t, 32.3, 38.3, 0.6, 0.5);
+    const night = p(t, 32.5, 37.9);
+    Object.assign($('moon').style, { left: `${lerp(820, 1010, night)}px`, top: `${lerp(420, 110, out(night))}px` });
+    const minutes = Math.round(lerp(23 * 60, 31 * 60, ease(p(t, 33.4, 37.6))) / 10) * 10;
+    $('clock').textContent = `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    const done = Math.round(24 * ease(p(t, 33.4, 37.6)));
+    $('n-bar').style.width = `${(done / 24) * 100}%`;
+    $('n-count').textContent = done >= 24 ? 'A 2 minute film: 24 of 24 shots filmed' : `A 2 minute film: ${done} of 24 shots filmed`;
+
+    // 6: the timeline
+    $('s6').style.opacity = win(t, 38.1, 45.5, 0.5, 0.5);
+    const zoom = 1;
+    view($('tl-img'), 276, 272, zoom);
+    const boxes = [
+      [38.9, 41.0, { x: 586, y: 548, w: 360, h: 34 }, 'Swap a take'],
+      [41.2, 43.2, { x: 586, y: 592, w: 360, h: 50 }, 'Move a cut'],
+      [43.4, 45.3, { x: 958, y: 594, w: 440, h: 204 }, 'Lower the music under the voice'],
+    ];
+    let ringAlpha = 0;
+    for (const [from, to, box, label] of boxes) {
+      const a = win(t, from, to, 0.3, 0.3);
+      if (a <= 0) continue;
+      ringAlpha = a;
+      const r = { x: 72 + (box.x - 276) * zoom - 6, y: 40 + (box.y - 272) * zoom - 6, w: box.w * zoom + 6, h: box.h * zoom + 6 };
+      place($('tl-ring'), r, a * (0.8 + 0.2 * Math.sin(t * 6)));
+      $('tl-tip').textContent = label;
+      Object.assign($('tl-tip').style, { left: `${r.x}px`, top: `${r.y - 54}px`, opacity: a });
+    }
+    if (ringAlpha === 0) { $('tl-ring').style.opacity = 0; $('tl-tip').style.opacity = 0; }
+
+    // 7: the film
+    $('s7').style.opacity = win(t, 45.3, 52.5, 0.5, 0.01);
+    $('f-img').style.transform = `scale(${1 + 0.12 * p(t, 45.3, 52)}) translate(${-10 * p(t, 45.3, 52)}px, ${-6 * p(t, 45.3, 52)}px)`;
+    $('f-frame').style.transform = `scale(${lerp(0.94, 1, out(p(t, 45.3, 46.2)))})`;
+    $('f-bar').style.width = `${lerp(78, 92, p(t, 45.3, 52))}%`;
+    $('f-sub').style.opacity = 1 - ease(p(t, 49.6, 50.2));
+    $('f-end').style.opacity = ease(p(t, 47.6, 48.4));
+
+    let text = '';
+    let alpha = 0;
+    for (const [from, to, title, sub] of CAPTIONS) {
+      const a = win(t, from, to, 0.35, 0.35);
+      if (a > alpha) { alpha = a; text = `${title}${sub ? `<small>${sub}</small>` : ''}`; }
+    }
+    $('cap').innerHTML = text;
+    $('cap').style.opacity = alpha;
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

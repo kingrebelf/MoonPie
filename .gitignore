@@ -1,0 +1,24 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite-*
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Owner-specific deployment files and legacy specs live in a separate private repo (moonpie-ops).
+# Everything under deploy/ except the generic templates.
+/deploy/*
+!/deploy/systemd/
+/docs/legacy/
+
+# Where an existing install keeps worker environments and weights (see workers/README.md, "Path roots").
+/workers/paths.local.json

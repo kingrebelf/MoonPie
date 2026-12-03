@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "home": "/tmp/moonpie-rehearsal",
+  "service": { "mode": "user", "install": false, "start": false },
+  "hardware": {
+    "externals": [{ "id": "another-program", "gpu": 0, "vram_mb": 6400 }]
+  },
+  "runtime": {
+    "root": "/srv/ai",
+    "hf_home": "/srv/ai/hf-cache"
+  },
+  "llm": {
+    "binary": "/opt/llama.cpp/build/bin/llama-server",
+    "models": [
+      {
+        "id": "qwen3.8-27b",
+        "choice": "existing",
+        "variant": "Q4_K_M",
+        "path": "/srv/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf",
+        "mtp": { "choice": "existing", "path": "/srv/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf" }
+      },
+      {
+        "id": "qwen3.8-27b-uncensored",
+        "choice": "existing",
+        "variant": "Q4_K_M",
+        "path": "/srv/models/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"
+      }
+    ],
+    "externals": [
+      { "id": "small", "url": "http://127.0.0.1:18500", "slots": 2, "upstream_model": "moonpie-dev", "context_window": 16384, "default": true }
+    ]
+  },
+  "generators": {
+    "image": { "choice": "existing", "env": "existing" },
+    "cutout": { "choice": "existing", "env": "existing" },
+    "3d": { "choice": "existing", "env": "existing" },
+    "sound": { "choice": "existing", "env": "existing" },
+    "sound-sa3": { "choice": "existing", "env": "existing" },
+    "video": { "choice": "existing", "env": "existing" },
+    "avatar": { "choice": "existing", "env": "existing" },
+    "voice": { "choice": "existing", "env": "existing" }
+  },
+  "network": { "bind": "loopback", "port": 7790, "public_api_port": 7791 },
+  "security": { "owner_username": "owner", "firewall": "show", "agents_max_mode": "auto" },
+  "monitor": { "price_per_kwh": 0.12, "currency": "USD", "sensors": false },
+  "first_key": { "create": true, "name": "first-key" },
+  "smoke_test": true
+}

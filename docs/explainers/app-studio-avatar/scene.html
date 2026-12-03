@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Avatar studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .tier { position: absolute; width: 270px; padding: 14px; }
+  .tier .pic { width: 242px; height: 170px; border-radius: 12px; overflow: hidden; background: #1a1636; position: relative; }
+  .tier .pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tier b { display: block; margin-top: 12px; font-size: 22px; }
+  .tier small { font-size: 17px; color: var(--ink3); }
+  #lips img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .render { position: absolute; padding: 14px; width: 452px; }
+  .render .pic { position: relative; width: 424px; height: 238px; border-radius: 12px; overflow: hidden; }
+  .render .pic img { width: 100%; display: block; }
+  .mouth { position: absolute; left: 47.1%; top: 51.6%; width: 5.8%; background: #7c2f2a; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is: two ways -->
+  <section data-from="0" data-to="6">
+    <div class="abs" style="left:80px; top:160px; width:520px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Avatar</h1>
+      <p class="lead" data-at="1.0">A face for Moon-Pie.<br>Talk to it live, or make talking videos of you.</p>
+    </div>
+    <div class="card tier" data-at="1.6" style="left:650px; top:170px">
+      <div class="pic"><img src="shots/face-1.jpg" alt=""></div>
+      <b style="color:var(--mint)">Live</b><small>a face you talk to, in real time</small>
+    </div>
+    <div class="card tier" data-at="2.6" style="left:940px; top:170px">
+      <div class="pic"><img src="art/presenter.svg" alt=""></div>
+      <b style="color:var(--violet)">Prerecorded</b><small>talking videos of you, from a script</small>
+    </div>
+  </section>
+
+  <!-- 2. Live -->
+  <section data-from="6" data-to="20.6">
+    <div class="shot" id="live" data-shot="live-off" data-swap="live-on@8.8" data-crop="0,0,626,800" style="left:50px; top:36px; width:440px"></div>
+    <div class="abs" id="lips" style="overflow:hidden; border-radius:14px"><img src="shots/face-1.jpg" alt=""><img src="shots/face-2.jpg" alt=""><img src="shots/face-3.jpg" alt=""><img src="shots/face-4.jpg" alt=""></div>
+    <div class="ring" data-on="live:main" data-ring="6.8,8.6"></div>
+    <div class="ring" data-on="live:live-on/say" data-ring="9.4,11.6"></div>
+    <div class="ring" data-on="live:live-on/latency" data-ring="11.8,14"></div>
+    <div class="abs eyebrow" data-at="6.3" style="left:530px; top:50px; color:var(--mint)">Live · real time</div>
+    <div class="callout" data-at="6.9" style="left:530px; top:90px; width:370px; --tone:var(--mint)"><b>1</b><span>Switch on and talk<small>it borrows a GPU, and gives it back when you stop</small></span></div>
+    <div class="callout" data-at="9.4" style="left:530px; top:196px; width:370px; --tone:var(--mint)"><b>2</b><span>Speak, or type<small>it listens, thinks and answers out loud</small></span></div>
+    <div class="callout" data-at="11.8" style="left:530px; top:302px; width:370px; --tone:var(--ice)"><b>⚡</b><span>It answers at once<small>first frame about 0.2 s after a sentence, 35 frames a second</small></span></div>
+    <div class="callout" data-at="14.8" style="left:530px; top:432px; width:370px; --tone:var(--gold)"><b>☺</b><span>Pick a character<small>face, voice and personality together</small></span></div>
+    <div class="callout" data-at="17.2" style="left:530px; top:520px; width:370px; --tone:var(--gold)"><b>+</b><span>Or add your own face<small>a picture, or a short clip of one person</small></span></div>
+    <div class="shot" id="look" data-at="14.5" data-shot="live-on" data-crop="636,0,380,706" style="left:930px; top:36px; width:300px"></div>
+    <div class="ring" data-on="look:characters" data-ring="14.8,17" data-pad="8" style="width:0"></div>
+    <div class="ring" data-on="look:addface" data-ring="17.2,20"></div>
+  </section>
+
+  <!-- 3. Prerecorded: the profile -->
+  <section data-from="20.6" data-to="33.6">
+    <div class="shot" id="prof" data-shot="profile" data-crop="0,95,1016,740" data-pan="24.2:95,25.2:330,27.6:330,28.8:640" style="left:40px; top:36px; width:780px"></div>
+    <div class="ring" data-on="prof:record" data-ring="21.6,24"></div>
+    <div class="ring" data-on="prof:upload" data-ring="21.6,24"></div>
+    <div class="ring" data-on="prof:clips" data-ring="24.4,27"></div>
+    <div class="ring" data-on="prof:train" data-ring="29,31.2"></div>
+    <div class="ring" data-on="prof:trained" data-ring="31.2,33.2"></div>
+    <div class="abs eyebrow" data-at="20.9" style="left:850px; top:50px; color:var(--violet)">Prerecorded · a profile is you</div>
+    <div class="callout" data-at="21.6" style="left:850px; top:92px; width:390px; --tone:var(--violet)"><b>1</b><span>Record yourself, or upload clips<small>five guided steps, a few minutes of footage</small></span></div>
+    <div class="callout" data-at="24.4" style="left:850px; top:212px; width:390px; --tone:var(--mint)"><b>✓</b><span>Every clip is checked<small>light, sharpness, sound, face size: each tip says what to change</small></span></div>
+    <div class="callout" data-at="29" style="left:850px; top:362px; width:390px; --tone:var(--gold)"><b>2</b><span>Train on this person<small>the lip-sync model learns your mouth, teeth and lips</small></span></div>
+    <div class="abs chip gold" data-at="31.2" style="left:850px; top:486px">trained · used for your videos</div>
+  </section>
+
+  <!-- 4a. Worked example: make a video -->
+  <section data-from="33.6" data-to="41.6">
+    <h2 class="abs" data-at="33.8" style="left:40px; top:26px; font-size:36px">An example: the Friday special</h2>
+    <div class="shot" id="make" data-shot="make-empty" data-swap="make@36.6" data-crop="0,80,1016,575" style="left:40px; top:86px; width:800px"></div>
+    <div class="ring" data-on="make:who" data-ring="34.4,35.7"></div>
+    <div class="ring" data-on="make:script" data-ring="35.8,37.6"></div>
+    <div class="ring" data-on="make:make/voice" data-ring="37.8,39.2"></div>
+    <div class="ring" data-on="make:make/make" data-ring="39.4,41.2"></div>
+    <div class="cursor" data-path="38.8:700:420,39.6:make:make/make"></div>
+    <div class="callout" data-at="34.4" style="left:870px; top:100px; width:370px; --tone:var(--violet)"><b>1</b><span>Choose the profile</span></div>
+    <div class="callout" data-at="35.8" style="left:870px; top:170px; width:370px; --tone:var(--violet)"><b>2</b><span>Write the script<small>or bring an audio file</small></span></div>
+    <div class="callout" data-at="37.8" style="left:870px; top:270px; width:370px; --tone:var(--violet)"><b>3</b><span>Pick your cloned voice</span></div>
+    <div class="callout" data-at="39.4" style="left:870px; top:340px; width:370px; --tone:var(--gold)"><b>4</b><span>Make the video<small>it says how long it will take</small></span></div>
+  </section>
+
+  <!-- 4b. It is made in the background -->
+  <section data-from="41.6" data-to="47.2">
+    <h2 class="abs" data-at="41.8" style="left:40px; top:26px; font-size:36px">Made on a GPU, in the background</h2>
+    <div class="shot" id="vids" data-shot="videos" data-crop="0,150,680,385" style="left:40px; top:110px; width:690px"></div>
+    <div class="ring" data-on="vids:first" data-ring="42,44.4" data-pad="2" style="border-radius:22px"></div>
+    <div class="ring" data-on="vids:second" data-ring="44.6,46.8" data-pad="2" style="border-radius:22px"></div>
+    <div class="card render" data-at="42.2" style="left:770px; top:110px">
+      <div class="pic"><img src="art/presenter.svg" alt=""><div class="mouth" id="m1"></div></div>
+      <div class="bar" style="margin-top:14px"><i data-grow="42.4,46.4"></i></div>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
+        <span class="chip mint" data-at="42.6" style="font-size:15px">speech in your voice</span>
+        <span class="chip violet" data-at="43.6" style="font-size:15px">lip-sync on your footage</span>
+        <span class="chip gold" data-at="44.8" style="font-size:15px">finishing</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Translate -->
+  <section data-from="47.2" data-to="53.4">
+    <div class="shot" id="tr" data-at="47.2" data-until="49.5" data-shot="translate" style="left:50px; top:150px; width:510px"></div>
+    <div class="shot" id="tr2" data-at="49.5" data-shot="translate-text" style="left:50px; top:40px; width:510px"></div>
+    <div class="ring" data-on="tr:language" data-ring="47.6,49.4"></div>
+    <div class="ring" data-on="tr2:text" data-ring="49.9,51"></div>
+    <div class="ring" data-on="tr2:make" data-ring="51,52.6"></div>
+    <div class="abs eyebrow" data-at="47.4" style="left:600px; top:56px; color:var(--ice)">Translate a finished video</div>
+    <div class="callout" data-at="47.6" style="left:600px; top:98px; width:300px; --tone:var(--ice)"><b>1</b><span>Pick a language</span></div>
+    <div class="callout" data-at="49.8" style="left:600px; top:166px; width:300px; --tone:var(--ice)"><b>2</b><span>Read it first, if you like<small>edit the words before it is made</small></span></div>
+    <div class="callout" data-at="51" style="left:600px; top:286px; width:300px; --tone:var(--mint)"><b>✓</b><span>A new video, next to it<small>same face, same voice; the original stays</small></span></div>
+    <div class="shot" id="vt" data-at="50.8" data-shot="videos-translated" data-crop="0,160,335,372" style="left:930px; top:120px; width:300px"></div>
+    <div class="ring" data-on="vt:badge" data-ring="51.2,52.6"></div>
+  </section>
+
+  <!-- 6. Where next -->
+  <section data-from="53.4" data-to="60">
+    <div class="abs" style="left:0; right:0; top:180px; text-align:center">
+      <h1 data-at="53.6">Avatar</h1>
+      <p class="lead" data-at="54.1">Studio › Avatar · <span style="color:var(--mint)">Live</span> and <span style="color:var(--violet)">Prerecorded</span></p>
+      <p data-at="54.8"><span class="chip ice">Voice studio: clone your voice first</span> <span class="chip gold">Library: every video you make</span></p>
+      <p data-at="55.8"><span class="chip">Workflows on top: Interpreter · Recast</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/coords.js"></script>
+<script src="fx.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { prog } = kit;
+  window.DURATION = 60;
+  fx.setup();
+  const lips = document.getElementById('lips');
+  window.seek = (t) => {
+    fx.draw(t);
+    // The live face talks: four frames of the real stage, in turn, over the screenshot.
+    const [x, y, w, h] = fx.where('live:live-on/stage');
+    lips.style.cssText += `; left:${x + 1}px; top:${y + 1}px; width:${w - 2}px; height:${h - 2}px; opacity:${prog(t, 9.0, 9.3)}`;
+    const k = Math.floor(t / 0.2) % 4;
+    [...lips.children].forEach((img, i) => { img.style.opacity = i === k ? '1' : '0'; });
+    // The presenter's mouth while the video is "made".
+    document.getElementById('m1').style.height = `${1.5 + 3.5 * Math.abs(Math.sin(t * 9) * Math.sin(t * 2.3))}%`;
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

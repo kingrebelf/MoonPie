@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+// node:sqlite is stable enough to ship on but still prints an ExperimentalWarning; keep operator output clean.
+const emit = process.emitWarning.bind(process);
+process.emitWarning = (warning, ...rest) => {
+  const text = typeof warning === 'string' ? warning : warning?.message ?? '';
+  if (text.includes('SQLite is an experimental feature')) return;
+  emit(warning, ...rest);
+};
+await import('../dist/index.js');

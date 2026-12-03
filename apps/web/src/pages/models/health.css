@@ -1,0 +1,95 @@
+/* Models → Health. Colours come from the --mp-* tokens only, so every palette and both modes reach it. */
+
+.mh { gap: 20px; }
+
+/* hero: pulse art, the text and actions, the summary */
+.mh-hero { display: grid; grid-template-columns: auto 1fr; gap: 16px 18px; align-items: start; }
+.mh-hero__art {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: var(--mp-ink-on-accent);
+  background: radial-gradient(circle at 30% 25%, color-mix(in oklab, var(--mp-ok) 70%, var(--mp-ink-on-accent)), var(--mp-ok) 60%, color-mix(in oklab, var(--mp-ok) 60%, var(--mp-bg)));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--mp-ok) 40%, transparent), 0 10px 26px -12px var(--mp-ok);
+}
+.mh-hero__art svg { animation: mh-beat 2.4s ease-in-out infinite; }
+.mh-hero__text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mh-hero__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.mh-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.mh-stats__meter { grid-column: 1 / -1; }
+
+/* sections */
+.mh-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+
+/* worker card: a coloured edge says the state at a glance */
+.mh-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-left: 3px solid var(--mh-edge, var(--mp-line-2)); }
+.mh-card--pass { --mh-edge: var(--mp-ok); }
+.mh-card--fail, .mh-card--error { --mh-edge: var(--mp-danger); }
+.mh-card--timeout { --mh-edge: var(--mp-warn); }
+.mh-card--running { --mh-edge: var(--mp-info, var(--mp-accent)); }
+.mh-card--missing { --mh-edge: var(--mp-line-3); opacity: 0.92; }
+.mh-card__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mh-card__name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mh-card__id { font-family: var(--mp-font-mono); font-size: var(--mp-text-xs); }
+.mh-card__adds { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.mh-card__adds svg { flex: none; margin-top: 3px; color: var(--mp-gold); }
+.mh-card__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+
+/* install chips */
+.mh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mh-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: var(--mp-text-xs);
+  border: 1px solid var(--mp-line-2); background: var(--mp-surface-2); color: var(--mp-ink-2);
+}
+.mh-chip--ok svg:last-child { color: var(--mp-ok); }
+.mh-chip--bad { border-color: color-mix(in oklab, var(--mp-danger) 45%, var(--mp-line-2)); }
+.mh-chip--bad svg:last-child { color: var(--mp-danger); }
+
+/* what is missing */
+.mh-missing { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--mp-surface-inset); font-size: var(--mp-text-xs); }
+.mh-missing__title { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--mp-ink-1); }
+.mh-missing ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; color: var(--mp-ink-2); overflow-wrap: anywhere; }
+.mh-missing__hint code, .mh-foot code { font-size: inherit; }
+
+/* last run */
+.mh-last { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mh-last__toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--mp-ink-1);
+  font: inherit; font-size: var(--mp-text-sm); cursor: pointer; text-align: left;
+}
+.mh-last__toggle:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 2px; border-radius: 4px; }
+.mh-last__toggle svg { transition: transform 0.15s; transform: rotate(-90deg); }
+.mh-last__toggle svg.mh-rot { transform: none; }
+.mh-last__error { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--mp-text-sm); color: var(--mp-danger); overflow-wrap: anywhere; }
+.mh-last__error svg { flex: none; margin-top: 3px; }
+.mh-checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: var(--mp-text-xs); max-height: 280px; overflow: auto; }
+.mh-checks li { display: grid; grid-template-columns: auto minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 6px; align-items: baseline; }
+.mh-checks li svg { align-self: center; }
+.mh-checks .is-ok svg { color: var(--mp-ok); }
+.mh-checks .is-bad svg { color: var(--mp-danger); }
+.mh-checks .is-soft svg { color: var(--mp-warn); }
+.mh-checks__name { font-family: var(--mp-font-mono); overflow-wrap: anywhere; }
+.mh-checks__detail { overflow-wrap: anywhere; }
+.mh-stderr {
+  margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--mp-surface-inset);
+  font-family: var(--mp-font-mono); font-size: var(--mp-text-xs); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mp-ink-2);
+}
+
+/* the "other workers" fold */
+.mh-more { display: flex; flex-direction: column; gap: 10px; }
+.mh-more > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--mp-ink-2); font-weight: 600; list-style: none; }
+.mh-more > summary::-webkit-details-marker { display: none; }
+.mh-more[open] .mh-more__chev { transform: rotate(180deg); }
+.mh-more > .mh-grid { margin-top: 10px; }
+.mh-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.mh-spin { animation: mh-spin 1s linear infinite; }
+@keyframes mh-spin { to { transform: rotate(360deg); } }
+@keyframes mh-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.12); } 24% { transform: scale(1); } 36% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .mh-hero__art svg, .mh-spin { animation: none; } }
+
+@media (max-width: 640px) {
+  .mh-hero { grid-template-columns: 1fr; }
+  .mh-hero__art { width: 52px; height: 52px; border-radius: 14px; }
+  .mh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mh-checks li { grid-template-columns: auto 1fr; }
+  .mh-checks__detail { grid-column: 2; }
+}

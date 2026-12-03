@@ -1,0 +1,11 @@
+[
+  { "at": 0.4, "text": "Settings has two halves: your own account, and how the server is set up." },
+  { "at": 6.0, "text": "Your account is where you change your password, turn on two-factor sign-in, and see where you are signed in." },
+  { "at": 14.2, "text": "Appearance sets light or dark, and the colour palette. Pick one, and it applies at once." },
+  { "at": 21.0, "text": "The owner sees the rest: the GPU pool, the network, backups, and more." },
+  { "at": 27.2, "text": "Not sure where something lives? Search for it. Typing idle finds every setting about idle time." },
+  { "at": 34.4, "text": "Every setting has a small help button, that explains it in plain words, and says when to change it." },
+  { "at": 41.8, "text": "Change a value, and a bar appears. Review it, then save." },
+  { "at": 47.4, "text": "Most changes apply at once. A badge tells you when one needs a restart." },
+  { "at": 53.0, "text": "Next: Models, API keys, and Logs each have their own page." }
+]

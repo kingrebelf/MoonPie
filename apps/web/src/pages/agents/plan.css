@@ -1,0 +1,14 @@
+/* Plan mode: the approval card and the exit_plan tool body (PlanCard.tsx). Builds on .ag-perm from agents.css. */
+.ag-plan { --_c: var(--mp-accent); }
+.ag-plan__body { max-height: 420px; overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); font-size: var(--mp-text-sm); color: var(--mp-ink-1); }
+.ag-plan__body--done { max-height: 320px; }
+.ag-plan__editor { font-family: var(--mp-font-mono); font-size: var(--mp-text-sm); min-height: 220px; }
+.ag-plan__controls { gap: 10px; }
+.ag-plan__modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-plan__revise { gap: 8px; }
+.ag-plan__hint { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--mp-ink-3); font-size: var(--mp-text-xs); }
+.ag-plan__verdict { display: flex; align-items: center; gap: 6px; }
+.ag-plan__verdict.is-ok { color: var(--mp-ok); }
+@media (max-width: 640px) {
+  .ag-plan__modes > * { flex: 1 1 100%; }
+}

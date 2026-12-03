@@ -1,0 +1,153 @@
+{
+  "id": "music-levo",
+  "kind": "music",
+  "title": "LeVo 2 (SongGeneration v2)",
+  "description": "Text + lyrics to a full song (up to 4 min 30 s, sung lyrics, multilingual) with Tencent LeVo 2 = SongGeneration-v2-large (hybrid LM + diffusion, 48 kHz stereo). Optional vocals / instrumental stems and a 10 s style reference. PERSONAL, RESEARCH AND EDUCATION USE ONLY.",
+  "license": "Tencent SongGeneration licence (non-commercial)",
+  "commercial_use": false,
+  "license_note": "Personal, research and education use only. Not for commercial or production use (Tencent licence).",
+  "license_terms": "Tencent \"License Terms of SongGeneration\": use only for academic, research and education purposes, and refrain from using it for any commercial or production purposes under any circumstances. Tencent has withdrawn the official GitHub repo and the tencent/SongGeneration HF model; see workers/music-levo/README.md (takedown note).",
+  "version": "1.0.0",
+  "model_id": "lglg666/SongGeneration-v2-large",
+  "engine": {"id": "levo", "label": "LeVo 2 (SongGeneration v2 large)", "license": "Tencent SongGeneration licence (non-commercial)",
+             "commercial_use": false, "max_seconds": 270, "sample_rate": 48000, "channels": 2},
+  "python_env": "${MOONPIE_MUSIC_ENVS}/music-levo",
+  "python_version": "3.11.18",
+  "entry": "workers/music-levo/worker.py",
+  "spawn": {
+    "cwd": "${MOONPIE_MUSIC_MODELS}/levo2",
+    "env": {
+      "LEVO_SRC": "${MOONPIE_RUNTIME}/src/SongGeneration",
+      "LEVO_HOME": "${MOONPIE_MUSIC_MODELS}/levo2",
+      "LEVO_CKPT": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/songgeneration_v2_large",
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1",
+      "TORCHDYNAMO_DISABLE": "1",
+      "TOKENIZERS_PARALLELISM": "false",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "OMP_NUM_THREADS": "4",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/songgeneration_v2_large/model.pt", "required": true, "note": "LeLM language model, 12.9 GB (fp32 state dict, loaded with weights_only=True, kept fp16 on the GPU)"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/songgeneration_v2_large/config.yaml", "required": true, "note": "model config (its ${eval:...} is resolved by a safe arithmetic resolver, not eval)"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/model_septoken/model_2.safetensors", "required": true, "note": "dual-track diffusion decoder / encoder, 4.8 GB"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/vae/autoencoder_music_1320k.ckpt", "required": true, "note": "stable-audio VAE, 675 MB"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/vae/stable_audio_1920_vae.json", "required": true, "note": "VAE config"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/third_party/Qwen2-7B/tokenizer.json", "required": true, "note": "Qwen2 tokenizer files (no Qwen weights)"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/third_party/stable_audio_tools/stable_audio_tools/models/autoencoders.py", "required": true, "note": "stable_audio_tools source shipped in the runtime repo (imported as third_party.stable_audio_tools)"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/model_1rvq/model_2_fixed.safetensors", "required": false, "note": "mixed-token encoder, 4.7 GB: only for reference_audio (loaded on first use)"},
+    {"path": "${MOONPIE_MUSIC_MODELS}/levo2/third_party/demucs/ckpt/htdemucs.pth", "required": false, "note": "htdemucs vocal separator, 168 MB: only for reference_audio"},
+    {"path": "${MOONPIE_RUNTIME}/src/SongGeneration/codeclm/models/lm_levo.py", "required": true, "note": "upstream research code checkout (not on PyPI)"},
+    {"path": "${MOONPIE_RUNTIME}/src/SongGeneration/conf/vocab.yaml", "required": true, "note": "LeVo structure-tag vocabulary"}
+  ],
+  "downloads": [
+    {
+      "repo": "lglg666/SongGeneration-v2-large",
+      "files": "*",
+      "revision": "115805364ad74479fb3764fe65970c92faeb1a5a",
+      "size_bytes": 12899970345,
+      "sha256": {"model.pt": "dc763aa9a76a22a87597c2faf9a51c24d13349ac754699b37e9068b483639def"},
+      "dest": "${MOONPIE_MUSIC_MODELS}/levo2/ckpt/songgeneration_v2_large",
+      "note": "snapshot_download(local_dir=dest). Tencent licence: non-commercial only. Hosted on the first author's account after Tencent removed tencent/SongGeneration."
+    },
+    {
+      "repo": "lglg666/SongGeneration-Runtime",
+      "files": "*",
+      "revision": "cc258cc694a63114c61684cc26d0583b8ad777d0",
+      "size_bytes": 15082621964,
+      "sha256": {
+        "ckpt/model_septoken/model_2.safetensors": "430b7c1c245722fbe3893cd621b3d4a90076404596e9fb1ce987a4a0f2a4fc6f",
+        "ckpt/model_1rvq/model_2_fixed.safetensors": "339a16956b859a82defc02bfd32c3744d11ff942065f6ec9306dfd4400d62110",
+        "ckpt/vae/autoencoder_music_1320k.ckpt": "10ccb6c83613781ad32e998a90597ba7eb9292911a224598da1fd53728eb4cd3",
+        "ckpt/encode-s12k.pt": "e250df56b035f74c1f66f15133f4c78f664d70fa0b09aa9a752b7871bb58c02f",
+        "third_party/demucs/ckpt/htdemucs.pth": "e4378974c3df2fbcf872d2aeb32218e4de376799494579655775a375d09931c2"
+      },
+      "dest": "${MOONPIE_MUSIC_MODELS}/levo2",
+      "note": "ckpt/ and third_party/ (Qwen2 tokenizer, stable_audio_tools and demucs SOURCE CODE, htdemucs weights). ckpt/encode-s12k.pt (3.96 GB) and the content-vec cache are not read by the v2 inference path; they can be skipped (allow_patterns) on a fresh install."
+    },
+    {
+      "repo": "git:https://github.com/AMAImedia/SongGeneration2-LeVo2",
+      "files": "*",
+      "revision": "b1b03ec",
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "${MOONPIE_RUNTIME}/src/SongGeneration",
+      "note": "Source checkout of the upstream research code (fork of the withdrawn github.com/tencent-ailab/SongGeneration; HEAD b1b03ec is authored by tencent-ailab, 2026-03-10). Put on sys.path by the worker, not pip-installed. tools/new_auto_prompt.pt is a git-LFS pointer in this fork and is NOT needed (auto-prompt mode is not used)."
+    }
+  ],
+  "vram_mb": 22000,
+  "vram_peak_mb": 22000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Measured 2026-11-27 on GPU 2 (V100 32 GB), PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True: loaded and idle 14.9 GB allocated / 15.2 GB nvidia-smi; a 98 s song peaks at 19.7 GB allocated / 20.0 GB reserved / 20.3 GB nvidia-smi (stems and instrumental lower); with reference_audio 21.1 GB allocated (the 4.7 GB 1rvq encoder + htdemucs are on the GPU only while the reference is encoded). Without expandable_segments the caching allocator grew to 32.1 GB reserved on the first song: keep that env var.",
+  "host_ram_mb": 26000,
+  "host_ram_note": "Measured RSS: 9.8 GB loaded, 11.4 GB after a reference_audio job (the reference encoders stay in host RAM). model.pt is read with mmap. Parked: 18.2 GB RSS (measured). Park 7.8 s, unpark 3.0 s.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 2,
+  "eligible_gpus_default": [1, 2, 3],
+  "idle_ttl_s": 300,
+  "priority": 2,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "companions": [],
+  "default_op": "generate",
+  "job_schema": {"$ref": "#/ops/generate/job_schema"},
+  "outputs": [
+    {"name": "audio.wav", "kind": "audio", "mime": "audio/wav", "optional": false},
+    {"name": "vocals.wav", "kind": "audio", "mime": "audio/wav", "optional": true},
+    {"name": "instrumental.wav", "kind": "audio", "mime": "audio/wav", "optional": true}
+  ],
+  "ops": {
+    "generate": {
+      "description": "Style description + lyrics to a song. Master: 24-bit PCM WAV, 48 kHz stereo, licence comment in LIST/INFO. With stems: vocals.wav and instrumental.wav rendered from the same LM tokens.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {"type": "string", "maxLength": 1000, "default": "", "description": "Style as comma-separated tags (gender, genre, mood, instruments), e.g. 'female, pop, happy, piano, drums'. LeVo reads at most 100 tokens"},
+          "lyrics": {"type": "string", "maxLength": 8000, "default": "", "description": "Sections [Verse]/[Chorus]/[Bridge]/[Intro]/[Outro]/[Instrumental] (optionally -short/-medium/-long), one phrase per line. LeVo reads at most 600 tokens"},
+          "instrumental": {"type": "boolean", "default": false, "description": "Pure music (lyrics, vocal and stems are ignored)"},
+          "negative_prompt": {"type": "string", "maxLength": 300, "default": "", "description": "Not supported by LeVo: ignored (listed in metadata.ignored)"},
+          "vocal": {"type": "string", "enum": ["auto", "female", "male"], "default": "auto"},
+          "seconds": {"type": ["number", "null"], "minimum": 10, "maximum": 270, "default": null, "description": "Length cap. null: the song ends where the model ends it (max 270 s). A cap shorter than the lyrics cuts the song with a 2 s fade (metadata.truncated)"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null},
+          "bpm": {"type": ["integer", "null"], "minimum": 40, "maximum": 220, "default": null, "description": "Added to the description as 'the bpm is N'"},
+          "key": {"type": ["string", "null"], "maxLength": 24, "default": null, "description": "Not supported by LeVo: ignored"},
+          "time_signature": {"type": ["string", "null"], "maxLength": 8, "default": null, "description": "Not supported by LeVo: ignored"},
+          "quality": {"type": "string", "enum": ["fast", "high"], "default": "high", "description": "Diffusion steps: high 10 (upstream), fast 5"},
+          "style_strength": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "LM guidance: 0 -> cfg 1.0, 0.5 -> 1.5 (upstream), 1 -> 2.5"},
+          "weirdness": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "Sampling: 0 -> temperature 0.6 / top_k 17, 0.5 -> 0.9 / 50 (upstream), 1 -> 1.2 / 150"},
+          "reference_audio": {"anyOf": [{"type": "null"}, {"type": "string", "minLength": 1}, {"type": "object"}], "default": null, "description": "Blob reference (PROTOCOL 6) to a style reference; the first 10 s are used. Replaces the text style description"},
+          "stems": {"type": "boolean", "default": false, "description": "Also write vocals.wav and instrumental.wav"},
+          "normalize": {"type": "boolean", "default": true, "description": "Peak-normalise to -1 dBFS (one gain for the mix and its stems)"}
+        }
+      },
+      "outputs": [
+        {"name": "audio.wav", "kind": "audio", "mime": "audio/wav", "optional": false},
+        {"name": "vocals.wav", "kind": "audio", "mime": "audio/wav", "optional": true},
+        {"name": "instrumental.wav", "kind": "audio", "mime": "audio/wav", "optional": true}
+      ],
+      "result_metadata": ["engine", "model", "quality", "prompt", "lyrics", "levo_lyrics", "levo_description", "sections", "instrumental", "vocal", "seed", "seconds", "duration", "truncated", "bpm", "key", "time_signature", "style_strength", "weirdness", "cfg", "temperature", "top_k", "diffusion_steps", "reference_audio", "stems", "normalize", "sample_rate", "channels", "license", "license_note", "commercial_use", "ignored", "notes", "lm_steps", "frames", "lyric_tokens", "description_tokens", "peak_vram_mb", "peak_reserved_mb", "audio_stats", "timings"]
+    }
+  },
+  "self_check": {
+    "imports": ["torch", "torchaudio", "numpy", "soundfile", "omegaconf", "transformers", "diffusers", "safetensors", "einops", "librosa", "starlette", "uvicorn"],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Env: uv venv, Python 3.11.18. torch 2.9.1+cu128 / torchaudio 2.9.1 / torchvision 0.24.1 from https://download.pytorch.org/whl/cu128 (cu128 still ships sm70 kernels for the V100s). Then the upstream requirements.txt minus torch, and requirements_nodeps.txt with --no-deps. No flash-attention (sm70).",
+    "torchaudio 2.9 has no load()/save() without torchcodec: the worker reads and writes audio with soundfile, only uses torchaudio.functional, and runs htdemucs in memory (its separate() writes files with torchaudio).",
+    "Python 3.11: the upstream pins hydra-core 1.0.7 (imported via flashy -> dora by codeclm/utils) cannot import on 3.11 (dataclass mutable default). Install hydra-core==1.3.2, antlr4-python3-runtime==4.9.3 and omegaconf==2.3.0 with --no-deps after requirements_nodeps.txt. k_diffusion -> clip needs pkg_resources: setuptools<81. pytest in this env needs -p no:hydra_pytest.",
+    "Load is disk-bound: model.pt (12.9 GB fp32) takes about 3 minutes from the HDD; the first song after a cold load is not slower.",
+    "The upstream code is not a package: LEVO_SRC is put on sys.path (generate.sh order) and spawn.cwd is the runtime dir (relative paths in the upstream code and config).",
+    "Licence: Tencent SongGeneration licence, academic/research/education only, never commercial or production. Tencent has removed the official repo and HF model (see README takedown note)."
+  ]
+}

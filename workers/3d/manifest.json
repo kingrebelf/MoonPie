@@ -1,0 +1,686 @@
+{
+  "id": "3d",
+  "kind": "3d",
+  "title": "TRELLIS.2 (4B) image-to-3D",
+  "description": "Image-to-3D with PBR materials: TRELLIS.2 generation, PBR texture bake, and the Pixal3D one-shot engine. The CPU post-processing (preview, export, parts) is the separate worker 3d-post.",
+  "license": "MIT (TRELLIS.2 code and weights, CuMesh, FlexGEMM, o_voxel without its nvdiffrast post-process, BiRefNet); DINOv3 weights under the DINOv3 License; Pixal3D under its own licence (see src/Pixal3D/LICENSE)",
+  "version": "1.0.0",
+  "model_id": "microsoft/TRELLIS.2-4B",
+  "python_env": "${MOONPIE_RUNTIME}/envs/trellis2",
+  "python_version": "3.10.22",
+  "entry": "workers/3d/worker.py",
+  "spawn": {
+    "cwd": "${MOONPIE_RUNTIME}/src/TRELLIS.2",
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "PYTHONPATH": "${MOONPIE_RUNTIME}/src/TRELLIS.2",
+      "ATTN_BACKEND": "xformers",
+      "SPARSE_ATTN_BACKEND": "xformers",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "TRELLIS2_REMESH": "1",
+      "TRELLIS2_SNAP": "1",
+      "TRELLIS2_CONV": "explicit",
+      "TRELLIS2_BAKE_WATCHDOG_S": "840",
+      "TRELLIS2_MODEL_DIR": "${MOONPIE_RUNTIME}/models/trellis2-local",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    "${MOONPIE_RUNTIME}/models/trellis2-local/pipeline.json",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors",
+    "${MOONPIE_RUNTIME}/models/trellis2-local/ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors",
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--microsoft--TRELLIS-image-large/snapshots/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+      "required": true,
+      "note": "sparse_structure_decoder, loaded through the HF cache"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/ea8dc2863c51be0a264bab82070e3e8836b02d51/model.safetensors",
+      "required": true,
+      "note": "image conditioner"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/model.safetensors",
+      "required": true,
+      "note": "background removal"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/src/TRELLIS.2/trellis2",
+      "required": true,
+      "note": "TRELLIS.2 source tree (not pip-installed)"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/envs/pixal3d/bin/python",
+      "required": false,
+      "note": "generate_pixal only"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/models/pixal3d-volta/pipeline.json",
+      "required": false,
+      "note": "generate_pixal only"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/src/Pixal3D/inference.py",
+      "required": false,
+      "note": "generate_pixal only"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/src/NAF-pixal",
+      "required": false,
+      "note": "generate_pixal only (local torch.hub repo replacing valeoai/NAF)"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--Ruicheng--moge-2-vitl/snapshots/39c4d5e957afe587e04eec59dc2bcc3be5ecd968/model.pt",
+      "required": false,
+      "note": "generate_pixal only (MoGe camera model)"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "microsoft/TRELLIS.2-4B",
+      "files": [
+        "ckpts/shape_dec_next_dc_f16c32_fp16.json",
+        "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.json",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.json",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.json",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.json",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.json",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.json",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+        "pipeline.json"
+      ],
+      "revision": "af44b45f2e35a493886929c6d786e563ec68364d",
+      "size_bytes": 14819878398,
+      "sha256": {
+        "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors": "e3b718d3e43e4f8780e9a24ac6fff231811a67e3b058e336e10fe654c911d581",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors": "07cd0596f634c5adc1890023d16023afc5eed02fb84b22bb23aff5bf0030fbbd",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors": "ec5e0917ef9b7e25ad51dffc7d19687a42019871f94239f2fa7f86264c55b70f",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors": "580401269059a339b8318ab9ced459a13ba63391721c83a6c383198c29e77686",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors": "8371aa1c5d13be79dcd5ddfd2cf3835e902e204dc34427169a1c702828e1a94d",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors": "ca01377c485bec418076d38ee80166d32dc776d744f2553b835cba1e97a7abf6",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors": "97ea69addea2ecd9312910f5f548234665eef51c088386180b7cd5b258645e3c"
+      },
+      "dest": "$HF_HOME/hub/models--microsoft--TRELLIS.2-4B",
+      "note": "TRELLIS.2 checkpoints. models/trellis2-local/ckpts/*.safetensors are symlinks into this cache; the *.json configs and pipeline.json there are local copies (pipeline.json edited: rembg_model = BiRefNet / ZhengPeng7/BiRefNet instead of briaai/RMBG-2.0)."
+    },
+    {
+      "repo": "microsoft/TRELLIS-image-large",
+      "files": [
+        "ckpts/ss_dec_conv3d_16l8_fp16.json",
+        "ckpts/ss_dec_conv3d_16l8_fp16.safetensors"
+      ],
+      "revision": "25e0d31ffbebe4b5a97464dd851910efc3002d96",
+      "size_bytes": 147592217,
+      "sha256": {
+        "ckpts/ss_dec_conv3d_16l8_fp16.safetensors": "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a"
+      },
+      "dest": "$HF_HOME/hub/models--microsoft--TRELLIS-image-large",
+      "note": "Only the sparse-structure decoder is used (pipeline.json: microsoft/TRELLIS-image-large/ckpts/ss_dec_conv3d_16l8_fp16)."
+    },
+    {
+      "repo": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+      "files": [
+        "config.json",
+        "model.safetensors",
+        "preprocessor_config.json"
+      ],
+      "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+      "size_bytes": 1212561138,
+      "sha256": {
+        "model.safetensors": "dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179"
+      },
+      "dest": "$HF_HOME/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m",
+      "note": "Image conditioner (gated repo on Hugging Face: the installer needs an accepted licence + token)."
+    },
+    {
+      "repo": "ZhengPeng7/BiRefNet",
+      "files": [
+        "BiRefNet_config.py",
+        "birefnet.py",
+        "config.json",
+        "handler.py",
+        "model.safetensors"
+      ],
+      "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+      "size_bytes": 444570957,
+      "sha256": {
+        "model.safetensors": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154"
+      },
+      "dest": "$HF_HOME/hub/models--ZhengPeng7--BiRefNet",
+      "note": "Background removal (MIT), replaces RMBG-2.0. Loaded with trust_remote_code (birefnet.py, BiRefNet_config.py)."
+    },
+    {
+      "repo": "TencentARC/Pixal3D",
+      "files": [
+        "ckpts/shape_dec_next_dc_f16c32_fp16.json",
+        "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.json",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.json",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.json",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors",
+        "ckpts/ss_dec_conv3d_16l8_fp16.json",
+        "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.json",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.json",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+        "pipeline.json"
+      ],
+      "revision": "b0cb2e1b794cab9aa0ac38a95d794a4d9337437f",
+      "size_bytes": 24044860418,
+      "sha256": {
+        "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors": "e3b718d3e43e4f8780e9a24ac6fff231811a67e3b058e336e10fe654c911d581",
+        "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors": "3e6d1df0e62bc5bc863320d1d63d6b996235eef4abb8b851e878c88f316369f1",
+        "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors": "63569838c1da93f010e2fa805b202ecf802cc758830230abac202a81b70e5b45",
+        "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors": "65df179ad02f9e92bc18335d7861fadd95f268e6249217352468dd83cb79d1d0",
+        "ckpts/ss_dec_conv3d_16l8_fp16.safetensors": "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a",
+        "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors": "6d0147bb347eb61fa81c304cc68c7fd69d447e91870357a549b47e1d0fd77242",
+        "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors": "97ea69addea2ecd9312910f5f548234665eef51c088386180b7cd5b258645e3c"
+      },
+      "dest": "$HF_HOME/hub/models--TencentARC--Pixal3D",
+      "note": "Optional, op generate_pixal only. models/pixal3d-volta/ckpts/*.safetensors are symlinks into this cache; its pipeline.json/ckpt json files are local copies."
+    },
+    {
+      "repo": "Ruicheng/moge-2-vitl",
+      "files": [
+        "model.pt"
+      ],
+      "revision": "39c4d5e957afe587e04eec59dc2bcc3be5ecd968",
+      "size_bytes": 1305030700,
+      "sha256": {
+        "model.pt": "3eefd4abb2102f38f12b2d1992e5ff15e4923e5431c67dd494afe157e0111cd5"
+      },
+      "dest": "$HF_HOME/hub/models--Ruicheng--moge-2-vitl",
+      "note": "Optional, op generate_pixal only: MoGe camera estimation (inference.load_moge_model)."
+    }
+  ],
+  "vram_mb": 30000,
+  "vram_mb_by_gpu": {
+    "1": 24000,
+    "3": 22000
+  },
+  "host_ram_mb": 30000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 1,
+  "eligible_gpus_default": [
+    1,
+    2,
+    3,
+    0
+  ],
+  "idle_ttl_s": null,
+  "priority": 0,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 4,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 120,
+  "supports_park": true,
+  "unload_exits": false,
+  "companions": [
+    {
+      "worker": "3d-post",
+      "same_gpu": false,
+      "note": "CPU worker for preview/export/segment/parts; one instance serves every 3d replica"
+    }
+  ],
+  "scheduler_rules": {
+    "gpu3_pbr_budget": 125000,
+    "gpu3_pbr_rule": "op bake may run on GPU 3 only if target_faces * (texture_size / 4096)^2 <= 125000 (legacy gpu_allowed_for_job; OpenJEV stays resident there)",
+    "bake_oom_retry": "error out_of_memory (http_status 507): ask again on a fresh lease, up to 3 tries, 20 s apart (legacy pbr_hook)",
+    "prebake": "after every successful generation the legacy Studio baked (100000, 2048) and then (100000, 4096) at lowest priority (100)",
+    "generate_pixal_needs_gpu": true
+  },
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "mesh.npz",
+      "kind": "mesh",
+      "mime": "application/x-npz"
+    },
+    {
+      "name": "voxels.t2vox.pt",
+      "kind": "voxels",
+      "mime": "application/octet-stream"
+    },
+    {
+      "name": "in<i>.png",
+      "kind": "image",
+      "mime": "image/png",
+      "note": "prepared RGBA input i, at most 1024 px"
+    }
+  ],
+  "ops": {
+    "generate": {
+      "description": "TRELLIS.2 (4B) image-to-3D. One image, or up to eight views of one object (experimental multi-view). engine \"pixal3d\" is accepted too and runs exactly like generate_pixal.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "images"
+        ],
+        "properties": {
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object"
+                }
+              ],
+              "description": "Blob reference (PROTOCOL.md section 6): base64, data: URL, {\"base64\": ...} or {\"path\": ...}. PNG/JPEG/WebP/BMP/GIF/TIFF, at most 16 MiB, sides 32..4096 px; needs transparency or a solid black background."
+            },
+            "description": "One to eight views of the same object (legacy images_base64 / image_base64)."
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "trellis2",
+              "pixal3d"
+            ],
+            "default": "trellis2"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "stochastic",
+              "multidiffusion"
+            ],
+            "default": "stochastic",
+            "description": "Multi-view blending: one view per denoising step, or the average of all views (N times slower)."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4611686018427387904,
+            "default": 42,
+            "description": "Legacy default 42 (not random). The parent expands variations into jobs with seed + k."
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "512",
+              "1024",
+              "1024_cascade",
+              "1536_cascade"
+            ],
+            "default": "1024_cascade",
+            "description": "null = 1024_cascade (the legacy worker default). Presets: Fast 512, Standard 1024_cascade, High 1536_cascade."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "default": {},
+            "description": "Sampler parameters (legacy ENGINES[...].params). Unknown key: 422 'Unknown parameter X'; out of range: 422 'X must be between a and b'.",
+            "properties": {
+              "ss_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Structure steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "ss_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 7.5,
+                "description": "Structure guidance (0..20, UI step 0.5)"
+              },
+              "shape_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Shape steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "shape_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 7.5,
+                "description": "Shape guidance (0..20, UI step 0.5)"
+              },
+              "tex_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Texture steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "tex_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 1.0,
+                "description": "Texture guidance (0..20, UI step 0.5)"
+              }
+            }
+          },
+          "gaussian": {
+            "type": "boolean",
+            "default": false,
+            "description": "Accepted and echoed; no current engine writes a Gaussian splat."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "mesh.npz",
+          "kind": "mesh",
+          "mime": "application/x-npz"
+        },
+        {
+          "name": "voxels.t2vox.pt",
+          "kind": "voxels",
+          "mime": "application/octet-stream"
+        },
+        {
+          "name": "in<i>.png",
+          "kind": "image",
+          "mime": "image/png",
+          "note": "prepared RGBA input i, at most 1024 px"
+        }
+      ],
+      "result_metadata": {
+        "engine": "trellis2 | pixal3d",
+        "model": "display name",
+        "seed": "int",
+        "mode": "str",
+        "resolution": "str",
+        "params": "the six sampler params actually used",
+        "gaussian": "bool (echo)",
+        "inputs": "number of images",
+        "preparation": "[{background_method: existing_alpha | pure_black_border}] per image",
+        "background_removed": "bool: first image used pure_black_border",
+        "faces": "faces of mesh.npz",
+        "peak_allocated_gib": "float",
+        "peak_vram_mb": "int",
+        "elapsed_seconds": "float"
+      }
+    },
+    "bake": {
+      "description": "PBR bake: decimate (or remesh), UV-unwrap and bake base colour / metallic-roughness textures of a finished generation into a GLB. Answers cached: true when the file is already in output_dir.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_dir"
+        ],
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Output directory of the generate job (holds voxels.t2vox.pt). Must be inside input_dir, output_dir, $MOONPIE_HOME or a configured read root."
+          },
+          "target_faces": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 2000000,
+            "default": 500000
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              512,
+              1024,
+              2048,
+              4096
+            ],
+            "default": 2048
+          },
+          "remesh": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null,
+            "description": "null = env TRELLIS2_REMESH (default \"1\" = true). On GPU OOM the bake retries once without remesh."
+          },
+          "snap": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null,
+            "description": "null = env TRELLIS2_SNAP (default \"1\" = true): snap texels to the original mesh before sampling."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "pbr-<target_faces>-<texture_size>-<remesh 0|1>[-nosnap].glb",
+          "kind": "glb",
+          "mime": "model/gltf-binary"
+        }
+      ],
+      "result_metadata": {
+        "file": "output name",
+        "path": "absolute path",
+        "cached": "bool",
+        "target_faces": "int",
+        "texture_size": "int",
+        "remesh": "requested",
+        "snap": "bool",
+        "remesh_used": "false when the decimation fallback ran",
+        "faces": "int",
+        "vertices": "int",
+        "peak_allocated_gib": "float",
+        "peak_vram_mb": "int",
+        "free_gib_at_start": "float",
+        "bake_seconds": "float"
+      }
+    },
+    "generate_pixal": {
+      "description": "Pixal3D image-to-3D (single image, 1024 cascade) as a one-shot subprocess in the pixal3d environment. Does not need the TRELLIS.2 model, but it uses this worker's GPU (legacy logs: about 14 GiB peak allocated): the parent must hold the GPU lease for it exactly as for generate.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "images"
+        ],
+        "properties": {
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object"
+                }
+              ],
+              "description": "Blob reference (PROTOCOL.md section 6): base64, data: URL, {\"base64\": ...} or {\"path\": ...}. PNG/JPEG/WebP/BMP/GIF/TIFF, at most 16 MiB, sides 32..4096 px; needs transparency or a solid black background."
+            },
+            "description": "Exactly one image (more: 422 'Pixal3D does not support multi-view input')."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4611686018427387904,
+            "default": 42,
+            "description": "Legacy default 42 (not random). The parent expands variations into jobs with seed + k."
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": "1024_cascade",
+            "description": "Only null or 1024_cascade (else 422 'Pixal3D currently supports only 1024 cascade')."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "default": {},
+            "description": "Sampler parameters (legacy ENGINES[...].params). Unknown key: 422 'Unknown parameter X'; out of range: 422 'X must be between a and b'.",
+            "properties": {
+              "ss_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Structure steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "ss_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 7.5,
+                "description": "Structure guidance (0..20, UI step 0.5)"
+              },
+              "shape_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Shape steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "shape_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 7.5,
+                "description": "Shape guidance (0..20, UI step 0.5)"
+              },
+              "tex_steps": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 12,
+                "description": "Texture steps (1..50, UI step 1); cast to int as the legacy API did"
+              },
+              "tex_cfg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 1.0,
+                "description": "Texture guidance (0..20, UI step 0.5)"
+              }
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "stochastic",
+              "multidiffusion"
+            ],
+            "default": "stochastic",
+            "description": "Echoed only."
+          },
+          "gaussian": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "mesh.npz",
+          "kind": "mesh",
+          "mime": "application/x-npz"
+        },
+        {
+          "name": "voxels.t2vox.pt",
+          "kind": "voxels",
+          "mime": "application/octet-stream"
+        },
+        {
+          "name": "in<i>.png",
+          "kind": "image",
+          "mime": "image/png",
+          "note": "prepared RGBA input i, at most 1024 px"
+        },
+        {
+          "name": "pixal.log",
+          "kind": "log",
+          "mime": "text/plain"
+        }
+      ],
+      "result_metadata": {
+        "engine": "trellis2 | pixal3d",
+        "model": "display name",
+        "seed": "int",
+        "mode": "str",
+        "resolution": "str",
+        "params": "the six sampler params actually used",
+        "gaussian": "bool (echo)",
+        "inputs": "number of images",
+        "preparation": "[{background_method: existing_alpha | pure_black_border}] per image",
+        "background_removed": "bool: first image used pure_black_border",
+        "faces": "faces of mesh.npz",
+        "peak_allocated_gib": "float",
+        "peak_vram_mb": "int",
+        "elapsed_seconds": "float",
+        "gpu": "GPU label the subprocess ran on"
+      }
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "numpy",
+      "PIL",
+      "scipy.ndimage",
+      "trimesh",
+      "cv2",
+      "tqdm",
+      "xformers",
+      "transformers",
+      "safetensors",
+      "cumesh",
+      "flex_gemm",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Environment: micromamba env envs/trellis2 (python 3.10.22, conda-forge) with pip packages (shared with the cutout worker; it is also the base interpreter of the envs/trellis1 venv used by 3d-post); torch 2.6.0+cu124, torchvision 0.21.0+cu124, xformers 0.0.29.post3. See requirements.txt / environment.yml.",
+    "Source trees that are NOT pip packages and must exist: ai3d/src/TRELLIS.2 (on PYTHONPATH and as cwd). CuMesh (src/CuMesh), FlexGEMM (src/FlexGEMM) and o_voxel (src/TRELLIS.2/o-voxel) are compiled CUDA extensions installed into site-packages from those trees: they must be rebuilt against the installed torch/CUDA.",
+    "Licence hygiene: nvdiffrast / nvdiffrec are NOT installed. o_voxel's __init__ imports its postprocess module (needs nvdiffrast), so `import o_voxel` fails by design; the worker registers the package without running __init__ (trellis_common.load_o_voxel_without_postprocess) and bakes with its own rasterizer (uv_raster.py + to_glb_free.py). Do not 'fix' this by installing nvdiffrast.",
+    "Background removal is BiRefNet (ZhengPeng7/BiRefNet, MIT) instead of briaai/RMBG-2.0: models/trellis2-local/pipeline.json is an edited copy of the upstream pipeline.json (rembg_model). The stray ai3d/pipeline.json still names RMBG-2.0 and is unused.",
+    "models/trellis2-local/ckpts/*.safetensors are symlinks into the Hugging Face cache (models--microsoft--TRELLIS.2-4B); the json configs are plain copies. The sparse_structure_decoder, DINOv3 and BiRefNet load through HF_HOME, so the worker needs HF_HOME set and those repos cached (facebook/dinov3-vitl16-pretrain-lvd1689m is gated).",
+    "flash_attn is not installed (no V100 build): ATTN_BACKEND=xformers and SPARSE_ATTN_BACKEND=xformers are mandatory; spconv is not installed either, the sparse conv backend is FlexGEMM.",
+    "Tesla V100 (compute capability 7.0): FlexGEMM's Triton sparse-conv kernels crash the Triton compiler, so TRELLIS2_CONV=explicit (default) routes submanifold convolution through a chunked explicit-GEMM path. On newer GPUs TRELLIS2_CONV=native uses the Triton kernels.",
+    "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True is required (fragmentation between generation phases and bakes).",
+    "Pixal3D (op generate_pixal) needs a second environment envs/pixal3d (requirements.pixal3d.txt; torch 2.6.0+cu124, moge, utils3d, cumesh, flex_gemm, o_voxel), the source trees ai3d/src/Pixal3D (cwd of the subprocess) and ai3d/src/NAF-pixal (local torch.hub repo), models/pixal3d-volta (symlinks into models--TencentARC--Pixal3D) and Ruicheng/moge-2-vitl in the HF cache. The subprocess forces the 512 and 1024 shape flow models to float32 (bf16 gives NaNs on V100).",
+    "The weights (about 16 GB) stay in host RAM for the life of the process (low_vram pipeline, measured RSS 16 GB); keep them in the page cache (legacy model_warm timer re-read models--microsoft--TRELLIS.2-4B and the DINOv3 repo).",
+    "The worker exits with code 1 when a bake hangs longer than TRELLIS2_BAKE_WATCHDOG_S (840 s): restart it."
+  ]
+}

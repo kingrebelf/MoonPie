@@ -1,0 +1,139 @@
+{
+  "id": "cutout",
+  "kind": "cutout",
+  "title": "Background removal (BiRefNet)",
+  "description": "Removes the background of an image with BiRefNet: returns an RGBA PNG at the input size whose alpha channel is the predicted foreground mask.",
+  "license": "MIT",
+  "version": "1.0.0",
+  "model_id": "ZhengPeng7/BiRefNet",
+  "python_env": "${MOONPIE_RUNTIME}/envs/trellis2",
+  "python_version": "3.10.22",
+  "entry": "workers/cutout/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "CUTOUT_POSE_DIR": "${MOONPIE_RUNTIME}/models/dwpose"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/model.safetensors", "required": true, "note": "BiRefNet weights, 444 MB"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/birefnet.py", "required": true, "note": "model code executed through trust_remote_code"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/BiRefNet_config.py", "required": true, "note": "config class executed through trust_remote_code"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4/config.json", "required": true, "note": ""},
+    {"path": "${MOONPIE_RUNTIME}/models/dwpose/yolox_l.torchscript.pt", "required": false, "note": "YOLOX-L person detector (TorchScript, 218 MB); only op video_prep (recast) needs it"},
+    {"path": "${MOONPIE_RUNTIME}/models/dwpose/dw-ll_ucoco_384_bs5.torchscript.pt", "required": false, "note": "DWPose-L whole-body pose, 384x288, batch 5 (TorchScript, 135 MB); only op video_prep needs it"}
+  ],
+  "downloads": [
+    {
+      "repo": "ZhengPeng7/BiRefNet",
+      "files": ["config.json", "BiRefNet_config.py", "birefnet.py", "model.safetensors"],
+      "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+      "size_bytes": 444584498,
+      "sha256": {"model.safetensors": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154"},
+      "dest": "${HF_HOME}/hub (standard Hugging Face cache layout)",
+      "note": "Loaded by repo id with trust_remote_code=True: transformers copies birefnet.py / BiRefNet_config.py to ${HF_HOME}/modules/transformers_modules/ZhengPeng7/BiRefNet/<revision>/ and executes them. Pin the revision when downloading; the legacy service loaded whatever the cache held (this commit)."
+    },
+    {
+      "repo": "hr16/yolox-onnx",
+      "files": ["yolox_l.torchscript.pt"],
+      "revision": "a124b32c3b7c5cebda1c7cd96178f0f9d2050125",
+      "size_bytes": 217697649,
+      "sha256": {"yolox_l.torchscript.pt": "80bc14b13c260c24b3014cd42c02994bf52296ab8fa2d80a60b6afe08c93ef42"},
+      "dest": "${MOONPIE_RUNTIME}/models/dwpose",
+      "note": "Apache-2.0. Person detector of op video_prep (recast). Optional: without it only video_prep fails."
+    },
+    {
+      "repo": "hr16/DWPose-TorchScript-BatchSize5",
+      "files": ["dw-ll_ucoco_384_bs5.torchscript.pt"],
+      "revision": "359d662a9b33b73f6d0f21732baf8845f17bb4be",
+      "size_bytes": 135059124,
+      "sha256": {"dw-ll_ucoco_384_bs5.torchscript.pt": "d86a0b2b59fddc0901a7076e9f59c9f8602602133ed72511c693fd11eea23d91"},
+      "dest": "${MOONPIE_RUNTIME}/models/dwpose",
+      "note": "Apache-2.0. Whole-body pose (133 points) of op video_prep. TorchScript: runs in this env's torch, no onnxruntime."
+    }
+  ],
+  "vram_mb": 3000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "3000 since op video_prep (2026-12): the two pose models add about 0.7 GB next to BiRefNet. Not yet measured on a GPU. Legacy pool NEEDS[\"cutout\"] = 2000 MiB. nvidia-smi on the live home GPU 2 on 2026-11-23, loaded and idle: 1266 MiB for the cutout process.",
+  "host_ram_mb": 2000,
+  "host_ram_note": "Estimate (no legacy gate). Idle RSS of the live process is 1.2 GB.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 2,
+  "eligible_gpus_default": [1, 2, 3, 0],
+  "idle_ttl_s": null,
+  "priority": 3,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": null,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "companions": [],
+  "legacy_notes": {
+    "home_gpu_shared_with": "image (FLUX) on GPU 2: the legacy pool offloaded and placed flux and cutout together",
+    "caller_timeout_s": 180,
+    "caller_timeout_note": "The only legacy caller (FLUX /v1/images/{id}/cutout and to-3d) waited 180 s; the cutout home service waited up to 600 s for a pool clone. No per-call duration was logged by the legacy service."
+  },
+  "default_op": "cutout",
+  "job_schema": {"$ref": "#/ops/cutout/job_schema"},
+  "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png", "optional": false}],
+  "ops": {
+    "cutout": {
+      "description": "Background removal. The image is converted to RGB (an existing alpha channel is discarded), resized to 1024x1024 for the model, and the predicted mask is resized back with LANCZOS and used as the alpha channel.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image"],
+        "properties": {
+          "image": {"description": "Blob reference of the input image (any format Pillow reads): base64 text, data: URL, {\"base64\": ...} or {\"path\": ...}. The legacy route took raw base64 only. No size limit here, as in the legacy service (its only caller, FLUX, capped uploads at 16 MiB).",
+                    "anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}]}
+        }
+      },
+      "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png", "optional": false}],
+      "result_metadata": ["width", "height", "has_alpha", "model", "peak_vram_mb"]
+    },
+    "video_prep": {
+      "description": "Recast preparation: for a folder of video frames, the person's mask (BiRefNet, limited to the box of the person followed) and the pose picture (DWPose whole body drawn the OpenPose way: body, hands, face) of every frame. Frames are <frames_dir>/<index:05d>.png; results are pose/<index:05d>.png and mask/<index:05d>.png in the job's output folder.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["frames_dir", "count"],
+        "properties": {
+          "frames_dir": {"type": "string", "minLength": 1, "description": "Folder with the frames as <index:05d>.png (inside a directory this worker may read)"},
+          "start": {"type": "integer", "minimum": 0, "default": 0, "description": "Index of the first frame"},
+          "count": {"type": "integer", "minimum": 1, "maximum": 4096, "description": "How many frames"},
+          "mask": {"type": "boolean", "default": true},
+          "pose": {"type": "boolean", "default": true},
+          "hands": {"type": "boolean", "default": true, "description": "Draw the hand bones"},
+          "face": {"type": "boolean", "default": true, "description": "Draw the 68 face points (they carry the mouth shape: keep them for lip sync)"},
+          "face_crops": {"type": "boolean", "default": false, "description": "Also write face/<index:05d>.png: the followed person's face, 512 x 512 (the face clip Wan Animate reads the expression from)"},
+          "person": {"type": "string", "enum": ["largest", "all"], "default": "largest", "description": "largest = follow the biggest person of the first frame; all = everyone"}
+        }
+      },
+      "outputs": [
+        {"name": "prep.json", "kind": "data", "mime": "application/json", "optional": false},
+        {"name": "preview.jpg", "kind": "preview", "mime": "image/jpeg", "optional": true}
+      ],
+      "result_metadata": ["start", "count", "frames_with_person", "pose", "mask", "pose_dir", "mask_dir", "face_dir", "pose_device", "model", "pose_model", "peak_vram_mb"]
+    }
+  },
+  "self_check": {
+    "imports": ["torch", "torchvision", "transformers", "PIL", "numpy", "timm", "kornia", "einops", "starlette", "uvicorn"],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Shares the TRELLIS.2 micromamba env (Python 3.10.22, torch 2.6.0+cu124, torchvision 0.21.0+cu124, transformers 4.57.6); see workers/3d for how that env is built. environment.yml here is the read-only micromamba export, requirements.txt the pip freeze.",
+    "BiRefNet's remote code imports timm, kornia and einops at load time (its own requirements.txt also lists opencv-python, scipy, scikit-image, accelerate); all are present in the trellis2 env.",
+    "trust_remote_code=True executes Python from the model repo: pin revision e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4 and review birefnet.py before updating.",
+    "spawn.env sets HF_HUB_OFFLINE=1: the model loads from the populated cache only (the installer writes refs/main), and nothing is fetched or re-resolved at load. Download the weights with the installer before the first start. The worker also passes revision=<the pinned commit of downloads[0]> to from_pretrained, so only that commit's birefnet.py / BiRefNet_config.py are ever executed (trust_remote_code).",
+    "The model runs in fp16 (.half()) on cuda:0; there is no CPU fallback.",
+    "Op video_prep (recast) needs cv2 (opencv-python-headless, present in the trellis2 env) and the two TorchScript pose files in ${MOONPIE_RUNTIME}/models/dwpose (CUTOUT_POSE_DIR). They load on the first video_prep job. If the traced graphs refuse the GPU the worker logs it and runs them on the CPU (CUTOUT_POSE_DEVICE=cpu forces that): about 1.5 s per frame on 4 threads. CUTOUT_MASK_BATCH (default 1) = frames per BiRefNet pass."
+  ]
+}

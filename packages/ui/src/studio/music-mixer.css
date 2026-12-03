@@ -1,0 +1,38 @@
+/* The stem mixer (music-mixer.tsx). Theme tokens only. */
+.mx-loading { display: flex; gap: 8px; align-items: center; color: var(--mp-ink-3); }
+.mx-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mx-transport { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mx-seek { flex: 1 1 200px; min-width: 120px; accent-color: var(--st-kind, var(--mp-gold)); }
+.mx-time { font-size: var(--mp-text-xs); color: var(--mp-ink-2); }
+.mx-note { margin: 0; font-size: var(--mp-text-xs); color: var(--mp-ink-3); display: inline-flex; gap: 5px; align-items: center; }
+.mx-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.mx-strip { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); min-width: 0; }
+.mx-strip--master { border-color: color-mix(in oklab, var(--st-kind, var(--mp-gold)) 45%, var(--mp-line-2)); }
+.mx-strip__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--mp-text-sm); }
+.mx-strip__head b { display: inline-flex; gap: 5px; align-items: center; }
+.mx-strip__toggles { display: flex; gap: 4px; }
+.mx-toggle { width: 26px; height: 24px; border-radius: var(--mp-r-sm); border: 1px solid var(--mp-line-2); background: var(--mp-surface-2); color: var(--mp-ink-2); font: inherit; font-size: var(--mp-text-xs); font-weight: 700; cursor: pointer; }
+.mx-toggle.is-mute { background: color-mix(in oklab, var(--mp-danger) 30%, var(--mp-surface-2)); color: var(--mp-ink-1); border-color: var(--mp-danger); }
+.mx-toggle.is-solo { background: color-mix(in oklab, var(--mp-gold) 35%, var(--mp-surface-2)); color: var(--mp-ink-1); border-color: var(--mp-gold); }
+.mx-toggle:focus-visible { outline: 2px solid var(--st-kind, var(--mp-gold)); outline-offset: 2px; }
+/* Mixer tools (UI-F08): meters, loop, undo/redo, snapshots. */
+.mx-meter { position: relative; height: 6px; border-radius: 3px; background: var(--mp-surface-2); overflow: hidden; }
+.mx-meter > span { position: absolute; inset: 0 auto 0 0; background: var(--mp-ok); transition: width 60ms linear; }
+.mx-meter.is-good > span { background: var(--mp-ok); }
+.mx-meter.is-hot > span { background: var(--mp-danger); }
+.mx-seekwrap { position: relative; flex: 1 1 200px; min-width: 120px; display: flex; align-items: center; }
+.mx-seekwrap .mx-seek { flex: 1; }
+.mx-loopband { position: absolute; top: 50%; height: 14px; transform: translateY(-50%); border-radius: 4px; background: color-mix(in oklab, var(--st-kind, var(--mp-gold)) 28%, transparent); border: 1px solid color-mix(in oklab, var(--st-kind, var(--mp-gold)) 60%, transparent); pointer-events: none; }
+.mx-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mx-tools__sep { width: 1px; height: 20px; background: var(--mp-line-2); margin: 0 2px; }
+.mx-snapname { display: inline-flex; gap: 4px; align-items: center; }
+.mx-snapname input { width: 140px; height: 28px; border-radius: var(--mp-r-sm); border: 1px solid var(--mp-line-2); background: var(--mp-surface-1); color: var(--mp-ink-1); font: inherit; font-size: var(--mp-text-xs); padding: 0 8px; }
+.mx-snapname input:focus-visible { outline: 2px solid var(--st-kind, var(--mp-gold)); outline-offset: 1px; }
+.mx-snaps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.mx-snaps li { display: inline-flex; align-items: center; border: 1px solid var(--mp-line-2); border-radius: 999px; background: var(--mp-surface-2); }
+.mx-snaps li.is-on { border-color: var(--st-kind, var(--mp-gold)); }
+.mx-snaps button { border: 0; background: transparent; color: var(--mp-ink-1); font: inherit; font-size: var(--mp-text-xs); cursor: pointer; }
+.mx-snaps__use { padding: 3px 4px 3px 10px; }
+.mx-snaps__x { display: inline-grid; place-items: center; padding: 3px 8px 3px 4px; color: var(--mp-ink-3); }
+.mx-snaps button:focus-visible { outline: 2px solid var(--st-kind, var(--mp-gold)); outline-offset: 1px; border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .mx-meter > span { transition: none; } }

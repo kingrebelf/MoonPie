@@ -1,0 +1,33 @@
+/* Music: vocals / backing track stems (stems.tsx) */
+.st-stem--vocals { --st-stem: var(--mp-violet); }
+.st-stem--backing { --st-stem: var(--mp-gold); }
+
+.st-stems { margin-top: 6px; }
+.st-stems__toggle { display: inline-flex; align-items: center; gap: 5px; }
+.st-stems__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+@media (max-width: 720px) { .st-stems__grid { grid-template-columns: minmax(0, 1fr); } }
+
+.st-stem {
+  display: grid; gap: 6px; padding: 8px 10px; min-width: 0; border-radius: var(--mp-r-md);
+  border: 1px solid color-mix(in oklab, var(--st-stem) 35%, var(--mp-line-2));
+  background: color-mix(in oklab, var(--st-stem) 6%, var(--mp-surface-inset));
+}
+.st-stem__head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--mp-text-sm); }
+.st-stem__head small { font-size: var(--mp-text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-stem__icon {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: var(--mp-r-pill);
+  color: var(--st-stem); background: color-mix(in oklab, var(--st-stem) 16%, transparent);
+}
+
+.st-stems-panel .st-hint { margin: 6px 0 0; }
+.st-stems-panel__art { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 10px; }
+.st-stems-panel__in {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: var(--mp-r-pill);
+  color: var(--st-kind, var(--mp-ink-1)); background: color-mix(in oklab, var(--st-kind, var(--mp-ink-3)) 16%, transparent);
+}
+.st-stems-panel__out {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--mp-r-pill); font-size: var(--mp-text-xs);
+  color: var(--st-stem); border: 1px solid color-mix(in oklab, var(--st-stem) 45%, transparent);
+  background: color-mix(in oklab, var(--st-stem) 10%, transparent);
+}
+.st-split-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

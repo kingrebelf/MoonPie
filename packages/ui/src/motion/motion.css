@@ -1,0 +1,32 @@
+.mp-sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--mp-grad-sky); contain: strict; }
+.mp-sky--local { position: absolute; }
+.mp-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mp-aurora { position: absolute; inset: -20% -10% auto -10%; height: 85%; opacity: var(--mp-aurora-opacity); filter: blur(70px); will-change: transform; }
+.mp-aurora i { position: absolute; border-radius: 50%; mix-blend-mode: screen; will-change: transform; }
+:root[data-theme='light'] .mp-aurora i { mix-blend-mode: multiply; }
+.mp-aurora i:nth-child(1) { left: 2%; top: 8%; width: 46%; height: 60%; background: radial-gradient(closest-side, var(--mp-aurora-3), transparent); animation: mp-aurora-a 26s var(--mp-ease-in-out) infinite alternate; }
+.mp-aurora i:nth-child(2) { left: 34%; top: -6%; width: 44%; height: 66%; background: radial-gradient(closest-side, var(--mp-violet-strong), transparent); animation: mp-aurora-b 32s var(--mp-ease-in-out) infinite alternate; }
+.mp-aurora i:nth-child(3) { right: -4%; top: 14%; width: 40%; height: 52%; background: radial-gradient(closest-side, var(--mp-aurora-1), transparent); opacity: 0.55; animation: mp-aurora-c 38s var(--mp-ease-in-out) infinite alternate; }
+.mp-aurora i:nth-child(4) { left: 20%; top: 40%; width: 30%; height: 40%; background: radial-gradient(closest-side, var(--mp-gold-strong), transparent); opacity: 0.28; animation: mp-aurora-b 44s var(--mp-ease-in-out) infinite alternate-reverse; }
+@keyframes mp-aurora-a { to { transform: translate3d(14%, 10%, 0) scale(1.2); } }
+@keyframes mp-aurora-b { to { transform: translate3d(-12%, 14%, 0) scale(0.86); } }
+@keyframes mp-aurora-c { to { transform: translate3d(-18%, -6%, 0) scale(1.25); } }
+.mp-sky__grain { position: absolute; inset: 0; opacity: 0.05; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E"); }
+/*
+ * Circuit traces: one small SVG tile (circuit.svg, built by apps/web/scripts/build-circuit.mjs) used as a mask over
+ * the logo's neon colour, a few percent strong and faded out towards the middle of the screen, so text and panels
+ * sit on the plain sky. Off in High Contrast, under prefers-contrast / prefers-reduced-transparency and with the
+ * Appearance option (theme.css).
+ */
+.mp-sky__circuit {
+  position: absolute; inset: 0; opacity: var(--mp-circuit-opacity, 0.075);
+  background-color: var(--mp-circuit-ink, var(--mp-logo-neon, var(--mp-gold)));
+  -webkit-mask-image: url('./circuit.svg'), radial-gradient(ellipse 70% 65% at 55% 45%, transparent 30%, #000 100%);
+  mask-image: url('./circuit.svg'), radial-gradient(ellipse 70% 65% at 55% 45%, transparent 30%, #000 100%);
+  -webkit-mask-size: 384px 384px, 100% 100%; mask-size: 384px 384px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+:root[data-theme='light'] .mp-sky__circuit { --mp-circuit-ink: var(--mp-logo-ink, var(--mp-gold-strong)); opacity: var(--mp-circuit-opacity-light, 0.085); }
+.mp-sky--paused .mp-aurora i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mp-aurora i { animation: none; } }

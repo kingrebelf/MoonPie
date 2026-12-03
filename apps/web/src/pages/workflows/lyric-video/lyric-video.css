@@ -1,0 +1,82 @@
+/* Lyric Video: "Make video" (LyricVideoDialog.tsx, LyricVideoPage.tsx). Prefix lv-. */
+
+.lv-titlebar { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lv-titlebar small { color: var(--mp-ink-3); font-weight: 400; font-size: var(--mp-text-sm); font-family: var(--mp-font-ui); }
+.lv-titlebar__icon { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--mp-ink-on-accent); background: var(--mp-rose); }
+
+.lv { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 16px 20px; align-items: start; }
+.lv--loading { align-items: stretch; }
+@media (max-width: 860px) { .lv { grid-template-columns: 1fr; } }
+.lv__left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lv__right { display: flex; flex-direction: column; gap: 8px; align-items: center; position: sticky; top: 0; min-width: 0; }
+.lv__hint { margin: 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); line-height: 1.45; }
+.lv__foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.lv__sum { margin-right: auto; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+
+.lv-styles { display: flex; flex-direction: column; gap: 8px; }
+.lv-style {
+  border: 0; cursor: pointer; font: inherit;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center; text-align: left;
+  padding: 11px 14px; border-radius: 14px; color: var(--mp-ink-2); background: var(--mp-surface-2); box-shadow: inset 0 0 0 1px var(--mp-line-1);
+  transition: box-shadow var(--mp-dur-2), background var(--mp-dur-2), transform var(--mp-dur-2) var(--mp-ease-spring);
+}
+.lv-style:hover { transform: translateY(-1px); }
+.lv-style.is-on { color: var(--mp-ink-1); background: color-mix(in oklab, var(--lv-tone) 10%, var(--mp-surface-2)); box-shadow: inset 0 0 0 2px var(--lv-tone); }
+.lv-style.is-locked { opacity: 0.7; }
+.lv-style__icon { grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: var(--mp-ink-on-accent); background: var(--lv-tone); }
+.lv-style b { font-size: var(--mp-text-md); }
+.lv-style small { grid-column: 2; color: var(--mp-ink-3); line-height: 1.35; }
+
+.lv-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lv-row__label { color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+.lv-row__font { width: 190px; }
+.lv-swatches { display: inline-flex; gap: 6px; }
+.lv-swatch { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); transition: transform var(--mp-dur-2) var(--mp-ease-spring); } /* colour-ok: a neutral edge around a colour sample */
+.lv-swatch:hover { transform: scale(1.12); }
+.lv-swatch.is-on { box-shadow: 0 0 0 2px var(--mp-surface-1), 0 0 0 4px var(--mp-ink-1); }
+
+.lv-lines { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.lv-lines header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--mp-ink-3); font-size: var(--mp-text-sm); width: 100%; }
+.lv-lines header > span { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.lv-edit { list-style: none; margin: 0; padding: 0; width: 100%; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; scrollbar-width: thin; }
+.lv-edit li { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; border-radius: 10px; }
+.lv-edit li.is-now { box-shadow: -3px 0 0 var(--mp-gold); }
+.lv-edit input[type='number'] {
+  width: 100%; padding: 7px 4px; border-radius: 8px; border: 0; text-align: center; font: inherit; font-family: var(--mp-font-mono); font-size: 12px;
+  color: var(--mp-ink-2); background: var(--mp-surface-2); box-shadow: inset 0 0 0 1px var(--mp-line-1);
+}
+
+.lv-scenes h4 { margin: 0 0 8px; font-size: var(--mp-text-md); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.lv-scenes h4 small { color: var(--mp-ink-3); font-weight: 400; font-size: var(--mp-text-sm); font-family: var(--mp-font-ui); }
+.lv-scenes ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
+.lv-scenes__head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; min-width: 0; }
+.lv-scenes__head small { color: var(--mp-ink-3); }
+
+/* ---------- the preview: the frame at its real size, scaled ---------- */
+.lv-stage { width: 100%; height: min(54vh, 520px); display: grid; place-items: center; }
+.lv-frame-wrap { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--mp-line-2), 0 24px 60px -24px rgba(0, 0, 0, 0.8); background: var(--mp-sky-0); }
+.lv-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #0b0718; color: #fff; } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(46px) saturate(1.25); transform-origin: 50% 50%; }
+.lv-bg--night { filter: none; background: linear-gradient(150deg, #4b2a8a 0%, #1a1030 48%, #0b0718 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-bg--scene-1 { background: linear-gradient(160deg, #3b2f8f 0%, #1a1030 60%, #0b0718 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-bg--scene-2 { background: linear-gradient(200deg, #8a3b6e 0%, #2a1240 55%, #0b0718 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-bg--scene-3 { background: linear-gradient(140deg, #1f6d7a 0%, #14203f 55%, #0b0718 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-bg--scene-4 { background: linear-gradient(170deg, #8a6a2a 0%, #33203a 55%, #0b0718 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-shade { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 40%, rgba(11, 7, 24, 0.3) 0%, rgba(11, 7, 24, 0.62) 100%); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-card { position: absolute; object-fit: cover; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.75); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-scene { position: absolute; left: 4%; right: 4%; top: 16%; display: flex; align-items: center; justify-content: center; gap: 0.5em; text-align: center; color: rgba(255, 255, 255, 0.62); font-family: var(--mp-font-ui); }
+.lv-title { position: absolute; transform: translate(-50%, -50%); text-align: center; font-family: var(--mp-font-display); font-weight: 900; text-shadow: 0 2px 10px rgba(11, 7, 24, 0.8); white-space: nowrap; } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-line { position: absolute; transform: translateY(-50%); text-align: center; line-height: 1.18; font-weight: 700; text-wrap: balance; }
+.lv-line--sung, .lv-line--intro { font-weight: 900; filter: drop-shadow(0 3px 6px rgba(11, 7, 24, 0.85)); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-line--dim { color: rgba(255, 255, 255, 0.56); text-shadow: 0 2px 8px rgba(11, 7, 24, 0.8); } /* colour-ok: the preview frame shows the rendered video's own fixed colours */
+.lv-wave { position: absolute; display: flex; align-items: center; gap: 0.35%; }
+.lv-wave span { flex: 1; border-radius: 999px; min-height: 2px; }
+.lv-audio { width: 100%; max-width: 380px; height: 40px; }
+
+/* ---------- the workflow page ---------- */
+.lv-songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lv-song { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--mp-surface-2); box-shadow: inset 0 0 0 1px var(--mp-line-1); }
+.lv-song__art { width: 64px; height: 64px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; color: var(--mp-ink-on-accent); background: var(--mp-grad-brand); }
+.lv-song__art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lv-song__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lv-song__text small { color: var(--mp-ink-3); }

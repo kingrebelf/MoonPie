@@ -1,0 +1,26 @@
+/* Moonlight Shift's own pieces (the shared look is scene.css). */
+.gpus { display: grid; grid-template-columns: repeat(4, 150px); gap: 18px; margin-top: 46px; }
+.gpu { padding: 14px 16px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); text-align: left; opacity: 0; }
+.gpu b { display: block; font-size: 20px; }
+.gpu span { color: var(--ink3); font-size: 16px; }
+.gpu i { display: block; height: 6px; border-radius: 3px; margin-top: 10px; background: var(--s2); overflow: hidden; }
+.gpu i::after { content: ''; display: block; height: 100%; width: 3%; background: var(--ink3); }
+
+.clock { position: absolute; left: 80px; top: 92px; font-family: var(--display); font-size: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock small { display: block; font-family: var(--ui); font-size: 22px; color: var(--ink3); font-weight: 500; letter-spacing: 0.04em; margin-top: 2px; }
+.moon { position: absolute; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle at 70% 34%, transparent 47%, var(--gold) 48%); filter: drop-shadow(0 0 26px rgba(242, 189, 107, 0.7)); }
+.lanes { position: absolute; left: 80px; right: 80px; top: 280px; display: flex; flex-direction: column; gap: 14px; }
+.lane { position: relative; height: 54px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); overflow: hidden; }
+.lane > b { position: absolute; left: 16px; top: 15px; font-size: 19px; color: var(--ink3); font-weight: 600; z-index: 2; }
+.job { position: absolute; top: 7px; height: 38px; border-radius: 10px; background: linear-gradient(90deg, rgba(157, 140, 255, 0.9), rgba(143, 211, 255, 0.8)); display: flex; align-items: center; padding: 0 12px; font-size: 16px; font-weight: 600; color: #0a0920; white-space: nowrap; overflow: hidden; }
+.job.person { background: linear-gradient(90deg, var(--gold), #ffd9a0); }
+.status { position: absolute; left: 80px; right: 80px; top: 566px; display: flex; justify-content: space-between; align-items: center; font-size: 25px; color: var(--ink2); }
+.pill { padding: 8px 18px; border-radius: 999px; background: rgba(157, 140, 255, 0.2); color: var(--ink1); font-weight: 600; }
+.pill.paused { background: rgba(242, 189, 107, 0.22); color: var(--gold); }
+#night .caption { top: 632px; }
+
+.phone { position: absolute; left: 310px; top: 150px; width: 660px; padding: 26px 28px; border-radius: 28px; background: var(--s1); border: 1px solid var(--line3); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); opacity: 0; }
+.phone .from { color: var(--ink3); font-size: 18px; margin-bottom: 10px; }
+.phone p { margin: 0; font-size: 25px; line-height: 1.36; }
+.pics { display: flex; gap: 12px; margin-top: 18px; }
+.pics i { width: 150px; height: 150px; border-radius: 16px; background-image: url('img/moonlight-typing.jpg'); background-size: 1280px 720px; border: 2px solid var(--gold); opacity: 0; }

@@ -1,0 +1,115 @@
+{
+  "id": "sound-sa3",
+  "kind": "sound",
+  "title": "Stable Audio 3 Small SFX",
+  "description": "Text-to-sound-effect with Stable Audio 3 Small SFX (stereo 44.1 kHz, fp16). Stores the same kind of master as the sound worker (24-bit PCM WAV); export / clip / peaks of these masters are CPU ops of the `sound` worker.",
+  "license": "Stability AI Community License + Gemma Terms",
+  "version": "1.0.0",
+  "model_id": "stabilityai/stable-audio-3-small-sfx",
+  "engine": {"id": "sa3", "label": "Stable Audio 3 Small SFX", "license": "Stability AI Community License + Gemma Terms", "default_steps": 8,
+             "default_cfg_scale": 1.0, "max_seconds": 47, "sample_rate": 44100, "channels": 2},
+  "engine_max_seconds": 47,
+  "engine_max_seconds_note": "The legacy public API capped seconds at 30 for every engine (spec 2.7 item 3) although the engine table said 47. Since 2026-11 the public limit for Stable Audio 3 is the engine's own 47 s (job_schema seconds.maximum); MOSS stays at 30.",
+  "python_env": "${MOONPIE_RUNTIME}/envs/sa3",
+  "python_version": "3.12.15",
+  "entry": "workers/sound-sa3/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_HF_HOME}/hub/models--stabilityai--stable-audio-3-small-sfx/snapshots/05ca3857881c94a2b84026b1111c537d78f5f9f0/model_config.json", "required": true, "note": "Stable Audio 3 Small SFX snapshot (HF cache)"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--stabilityai--stable-audio-3-small-sfx/snapshots/05ca3857881c94a2b84026b1111c537d78f5f9f0/model.safetensors", "required": true, "note": "diffusion model + SAME autoencoder, 2.27 GB"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--stabilityai--stable-audio-3-small-sfx/snapshots/05ca3857881c94a2b84026b1111c537d78f5f9f0/t5gemma-b-b-ul2/model.safetensors", "required": true, "note": "T5Gemma text encoder (Gemma Terms of Use), 1.18 GB"},
+    {"path": "${MOONPIE_RUNTIME}/src/stable-audio-3/stable_audio_3/model.py", "required": true, "note": "stable-audio-3 source checkout (installed editable into the env)"}
+  ],
+  "downloads": [
+    {
+      "repo": "stabilityai/stable-audio-3-small-sfx",
+      "files": ["model_config.json", "model.safetensors", "t5gemma-b-b-ul2/config.json", "t5gemma-b-b-ul2/model.safetensors", "t5gemma-b-b-ul2/tokenizer.json", "t5gemma-b-b-ul2/tokenizer_config.json", "t5gemma-b-b-ul2/special_tokens_map.json"],
+      "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+      "size_bytes": 3487830380,
+      "sha256": {
+        "model.safetensors": "675b00aacd0f0120982eb2d6c78d67460787afa767eb975af28d6796a6e461f6",
+        "t5gemma-b-b-ul2/model.safetensors": "0052d7db12927bf7d0a97f8597d38f44f3076ac0d069651edb49071f1dff67f5",
+        "t5gemma-b-b-ul2/tokenizer.json": "0d4b2ece5256e1747b6af78855154781f668db653056a61b1f5d4701bb47f248"
+      },
+      "dest": "${HF_HOME}/hub (standard Hugging Face cache layout)",
+      "note": "The Hub repo may require accepting the Stability AI Community License and an HF token before the first download. Resolved by stable_audio_3 through hf_hub_download(repo_id, filename); the T5Gemma encoder is read from the same repo (subfolder t5gemma-b-b-ul2)."
+    },
+    {
+      "repo": "git:https://github.com/Stability-AI/stable-audio-3",
+      "files": "*",
+      "revision": "77e0398c26f7d22d801ec1bb036307e8b231f741",
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "${MOONPIE_RUNTIME}/src/stable-audio-3",
+      "note": "Source checkout, not weights; installed editable into the env."
+    }
+  ],
+  "vram_mb": 3000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Legacy pool NEEDS[\"sound\"] = 18500 MiB was ONE lease for both sound processes. Split: 15500 (sound, MOSS) + 3000 (sound-sa3) = 18500. Basis: nvidia-smi on the live home GPU 3 on 2026-11-23, loaded and idle: this process 2606 MiB, MOSS fp32 14126 MiB.",
+  "host_ram_mb": 4000,
+  "host_ram_note": "Estimate (the legacy pool had no host-RAM gate for sound). Idle RSS of the live process is 0.9 GB; parked it also holds the fp16 weights (about 1.8 GB).",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 3,
+  "eligible_gpus_default": [1, 2, 3, 0],
+  "idle_ttl_s": null,
+  "priority": 2,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": null,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "companions": [
+    {"worker": "sound", "same_gpu": true, "required": false,
+     "note": "Legacy: one `sound` lease covered MOSS and this worker; the pool started this one first (waiting up to 1800 s for ready), then MOSS, on the same GPU (home GPU 3, shared with the external OpenJEV encoders). The `sound` worker also provides the export / clip / peaks ops for the masters made here (those ops need no GPU and no loaded model)."}
+  ],
+  "default_op": "generate",
+  "job_schema": {"$ref": "#/ops/generate/job_schema"},
+  "outputs": [{"name": "audio.wav", "kind": "audio", "mime": "audio/wav", "optional": false}],
+  "ops": {
+    "generate": {
+      "description": "Text to sound effect. Master: 24-bit PCM WAV, stereo, 44.1 kHz, trimmed to `seconds`, clipped to +-1.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prompt"],
+        "properties": {
+          "prompt": {"type": "string", "minLength": 2, "maxLength": 600, "description": "What the sound is, in plain words (stored stripped)"},
+          "seconds": {"type": "number", "minimum": 0.5, "maximum": 47.0, "default": 5.0, "description": "Length in seconds, up to the engine's 47 s (the legacy API stopped at 30)"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null, "description": "null: a random seed 0..2^31-1 is drawn and reported"},
+          "steps": {"type": ["integer", "null"], "minimum": 1, "maximum": 150, "default": null, "description": "Diffusion steps. null: engine default 8"},
+          "cfg_scale": {"type": ["number", "null"], "minimum": 1.0, "maximum": 12.0, "default": null, "description": "Prompt strength. null: engine default 1.0"},
+          "negative_prompt": {"type": "string", "maxLength": 300, "default": ""},
+          "normalize": {"type": "boolean", "default": true, "description": "Peak-normalise the stored master to -1 dBFS"},
+          "window_seconds": {"type": ["integer", "null"], "minimum": 2, "maximum": 30, "default": null, "description": "Accepted and ignored, as in the legacy API (a MOSS-only setting), so one request body fits both engines"}
+        }
+      },
+      "outputs": [{"name": "audio.wav", "kind": "audio", "mime": "audio/wav", "optional": false}],
+      "result_metadata": ["engine", "model", "prompt", "seconds", "seed", "steps", "cfg_scale", "negative_prompt", "normalize", "sample_rate", "channels", "duration", "peak_vram_mb"]
+    }
+  },
+  "self_check": {
+    "imports": ["torch", "numpy", "soundfile", "transformers", "huggingface_hub", "starlette", "uvicorn", "stable_audio_3"],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Env is a uv venv (Python 3.12.15, uv 0.13.5) WITHOUT pip: use `uv pip` against it. requirements.txt was produced from importlib.metadata.",
+    "torch 2.7.1+cu126 / torchaudio 2.7.1+cu126 from https://download.pytorch.org/whl/cu126. This is a different torch/CUDA build than the `sound` env (2.9.0+cu128): the two workers cannot share one env, which is why they are two processes.",
+    "This env has NO Pillow and NO torchvision; the worker needs neither (audio only: numpy 2.x + soundfile 0.14.0 with bundled libsndfile).",
+    "stable_audio_3 is not on PyPI: clone https://github.com/Stability-AI/stable-audio-3 (commit 77e0398c) to <root>/src/stable-audio-3 and `uv pip install -e` it. It imports T5GemmaEncoderModel from transformers (env has transformers 5.20.2).",
+    "The weights repo may need licence acceptance + an HF token on the Hugging Face Hub for the first download. Licence: Stability AI Community License (commercial use above the revenue threshold needs an enterprise licence) plus the Gemma Terms of Use for the bundled T5Gemma text encoder.",
+    "spawn.env sets HF_HUB_OFFLINE=1: the model loads from the populated cache only (the installer writes refs/main), and nothing is fetched or re-resolved at load. Download the weights with the installer before the first start.",
+    "StableAudioModel sets process-wide torch backend flags at construction (TF32 off, cudnn.benchmark off); do not load another model in this process."
+  ]
+}

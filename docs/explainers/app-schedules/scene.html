@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedules: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Agents · Schedules</div>
+
+<!-- what it is -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>Schedules</h1>
+    <p class="sub">An agent task that runs by itself, at the times you set.</p>
+    <div class="chips" id="chips">
+      <div class="chip">Once<small>Fri 4 Dec, 16:00</small></div>
+      <div class="chip">Every…<small>10 minutes</small></div>
+      <div class="chip">Times a day<small>09:00 and 17:30</small></div>
+      <div class="chip">Weekly<small>weekdays</small></div>
+      <div class="chip">Monthly<small>first Monday</small></div>
+      <div class="chip">Cron<small>0 */6 * * 6,0</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- the worked example, from the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- other triggers -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>Three ways to start an agent</h2></div>
+  <div class="cards three">
+    <div class="card"><div class="ico">◷</div><h3>A schedule</h3><p>The clock starts it.</p><code>every Friday 16:00</code></div>
+    <div class="card"><div class="ico">⇄</div><h3>A webhook</h3><p>Another system calls a secret address.</p><code>POST /hooks/in/…</code></div>
+    <div class="card"><div class="ico">✉</div><h3>A channel</h3><p>You text it: Telegram, Discord, Slack, Matrix.</p><code>fix the failing test</code></div>
+  </div>
+  <div class="foot" id="foot">Whatever starts it, the run is <em>a session you can open</em>.</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="stage.js"></script>
+<script>
+const { appear, $, $$ } = window.kit;
+const DIALOG = [224, 250, 1470, 656];
+window.stage({
+  duration: 57,
+  intro: { to: 7.6, draw: (t) => $$('#chips > *').forEach((el, i) => appear(el, t, 3.0 + i * 0.5, 0.5, 14)) },
+  shots: [
+    { from: 7.6, to: 12.8, n: '1 · The week ahead', src: 'img/calendar.jpg', size: [1920, 1958], focus: [{ at: 0, rect: [400, 240, 1500, 670] }, { at: 0.2, rect: [400, 400, 1500, 670] }, { at: 0.5, rect: [400, 400, 1500, 670] }, { at: 0.85, rect: [400, 930, 1500, 670] }, { at: 1, rect: [400, 930, 1500, 670] }], caption: 'The next seven days, and <em>every schedule with its next run</em>.' },
+    { from: 12.8, to: 20.7, n: '2 · When', src: 'img/new-when.jpg', focus: [{ at: 0, rect: [160, 0, 1600, 714] }, { at: 0.3, rect: DIALOG }, { at: 1, rect: DIALOG }], ring: [1108, 358, 552, 404], ringAt: 0.55, caption: 'Every Friday at 16:00. <em>The preview lists the next runs.</em>' },
+    { from: 20.7, to: 24.9, n: '3 · What', src: 'img/new-what.jpg', focus: [{ at: 0, rect: [224, 110, 1470, 656] }, { at: 1, rect: [224, 150, 1470, 656] }], ring: [263, 239, 1395, 188], ringAt: 0.15, caption: 'The <em>prompt</em>, and the project it runs in.' },
+    { from: 24.9, to: 32.1, n: '4 · If… and Tell me', src: 'img/new-tell.jpg', focus: [{ at: 0, rect: [224, 90, 1470, 656] }, { at: 0.4, rect: [224, 90, 1470, 656] }, { at: 0.7, rect: [224, 600, 1470, 656] }, { at: 1, rect: [224, 600, 1470, 656] }], ring: [258, 752, 700, 52], ringAt: 0.72, caption: 'What if a run fails? And <em>how do you want to hear about it?</em>' },
+    { from: 32.1, to: 37.0, n: '5 · Every run is a session', src: 'img/detail-run-open.jpg', focus: [400, 430, 1500, 670], ring: [450, 930, 1400, 120], ringAt: 0.5, caption: 'The history keeps each run, <em>with the agent\'s answer</em>.' },
+    { from: 37.0, to: 39.8, n: '5 · Every run is a session', src: 'img/detail-running.jpg', focus: [{ at: 0, rect: [400, 330, 1500, 670] }, { at: 1, rect: [400, 330, 1500, 670] }], ring: [446, 515, 171, 54], ringAt: 0.15, caption: 'Or do not wait: <em>Run now</em>.' },
+    { from: 39.8, to: 44.8, n: '6 · Notifications', src: 'img/notifications.jpg', focus: [760, 50, 1160, 518], caption: 'In the app, by email, <em>or to a webhook</em>.' },
+  ],
+  outro: { from: 44.8, draw: (t) => {
+    $$('#outro .card').forEach((el, i) => appear(el, t, 0.5 + i * 2.4, 0.6, 24));
+    appear($('#foot'), t, 8.6, 0.7, 14);
+  } },
+});
+</script>
+</body>
+</html>

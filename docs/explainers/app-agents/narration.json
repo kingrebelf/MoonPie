@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "Agents do real work on your server. You give one a task, and it works inside a project." },
+  { "at": 6.5, "text": "A project is a folder of files. Open one to see the files, and every session an agent has run there." },
+  { "at": 13.3, "text": "Press New session and say what you want. Here: add pagination to the items route. We pick Plan first, so the agent only looks around." },
+  { "at": 22.7, "text": "It reads the code, then shows a plan. Nothing has changed yet. Approve it, edit it, or ask for changes." },
+  { "at": 31.3, "text": "After you approve, it works on its own. Every file it reads or writes is a card you can open." },
+  { "at": 38.7, "text": "Before anything risky, like deleting files, it stops and asks. Allow it once, or deny it." },
+  { "at": 45.5, "text": "The files it made are in the project. Not happy? Revert this turn puts every file back." },
+  { "at": 52.7, "text": "Next, run many agents on the fleet board, or put one on a schedule." }
+]

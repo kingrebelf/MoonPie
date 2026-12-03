@@ -1,0 +1,52 @@
+{
+  "name": "@moonpie/harness",
+  "version": "0.1.0",
+  "description": "Moon-Pie agent harness: a self-contained agentic coding/automation engine for OpenAI-compatible endpoints.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./json-repair": {
+      "types": "./dist/llm/json-repair.d.ts",
+      "import": "./dist/llm/json-repair.js"
+    },
+    "./toolcall-text": {
+      "types": "./dist/llm/toolcall-text.d.ts",
+      "import": "./dist/llm/toolcall-text.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "moonpie-agent": "./bin/moonpie-agent"
+  },
+  "files": ["dist", "bin", "skills", "README.md"],
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "diff": "^8.0.2",
+    "eventsource-parser": "^3.0.6",
+    "fast-glob": "^3.3.3",
+    "picomatch": "^4.0.3",
+    "ssh2": "^1.17.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@moonpie/shared": "0.1.0",
+    "@types/node": "^22.10.0",
+    "@types/picomatch": "^4.0.2",
+    "@types/ssh2": "^1.15.5",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

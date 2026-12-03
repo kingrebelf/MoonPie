@@ -1,0 +1,13 @@
+/* The version card of Settings → Updates and the About list (AppVersion.tsx). */
+.appver { display: flex; align-items: center; gap: 16px; }
+.appver > .mp-card__body, .appver { flex-wrap: wrap; }
+.appver__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.appver__name { font-family: var(--mp-font-display, inherit); font-size: var(--mp-text-xl); font-weight: 700; color: var(--mp-ink-1); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.appver__next { font-size: var(--mp-text-md); color: var(--mp-gold); font-weight: 700; }
+.appver__state { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+
+.appabout { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.appabout__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); }
+.appabout__row--main { border-color: color-mix(in oklab, var(--mp-gold) 40%, var(--mp-line-1)); }
+.appabout dt { display: inline-flex; align-items: center; gap: 9px; color: var(--mp-ink-2); font-size: var(--mp-text-sm); font-weight: 600; }
+.appabout dd { margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: right; font-size: var(--mp-text-sm); color: var(--mp-ink-1); }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2550"/><stop offset="1" stop-color="#171433"/></linearGradient>
+    <radialGradient id="lamp" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffd58a" stop-opacity="0.85"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb6a0"/><stop offset="1" stop-color="#27806f"/></linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#wall)"/>
+  <!-- shelf and plant -->
+  <rect x="60" y="150" width="230" height="10" rx="4" fill="#3a3468"/>
+  <rect x="84" y="96" width="26" height="54" rx="3" fill="#9d8cff"/><rect x="114" y="106" width="20" height="44" rx="3" fill="#f2bd6b"/><rect x="138" y="90" width="24" height="60" rx="3" fill="#ff9fb2"/><rect x="166" y="112" width="34" height="38" rx="3" fill="#6ee7c8"/>
+  <circle cx="790" cy="150" r="150" fill="url(#lamp)"/>
+  <rect x="784" y="150" width="12" height="230" fill="#3a3468"/><path d="M750 150 h80 l-16 -60 h-48 z" fill="#f2bd6b"/>
+  <rect x="700" y="380" width="180" height="160" rx="10" fill="#211d48"/>
+  <ellipse cx="250" cy="400" rx="54" ry="20" fill="#211d48"/><path d="M250 400 q-50 -90 -20 -150 q24 60 20 150 M250 400 q40 -100 78 -120 q-10 70 -78 120 M250 400 q-70 -50 -98 -40 q30 40 98 40" fill="#3f9c78"/>
+  <!-- person -->
+  <path d="M260 540 q10 -150 130 -180 l180 0 q120 30 130 180 z" fill="url(#shirt)"/>
+  <path d="M430 362 l50 46 l50 -46 l-14 -24 h-72 z" fill="#e6b08c"/>
+  <rect x="446" y="300" width="68" height="62" rx="20" fill="#e6b08c"/>
+  <ellipse cx="480" cy="232" rx="86" ry="100" fill="#f0bf9b"/>
+  <path d="M392 226 q-10 -122 88 -124 q100 0 90 124 q-14 -66 -52 -80 q-60 22 -110 10 q-12 28 -16 70 z" fill="#3a2a22"/>
+  <ellipse cx="447" cy="232" rx="9" ry="10" fill="#2a2030"/><ellipse cx="513" cy="232" rx="9" ry="10" fill="#2a2030"/>
+  <circle cx="450" cy="229" r="3" fill="#fff"/><circle cx="516" cy="229" r="3" fill="#fff"/>
+  <path d="M430 208 q17 -10 34 -2" stroke="#3a2a22" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M496 206 q17 -8 34 2" stroke="#3a2a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M478 240 q-8 22 4 28" stroke="#d99a78" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path id="mouth" d="M452 286 q28 22 56 0 q-28 8 -56 0 z" fill="#a8483f"/>
+  <!-- hands -->
+  <ellipse cx="330" cy="486" rx="34" ry="26" fill="#f0bf9b"/><ellipse cx="634" cy="470" rx="34" ry="26" fill="#f0bf9b"/>
+</svg>

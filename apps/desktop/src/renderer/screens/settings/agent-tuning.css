@@ -1,0 +1,164 @@
+/* Settings, "Agent tuning" (AgentTuningSection.tsx). */
+.tune__hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--mp-r-lg);
+  border: 1px solid var(--mp-line-2);
+  background: var(--mp-grad-card, var(--mp-surface-1));
+  margin-bottom: 14px;
+}
+.tune__heroicon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+}
+.tune__herotitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.tune__card {
+  margin-bottom: 14px;
+}
+.tune__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: var(--mp-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mp-ink-2);
+}
+.tune__group svg {
+  color: var(--mp-accent);
+}
+.tune__row {
+  gap: 14px;
+}
+.tune__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--mp-surface-inset);
+  color: var(--mp-ink-3);
+  transition: background var(--mp-dur-2), color var(--mp-dur-2);
+}
+.tune__row[data-changed] .tune__icon {
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+}
+.tune__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--mp-gold);
+  vertical-align: middle;
+}
+.tune__reset[data-hidden] {
+  visibility: hidden;
+}
+.tune__slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tune__track {
+  width: 170px;
+}
+.tune__track[data-off] {
+  opacity: 0.45;
+}
+.tune__value {
+  min-width: 74px;
+  text-align: right;
+  font-size: var(--mp-text-sm);
+  font-weight: 600;
+  color: var(--mp-ink-1);
+}
+.tune__chips {
+  width: 300px;
+}
+
+/* Context window picture */
+.tune__ctx {
+  margin: 6px 0 10px;
+}
+.tune__ctx[data-off] {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.tune__ctxbar {
+  position: relative;
+  display: flex;
+  height: 24px;
+  border-radius: var(--mp-r-sm);
+  overflow: hidden;
+  border: 1px solid var(--mp-line-2);
+  background: var(--mp-surface-inset);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.tune__ctxbar > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: width var(--mp-dur-2);
+}
+.tune__ctxold {
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--mp-gold) 22%, transparent) 0 6px, color-mix(in oklab, var(--mp-gold) 12%, transparent) 6px 12px);
+  color: var(--mp-ink-2);
+}
+.tune__ctxkeep {
+  background: color-mix(in oklab, var(--mp-accent) 30%, transparent);
+  color: var(--mp-ink-1);
+}
+.tune__ctxmark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--mp-danger);
+  transition: left var(--mp-dur-2);
+}
+.tune__ctxlegend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tune__ctxlegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+@media (max-width: 720px) {
+  .tune__row {
+    flex-wrap: wrap;
+  }
+  .tune__track {
+    width: 120px;
+  }
+  .tune__chips {
+    width: 100%;
+  }
+}

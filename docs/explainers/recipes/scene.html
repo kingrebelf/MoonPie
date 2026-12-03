@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipes: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Workflows · Recipes</div>
+
+<!-- 0: what it is -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>Recipes</h1>
+    <p class="sub">Chain the studios into one click.</p>
+    <div class="chips" id="chips">
+      <div class="chip">Write<small>language model</small></div><span class="arrow">→</span>
+      <div class="chip">Paint<small>image</small></div><span class="arrow">→</span>
+      <div class="chip">Cut out<small>background off</small></div><span class="arrow">→</span>
+      <div class="chip">3D<small>model</small></div><span class="arrow">→</span>
+      <div class="chip">Speak<small>voice</small></div><span class="arrow">→</span>
+      <div class="chip">Pack<small>collection</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 1..5: the worked example, from the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"><img alt=""><div class="ring"></div></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- 6: where else it runs -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>The same recipe also runs from</h2></div>
+  <div class="cards">
+    <div class="card"><div class="ico">◷</div><h3>A schedule</h3><p>Every morning, as batch work.</p><code>daily 07:00</code></div>
+    <div class="card"><div class="ico">⇄</div><h3>A webhook</h3><p>Your website fills the blank.</p><code>POST /hooks/in/…</code></div>
+    <div class="card"><div class="ico">✉</div><h3>A chat</h3><p>Text the bot from your phone.</p><code>/bake desk-toy a brass owl</code></div>
+    <div class="card"><div class="ico">⚙</div><h3>An agent</h3><p>Agents bake it as a tool.</p><code>run_recipe</code></div>
+  </div>
+  <div class="foot" id="foot">Export it as a small <em>JSON file</em>: it works on any Moon-Pie.</div>
+</section>
+
+<script src="engine.js"></script>
+<script>
+const { appear, shot, span, ease, $, $$ } = window.kit;
+// A fixed sprinkle of stars (the same every frame).
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$('#stars').innerHTML = Array.from({ length: 70 }, () => `<i style="left:${(rnd() * 1280).toFixed(0)}px;top:${(rnd() * 720).toFixed(0)}px;opacity:${(0.15 + rnd() * 0.5).toFixed(2)}"></i>`).join('');
+
+const CARD = [816, 145, 1061, 540];
+const SHOTS = [
+  { from: 5.6, to: 12.2, n: '1 · Fill the blank', src: 'img/recipes-blank.jpg', focus: [846, 420, 1050, 330], ring: [1622, 543, 152, 66], caption: 'Pick a recipe, fill in the blank, press <em>Bake</em>.' },
+  { from: 12.2, to: 20.2, n: '2 · One card, the whole chain', src: 'img/recipes-pick.jpg', focus: CARD, ring: [1015, 233, 155, 416], caption: 'Paint made four pictures and waits: <em>pick one</em>.' },
+  { from: 20.2, to: 29.4, n: '3 · Every step is a job', src: 'img/recipes-running.jpg', focus: CARD, ring: [1355, 233, 154, 416], caption: 'While Cut out works, the <em>3D model is already warming up</em>.' },
+  { from: 29.4, to: 37.2, n: '4 · Done', src: 'img/recipes-finished.jpg', focus: [846, 140, 1050, 600], caption: 'Picture, cut-out, 3D model, greeting: <em>packed into one collection</em>.' },
+  { from: 37.2, to: 44.6, n: '5 · Make your own', src: 'img/how-made.jpg', focus: [470, 205, 980, 670], ring: [1169, 776, 218, 53], ringAt: 0.5, caption: 'On any finished result: How this was made → <em>Save as recipe</em>.' },
+];
+
+window.explainer({
+  duration: 56,
+  parts: [
+    { el: '#intro', from: 0, to: 5.6, draw: (_p, t) => {
+      $$('#chips > *').forEach((el, i) => appear(el, t, 1.6 + i * 0.26, 0.5, 14));
+    } },
+    { el: '#shots', from: 5.6, to: 44.6, draw: (_p, _t, abs) => {
+      const s = SHOTS.find((x) => abs < x.to) ?? SHOTS[SHOTS.length - 1];
+      const p = span(abs, s.from, s.to);
+      shot($('#frame'), { src: s.src, focus: s.focus, p, ring: s.ring, ringAt: s.ringAt ?? 0.4 });
+      // Each shot's words fade in with it and out before the next.
+      const fade = Math.min(ease(span(abs, s.from, s.from + 0.5)), 1 - ease(span(abs, s.to - 0.4, s.to)));
+      for (const id of ['#caption', '#step']) $(id).style.opacity = String(fade);
+      $('#frame').style.opacity = String(0.35 + 0.65 * fade);
+      $('#caption').innerHTML = s.caption;
+      $('#step').textContent = s.n;
+    } },
+    { el: '#outro', from: 44.6, to: 56.5, draw: (_p, t) => {
+      $$('#outro .card').forEach((el, i) => appear(el, t, 0.7 + i * 0.75, 0.6, 24));
+      appear($('#foot'), t, 6.2, 0.7, 14);
+    } },
+  ],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+Data directory   <tmp>/home
+Service          user unit, user alice (rendered only)
+Listeners        127.0.0.1:7790 full, 127.0.0.1:7791 public-api
+Public access    none
+LLM              qwen3.8-27b (disabled): 4 x 32768 tokens, home GPU 0, up to 3 copies, MTP
+LLM              qwen3.8-27b-uncensored (disabled): 4 x 32768 tokens, home GPU 0, up to 1 copies
+LLM              small: external http://127.0.0.1:18500, 2 slot(s)
+Default LLM      small
+Generators       image, cutout, 3d, sound, sound-sa3, video, avatar, voice
+Downloads        0 file(s)
+Links            3 existing file(s) linked into models/
+Environments     flux2-api: reuse, trellis2: reuse, trellis2: reuse, sfx: reuse, sa3: reuse, video: reuse, avatar-face: reuse, avatar-voice: reuse
+Owner            owner; sessions last 14 days
+Agents           max permission mode auto; body logging off
+Monitoring       0.12 USD/kWh; sensors helper no; webhook none
+First API key    rehearsal-key; smoke test yes
+
+== Data directory
+   create <tmp>/home (config, secrets, database, models, outputs, logs)
+
+== Existing model files
+   link <tmp>/home/models/llm/Qwen3.8-27B-Q4_K_M.official.gguf -> /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf
+   link <tmp>/home/models/llm/mtp-Qwen3.8-27B-Q4_0.gguf -> /home/alice/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf
+   link <tmp>/home/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf -> /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+
+== Python environments
+   image: using the existing environment /srv/ai/envs/flux2-api
+   cutout: using the existing environment /srv/ai/envs/trellis2
+   3d: using the existing environment /srv/ai/envs/trellis2
+   sound: using the existing environment /srv/ai/envs/sfx
+   sound-sa3: using the existing environment /srv/ai/envs/sa3
+   video: using the existing environment /srv/ai/envs/video
+   avatar: using the existing environment /srv/ai/envs/avatar-face
+   voice: using the existing environment /srv/ai/envs/avatar-voice
+
+== Configuration
+   write <tmp>/home/config.json
+
+== Services
+   render <tmp>/units/moonpie-server.service (not installed yet; target /home/alice/.config/systemd/user/moonpie-server.service)
+   The units were not installed. To install them later:
+      install -D -m 0644 <tmp>/units/moonpie-server.service /home/alice/.config/systemd/user/moonpie-server.service
+      systemctl --user daemon-reload
+      systemctl --user enable moonpie-server
+      sudo loginctl enable-linger alice
+
+== Firewall
+   ufw profile for this install (nothing is changed unless you run it):
+      sudo ufw default deny incoming
+      sudo ufw default allow outgoing
+      sudo ufw allow 22/tcp comment 'SSH'
+      sudo ufw --force enable
+      sudo ufw status verbose
+
+== Database and owner account
+ ✓ database <tmp>/home/db/moonpie.sqlite is at schema version 2 of 2
+ ✓ owner "owner" created
+
+== First API key
+ ✓ key p10aou33 written to <tmp>/first-key (mode 0600)
+
+== Smoke test
+   starting the server for the test: /home/alice/git/Moon-pie/apps/server/bin/moonpie-server start --home <tmp>/home
+ ✓ health: GET /health 200
+ ✓ models: GET /v1/models: small
+ ✓ chat completion: model small replied "pie" (2 tokens), request id req_cl69mubasigb91x6p4e4
+ ✓ queue snapshot: GET /api/pool: 4 GPU(s), 9 model(s), 8 queue(s), 0 replica(s) loaded, 0 problem(s)
+   the test server was stopped
+
+Web UI          http://127.0.0.1:7790
+API             http://127.0.0.1:7790/v1   (OpenAI and Anthropic compatible)
+Config          <tmp>/home/config.json
+Units           <tmp>/units/moonpie-server.service
+Start by hand   /home/alice/git/Moon-pie/apps/server/bin/moonpie-server start --home <tmp>/home
+Check again     moonpie-setup doctor --home <tmp>/home
+Desktop app     apps/desktop/release/ (AppImage, .deb, Windows portable); connect it with an API key. docs/DESKTOP.md
+Docs            docs/INSTALL.md, docs/OPERATIONS.md, docs/API.md, docs/GPU-POOL.md
+
+install finished

@@ -1,0 +1,289 @@
+{
+  "id": "video",
+  "kind": "video",
+  "title": "Wan 2.2 VACE-Fun A14B",
+  "description": "Text, image, keyframe and reference-guided video (16 fps, up to 5 s / 81 frames, 480p or 720p). Wan 2.2 VACE-Fun A14B with the Lightx2v Lightning 4-step LoRA fused; weights stored fp8, computed fp16 on V100. One GPU, a pair or four with every denoising step split across them (context parallel; ~1.75x on the pair). Op recast: one piece of a character swap (source frames + person mask + pose guide + reference pictures).",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "model_id": "wan2.2-vace-fun-a14b",
+  "python_env": "${MOONPIE_RUNTIME}/envs/video",
+  "python_version": "3.12.15",
+  "entry": "workers/video/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "TORCHDYNAMO_DISABLE": "1",
+      "GLOO_SOCKET_IFNAME": "lo",
+      "NCCL_SOCKET_IFNAME": "lo",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "VIDEO_MODEL_DIR": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime",
+      "VIDEO_FP8_CACHE": "${MOONPIE_RUNTIME}/models/video-fp8-cache",
+      "VIDEO_ENCODE_CACHE": "${MOONPIE_RUNTIME}/models/video-encode-cache",
+      "VIDEO_SOURCE_DIR": "${MOONPIE_VIDEO_SOURCE}/wan22-vace-fun-a14b",
+      "VIDEO_LORA_DIR": "${MOONPIE_VIDEO_SOURCE}/wan22-lightning/Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/model_index.json", "required": true, "note": "runtime set (VIDEO_MODEL_DIR): pipeline index"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/scheduler/scheduler_config.json", "required": true, "note": "UniPC scheduler config"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/tokenizer/tokenizer.json", "required": true, "note": "UMT5 tokenizer"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/text_encoder/model.safetensors.index.json", "required": true, "note": "UMT5-XXL encoder index"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/text_encoder/model-00001-of-00003.safetensors", "required": true, "note": "UMT5 shard 1 (4.9 GB)"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/text_encoder/model-00002-of-00003.safetensors", "required": true, "note": "UMT5 shard 2 (5.0 GB)"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/text_encoder/model-00003-of-00003.safetensors", "required": true, "note": "UMT5 shard 3 (1.4 GB)"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/vae/diffusion_pytorch_model.safetensors", "required": true, "note": "Wan VAE (0.5 GB)"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/transformer/config.json", "required": true, "note": "high-noise expert config (weights come from the fp8 cache)"},
+    {"path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/transformer_2/config.json", "required": true, "note": "low-noise expert config"},
+    {"path": "${MOONPIE_RUNTIME}/models/video-fp8-cache/transformer-lightning-fp8.safetensors", "required": false, "note": "fused Lightning fp8 high-noise expert, 17,634,396,072 bytes (VIDEO_FP8_CACHE). Not downloadable: built by the first /load from the originals + LoRA when missing"},
+    {"path": "${MOONPIE_RUNTIME}/models/video-fp8-cache/transformer_2-lightning-fp8.safetensors", "required": false, "note": "fused Lightning fp8 low-noise expert, 17,634,396,072 bytes. Built when missing"},
+    {"path": "${MOONPIE_RUNTIME}/models/video-encode-cache", "required": false, "note": "blank-guide VAE encode cache (VIDEO_ENCODE_CACHE), ~4-20 MB per shape; created on demand"},
+    {"path": "${MOONPIE_VIDEO_SOURCE}/wan22-vace-fun-a14b/transformer", "required": false, "note": "fp16 originals of the high-noise expert, 7 shards, 34.7 GB (VIDEO_SOURCE_DIR). Only read to rebuild the fp8 cache"},
+    {"path": "${MOONPIE_VIDEO_SOURCE}/wan22-vace-fun-a14b/transformer_2", "required": false, "note": "fp16 originals of the low-noise expert, 7 shards, 34.7 GB. Only read to rebuild the fp8 cache"},
+    {"path": "${MOONPIE_VIDEO_SOURCE}/wan22-lightning/Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/high_noise_model.safetensors", "required": false, "note": "Lightning 4-step LoRA, high noise (VIDEO_LORA_DIR). Only read to rebuild the fp8 cache"},
+    {"path": "${MOONPIE_VIDEO_SOURCE}/wan22-lightning/Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/low_noise_model.safetensors", "required": false, "note": "Lightning 4-step LoRA, low noise. Only read to rebuild the fp8 cache"}
+  ],
+  "downloads": [
+    {
+      "repo": "linoyts/Wan2.2-VACE-Fun-14B-diffusers",
+      "revision": "1abfb95801b7bd8f952083ebf80b93448ddb0ce4",
+      "files": ["model_index.json", "scheduler/*", "tokenizer/*", "text_encoder/*", "vae/*", "transformer/config.json", "transformer_2/config.json"],
+      "size_bytes": 11890924509,
+      "sha256": {
+        "text_encoder/model-00001-of-00003.safetensors": "a8e861969c7433e707cc5a74065d795d36cca07ec96eb6763eb4083df7248f58",
+        "text_encoder/model-00002-of-00003.safetensors": "d57d948ece4837d850b7a859a4415121d57cacf8b9ee1d4db200c67f592902d7",
+        "text_encoder/model-00003-of-00003.safetensors": "0da9ee284e21d1406df708788db1d502d95d75f69faa25cd26151bf8829b7c5f",
+        "vae/diffusion_pytorch_model.safetensors": "d6e524b3fffede1787a74e81b30976dce5400c4439ba64222168e607ed19e793"
+      },
+      "dest": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime",
+      "note": "Runtime set (always needed). Put it on a reliable disk. Hashes are the LFS oids recorded by `hf download`; tokenizer hashes were not recorded."
+    },
+    {
+      "repo": "linoyts/Wan2.2-VACE-Fun-14B-diffusers",
+      "revision": "1abfb95801b7bd8f952083ebf80b93448ddb0ce4",
+      "files": ["model_index.json", "scheduler/*", "transformer/*", "transformer_2/*"],
+      "size_bytes": 69350887392,
+      "sha256": {
+        "transformer/diffusion_pytorch_model-00001-of-00007.safetensors": "65a63a1eea5360e10c98b8f59ec1f81e0840edab630b460e869a667850570909",
+        "transformer/diffusion_pytorch_model-00002-of-00007.safetensors": "d418001b6f1f0cbd353f024697077ae823c313fa71afd07ab0ef1344970d0a21",
+        "transformer/diffusion_pytorch_model-00003-of-00007.safetensors": "d64df693f858c9b11d2eb403efc1d38d0e91e39554ce0e93a0d57f4670eb8c9e",
+        "transformer/diffusion_pytorch_model-00004-of-00007.safetensors": "76f95ad1debc5b0a6bb27eb86113b4144365f9b096c33a4a91746c9137cc11d5",
+        "transformer/diffusion_pytorch_model-00005-of-00007.safetensors": "0eddecdb36f4f041210ac855215ade1ecd72b3eeb139d4af6c185e125401b688",
+        "transformer/diffusion_pytorch_model-00006-of-00007.safetensors": "71502f82d6c5ea301edbc613f9d8f50d31082ead51060bd11d259696cc6bf21f",
+        "transformer/diffusion_pytorch_model-00007-of-00007.safetensors": "be14bc65067151c6971bafc973a1f60c37bf7446857106372e19a9e4ee718353",
+        "transformer_2/diffusion_pytorch_model-00001-of-00007.safetensors": "aaaee794fd3ccecb7e27b668112945ae543e92ebb2248944d844c2d959d6f22a",
+        "transformer_2/diffusion_pytorch_model-00002-of-00007.safetensors": "6a38db86697acc30cbb453be872fcb616e46fc3b3818de92803b7d771a6f667b",
+        "transformer_2/diffusion_pytorch_model-00003-of-00007.safetensors": "7f5c150cbc1ca9374b7c2dd8c0d5d6634a175b2ca9ce69a231274c1382db8885",
+        "transformer_2/diffusion_pytorch_model-00004-of-00007.safetensors": "10f295c9c954c1409550a8fe5c2475de0aa847ccd31fe0e74996ad8430034f7c",
+        "transformer_2/diffusion_pytorch_model-00005-of-00007.safetensors": "8983971bc675362ef8d0cba87aad0d8b9231f84b95a80b05d7f22a976e0729ba",
+        "transformer_2/diffusion_pytorch_model-00006-of-00007.safetensors": "266832347ea4b2ea57f7920cd6b94cc7205b99ab15a4770e802abf1c92633b0c",
+        "transformer_2/diffusion_pytorch_model-00007-of-00007.safetensors": "0f0b65c02dfd77d74eced23bdc4cc329ba5673cce3f7a7dd31e712ab14323e7c"
+      },
+      "dest": "${MOONPIE_VIDEO_SOURCE}/wan22-vace-fun-a14b",
+      "note": "fp16 originals of both experts. Optional: only read once, sequentially, to build models/video-fp8-cache/*-lightning-fp8.safetensors. Can be deleted or kept on slow storage afterwards."
+    },
+    {
+      "repo": "lightx2v/Wan2.2-Lightning",
+      "revision": "18bccf8884ec0a078eed79785eb4ef13ea16ce1e",
+      "files": ["Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/high_noise_model.safetensors", "Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/low_noise_model.safetensors"],
+      "size_bytes": 2453954848,
+      "sha256": {
+        "Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/high_noise_model.safetensors": "698321cb86bd30c4af06c9b84e656a1048c8cb54e06d50694536fb5de37fde41",
+        "Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1/low_noise_model.safetensors": "ec95216e614b3c132c11bfb387b11feedf62163150ccc9068bca8a189771e75a"
+      },
+      "dest": "${MOONPIE_VIDEO_SOURCE}/wan22-lightning",
+      "note": "Lightning 4-step LoRA (T2V A14B, rank 64, Seko V1.1). Optional: only read to build the fp8 cache (fused at scale 1.0)."
+    }
+  ],
+  "vram_mb": 30000,
+  "vram_mb_by_gpu": {"1": 24000},
+  "host_ram_mb": 62000,
+  "gpus_per_replica": 2,
+  "gpus_per_replica_min": 1,
+  "gpus_per_replica_max": 4,
+  "home_gpu_default": 2,
+  "pair_partner_default": {"2": 1},
+  "solo_after_s": 180,
+  "eligible_gpus_default": [2, 1],
+  "idle_ttl_s": 1800,
+  "priority": 5,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 1,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "generate",
+  "job_schema": {"$ref": "#/ops/generate/job_schema"},
+  "outputs": [
+    {"name": "video.mp4", "kind": "video", "mime": "video/mp4", "optional": false},
+    {"name": "poster.jpg", "kind": "poster", "mime": "image/jpeg", "optional": false},
+    {"name": "last.png", "kind": "last_frame", "mime": "image/png", "optional": false},
+    {"name": "inputs/keyframe-<i>.png", "kind": "input", "mime": "image/png", "optional": true},
+    {"name": "inputs/reference-<i>-<role>.png", "kind": "input", "mime": "image/png", "optional": true}
+  ],
+  "ops": {
+    "generate": {
+      "description": "Generate one clip. Text to video: prompt only. Image to video: image (first frame). Keyframes: images pinned to positions in the clip. References: up to 3 subject/object/scene pictures the clip features.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": ["prompt"],
+        "additionalProperties": true,
+        "properties": {
+          "prompt": {"type": "string", "minLength": 2, "maxLength": 2000, "description": "What happens in the clip"},
+          "negative_prompt": {"type": "string", "maxLength": 600, "default": "", "description": "Only used when guidance > 1"},
+          "image": {
+            "anyOf": [
+              {"type": "null"},
+              {"type": "string"},
+              {"type": "object", "required": ["base64"], "properties": {"base64": {"type": "string"}}},
+              {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}}
+            ],
+            "default": null,
+            "description": "Start frame (image to video): blob reference; becomes a keyframe at position start"
+          },
+          "keyframes": {
+            "type": "array", "maxItems": 5, "default": [],
+            "items": {
+              "type": "object", "required": ["image"],
+              "properties": {
+                "image": {
+                  "anyOf": [
+                    {"type": "string"},
+                    {"type": "object", "required": ["base64"], "properties": {"base64": {"type": "string"}}},
+                    {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}}
+                  ],
+                  "description": "Blob reference (base64, data URL, {base64} or {path}); max 12 MiB, min 64 px"
+                },
+                "position": {"anyOf": [{"type": "string", "maxLength": 40}, {"type": "number"}], "default": "start",
+                             "description": "start|first, middle|mid, end|last, or a number 0-1 (fraction of the clip, also as a string)"}
+              }
+            }
+          },
+          "references": {
+            "type": "array", "maxItems": 3, "default": [],
+            "items": {
+              "type": "object", "required": ["image"],
+              "properties": {
+                "image": {
+                  "anyOf": [
+                    {"type": "string"},
+                    {"type": "object", "required": ["base64"], "properties": {"base64": {"type": "string"}}},
+                    {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}}
+                  ],
+                  "description": "Blob reference; plain backgrounds work best for subjects/objects"
+                },
+                "role": {"type": "string", "enum": ["subject", "object", "scene"], "default": "subject"}
+              }
+            }
+          },
+          "aspect": {"type": "string", "enum": ["auto", "16:9", "9:16", "1:1", "4:3", "3:4"], "default": "auto",
+                     "description": "auto = nearest ratio of the first keyframe, else of the first reference if its role is scene, else 16:9"},
+          "resolution": {"type": "string", "enum": ["480p", "720p"], "default": "480p"},
+          "seconds": {"type": "number", "minimum": 1.0, "maximum": 5.0, "default": 5.0, "description": "Clip length at 16 fps (max 5 s / 81 frames)"},
+          "quality": {"type": "string", "enum": ["fast", "quality"], "default": "quality", "description": "fast = 4 steps, quality = 8 steps"},
+          "steps": {"type": ["integer", "null"], "minimum": 2, "maximum": 30, "default": null, "description": "Override the step count"},
+          "guidance": {"type": "number", "minimum": 1.0, "maximum": 8.0, "default": 1.0, "description": "1.0 for the distilled model; > 1 enables CFG and the negative prompt and doubles the step time"},
+          "conditioning_scale": {"type": "number", "minimum": 0.0, "maximum": 2.0, "default": 1.0, "description": "How strongly keyframes/references steer"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null, "description": "null = random 0..2^31-1 (reported in metadata.seed)"}
+        }
+      },
+      "outputs": [
+        {"name": "video.mp4", "kind": "video", "mime": "video/mp4", "optional": false},
+        {"name": "poster.jpg", "kind": "poster", "mime": "image/jpeg", "optional": false},
+        {"name": "last.png", "kind": "last_frame", "mime": "image/png", "optional": false},
+        {"name": "inputs/keyframe-<i>.png", "kind": "input", "mime": "image/png", "optional": true},
+        {"name": "inputs/reference-<i>-<role>.png", "kind": "input", "mime": "image/png", "optional": true}
+      ],
+      "result_metadata": {
+        "mode": "text | image | keyframes | references | keyframes+references",
+        "width": "int", "height": "int", "aspect": "resolved aspect (never auto)", "resolution": "480p | 720p",
+        "num_frames": "int, 17..81 (4k+1)", "fps": 16, "seconds": "num_frames / 16, 2 decimals",
+        "quality": "fast | quality", "steps": "int actually used", "guidance": "float", "conditioning_scale": "float",
+        "seed": "int actually used", "prompt": "stripped", "negative_prompt": "stripped",
+        "frames": "int, frames in the file", "duration": "frames / 16, 2 decimals",
+        "elapsed_seconds": "worker time for this job", "peak_vram_mib": "peak allocated on the primary GPU",
+        "model": "Wan 2.2 VACE-Fun A14B", "gpus": "physical GPU ids, primary first", "world": "1, 2 or 4",
+        "inputs": "[{kind: keyframe, frame, file} | {kind: subject|object|scene, file}]"
+      }
+    },
+    "recast": {
+      "description": "One piece (17..81 frames) of a recast: the person in the source frames is replaced by the character of the reference pictures, moving as the pose frames say. Frames come from folders written by the server (ffmpeg) and by the cutout worker's op video_prep. `carry` = the last frames of the previous piece, kept as this piece's first frames so a long video stays one take.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": ["frames_dir", "pose_dir", "width", "height", "num_frames"],
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {"type": "string", "maxLength": 2000, "default": "", "description": "What the new character looks like (optional; a neutral sentence is used when empty)"},
+          "negative_prompt": {"type": "string", "maxLength": 600, "default": ""},
+          "frames_dir": {"type": "string", "minLength": 1, "description": "Source frames, <index:05d>.png, already width x height at 16 fps"},
+          "pose_dir": {"type": "string", "minLength": 1, "description": "Pose pictures, <index:05d>.png (video_prep)"},
+          "mask_dir": {"type": ["string", "null"], "default": null, "description": "Person masks, <index:05d>.png (white = person). Needed for background keep"},
+          "start": {"type": "integer", "minimum": 0, "default": 0, "description": "Index of this piece's first frame in those folders"},
+          "num_frames": {"type": "integer", "minimum": 17, "maximum": 81, "description": "4k+1"},
+          "width": {"type": "integer", "minimum": 64, "maximum": 1280},
+          "height": {"type": "integer", "minimum": 64, "maximum": 1280},
+          "references": {
+            "type": "array", "maxItems": 4, "default": [],
+            "items": {
+              "type": "object", "required": ["image"],
+              "properties": {
+                "image": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["base64"], "properties": {"base64": {"type": "string"}}}, {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}}]},
+                "role": {"type": "string", "enum": ["subject", "object", "scene"], "default": "subject"}
+              }
+            }
+          },
+          "carry": {"type": "array", "maxItems": 16, "default": [], "items": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}},
+                    "description": "Last frames of the previous piece (its tail/<n>.png), kept as frames 0..n-1"},
+          "tail": {"type": "integer", "minimum": 0, "maximum": 16, "default": 0, "description": "Save this many last frames lossless as tail/<n>.png for the next piece"},
+          "background": {"type": "string", "enum": ["keep", "new"], "default": "keep", "description": "keep = only the person is repainted; new = the whole frame is generated from the pose and the prompt"},
+          "mask_grow": {"type": "number", "minimum": 0.0, "maximum": 0.25, "default": 0.04, "description": "How far the person mask is grown, as a fraction of the longer side"},
+          "quality": {"type": "string", "enum": ["fast", "quality"], "default": "quality"},
+          "steps": {"type": ["integer", "null"], "minimum": 2, "maximum": 30, "default": null},
+          "guidance": {"type": "number", "minimum": 1.0, "maximum": 8.0, "default": 1.0},
+          "conditioning_scale": {"type": "number", "minimum": 0.0, "maximum": 2.0, "default": 1.0},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null}
+        }
+      },
+      "outputs": [
+        {"name": "video.mp4", "kind": "video", "mime": "video/mp4", "optional": false},
+        {"name": "poster.jpg", "kind": "poster", "mime": "image/jpeg", "optional": false},
+        {"name": "last.png", "kind": "last_frame", "mime": "image/png", "optional": false},
+        {"name": "tail/<n>.png", "kind": "tail", "mime": "image/png", "optional": true},
+        {"name": "inputs/reference-<i>-<role>.png", "kind": "input", "mime": "image/png", "optional": true}
+      ],
+      "result_metadata": {
+        "mode": "recast", "width": "int", "height": "int", "num_frames": "int", "fps": 16, "start": "int",
+        "carried": "frames kept from the previous piece", "background": "keep | new",
+        "masked_fraction": "average share of the frame that was repainted", "tail": "int",
+        "seed": "int actually used", "steps": "int", "world": "1, 2 or 4", "ai_generated": true
+      }
+    }
+  },
+  "self_check": {
+    "imports": ["torch", "diffusers", "transformers", "accelerate", "safetensors", "peft", "sentencepiece", "ftfy", "PIL", "numpy", "imageio", "imageio_ffmpeg", "starlette", "uvicorn"],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Python 3.12 venv (uv). torch 2.9.0+cu128 / torchvision 0.24.0+cu128 from the PyTorch cu128 index (https://download.pytorch.org/whl/cu128); this build runs on Tesla V100 (sm_70), check that before upgrading torch. diffusers must be >= 0.42 (WanVACEPipeline, enable_layerwise_casting with float8_e4m3fn, enable_parallelism / ContextParallelConfig, diffusers.models._modeling_parallel).",
+    "ffmpeg comes from the imageio-ffmpeg wheel (bundled binary); no system ffmpeg is needed. The MP4 is written by diffusers.utils.export_to_video (H.264, 16 fps, quality=8).",
+    "Host RAM: a loaded worker holds ~55 GB that cannot be swapped: 2 x 16.8 GB fp8 experts in /dev/shm (tmpfs, shared by both ranks and page-locked) + the UMT5 text encoder held in fp32 (21.7 GB page-locked; 11.4 GB fp16 on disk). The scheduler must check MemAvailable >= 62000 MiB before every start and run at most one video worker per host. /dev/shm needs >= 34 GB free.",
+    "The worker sets oom_score_adj=1000 on both ranks: if host RAM runs out the kernel kills the video worker first.",
+    "Page-locking uses cudaHostRegister on the staged /dev/shm files. On hosts with CMA pageblocks two processes must never register the same file at once (rank 0 pins, then rank 1); the worker enforces the order.",
+    "Weights on disk: 11.9 GB runtime set + 2 x 17.63 GB fp8 cache. Keep them on a reliable disk and warm in the page cache (legacy model_warm.py re-read them every 10 min); a cold load reads 46 GB from disk first.",
+    "fp8 cache build (only when models/video-fp8-cache/*-lightning-fp8.safetensors are missing): the first /load reads 2 x 34.7 GB fp16 originals + the LoRA sequentially, fuses, casts and writes 2 x 17.6 GB. That holds one fp16 expert (~35 GB) in RAM and can take longer than startup_timeout_s (1800 s, the legacy pool's wait): run that first load with a longer HTTP timeout, or copy the two cache files from an installed machine.",
+    "A normal load took 75-103 s in the legacy logs (pair mode, warm page cache): stage 34 GB into /dev/shm, pin, load and pin the text encoder.",
+    "Pair mode: the scheduler passes CUDA_VISIBLE_DEVICES=<primary>,<partner> (legacy 2,1). The ranks rendezvous through a FileStore in a fresh 0700 directory (no listening TCP store, no second port); GLOO_SOCKET_IFNAME and NCCL_SOCKET_IFNAME keep their sockets on loopback; control messages are JSON, not pickle. NCCL comes from the nvidia-nccl-cu12 wheel.",
+    "/unload always ends the process (unload_exits) and the process leaves with os._exit: pinned memory, /dev/shm experts and rank 1 are only released by exiting. After load_failed the process must be killed too (it refuses a second /load). Kill by process group.",
+    "Stale /dev/shm/moonpie-video-* files (a worker killed mid-load, up to 34 GB of unreclaimable RAM) are removed by the next worker at /load; the installer/scheduler should also delete them at boot. Never touch /dev/shm/ai3d-video-* (legacy worker).",
+    "Four GPUs (2026-12): CUDA_VISIBLE_DEVICES with four ids starts four ranks (rank 0 + three children); three ids run as a pair. The pool offers four only when pool.models.video.quads lists a group and its quad_when rule holds (default: all four free), else it waits for a pair as before. Host RAM is the same as for a pair (the experts are shared in /dev/shm); each extra rank adds its own CUDA context (~0.5 GB host RAM). Context-parallel settings: VIDEO_CP_MODE=ulysses (default) | ring | hybrid, VIDEO_CP_UNEVEN=auto (default: a job whose token count does not divide by the rank count uses diffusers' 'anything' shards) | refuse | always, VIDEO_MAX_RANKS (default 4).",
+    "Never use GPU 0 (LLM) or GPU 3 (OpenJEV stays resident) for video: eligible GPUs are 2 then 1; GPU 1 gets the lower VRAM gate (24000 MiB) because Chatterbox (~4.7 GB) stays resident there and a pair rank needs only ~22 GB."
+  ]
+}

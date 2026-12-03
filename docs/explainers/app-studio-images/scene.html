@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Images studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="studio.css">
+<style>
+  :root { --tone: #ff8fb4; }
+  .hl { color: var(--tone); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. The studios, and Images -->
+  <section data-from="0" data-to="9.2">
+    <div class="abs" style="left:70px; top:120px; width:500px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Images</h1>
+      <p class="lead" data-at="1.0">The studios are where you make things.<br>Images is the first: a picture from a line of text, in seconds.</p>
+      <div class="tabs" style="margin-top:26px">
+        <span class="chip" data-at="2.6" style="color:#ff8fb4"><b style="background:#ff8fb4"></b>Images</span>
+        <span class="chip gold" data-at="3.2"><b style="background:var(--gold)"></b>3D</span>
+        <span class="chip mint" data-at="3.8"><b style="background:var(--mint)"></b>Sound</span>
+        <span class="chip rose" data-at="4.4"><b style="background:var(--rose)"></b>Music</span>
+        <span class="chip" data-at="5.0" style="color:#ffab6b"><b style="background:#ffab6b"></b>Video</span>
+      </div>
+    </div>
+    <div class="shot" data-at="0.8" style="left:610px; top:130px; width:620px; height:348px"><img src="shots/page.jpg" alt=""></div>
+    <div class="ring" data-on="6.4" data-off="8.6" style="left:742px; top:228px; width:54px; height:28px"></div>
+  </section>
+
+  <!-- 2. The form -->
+  <section data-from="9.2" data-to="26.2">
+    <div class="shot" style="left:70px; top:26px; width:330px; height:566px">
+      <div class="pan" data-pan="11.8,12.4,0,-237">
+        <img src="shots/form.jpg" alt="">
+        <i class="ring" data-box="38,280,708,212" data-on="9.6" data-off="10.8"></i>
+        <i class="ring" data-box="38,575,708,180" data-on="11.0" data-off="11.8"></i>
+        <i class="ring" data-box="38,1735,606,88" data-on="12.4" data-off="16.6"></i>
+        <i class="ring" data-box="38,1232,708,274" data-on="17.2" data-off="21.4"></i>
+        <i class="ring" data-box="38,845,708,70" data-on="21.8" data-off="25.6"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="9.4" style="left:460px; top:70px">A new image</div>
+    <div class="callout" data-at="9.8" style="left:460px; top:112px; --tone:#ff8fb4"><b>1</b><span>Describe the picture<small>subject, view, light, style</small></span></div>
+    <div class="callout" data-at="11.0" style="left:460px; top:196px; --tone:#ff8fb4"><b>2</b><span>Pick a size<small>square, portrait, landscape or your own</small></span></div>
+    <div class="callout" data-at="12.4" style="left:460px; top:280px; --tone:var(--gold)"><b>3</b><span>Press Generate image<small>FLUX.2 paints it in a few seconds</small></span></div>
+    <div class="callout" data-at="17.2" style="left:460px; top:394px; --tone:var(--violet)"><b>+</b><span>Up to four reference pictures<small>they steer the subject and the style</small></span></div>
+    <div class="callout" data-at="21.8" style="left:460px; top:478px; --tone:var(--violet)"><b>×4</b><span>Variations<small>up to four takes of one prompt at once</small></span></div>
+    <div class="abs" data-at="18.0" data-until="25.6" style="left:900px; top:380px; display:flex; gap:10px">
+      <div class="pic backdrop" style="width:76px; height:76px; border:1px solid var(--line)" id="ref1"></div>
+      <div class="pic" style="width:76px; height:76px; border:1px solid var(--line); background:linear-gradient(135deg,#e2604a,#f2bd6b)"></div>
+    </div>
+    <div class="abs" data-at="22.4" data-until="25.6" style="left:900px; top:478px; display:flex; gap:8px" id="takes"></div>
+  </section>
+
+  <!-- 3. The worked example -->
+  <section data-from="26.2" data-to="35.6">
+    <h2 class="abs" data-at="26.4" style="left:70px; top:44px">One picture, <span class="hl">start to finish</span></h2>
+    <div class="field" data-at="26.6" style="left:70px; top:130px; width:520px; min-height:118px"><span class="label">Prompt</span><span data-type="26.9,29.4" data-text="Friendly tin toy robot, front view, studio light"></span></div>
+    <div class="abs" data-at="27.0" style="left:70px; top:272px"><span class="chip">Square · 1024×1024</span> <span class="chip">1 image</span></div>
+    <div class="go" id="go" data-at="27.2" style="left:70px; top:330px; width:520px">✦ Generate image</div>
+    <div class="oven" data-at="30.0" style="left:70px; top:420px; width:520px"><b>In the oven</b><span id="ovtext">Tin robot</span><div class="track"><div class="fill" data-fill="30.2,31.8"></div></div></div>
+    <div class="abs card" data-at="27.4" style="left:700px; top:96px; padding:14px; width:428px">
+      <div class="pic backdrop" style="width:400px; height:400px"><div id="result" style="position:absolute; inset:0"></div><div id="veil" style="position:absolute; inset:0; background:#17153a"></div></div>
+      <div class="meta" style="padding:12px 4px 2px"><b>Tin robot</b>1024×1024 · in the gallery</div>
+    </div>
+  </section>
+
+  <!-- 4. Cutout -->
+  <section data-from="35.6" data-to="42.6">
+    <div class="shot" data-at="35.7" style="left:70px; top:60px; width:330px; height:468px"><img src="shots/cutout.jpg" alt=""></div>
+    <div class="ring" data-on="36.0" data-off="38.4" style="left:234px; top:112px; width:150px; height:30px"></div>
+    <div class="abs eyebrow" data-at="35.9" style="left:470px; top:70px">Cutout</div>
+    <h2 class="abs" data-at="36.1" style="left:470px; top:98px; font-size:38px">Lifts the subject off its background</h2>
+    <div class="abs card" data-at="36.6" style="left:470px; top:190px; padding:12px"><div class="pic backdrop" style="width:250px; height:250px" id="cut-a"></div></div>
+    <div class="arrow" data-at="37.4" style="left:760px; top:290px">→</div>
+    <div class="abs card" data-at="37.8" style="left:830px; top:190px; padding:12px; border-color:var(--tone)"><div class="pic checker" style="width:250px; height:250px" id="cut-b"></div></div>
+    <div class="abs chip gold" data-at="39.4" style="left:830px; top:480px">what the 3D studio needs</div>
+    <div class="abs chip" data-at="38.2" style="left:470px; top:480px">any picture, yours or made here</div>
+  </section>
+
+  <!-- 5. Send to -->
+  <section data-from="42.6" data-to="51.8">
+    <div class="shot" style="left:50px; top:40px; width:740px; height:522px">
+      <div class="pan">
+        <img src="shots/sendto.jpg" alt="">
+        <i class="ring" data-box="682,54,62,62" data-on="43.0" data-off="45.0" style="border-radius:50%"></i>
+        <i class="ring" data-box="34,196,694,116" data-on="45.2" data-off="46.5"></i>
+        <i class="ring" data-box="34,326,694,64" data-on="46.7" data-off="48.1"></i>
+        <i class="ring" data-box="34,392,694,64" data-on="48.3" data-off="51.2"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="42.9" style="left:830px; top:80px">Send to</div>
+    <div class="callout" data-at="45.2" style="left:830px; top:122px; --tone:#ffab6b"><b>▶</b><span>Video: start frame<small>the clip begins on this picture</small></span></div>
+    <div class="callout" data-at="46.7" style="left:830px; top:222px; --tone:var(--orchid)"><b>☺</b><span>Avatar: new look<small>a face for the avatar to talk with</small></span></div>
+    <div class="callout" data-at="48.3" style="left:830px; top:322px; --tone:var(--gold)"><b>◆</b><span>3D model<small>the picture becomes a model</small></span></div>
+  </section>
+
+  <!-- 6. Where it is -->
+  <section data-from="51.8" data-to="56.5">
+    <div class="end">
+      <h1 data-at="52.0">Images</h1>
+      <p class="lead" data-at="52.5">Studio › Images · the first stop</p>
+      <p data-at="53.2"><span class="chip" style="color:#ff8fb4">FLUX.2</span> <span class="chip violet">references</span> <span class="chip">Cutout</span> <span class="chip gold">Send to video · avatar · 3D</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="studio.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, ease, prog, lerp } = kit;
+  window.DURATION = 56.5;
+  studio.stars();
+  for (const id of ['ref1', 'result', 'cut-a', 'cut-b']) document.getElementById(id).innerHTML = studio.robot('front', { shadow: id !== 'cut-b' });
+  const takes = document.getElementById('takes');
+  for (let i = 0; i < 4; i++) takes.insertAdjacentHTML('beforeend', `<div class="pic backdrop" style="width:76px; height:76px; border:1px solid var(--line); filter:hue-rotate(${i * 38}deg)">${studio.robot('front')}</div>`);
+
+  window.seek = (t) => {
+    studio.apply(t);
+    // 3: the button is pressed, the picture comes out of the oven.
+    const press = Math.sin(Math.PI * prog(t, 29.6, 30.1));
+    document.getElementById('go').style.transform = `scale(${1 - 0.05 * press})`;
+    document.getElementById('go').style.filter = `brightness(${1 + 0.25 * press})`;
+    document.getElementById('ovtext').textContent = t < 31.8 ? `Tin robot · step ${clamp(Math.ceil(prog(t, 30.2, 31.8) * 4), 1, 4)} of 4` : 'Tin robot · done';
+    const out = ease(prog(t, 31.6, 32.6));
+    document.getElementById('veil').style.opacity = String(1 - out);
+    document.getElementById('result').style.filter = `blur(${(1 - out) * 18}px)`;
+    document.getElementById('result').style.transform = `scale(${lerp(1.08, 1, out)})`;
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+import type { HelpTable } from '../types.js';
+
+/** `generators.prop_shop.*`: Prop Shop (packages/shared/src/prop-shop.ts, apps/server/src/propshop/, docs/PROP-SHOP.md). */
+export const PROP_SHOP_HELP: HelpTable = {
+  'generators.prop_shop': {
+    title: 'Prop Shop',
+    summary: 'Packs of game-ready 3D props from one sentence: concept pictures to approve, then cut-out, 3D and export as a background job.',
+    details: 'The language model writes the prop list and a style sentence, the image model paints a concept for each prop from one shared reference picture, and the approved ones are built one after another: background removed, turned into 3D by TRELLIS.2, reduced and exported by the 3D workbench. Building runs in the `batch` class, so it never pushes a person out of the queue. These settings cap the size of a pack and say when the night starts.',
+    when: 'Change them to allow bigger packs or to move the night window.',
+    risk: 'safe',
+    recommended: 'The defaults.',
+    related: [{ label: 'Prop Shop', doc: 'docs/PROP-SHOP.md' }, { label: 'Prop Shop', page: '/workflows/prop-shop' }],
+    keywords: ['props', '3d', 'pack', 'assets', 'game'],
+  },
+  'generators.prop_shop.enabled': {
+    summary: 'Let packs be started.',
+    details: 'Off, the Prop Shop page says so and refuses new packs and builds; packs that exist can still be opened and downloaded.',
+    when: 'Turn it off to keep the 3D model free for other work.',
+    risk: 'safe',
+    recommended: 'On.',
+  },
+  'generators.prop_shop.max_props': {
+    summary: 'Most props one pack may hold.',
+    details: 'Each prop is a concept picture (seconds) and, once approved, a 3D job (minutes). A pack of a dozen is tens of minutes of GPU time.',
+    when: 'Raise it for big sets you build overnight.',
+    risk: 'safe',
+    recommended: 'The default of 16.',
+    range: { unit: 'props', typical: '8 to 24', low: '1: single props; the 3D studio does that already.', high: '48: a build of several hours.' },
+  },
+  'generators.prop_shop.max_packs_building': {
+    summary: 'Packs that build at the same time on the whole server.',
+    details: 'More packs wait their turn. TRELLIS.2 makes one model at a time on its GPU, so a second pack only helps when the 3D model runs on more than one GPU.',
+    when: 'Raise it only if 3D has more than one replica.',
+    risk: 'safe',
+    recommended: 'The default of 1.',
+    range: { unit: 'packs', typical: '1 to 2', low: '1: packs build one after another.', high: '8: many jobs queue for the same 3D model.' },
+  },
+  'generators.prop_shop.max_packs_per_owner': {
+    summary: 'Packs one user or key may keep.',
+    details: 'A pack keeps its built model files on disk until it is deleted. Starting one more is refused at the limit.',
+    when: 'Lower it when disk space is short.',
+    risk: 'safe',
+    recommended: 'The default of 30.',
+    range: { unit: 'packs per owner', typical: '10 to 100', low: '1: delete the pack before starting the next.', high: 'Hundreds: gigabytes of model files.' },
+  },
+  'generators.prop_shop.planner_model': {
+    summary: 'The language model that writes the prop list and the style sentence.',
+    details: 'Empty: the default model. The planner answers once per pack with a short JSON list; any chat model that follows instructions will do.',
+    when: 'Name a small fast model if the default is busy or slow.',
+    risk: 'safe',
+    recommended: 'Empty (the default model).',
+  },
+  'generators.prop_shop.concept_size': {
+    summary: 'Width and height of a concept picture, in pixels.',
+    details: 'Concepts are square. Bigger pictures give the 3D model more detail to work from and take a little longer to paint.',
+    when: 'Lower it on a small GPU.',
+    risk: 'safe',
+    recommended: 'The default of 1024.',
+    range: { unit: 'pixels', typical: '768 to 1024', low: '512: soft concepts, rougher models.', high: '1536: slower pictures, more VRAM.' },
+  },
+  'generators.prop_shop.night_start': {
+    summary: 'When "build tonight" packs may start (HH:MM, server time).',
+    details: 'A pack built with "tonight" waits until this time. Packs built "now" do not wait; both run in the batch class.',
+    when: 'Set it to when people stop using the server.',
+    risk: 'safe',
+    recommended: 'The default of 22:00.',
+  },
+  'generators.prop_shop.night_end': {
+    summary: 'When the night ends (HH:MM, server time).',
+    details: 'A waiting pack starts only between the start and the end of the night. One that has started keeps going past the end, still in the batch class.',
+    when: 'Set it to when people come back.',
+    risk: 'safe',
+    recommended: 'The default of 06:00.',
+  },
+  'generators.prop_shop.step_timeout_min': {
+    summary: 'Minutes one prop may spend waiting for and running a step before it is marked failed.',
+    details: 'Steps are the cut-out, the extra views, the 3D model and each export. Batch work waits behind everybody else, so this is long. A prop that fails does not stop the pack; it can be built again afterwards.',
+    when: 'Raise it on a busy server where batch jobs wait for hours.',
+    risk: 'safe',
+    recommended: 'The default of 180.',
+    range: { unit: 'minutes', typical: '60 to 480', low: '5: props fail whenever the 3D model has to load first.', high: 'A day: a stuck prop holds its pack that long.' },
+  },
+};

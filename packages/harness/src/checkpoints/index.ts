@@ -1,0 +1,15 @@
+export {
+  CheckpointStore,
+  CheckpointError,
+  checkpointDirFor,
+  DEFAULT_CHECKPOINT_LIMITS,
+  CHECKPOINT_TURN_ID_RE,
+  type CheckpointLimits,
+  type CheckpointFile,
+  type CheckpointTurn,
+  type CheckpointTurnInfo,
+  type CheckpointSkip,
+  type CheckpointConflictReason,
+  type CheckpointRecorder,
+  type RevertReport,
+} from './store.js';

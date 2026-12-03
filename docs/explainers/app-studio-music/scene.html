@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Music studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="studio.css">
+<style>
+  .hl { color: var(--rose); }
+  .bars i { background: var(--rose); }
+  .cover { position: relative; flex: none; overflow: hidden; border-radius: 14px; background: linear-gradient(180deg, #1c2a6b 0%, #3a2a6e 55%, #1a1238 100%); }
+  .cover .moon { position: absolute; right: 16%; top: 12%; width: 26%; aspect-ratio: 1; border-radius: 50%; background: #fff3dc; box-shadow: 0 0 22px 6px rgba(255, 243, 220, 0.45); }
+  .cover .shop { position: absolute; left: 14%; bottom: 0; width: 56%; height: 46%; background: #1a1238; border-radius: 6px 6px 0 0; }
+  .cover .win { position: absolute; left: 24%; bottom: 10%; width: 36%; height: 24%; background: linear-gradient(180deg, #ffd27a, #f2a23c); border-radius: 3px; box-shadow: 0 0 16px 4px rgba(242, 162, 60, 0.5); }
+  .song { display: flex; gap: 18px; align-items: center; }
+  .song .title { font-size: 23px; font-weight: 600; }
+  .song .sub { font-size: 16px; color: var(--ink3); margin: 3px 0 8px; }
+  .player { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-radius: 14px; background: #0d0b24; border: 1px solid var(--line); margin-top: 10px; }
+  .player .play { flex: none; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #b9a8ff, #ffb9a0); display: grid; place-items: center; color: #120f2c; font-size: 16px; }
+  .player .bars { flex: 1; height: 40px; }
+  .lyrics { font-family: 'JetBrains Mono', monospace; font-size: 17px; line-height: 1.5; color: var(--ink2); }
+  .tool { position: absolute; top: 150px; width: 364px; height: 400px; padding: 22px; }
+  .tool h3 { font-family: 'Fraunces', serif; font-size: 27px; margin: 0 0 6px; }
+  .tool p { font-size: 18px; line-height: 1.35; color: var(--ink3); margin: 0 0 18px; }
+  .stem { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 17px; color: var(--ink2); }
+  .stem .bars { flex: 1; height: 38px; }
+  .stem span { width: 74px; }
+  .fader { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 17px; color: var(--ink2); }
+  .fader span { width: 74px; }
+  .fader .rail { position: relative; flex: 1; height: 8px; border-radius: 4px; background: #0d0b24; border: 1px solid var(--line); }
+  .fader .rail i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--violet); }
+  .fader .rail b { position: absolute; top: -8px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #fff3dc; box-shadow: 0 0 0 3px var(--violet); }
+  .fader em { width: 80px; white-space: nowrap; text-align: right; font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 15px; }
+  .voice { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: #0d0b24; border: 1px solid var(--line); font-size: 19px; margin-bottom: 10px; }
+  .voice b { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #120f2c; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="5.8">
+    <div class="abs" style="left:70px; top:140px; width:480px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Music</h1>
+      <p class="lead" data-at="1.0">Full songs with sung lyrics,<br>or instrumentals.</p>
+    </div>
+    <div class="abs card" data-at="0.9" style="left:600px; top:180px; width:610px; padding:20px">
+      <div class="song"><div class="cover" style="width:150px; height:150px"><div class="moon"></div><div class="shop"></div><div class="win"></div></div>
+        <div style="flex:1"><div class="title">Moonlit Bakery</div><div class="sub">dreamy lo-fi lullaby, soft female vocal, warm piano</div><span class="chip mint" style="font-size:15px">Commercial OK</span> <span class="chip" style="font-size:15px">ACE-Step</span>
+          <div class="player"><span class="play">▶</span><div class="bars" id="b-title"></div></div></div></div>
+    </div>
+  </section>
+
+  <!-- 2. The form -->
+  <section data-from="5.8" data-to="25.3">
+    <div class="shot" style="left:70px; top:26px; width:330px; height:566px">
+      <div class="pan" data-pan="22.2,22.8,0,-192">
+        <img src="shots/form.jpg" alt="">
+        <i class="ring" data-box="38,178,346,238" data-on="7.7" data-off="12.6"></i>
+        <i class="ring" data-box="402,178,344,238" data-on="12.9" data-off="16.6"></i>
+        <i class="ring" data-box="38,624,708,430" data-on="17.2" data-off="18.3"></i>
+        <i class="ring" data-box="506,552,242,60" data-on="18.5" data-off="22.0"></i>
+        <i class="ring" data-box="38,1354,708,172" data-on="22.9" data-off="25.0"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="6.0" style="left:460px; top:50px">Pick a model</div>
+    <div class="callout" data-at="7.7" style="left:460px; top:88px; --tone:var(--mint)"><b>A</b><span>ACE-Step 1.5 XL<small>up to 10 minutes · commercial use allowed</small></span></div>
+    <div class="callout" data-at="12.9" style="left:460px; top:168px; --tone:var(--gold)"><b>L</b><span>LeVo 2<small>best vocals · personal use only</small></span></div>
+    <div class="abs eyebrow" data-at="16.9" style="left:460px; top:274px">Then the words and the sound</div>
+    <div class="callout" data-at="17.2" style="left:460px; top:312px; --tone:var(--rose)"><b>1</b><span>Write the lyrics<small>with tags like [Verse] and [Chorus]</small></span></div>
+    <div class="callout" data-at="18.5" style="left:460px; top:392px; --tone:var(--rose)"><b>✎</b><span>or press Write for me<small>one sentence: what is the song about?</small></span></div>
+    <div class="callout" data-at="22.9" style="left:460px; top:472px; --tone:var(--violet)"><b>2</b><span>Describe the style<small>genre, mood, instruments, voice</small></span></div>
+    <div class="shot" data-at="19.0" data-until="22.4" style="left:900px; top:300px; width:310px; height:232px"><div class="pan" style="transform:translateY(-244px)"><img src="shots/write.jpg" alt=""></div></div>
+  </section>
+
+  <!-- 3. The worked example -->
+  <section data-from="25.3" data-to="34.4">
+    <h2 class="abs" data-at="25.5" style="left:70px; top:40px">One song, <span class="hl">start to finish</span></h2>
+    <div class="field" data-at="25.7" style="left:70px; top:120px; width:500px; min-height:108px"><span class="label">Style of music</span><span data-type="26.0,28.4" data-text="dreamy lo-fi lullaby, soft female vocal, warm piano"></span></div>
+    <div class="field" data-at="26.2" style="left:70px; top:254px; width:500px; border-color:var(--line); box-shadow:none"><span class="label">Lyrics</span><div class="lyrics">[Verse]<br>Flour on the window, moon on the rise<br>[Chorus]<br>Sleep now, the bread is warm</div></div>
+    <div class="go" id="go" data-at="26.6" style="left:70px; top:470px; width:500px">♪ Create 2 songs</div>
+    <div class="abs eyebrow" id="takes-label" style="left:640px; top:124px">Two takes, each with cover art</div>
+    <div class="abs card" id="take1" style="left:640px; top:160px; width:570px; padding:16px">
+      <div class="song"><div class="cover" style="width:120px; height:120px"><div class="moon"></div><div class="shop"></div><div class="win"></div></div>
+        <div style="flex:1"><div class="title">Moonlit Bakery</div><div class="sub">take 1 · 2:48</div><div class="player"><span class="play">▶</span><div class="bars" id="b-take1"></div></div></div></div>
+    </div>
+    <div class="abs card" id="take2" style="left:640px; top:346px; width:570px; padding:16px">
+      <div class="song"><div class="cover" style="width:120px; height:120px; filter:hue-rotate(-40deg)"><div class="moon"></div><div class="shop"></div><div class="win"></div></div>
+        <div style="flex:1"><div class="title">Moonlit Bakery</div><div class="sub">take 2 · 2:51</div><div class="player"><span class="play">▶</span><div class="bars" id="b-take2"></div></div></div></div>
+    </div>
+  </section>
+
+  <!-- 4. Edit a song -->
+  <section data-from="34.4" data-to="41.7">
+    <div class="shot" style="left:70px; top:26px; width:330px; height:566px">
+      <div class="pan">
+        <img src="shots/edit.jpg" alt="">
+        <i class="ring" data-box="68,290,206,490" data-on="35.3" data-off="36.8"></i>
+        <i class="ring" data-box="290,290,204,490" data-on="37.0" data-off="39.3"></i>
+        <i class="ring" data-box="510,290,206,490" data-on="39.5" data-off="41.3"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="34.6" style="left:460px; top:80px">The edit button on a song</div>
+    <div class="callout" data-at="35.3" style="left:460px; top:122px; --tone:var(--rose)"><b>1</b><span>Repaint a part<small>pick a stretch on the waveform; only it is made again</small></span></div>
+    <div class="callout" data-at="37.0" style="left:460px; top:222px; --tone:var(--orchid)"><b>2</b><span>Make a cover<small>the same song structure in a new style</small></span></div>
+    <div class="callout" data-at="39.5" style="left:460px; top:322px; --tone:var(--ice)"><b>3</b><span>Extend<small>new music that carries the song on</small></span></div>
+    <div class="abs chip" data-at="36.0" style="left:460px; top:440px">a new song is made · the original stays as it is</div>
+  </section>
+
+  <!-- 5. The menu: stems, voice, mixer -->
+  <section data-from="41.7" data-to="50.6">
+    <h2 class="abs" data-at="41.9" style="left:70px; top:50px">The song's menu <span class="hl">goes further</span></h2>
+    <div class="tool card" data-at="43.8" style="left:70px">
+      <h3>Split vocals / backing</h3><p>Two files: the voice alone and the music alone.</p>
+      <div class="stem"><span>song</span><div class="bars" id="b-mix"></div></div>
+      <div style="text-align:center; color:var(--ink3); font-size:26px; margin:-4px 0 6px">↓</div>
+      <div class="stem"><span style="color:var(--rose)">vocals</span><div class="bars" id="b-voc"></div></div>
+      <div class="stem"><span style="color:var(--ice)">backing</span><div class="bars" id="b-back"></div></div>
+    </div>
+    <div class="tool card" data-at="45.4" style="left:458px">
+      <h3>Sing in a library voice</h3><p>The same song, sung by a voice you added.</p>
+      <div class="voice" id="v1"><b style="background:var(--rose)">♪</b>the original singer</div>
+      <div style="text-align:center; color:var(--ink3); font-size:26px; margin:2px 0 8px">↓</div>
+      <div class="voice" id="v2" style="border-color:var(--mint)"><b style="background:var(--mint)">♫</b>a voice from your library</div>
+    </div>
+    <div class="tool card" data-at="47.3" style="left:846px">
+      <h3>Mix stems…</h3><p>Levels, EQ and balance; saved as a new take.</p>
+      <div class="fader"><span style="color:var(--rose)">vocals</span><div class="rail"><i id="f1i"></i><b id="f1b"></b></div><em id="f1t"></em></div>
+      <div class="fader"><span style="color:var(--ice)">backing</span><div class="rail"><i id="f2i"></i><b id="f2b"></b></div><em id="f2t"></em></div>
+      <div class="fader"><span>master</span><div class="rail"><i style="width:70%"></i><b style="left:70%"></b></div><em>0.0 dB</em></div>
+      <span class="chip violet" style="font-size:15px">A: your mix</span> <span class="chip" style="font-size:15px">B: original</span>
+    </div>
+  </section>
+
+  <!-- 6. Where it leads -->
+  <section data-from="50.6" data-to="58">
+    <div class="end">
+      <h1 data-at="50.8">Music</h1>
+      <p class="lead" data-at="51.3">Next: <span class="hl">Make video…</span> for a lyric video · <span style="color:var(--gold)">Pie Radio</span> plays your songs</p>
+      <p data-at="52.6"><span class="chip mint">ACE-Step 1.5 XL</span> <span class="chip gold">LeVo 2</span> <span class="chip">Studio › Music</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="studio.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, ease, prog, lerp, rand } = kit;
+  window.DURATION = 58;
+  studio.stars();
+  const B = (id, n) => studio.bars(document.getElementById(id), n);
+  const drawTitle = B('b-title', 52);
+  const drawTake1 = B('b-take1', 52);
+  const drawTake2 = B('b-take2', 52);
+  const drawMix = B('b-mix', 30);
+  const drawVoc = B('b-voc', 30);
+  const drawBack = B('b-back', 30);
+  for (const i of document.querySelectorAll('#b-back i')) i.style.background = 'var(--ice)';
+  for (const i of document.querySelectorAll('#b-mix i')) i.style.background = 'var(--ink2)';
+  const song = (salt) => (i, n) => 0.3 + 0.55 * Math.abs(Math.sin(i * 0.9 + salt)) * (0.45 + 0.55 * rand(i, salt + 3));
+  const voc = (i) => (Math.sin(i * 0.45) > -0.2 ? 0.25 + 0.6 * rand(i, 11) : 0.05);
+  const back = (i) => 0.35 + 0.3 * Math.abs(Math.sin(i * 1.1));
+  const show = (id, p) => { const e = document.getElementById(id); e.style.opacity = String(p); e.style.transform = `translateY(${(1 - p) * 18}px)`; };
+  const fader = (n, share, text) => {
+    document.getElementById(`f${n}i`).style.width = `${share * 100}%`;
+    document.getElementById(`f${n}b`).style.left = `${share * 100}%`;
+    document.getElementById(`f${n}t`).textContent = text;
+  };
+
+  window.seek = (t) => {
+    studio.apply(t);
+    drawTitle((i, n) => song(1)(i, n) * (0.8 + 0.2 * Math.sin(t * 6 + i)), (t * 0.1) % 1);
+    // 3: press Create, two takes arrive.
+    const press = Math.sin(Math.PI * prog(t, 29.8, 30.3));
+    document.getElementById('go').style.transform = `scale(${1 - 0.05 * press})`;
+    document.getElementById('go').style.filter = `brightness(${1 + 0.25 * press})`;
+    show('takes-label', ease(prog(t, 30.6, 31.0)));
+    show('take1', ease(prog(t, 30.8, 31.3)));
+    show('take2', ease(prog(t, 31.3, 31.8)));
+    drawTake1(song(1), prog(t, 31.6, 34.4) * 0.3);
+    drawTake2(song(5), 0);
+    // 5: stems, voice, mixer.
+    drawMix((i) => clamp(voc(i) * 0.6 + back(i) * 0.7, 0, 1));
+    drawVoc(voc);
+    drawBack(back);
+    const swap = ease(prog(t, 46.2, 47.0));
+    document.getElementById('v1').style.opacity = String(1 - 0.55 * swap);
+    document.getElementById('v2').style.opacity = String(0.45 + 0.55 * swap);
+    const move = ease(prog(t, 47.9, 49.1));
+    fader(1, lerp(0.62, 0.78, move), `${lerp(0, 3, move) >= 0 ? '+' : ''}${lerp(0, 3, move).toFixed(1)} dB`);
+    fader(2, lerp(0.62, 0.5, move), `${lerp(0, -2.5, move) > 0 ? '+' : ''}${lerp(0, -2.5, move).toFixed(1)} dB`);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

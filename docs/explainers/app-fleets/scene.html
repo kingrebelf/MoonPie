@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fleet board: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Agents · Fleet board</div>
+
+<!-- what it is -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>Fleet board</h1>
+    <p class="sub">Many agents at once. One task each.</p>
+    <div class="chips" id="chips">
+      <div class="chip">A list of tasks<small>one per line</small></div><span class="arrow">→</span>
+      <div class="chip">An agent each<small>its own session</small></div><span class="arrow">→</span>
+      <div class="chip">A few at a time<small>the rest queue</small></div><span class="arrow">→</span>
+      <div class="chip">One board<small>every answer</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- the worked example, from the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- fleet or swarm, and where next -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>Fleet or swarm?</h2></div>
+  <div class="cards two">
+    <div class="card"><div class="ico">⚑</div><h3>Fleet</h3><p>Many separate tasks. You write the list.</p><code>Fleet board → Start a fleet</code></div>
+    <div class="card"><div class="ico">❖</div><h3>Swarm</h3><p>One big task. The agent splits it.</p><code>New session → Team</code></div>
+  </div>
+  <div class="foot" id="foot">Next: <em>Schedules</em> run agents on a timer.</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="stage.js"></script>
+<script>
+const { appear, $, $$ } = window.kit;
+const BOARD = [1920, 2958];
+window.stage({
+  duration: 57,
+  intro: { to: 6.0, draw: (t) => $$('#chips > *').forEach((el, i) => appear(el, t, 1.8 + i * 0.3, 0.5, 14)) },
+  shots: [
+    { from: 6.0, to: 12.5, n: '1 · The board', src: 'img/board.jpg', size: BOARD, focus: [{ at: 0, rect: [400, 330, 1500, 670] }, { at: 0.3, rect: [400, 520, 1500, 670] }, { at: 0.75, rect: [400, 1700, 1500, 670] }, { at: 1, rect: [400, 1700, 1500, 670] }], caption: 'Queued, running, needs you, done, stopped: <em>every task has a card</em>.' },
+    { from: 12.5, to: 18.0, n: '2 · Start a fleet', src: 'img/start-top.jpg', focus: [{ at: 0, rect: [240, 0, 1440, 643] }, { at: 0.4, rect: [300, 200, 1320, 590] }, { at: 1, rect: [300, 200, 1320, 590] }], ring: [420, 528, 1076, 212], ringAt: 0.5, caption: 'Pick a project, and <em>how many agents run at once</em>.' },
+    { from: 18.0, to: 21.3, n: '2 · Start a fleet', src: 'img/start-tasks.jpg', focus: [{ at: 0, rect: [300, 760, 1320, 590] }, { at: 1, rect: [300, 760, 1320, 590] }], ring: [428, 1015, 1065, 214], ringAt: 0.2, caption: 'Then write <em>one task per line</em>.' },
+    { from: 21.3, to: 29.4, n: '3 · Launch', src: 'img/launched.jpg', size: [1920, 2327], focus: [{ at: 0, rect: [400, 380, 1500, 670] }, { at: 0.25, rect: [400, 520, 1500, 670] }, { at: 0.6, rect: [400, 1600, 1500, 670] }, { at: 1, rect: [400, 1600, 1500, 670] }], caption: 'The first agents start. <em>The rest wait their turn.</em>' },
+    { from: 29.4, to: 32.4, n: '4 · Landed', src: 'img/done.jpg', size: [1920, 2834], focus: [{ at: 0, rect: [400, 380, 1500, 670] }, { at: 1, rect: [400, 470, 1500, 670] }], caption: 'Half a minute later: <em>four of four done</em>.' },
+    { from: 32.4, to: 35.6, n: '4 · Landed', src: 'img/results.jpg', focus: [{ at: 0, rect: [260, 220, 1400, 625] }, { at: 1, rect: [300, 250, 1320, 590] }], caption: '<em>Results</em> lists every agent\'s final answer.' },
+    { from: 35.6, to: 43.0, n: '5 · When a task needs you', src: 'img/board.jpg', size: BOARD, focus: [{ at: 0, rect: [400, 1480, 1500, 670] }, { at: 0.35, rect: [400, 1480, 1500, 670] }, { at: 0.7, rect: [640, 1720, 1100, 491] }, { at: 1, rect: [640, 1720, 1100, 491] }], ring: [1022, 1806, 250, 322], ringAt: 0.72, caption: 'A task that waits for approval <em>holds its slot</em> until you answer.' },
+    { from: 43.0, to: 50.6, n: '6 · Swarm', src: 'img/swarm.jpg', focus: [{ at: 0, rect: [300, 0, 1340, 598] }, { at: 0.3, rect: [450, 440, 1040, 464] }, { at: 1, rect: [450, 440, 1040, 464] }], ring: [486, 632, 600, 60], ringAt: 0.4, caption: 'One big task? A <em>swarm</em> splits it over parallel workers.' },
+  ],
+  outro: { from: 50.6, draw: (t) => {
+    $$('#outro .card').forEach((el, i) => appear(el, t, 0.5 + i * 0.7, 0.6, 24));
+    appear($('#foot'), t, 3.4, 0.7, 14);
+  } },
+});
+</script>
+</body>
+</html>

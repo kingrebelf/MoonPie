@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decisions studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .mail { position: absolute; padding: 20px 24px; width: 520px; font-size: 21px; line-height: 1.4; color: var(--ink2); }
+  .mail b { color: var(--ink1); }
+  .fast { position: absolute; font-family: 'Fraunces', serif; font-size: 64px; font-weight: 700; color: var(--mint); }
+  .fast small { font-family: 'Figtree', sans-serif; font-size: 20px; font-weight: 500; color: var(--ink3); display: block; margin-top: -6px; }
+  .kind { position: absolute; font-size: 26px; font-weight: 700; }
+  .kind small { display: block; font-size: 18px; font-weight: 500; color: var(--ink3); margin-top: 2px; }
+  .run { position: absolute; display: flex; align-items: center; justify-content: center; height: 50px; width: 150px; border-radius: 14px; font-size: 22px; font-weight: 700; color: #2a1c05; background: linear-gradient(180deg, #ffd58a, #f2a94a); box-shadow: 0 12px 30px -10px rgba(242, 169, 74, 0.7); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="6.6">
+    <div class="abs" style="left:80px; top:150px; width:540px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Decisions</h1>
+      <p class="lead" data-at="1.0">Simple questions about a text,<br>answered in a tenth of a second.</p>
+    </div>
+    <div class="card mail" data-at="1.6" style="left:680px; top:150px"><b>Subject: charged TWICE for March?!</b><br>…you billed me $49 two times. If this isn't refunded by Friday I'm cancelling.</div>
+    <div class="abs" data-at="3.0" style="left:680px; top:340px; display:flex; gap:10px"><span class="chip mint">billing: yes</span><span class="chip gold">team: billing</span><span class="chip rose">upset: 2.5 / 3</span></div>
+    <div class="fast" data-at="3.8" style="left:680px; top:400px">≈ 0.1 s<small>OpenJev, a small model on this server</small></div>
+  </section>
+
+  <!-- 2. Three kinds of question -->
+  <section data-from="6.6" data-to="14.8">
+    <h2 class="abs" data-at="6.8" style="left:50px; top:44px">Three kinds of question</h2>
+    <div class="kind" data-at="7.6" style="left:50px; top:140px; color:var(--mint)">Yes / no<small>is it about billing?</small></div>
+    <div class="shot" data-at="7.8" id="k1" data-shot="triage-done" data-crop="535,304,464,135" style="left:50px; top:220px; width:372px"></div>
+    <div class="kind" data-at="8.8" style="left:454px; top:140px; color:var(--gold)">Pick one<small>which team?</small></div>
+    <div class="shot" data-at="9.0" id="k2" data-shot="triage-done" data-crop="535,450,464,170" style="left:454px; top:220px; width:372px"></div>
+    <div class="kind" data-at="10.0" style="left:858px; top:140px; color:var(--rose)">Score<small>how upset, 0 to 3?</small></div>
+    <div class="shot" data-at="10.2" id="k3" data-shot="triage-done" data-crop="535,631,464,227" style="left:858px; top:220px; width:372px"></div>
+    <div class="note" data-at="11.6" style="left:50px; top:450px; width:780px; font-size:24px">Every answer comes with <b>how sure it is</b>: a probability you can put a threshold on, not prose to parse.</div>
+  </section>
+
+  <!-- 3. The example: the text -->
+  <section data-from="14.8" data-to="20.6">
+    <h2 class="abs" data-at="15" style="left:50px; top:36px; font-size:38px">An example: support ticket triage</h2>
+    <div class="shot" id="ask" data-shot="triage-ask" data-crop="0,0,500,250" style="left:50px; top:110px; width:640px"></div>
+    <div class="ring" data-on="ask:state" data-ring="15.6,20"></div>
+    <div class="callout" data-at="15.8" style="left:740px; top:130px; width:480px; --tone:var(--violet)"><b>1</b><span>Paste the text to judge<small>a message, a web page, a command an agent wants to run</small></span></div>
+    <div class="callout" data-at="18" style="left:740px; top:270px; width:480px; --tone:var(--ice)"><b>i</b><span>It reads about a thousand tokens<small>and judges what the text says, nothing else</small></span></div>
+  </section>
+
+  <!-- 4. The questions -->
+  <section data-from="20.6" data-to="27.2">
+    <div class="shot" id="qs" data-shot="triage-ask" data-crop="0,246,500,690" data-pan="23.6:246,24.6:476" style="left:50px; top:24px; width:430px"></div>
+    <div class="ring" data-on="qs:q1" data-ring="21,22.2"></div>
+    <div class="ring" data-on="qs:q2" data-ring="22.4,23.6"></div>
+    <div class="ring" data-on="qs:q3" data-ring="24.6,25.6"></div>
+    <div class="ring" data-on="qs:q4" data-ring="25.8,26.8"></div>
+    <div class="abs eyebrow" data-at="20.8" style="left:540px; top:60px; color:var(--gold)">Four questions, named</div>
+    <div class="callout" data-at="21" style="left:540px; top:104px; width:440px; --tone:var(--mint)"><b>?</b><span><span class="mono">is_billing</span><small>yes / no</small></span></div>
+    <div class="callout" data-at="22.4" style="left:540px; top:184px; width:440px; --tone:var(--gold)"><b>?</b><span><span class="mono">team</span><small>pick one: billing, technical, account, sales</small></span></div>
+    <div class="callout" data-at="24.6" style="left:540px; top:264px; width:440px; --tone:var(--rose)"><b>?</b><span><span class="mono">upset</span><small>a score: calm … furious</small></span></div>
+    <div class="callout" data-at="25.8" style="left:540px; top:344px; width:440px; --tone:var(--mint)"><b>?</b><span><span class="mono">churn_risk</span><small>yes / no</small></span></div>
+    <div class="note" data-at="23" style="left:1010px; top:110px; width:230px">Add your own with <b>+ Yes / no</b>, <b>+ Pick one</b>, <b>+ Score</b>. Word the options plainly.</div>
+  </section>
+
+  <!-- 5. Run: the answers -->
+  <section data-from="27.2" data-to="35.8">
+    <div class="run" data-at="27.3" data-until="29.4" style="left:60px; top:36px">▶ Run</div>
+    <div class="shot" id="ans" data-at="27.9" data-shot="triage-done" data-crop="520,232,496,620" data-pan="31:232,32:392" style="left:230px; top:24px; width:470px"></div>
+    <div class="ring" data-on="ans:timing" data-ring="28,29.2"></div>
+    <div class="ring" data-on="ans:billing" data-ring="29.3,30.2"></div>
+    <div class="ring" data-on="ans:team" data-ring="30.2,31.1"></div>
+    <div class="ring" data-on="ans:upset" data-ring="32,33.4"></div>
+    <div class="ring" data-on="ans:churn" data-ring="33.5,35.2"></div>
+    <div class="callout" data-at="28" style="left:750px; top:60px; width:470px; --tone:var(--ice)"><b>⚡</b><span>All four at once<small>a fraction of a second, no tokens generated</small></span></div>
+    <div class="callout" data-at="29.3" style="left:750px; top:160px; width:470px; --tone:var(--mint)"><b>✓</b><span>Billing: yes<small>80% sure</small></span></div>
+    <div class="callout" data-at="30.2" style="left:750px; top:240px; width:470px; --tone:var(--gold)"><b>✓</b><span>Team: billing<small>85% sure</small></span></div>
+    <div class="callout" data-at="32" style="left:750px; top:320px; width:470px; --tone:var(--rose)"><b>!</b><span>Upset: 2.5 of 3<small>most likely “furious, threatening to leave”</small></span></div>
+    <div class="callout" data-at="33.5" style="left:750px; top:420px; width:470px; --tone:var(--rose)"><b>!</b><span>Likely to leave: yes</span></div>
+    <div class="abs chip mint" data-at="34.2" style="left:750px; top:500px">→ front of the billing queue</div>
+  </section>
+
+  <!-- 6. Live demos -->
+  <section data-from="35.8" data-to="43.2">
+    <div class="shot" id="dg" data-shot="dungeon-0" data-swap="dungeon-1@37.4,dungeon-2@39.6" data-crop="0,0,1016,668" style="left:40px; top:60px; width:770px"></div>
+    <div class="ring" data-on="dg:order" data-ring="36.4,39"></div>
+    <div class="ring" data-on="dg:go" data-ring="39,39.8"></div>
+    <div class="abs eyebrow" data-at="36" style="left:850px; top:70px; color:var(--mint)">Live demos</div>
+    <div class="callout" data-at="36.4" style="left:850px; top:112px; width:390px; --tone:var(--mint)"><b>1</b><span>Type an order<small>in your own words</small></span></div>
+    <div class="callout" data-at="39.2" style="left:850px; top:212px; width:390px; --tone:var(--gold)"><b>2</b><span>It picks the action<small>attack, 70% sure</small></span></div>
+    <div class="callout" data-at="40.6" style="left:850px; top:312px; width:390px; --tone:var(--violet)"><b>3</b><span>The game does the rest<small>a page, a form, a pet and a storyboard work the same way</small></span></div>
+  </section>
+
+  <!-- 7. What it is for -->
+  <section data-from="43.2" data-to="49.4">
+    <h2 class="abs" data-at="43.4" style="left:50px; top:50px">Route, sort, guard, score</h2>
+    <div class="shot" id="ex" data-at="43.8" data-shot="examples" data-crop="0,216,1016,208" style="left:50px; top:140px; width:1180px"></div>
+    <div class="abs" data-at="46" style="left:50px; top:430px; display:flex; gap:12px"><span class="chip mint">before a slower model is asked</span><span class="chip ice">same text, same answer</span><span class="chip gold">nothing generated, nothing to parse</span></div>
+    <div class="note" data-at="47" style="left:50px; top:500px; width:900px">One click loads an example into the playground. Check the confidences on your own examples before you rely on a threshold.</div>
+  </section>
+
+  <!-- 8. From code -->
+  <section data-from="49.4" data-to="56">
+    <div class="shot" id="code" data-shot="code" data-crop="0,0,1016,600" style="left:50px; top:50px; width:740px"></div>
+    <div class="ring" data-on="code:curl" data-ring="52.4,55.4"></div>
+    <div class="abs eyebrow" data-at="49.6" style="left:830px; top:60px; color:var(--ice)">Use it from code</div>
+    <div class="callout" data-at="50" style="left:830px; top:102px; width:410px; --tone:var(--ice)"><b>1</b><span>One request<small class="mono">POST /v1/decisions</small></span></div>
+    <div class="callout" data-at="52.4" style="left:830px; top:202px; width:410px; --tone:var(--gold)"><b>2</b><span>Copy it as curl or Python<small>exactly what the playground sent</small></span></div>
+    <div class="callout" data-at="54" style="left:830px; top:322px; width:410px; --tone:var(--mint)"><b>✓</b><span>Agents have it too<small>as the <span class="mono">decide</span> tool</small></span></div>
+  </section>
+
+  <!-- 9. Where it is -->
+  <section data-from="56" data-to="60">
+    <div class="center" style="top:200px">
+      <h1 data-at="56.2">Decisions</h1>
+      <p class="lead" data-at="56.6">Studio › Decisions</p>
+      <p data-at="57.1"><span class="chip mint">yes / no</span> <span class="chip gold">pick one</span> <span class="chip rose">score</span> <span class="chip ice">≈ 0.1 s</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/coords.js"></script>
+<script src="fx.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 60;
+  fx.setup();
+  window.seek = (t) => fx.draw(t);
+  window.seek(0);
+</script>
+</body>
+</html>

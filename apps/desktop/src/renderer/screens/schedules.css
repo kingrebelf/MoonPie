@@ -1,0 +1,62 @@
+/* Schedules screen (desktop). The editor's controls reuse the shared sc-* classes (@moonpie/ui/schedules/schedules.css). */
+.dsc { display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%; min-height: 0; }
+.dsc__side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--mp-line-1); background: color-mix(in oklab, var(--mp-sky-1) 50%, transparent); }
+.dsc__top { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 12px; }
+.dsc__top h2 { font-size: var(--mp-text-2xl); display: flex; align-items: center; gap: 9px; }
+.dsc__top h2 svg { color: var(--mp-accent); }
+.dsc__notice { margin: 0; display: flex; gap: 7px; align-items: flex-start; color: var(--mp-ink-3); font-size: var(--mp-text-xs); line-height: 1.5; padding: 8px 10px; border-radius: var(--mp-r-sm); border: 1px dashed var(--mp-line-2); background: var(--mp-surface-1); }
+.dsc__notice svg { flex: none; margin-top: 2px; color: var(--mp-gold); }
+.dsc__list { flex: 1; overflow-y: auto; padding: 2px 10px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.dsc__main { min-width: 0; min-height: 0; overflow-y: auto; position: relative; }
+.dsc__empty { height: 100%; display: grid; place-items: center; padding: 30px; }
+.dsc__foot { text-align: center; padding: 0 0 18px; display: flex; gap: 5px; justify-content: center; align-items: center; }
+
+.dscrow { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-1); transition: border-color var(--mp-dur-2), background var(--mp-dur-2); }
+.dscrow:hover { border-color: var(--mp-line-3); }
+.dscrow[data-active='true'] { border-color: color-mix(in oklab, var(--mp-accent) 60%, transparent); background: var(--mp-accent-soft); }
+.dscrow[data-status='paused'] .dscrow__text { opacity: 0.7; }
+.dscrow__main { flex: 1; min-width: 0; display: flex; gap: 11px; align-items: flex-start; border: 0; background: none; color: inherit; text-align: left; padding: 0; cursor: pointer; }
+.dscrow__icon { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--mp-surface-3); color: var(--mp-ink-2); }
+.dscrow[data-status='active'] .dscrow__icon { background: var(--mp-accent-soft); color: var(--mp-accent); }
+.dscrow__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dscrow__name { font-weight: 650; }
+.dscrow__sub { color: var(--mp-ink-3); font-size: var(--mp-text-xs); }
+.dscrow__meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+.dscrow__next { font-size: 11.5px; color: var(--mp-ink-2); }
+.dscrow__actions { display: flex; align-items: center; gap: 4px; flex: none; }
+
+.dscdoc { max-width: 940px; margin: 0 auto; padding: 26px 34px 40px; display: flex; flex-direction: column; gap: 20px; }
+.dscdoc__head { display: flex; gap: 14px; align-items: flex-start; }
+.dscdoc__head h1 { font-size: var(--mp-text-3xl); overflow-wrap: anywhere; }
+.dscdoc__head p { margin: 4px 0 0; }
+.dsc-h2 { font-size: var(--mp-text-md); font-weight: 650; margin: 0 0 8px; color: var(--mp-ink-1); }
+.dscfacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 0; }
+.dscfacts > div { padding: 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-1); min-width: 0; }
+.dscfacts dt { font-size: var(--mp-text-xs); color: var(--mp-ink-3); margin-bottom: 3px; }
+.dscfacts dd { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.dscfacts dd.dscfacts__place { flex-wrap: nowrap; }
+.dscfacts__place svg { flex: none; color: var(--mp-ink-3); }
+.dscprompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mp-font-mono); font-size: 12.5px; line-height: 1.55; padding: 12px 14px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); color: var(--mp-ink-2); max-height: 220px; overflow-y: auto; }
+
+.dscruns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--mp-line-2); border-radius: var(--mp-r-md); overflow: hidden; background: var(--mp-surface-1); }
+.dscrun { padding: 9px 12px; border-top: 1px solid var(--mp-line-1); }
+.dscrun:first-child { border-top: 0; }
+.dscrun__head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.dscrun__reason { font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.dscrun__when, .dscrun__dur { font-size: 11.5px; color: var(--mp-ink-3); }
+.dscrun__err { margin: 4px 0 0; font-size: var(--mp-text-sm); color: var(--mp-danger); overflow-wrap: anywhere; }
+.dscrun__text { margin: 4px 0 0; font-size: var(--mp-text-sm); color: var(--mp-ink-3); overflow-wrap: anywhere; }
+.dscrun[data-status='skipped'] .dscrun__err, .dscrun[data-status='cancelled'] .dscrun__err { color: var(--mp-ink-3); }
+
+.dscnotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dscnote button { width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-1); color: inherit; cursor: pointer; border-left: 3px solid var(--mp-line-3); }
+.dscnote[data-level='success'] button { border-left-color: var(--mp-ok); }
+.dscnote[data-level='failure'] button { border-left-color: var(--mp-danger); }
+.dscnote[data-unread='true'] .dscnote__title { font-weight: 700; }
+.dscnote__title { font-size: var(--mp-text-sm); }
+.dscnote__body { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.dscnote__when { font-size: 11px; color: var(--mp-ink-4); }
+
+.dsc-place { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border-radius: var(--mp-r-sm); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); color: var(--mp-ink-1); text-align: left; cursor: pointer; font-family: var(--mp-font-mono); font-size: 12.5px; }
+.dsc-place:hover { border-color: var(--mp-line-3); }
+.dsc-place svg { flex: none; color: var(--mp-ink-3); }

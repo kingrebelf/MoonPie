@@ -1,0 +1,8 @@
+out/
+out-*/
+release/
+node_modules/
+e2e/.tmp/
+test-results/
+playwright-report/
+src/renderer/public/

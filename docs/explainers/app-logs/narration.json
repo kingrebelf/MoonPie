@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "Logs show what the server and each worker wrote, as it happens." },
+  { "at": 5.6, "text": "Pick a file on the left. A dot shows whether its service is running, or in trouble." },
+  { "at": 12.4, "text": "Say an image job failed. Open the image worker's log. It follows along as new lines arrive." },
+  { "at": 19.8, "text": "Filter by level to see only the errors. Here it is: out of memory." },
+  { "at": 26.0, "text": "Or search for a word. Matches are highlighted." },
+  { "at": 30.6, "text": "All errors since gathers every error from every log, for the last hour, day, or week." },
+  { "at": 38.0, "text": "Copy or save what you see, to share it." },
+  { "at": 42.0, "text": "Next, Incidents tells you what went wrong, and the Monitor shows the server right now." }
+]

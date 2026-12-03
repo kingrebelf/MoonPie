@@ -1,0 +1,13 @@
+/* Plan mode: the approval card for a plan presented with exit_plan (PlanCard.tsx). */
+.plancard { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--mp-r-lg, 16px); border: 1px solid color-mix(in oklab, var(--mp-accent) 50%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--mp-accent) 10%, var(--mp-surface-1)), var(--mp-surface-1) 70%); }
+.plancard--done { border-color: var(--mp-line-2); background: var(--mp-surface-1); }
+.plancard__head { display: flex; align-items: flex-start; gap: 12px; }
+.plancard > :not(.mp-decor) { position: relative; z-index: 1; }
+.plancard__head strong { font-size: var(--mp-text-lg); }
+.plancard__plan { max-height: 420px; overflow: auto; padding: 10px 14px; border-radius: var(--mp-r-md, 12px); background: var(--mp-surface-inset, var(--mp-surface-2)); border: 1px solid var(--mp-line-1); }
+.plancard--done .plancard__plan { max-height: 260px; }
+.plancard__editor { font-family: var(--mp-font-mono); min-height: 220px; }
+.plancard__actions { flex-wrap: wrap; gap: 8px; }
+.plancard__verdict { display: flex; align-items: center; gap: 6px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.plancard__verdict[data-tone='ok'] { color: var(--mp-ok); }

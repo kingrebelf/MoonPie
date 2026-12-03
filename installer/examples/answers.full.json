@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "home": "/srv/moonpie-data",
+  "service": { "mode": "system", "user": "moonpie", "install": true, "start": true },
+  "runtime": { "download_concurrency": 2, "hf_token_file": "/root/hf-token" },
+  "llm": {
+    "models": [
+      { "id": "qwen3.8-27b", "choice": "install", "variant": "Q4_K_M", "mmproj": { "choice": "install" }, "mtp": { "choice": "skip" } },
+      { "id": "qwen3.8-27b-uncensored", "choice": "install" }
+    ]
+  },
+  "generators": {
+    "image": { "choice": "install", "env": "build" },
+    "cutout": { "choice": "install", "env": "build" },
+    "3d": { "choice": "install", "env": "build", "optional_downloads": false },
+    "sound": { "choice": "install", "env": "build" },
+    "video": { "choice": "install", "env": "build" },
+    "voice": { "choice": "install", "env": "build" }
+  },
+  "hardware": { "homes": { "image": [2] } },
+  "network": {
+    "bind": "loopback",
+    "port": 7700,
+    "public_api_port": 7701,
+    "cors_origins": ["https://app.example.com"],
+    "public": { "mode": "cloudflare", "hostname": "ai.example.com", "token_file": "/root/tunnel-token" }
+  },
+  "security": {
+    "owner_username": "owner",
+    "owner_password_file": "/root/moonpie-owner-password",
+    "session_days": 14,
+    "key_defaults": { "rpm": 600, "tpm": 0, "max_concurrent": 8 },
+    "store_bodies": false,
+    "firewall": "show",
+    "agents_max_mode": "auto"
+  },
+  "mail": {
+    "enabled": true,
+    "preset": "gmail",
+    "username": "alerts@example.com",
+    "from": "Moon-Pie <alerts@example.com>",
+    "base_url": "https://ai.example.com",
+    "password_file": "/root/smtp-app-password",
+    "test_to": "owner@example.com"
+  },
+  "monitor": { "price_per_kwh": 0.31, "currency": "EUR", "sensors": true, "webhook_url": null },
+  "first_key": { "create": true, "name": "first-key", "save_to": "/root/moonpie-first-key" },
+  "smoke_test": true
+}

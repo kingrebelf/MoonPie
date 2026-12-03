@@ -1,0 +1,59 @@
+# Moon-Pie server as a systemd USER unit of {{USER}}.
+# Rendered by `moonpie-setup` from deploy/systemd/moonpie-server.user.service.tmpl. Edit the template or the wizard
+# answers, not the installed copy: `moonpie-setup render-units` writes it again.
+#
+# Install by hand:
+#   mkdir -p ~/.config/systemd/user && cp moonpie-server.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now moonpie-server
+#   sudo loginctl enable-linger {{USER}}        # start at boot, without a login
+#
+# One process tree: the server starts llama-server, the Python model workers and cloudflared as its children.
+
+[Unit]
+Description=Moon-Pie server (gateway, GPU pool, monitor, agents)
+Documentation=file://{{REPO}}/docs/OPERATIONS.md
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory={{REPO}}
+Environment=MOONPIE_HOME={{HOME}}
+Environment=NODE_ENV=production
+Environment=PATH={{PATH}}
+ExecStart={{NODE}} {{REPO}}/apps/server/bin/moonpie-server start --home {{HOME}} --log file
+
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+
+# Stopping. SIGTERM goes to the server only; it drains requests and stops its children itself (it gives up after
+# 45 s). Whatever is still alive in the unit's control group after 75 s is killed, so a GPU worker can never
+# outlive the server and keep VRAM.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=75
+SendSIGKILL=yes
+
+# The video worker asks the kernel to kill it first when RAM runs out (oom_score_adj 1000). That must end one
+# worker, not the whole service, which is what the default policy would do.
+OOMPolicy=continue
+
+# Limits.
+LimitNOFILE=65536
+LimitCORE=0
+TasksMax=16384
+UMask=0077
+
+# Hardening that works in a user unit. No process of the service can gain privileges (no setuid, no sudo).
+# The agent sandbox (bubblewrap with user namespaces) was checked to work under this setting.
+NoNewPrivileges=yes
+# Not set, on purpose:
+#   ProtectSystem / ProtectHome / PrivateTmp: in a user unit they need a private user namespace, which hides the
+#     NVIDIA device nodes' ownership and breaks nested bubblewrap. The system unit template sets them.
+#   PrivateDevices: the workers need /dev/nvidia*.
+#   RestrictNamespaces: the agent sandbox creates namespaces.
+#   MemoryDenyWriteExecute: Node.js and PyTorch generate code at run time.
+
+[Install]
+WantedBy=default.target

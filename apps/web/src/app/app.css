@@ -1,0 +1,229 @@
+/* App shell and shared page layout. Component styles come from @moonpie/ui; page-specific CSS lives next to each page. */
+
+html, body, #root { height: 100%; }
+body { overflow-x: hidden; }
+
+.boot { position: fixed; inset: 0; display: grid; place-items: center; }
+.boot > .mp-logoloader { position: relative; z-index: 1; }
+
+/* ---------- shell ---------- */
+.shell {
+  --side-w: 248px;
+  --top-h: 56px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.shell__skip {
+  position: fixed; left: 12px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: 10px;
+  background: var(--mp-violet-strong); color: var(--mp-on-strong, #fff); font-weight: 650; transition: top var(--mp-dur-2);
+}
+.shell__skip:focus { top: 12px; }
+
+/* The sidebar's background is a rail as tall as the whole page: the sticky sidebar itself is one screen tall, so a
+   background on it stopped short of the bottom of tall pages (seen in full-page screenshots and on overscroll). */
+.shell::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: var(--side-w); z-index: 0; pointer-events: none;
+  background: color-mix(in oklab, var(--mp-surface-1) 60%, transparent);
+  border-right: 1px solid var(--mp-line-1);
+}
+.shell__side {
+  position: sticky; top: 0; z-index: var(--mp-z-nav); height: 100dvh; display: flex; flex-direction: column;
+  padding: 14px 12px 12px; gap: 6px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--mp-surface-1) 30%, transparent), transparent 70%);
+}
+.shell__brand { display: flex; align-items: center; padding: 6px 8px 14px; color: inherit; text-decoration: none !important; }
+.shell__side-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: none; }
+.shell__side-scroll::-webkit-scrollbar { display: none; }
+.shell__side-foot { padding-top: 8px; border-top: 1px solid var(--mp-line-1); }
+
+.nav { display: flex; flex-direction: column; gap: 14px; }
+.nav__group { display: flex; flex-direction: column; gap: 2px; }
+.nav__label { padding: 2px 10px 4px; font-size: var(--mp-text-2xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mp-ink-4); }
+.nav__item {
+  position: relative; display: flex; align-items: center; gap: 11px; height: var(--nav-item-h); padding: 0 10px; border-radius: 11px;
+  color: var(--mp-ink-2); font-weight: 600; text-decoration: none !important; transition: color var(--mp-dur-2), background var(--mp-dur-2);
+}
+.nav__item:hover { color: var(--mp-ink-1); background: var(--mp-line-1); }
+.nav__item--active { color: var(--mp-ink-1); }
+.nav__item--active:hover { background: transparent; }
+.nav__pill {
+  position: absolute; inset: 0; z-index: 0; border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--mp-violet) 26%, transparent), color-mix(in oklab, var(--mp-violet) 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mp-violet) 34%, transparent), 0 6px 22px -10px var(--mp-violet-strong);
+}
+.nav__pill::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 4px; border-radius: 0 4px 4px 0; background: var(--mp-grad-brand); }
+.nav__icon, .nav__text, .nav__chev { position: relative; z-index: 1; }
+/* The icon sits in a tinted IconTile (tone per page, see nav.tsx); the active page's tile turns solid. */
+.nav__icon { transition: transform var(--mp-dur-3) var(--mp-ease-spring), box-shadow var(--mp-dur-2); }
+.nav__item:hover .nav__icon { transform: scale(1.08); }
+.nav__item:not(.nav__item--active) .nav__icon.mp-tile--soft { opacity: 0.92; }
+.nav__text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav__chev { color: var(--mp-ink-4); transition: transform var(--mp-dur-3) var(--mp-ease-out); }
+.nav__chev--open { transform: rotate(180deg); }
+.nav__sub { overflow: hidden; display: flex; flex-direction: column; gap: 1px; margin: 2px 0 2px 22px; padding-left: 10px; border-left: 1px solid var(--mp-line-2); }
+.nav__subitem {
+  display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 9px; border-radius: 9px; color: var(--mp-ink-3);
+  font-size: var(--mp-text-sm); font-weight: 600; text-decoration: none !important; transition: color var(--mp-dur-2), background var(--mp-dur-2);
+}
+.nav__subitem:hover { color: var(--mp-ink-1); background: var(--mp-line-1); }
+.nav__subitem--active { color: var(--mp-ink-1); background: var(--mp-accent-soft); }
+
+.usermenu {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 12px; background: transparent;
+  cursor: pointer; text-align: left; transition: background var(--mp-dur-2);
+}
+.usermenu:hover { background: var(--mp-line-1); }
+.usermenu--compact { width: auto; padding: 3px; border-radius: 50%; }
+.usermenu__text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.usermenu__name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usermenu__role { font-size: var(--mp-text-xs); color: var(--mp-ink-3); text-transform: capitalize; }
+
+.shell__main { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; min-height: 100dvh; }
+.shell__top {
+  position: sticky; top: 0; z-index: calc(var(--mp-z-nav) - 1); height: var(--top-h); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 20px;
+  background: color-mix(in oklab, var(--mp-bg) 62%, transparent); border-bottom: 1px solid var(--mp-line-1);
+  backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+}
+.shell__burger, .shell__top-brand, .shell__search-btn, .shell__top-user { display: none; }
+.shell__top-brand { color: inherit; text-decoration: none !important; }
+.shell__search {
+  display: flex; align-items: center; gap: 9px; height: 34px; width: min(340px, 36vw); padding: 0 8px 0 11px; border-radius: 11px;
+  border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); color: var(--mp-ink-2); cursor: pointer; font-size: var(--mp-text-sm);
+  transition: border-color var(--mp-dur-2), color var(--mp-dur-2), box-shadow var(--mp-dur-2);
+}
+.shell__search:hover { border-color: var(--mp-line-3); color: var(--mp-ink-1); box-shadow: 0 0 0 3px var(--mp-accent-soft); }
+.shell__search > span:first-of-type { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell__search-kbd { display: inline-flex; gap: 3px; }
+.shell__content { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; outline: none; }
+.shell__crash { flex: 1; display: grid; place-items: center; padding: 24px; }
+.shell__banner { overflow: hidden; background: var(--mp-warn-soft); border-bottom: 1px solid color-mix(in oklab, var(--mp-warn) 30%, transparent); color: var(--mp-ink-1); font-size: var(--mp-text-sm); }
+.shell__banner--offline { background: var(--mp-danger-soft); border-bottom-color: color-mix(in oklab, var(--mp-danger) 30%, transparent); }
+.shell__banner-in { display: flex; align-items: center; gap: 10px; padding: 8px 20px; }
+.shell__tabs { display: none; }
+.shell__drawer-live { margin-bottom: 14px; }
+
+/* ---------- page ---------- */
+:root { --page-pad-top: 26px; --page-pad-x: 28px; --page-pad-bottom: 56px; --page-gap: 20px; --grid-gap: 16px; --section-gap: 12px; --nav-item-h: 38px; }
+/* Appearance > Density: compact tightens the page frame too (controls, cards and tables are handled in @moonpie/ui). */
+:root[data-mp-density='compact'] { --page-pad-top: 16px; --page-pad-x: 20px; --page-pad-bottom: 32px; --page-gap: 14px; --grid-gap: 11px; --section-gap: 9px; --nav-item-h: 33px; }
+/*
+ * Compact also reaches the frames the pages lay out themselves (the top bar, panels, the chat column, the studio and
+ * settings columns). They are tightened here, in one place, so "compact" means the same on every page.
+ */
+:root[data-mp-density='compact'] .shell { --top-h: 48px; }
+:root[data-mp-density='compact'] .shell__side { padding-top: 10px; }
+:root[data-mp-density='compact'] .shell__brand { padding-bottom: 8px; }
+:root[data-mp-density='compact'] .mon-grid { gap: var(--grid-gap); }
+:root[data-mp-density='compact'] .mon-panel { padding: 11px 13px 13px; }
+:root[data-mp-density='compact'] .mon-panel__head { margin-bottom: 9px; }
+:root[data-mp-density='compact'] .mon-panel__body { gap: 10px; }
+:root[data-mp-density='compact'] .chat-head { height: 48px; padding: 0 12px 0 18px; }
+:root[data-mp-density='compact'] .chat-col { gap: 18px; }
+:root[data-mp-density='compact'] .chat-dockwrap { padding: 0 18px 10px; }
+:root[data-mp-density='compact'] .st-layout { gap: 16px; }
+:root[data-mp-density='compact'] .st-form { gap: 11px; }
+:root[data-mp-density='compact'] .set-layout { gap: 20px; }
+:root[data-mp-density='compact'] .set-section { gap: 11px; }
+:root[data-mp-density='compact'] .set-card__head { padding: 12px 15px 0; }
+:root[data-mp-density='compact'] .set-card__body { gap: 10px; padding: 11px 15px 14px; }
+:root[data-mp-density='compact'] .keys-tile { padding: 11px 13px 10px; min-height: 112px; }
+:root[data-mp-density='compact'] .ag-grid { gap: 12px; }
+:root[data-mp-density='compact'] .ag-pcard__cover { height: 88px; }
+:root[data-mp-density='compact'] .ag-pcard__body { gap: 6px; padding: 10px 13px 11px; }
+.page { width: 100%; margin: 0 auto; padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom); display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.page--default { max-width: 1320px; }
+.page--narrow { max-width: 920px; }
+.page--wide { max-width: 1920px; }
+.page--fill { flex: 1 1 auto; min-height: 0; height: calc(100dvh - var(--top-h)); padding-bottom: 20px; }
+.page--fill .page__body { flex: 1 1 auto; min-height: 0; }
+.page__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page__titles { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.page__title { display: flex; align-items: center; gap: 12px; font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2.1rem); }
+.page__icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; color: var(--mp-violet); background: var(--mp-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mp-violet) 28%, transparent); }
+.page__desc { color: var(--mp-ink-3); max-width: 70ch; text-wrap: pretty; }
+.page__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.page__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.page__body { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+
+.section { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
+.section__head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.section__title { font-size: var(--mp-text-xl); }
+.section__desc { color: var(--mp-ink-3); font-size: var(--mp-text-sm); margin-top: 2px; }
+
+/* grids shared by pages */
+.grid { display: grid; gap: var(--grid-gap); min-width: 0; }
+.grid > * { min-width: 0; }
+.grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid--auto { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--col, 280px)), 1fr)); }
+.grid--form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.grid--form > .span-2 { grid-column: 1 / -1; }
+
+@media (max-width: 1180px) {
+  .grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- tablet: icon rail ---------- */
+@media (max-width: 1100px) and (min-width: 761px) {
+  .shell { --side-w: 68px; }
+  .shell__brand .mp-wordmark__text, .nav__text, .nav__chev, .nav__label, .nav__sub, .usermenu__text, .usermenu > svg { display: none; }
+  .shell__brand { justify-content: center; padding: 6px 0 14px; }
+  .nav__item { justify-content: center; padding: 0; }
+  .nav__pill::before { left: -12px; }
+  .usermenu { justify-content: center; padding: 6px 0; }
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .shell { display: block; --top-h: 52px; }
+  .shell__side, .shell::before { display: none; }
+  .shell__top { padding: 0 8px 0 6px; gap: 2px; }
+  .shell__burger, .shell__top-brand, .shell__search-btn, .shell__top-user { display: inline-flex; }
+  .shell__top-brand { margin-left: 2px; }
+  .shell__search, .shell__mock { display: none; }
+  .shell__live .mp-badge { max-width: 34vw; overflow: hidden; }
+  .shell__main { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .shell__banner-in { padding: 8px 12px; }
+  .shell__tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--mp-z-nav); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in oklab, var(--mp-surface-1) 84%, transparent); border-top: 1px solid var(--mp-line-2);
+    backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  }
+  .shell__tab {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 50px; border: 0; background: transparent;
+    border-radius: 12px; color: var(--mp-ink-3); font-size: var(--mp-text-2xs); font-weight: 650; text-decoration: none !important; cursor: pointer;
+  }
+  .shell__tab > :not(.shell__tab-glow) { position: relative; z-index: 1; }
+  .shell__tab--active { color: var(--mp-ink-1); }
+  .shell__tab--active svg { color: var(--mp-violet); }
+  .shell__tab-glow { position: absolute; inset: 0; border-radius: inherit; background: var(--mp-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mp-violet) 30%, transparent); }
+  :root { --page-pad-top: 18px; --page-pad-x: 14px; --page-pad-bottom: 32px; --page-gap: 16px; }
+  :root[data-mp-density='compact'] { --page-pad-top: 12px; --page-pad-x: 10px; --page-pad-bottom: 22px; --page-gap: 12px; }
+  .page--fill { height: calc(100dvh - var(--top-h) - 62px - env(safe-area-inset-bottom)); padding-bottom: 10px; }
+  .page__icon { width: 34px; height: 34px; border-radius: 11px; }
+  .grid--2, .grid--3, .grid--4, .grid--form { grid-template-columns: minmax(0, 1fr); }
+  .mp-dialog__body { padding: 14px 18px 20px; }
+}
+
+/* ---------- incognito: a dark accent that reads the same in both themes (chocolate and cream do not change) ---------- */
+.mp-incognito-badge {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--mp-r-pill);
+  background: linear-gradient(135deg, var(--mp-choc-dark), var(--mp-choc-deep)); color: var(--mp-cream);
+  border: 1px solid color-mix(in oklab, var(--mp-violet) 55%, transparent); box-shadow: 0 0 0 3px var(--mp-violet-soft);
+  font-size: var(--mp-text-xs); font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+}
+.mp-incognito-badge svg { flex: none; }
+.mp-incognito-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--mp-r-lg);
+  background: linear-gradient(135deg, var(--mp-choc-dark), var(--mp-choc-deep)); color: var(--mp-cream);
+  border: 1px solid color-mix(in oklab, var(--mp-violet) 45%, transparent); font-size: var(--mp-text-sm);
+}
+.mp-incognito-bar svg { flex: none; }
+.mp-incognito-bar__text { flex: 1 1 240px; min-width: 0; line-height: 1.45; }
+.mp-incognito-bar__text strong { font-weight: 700; }
+.explainer-video { width: 100%; border-radius: var(--mp-r-lg); background: var(--mp-sky-0); display: block; }

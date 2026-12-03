@@ -1,0 +1,72 @@
+/* Thermal views shared by Settings → Thermals and fans and Monitor → Thermals. */
+.th-empty { margin: 0; font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
+.th-tone--ok { color: var(--mp-ok); }
+.th-tone--warn { color: var(--mp-warn); }
+.th-tone--danger { color: var(--mp-danger); }
+.th-tone--neutral { color: var(--mp-ink-2); }
+
+/* ---- GPU cards ---- */
+.th-gpuwrap { container-type: inline-size; min-width: 0; }
+.th-gpus { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+@container (min-width: 520px) { .th-gpus { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1000px) { .th-gpus { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.th-gpu { display: flex; flex-direction: column; gap: 7px; padding: 11px 12px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); min-width: 0; }
+.th-gpu--limiting { border-color: color-mix(in srgb, var(--mp-warn) 45%, var(--mp-line-1)); }
+.th-gpu--failsafe, .th-gpu--error { border-color: color-mix(in srgb, var(--mp-danger) 50%, var(--mp-line-1)); }
+.th-gpu__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.th-gpu__head strong { font-size: var(--mp-text-sm); color: var(--mp-ink-1); white-space: nowrap; }
+.th-gpu__name { flex: 1 1 auto; font-size: var(--mp-text-xs); min-width: 0; }
+.th-gpu__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: var(--mp-text-xs); }
+.th-over { color: var(--mp-warn); font-weight: 650; }
+.th-reasons { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.th-meter { display: grid; grid-template-columns: 56px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-size: var(--mp-text-xs); }
+.th-meter__label { color: var(--mp-ink-3); }
+.th-meter__value { text-align: right; white-space: nowrap; }
+.th-meter__value b { font-size: var(--mp-text-sm); }
+.th-meter__value small { color: var(--mp-ink-3); }
+.th-meter__bar { position: relative; height: 8px; border-radius: 4px; background: var(--mp-surface-2); border: 1px solid var(--mp-line-1); overflow: visible; }
+.th-meter__fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--mp-ink-3); }
+.th-meter__fill--ok { background: var(--mp-ok); }
+.th-meter__fill--warn { background: var(--mp-warn); }
+.th-meter__fill--danger { background: var(--mp-danger); }
+.th-meter__fill--neutral { background: var(--mp-ink-4); }
+.th-meter__fill--power { background: var(--mp-violet); opacity: 0.85; }
+.th-meter__allow { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--mp-violet-soft); }
+.th-meter__allow--held { background: var(--mp-warn-soft); }
+.th-meter__mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--mp-ink-1); }
+.th-meter__mark--limit { background: var(--mp-ink-1); }
+.th-meter__mark--ceiling { width: 0; margin-left: 0; background: none; border-left: 2px dashed var(--mp-ink-3); }
+
+/* ---- fans ---- */
+.th-fans { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.th-fans__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.th-fans__head svg { display: inline-block; vertical-align: -2px; }
+.th-fans__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 14px; font-size: var(--mp-text-xs); }
+.th-fans__list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 34px; align-items: center; gap: 6px; }
+.th-fans__name { color: var(--mp-ink-2); white-space: nowrap; }
+.th-fans__pct { text-align: right; }
+.th-fans__bar { height: 6px; border-radius: 3px; background: var(--mp-surface-2); overflow: hidden; }
+.th-fans__bar > span { display: block; height: 100%; border-radius: 3px; background: var(--mp-info); }
+
+/* ---- BMC temperatures ---- */
+.th-bmc { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 14px; font-size: var(--mp-text-xs); }
+.th-bmc li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--mp-ink-2); }
+.th-bmc li svg { display: inline-block; vertical-align: -2px; color: var(--mp-ink-3); }
+.th-bmc--inlet b { color: var(--mp-info); }
+
+/* ---- timeline ---- */
+.th-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--mp-text-xs); }
+.th-timeline li { display: grid; grid-template-columns: 58px 200px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 4px 6px; border-radius: var(--mp-r-sm); }
+.th-timeline li:nth-child(odd) { background: var(--mp-surface-inset); }
+.th-timeline__what { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.th-timeline__msg { color: var(--mp-ink-2); min-width: 0; }
+.th-timeline--profile .th-timeline__msg, .th-timeline--bios .th-timeline__msg { color: var(--mp-ink-1); font-weight: 600; }
+
+@media (max-width: 620px) {
+  .th-timeline li { grid-template-columns: 54px minmax(0, 1fr); gap: 2px 8px; }
+  .th-timeline__msg { grid-column: 2; }
+  .th-bmc { grid-template-columns: minmax(0, 1fr); }
+  .th-fans__list { gap: 5px 10px; }
+  .th-fans__list li { grid-template-columns: 40px minmax(0, 1fr) 30px; }
+}

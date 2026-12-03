@@ -1,0 +1,356 @@
+{
+  "id": "video-animate",
+  "kind": "video",
+  "title": "Wan 2.2 Animate 14B",
+  "description": "A second engine for Recast: Wan 2.2 Animate 14B in replacement mode (the person in a video is replaced by the character of one picture, driven by the pose and the face of the source) or animation mode. PREPARED ONLY (2026-12-02): never run on a GPU on this machine; see docs/RECAST.md before enabling it. One GPU, weights stored fp8 and computed fp16 like the VACE worker.",
+  "license": "Apache-2.0",
+  "version": "0.1.0",
+  "model_id": "Wan-AI/Wan2.2-Animate-14B-Diffusers",
+  "python_env": "${MOONPIE_RUNTIME}/envs/video",
+  "python_version": "3.12.15",
+  "entry": "workers/video-animate/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "TORCHDYNAMO_DISABLE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "VIDEO_MODEL_DIR": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime",
+      "VIDEO_ANIMATE_SOURCE_DIR": "${MOONPIE_VIDEO_SOURCE}/wan22-animate-14b",
+      "VIDEO_ANIMATE_FP8_CACHE": "${MOONPIE_RUNTIME}/models/video-fp8-cache/animate-transformer-fp8.safetensors"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_VIDEO_SOURCE}/wan22-animate-14b/model_index.json",
+      "required": true,
+      "note": "the Animate repo (VIDEO_ANIMATE_SOURCE_DIR): pipeline index, scheduler, transformer config, image encoder and processor"
+    },
+    {
+      "path": "${MOONPIE_VIDEO_SOURCE}/wan22-animate-14b/image_encoder/model.safetensors",
+      "required": true,
+      "note": "CLIP vision encoder, 1.26 GB"
+    },
+    {
+      "path": "${MOONPIE_VIDEO_SOURCE}/wan22-animate-14b/transformer/config.json",
+      "required": true,
+      "note": ""
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/text_encoder/model.safetensors.index.json",
+      "required": true,
+      "note": "UMT5-XXL, shared with the video worker (identical files)"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/models/wan22-vace-fun-a14b-runtime/vae/diffusion_pytorch_model.safetensors",
+      "required": true,
+      "note": "Wan VAE, shared with the video worker"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/models/video-fp8-cache/animate-transformer-fp8.safetensors",
+      "required": false,
+      "note": "fp8 transformer (~17.6 GB), built by the first /load from the 15 fp32 shards (72 GB) when missing"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "Wan-AI/Wan2.2-Animate-14B-Diffusers",
+      "revision": "6f4df10861c758af86ac3c979aacc1bf5c03eff0",
+      "files": [
+        "model_index.json",
+        "scheduler/*",
+        "transformer/*",
+        "image_encoder/*",
+        "image_processor/*"
+      ],
+      "size_bytes": 73400000000,
+      "sha256": {
+        "transformer/diffusion_pytorch_model-00001-of-00015.safetensors": "0cf4f1c465fae359151fc8b52cedb1f3a78a722802c672943a608bdf6105b97a",
+        "transformer/diffusion_pytorch_model-00002-of-00015.safetensors": "ab964d30dcea803df523afdd4b4f074d442fae82e0340b315765cd55f94ff012",
+        "transformer/diffusion_pytorch_model-00003-of-00015.safetensors": "77d618fc20a1d25f34c83c17285684f800c7cc8d8dcfc69f13022fdc4e3d64fd",
+        "transformer/diffusion_pytorch_model-00004-of-00015.safetensors": "f925a53740aed6d7d40d23760eb1d876875fccdfdaaecfd28492054ddc91dc8e",
+        "transformer/diffusion_pytorch_model-00005-of-00015.safetensors": "5a4e9495fa68472f279ef8f54d167afc104a704975f4ef6dee19c319a977b239",
+        "transformer/diffusion_pytorch_model-00006-of-00015.safetensors": "8f45df9b4c29ab1f4e9f1199a478795cdf27e2d24984b100f3ffab9baf988a3b",
+        "transformer/diffusion_pytorch_model-00007-of-00015.safetensors": "145fadd6684640f471aaf5913bf9a27c326a8e867443514dd21590fec5d2822c",
+        "transformer/diffusion_pytorch_model-00008-of-00015.safetensors": "1181b080550e174daee52b540a575b7d3174d63cdaa781d5c8da634d73ffd864",
+        "transformer/diffusion_pytorch_model-00009-of-00015.safetensors": "0f6de9d6dfb8781685a1b4a8a65982d1f3c18f77cc434ef50df84f4d3df08281",
+        "transformer/diffusion_pytorch_model-00010-of-00015.safetensors": "54478845d5bcae7a398061745da0829496af249432ae6d3f4b84100b4b43dc1d",
+        "transformer/diffusion_pytorch_model-00011-of-00015.safetensors": "a07448e2357f9cefb781e6772072183dc96b440c3217d2c268cf4862b32a41a2",
+        "transformer/diffusion_pytorch_model-00012-of-00015.safetensors": "4b47a7805c7f7ba37c6085676c6f26433474b5203cd1abd4bb98c2f0e48c5122",
+        "transformer/diffusion_pytorch_model-00013-of-00015.safetensors": "0c23e0b1e18d7eb29572f57038c02a1e00f1387f6054ff1183edf9d2f1432d4a",
+        "transformer/diffusion_pytorch_model-00014-of-00015.safetensors": "f2e3c3be5814ba1b3064fc719c2e746999b2b2eff222851bf4419fb52b1bc91e",
+        "transformer/diffusion_pytorch_model-00015-of-00015.safetensors": "1e195f8bd32bc25cb1da35985063399147b43ab0b47145d32408531bf219203e",
+        "image_encoder/model.safetensors": "e672f7dcb7f46458f8edc218669bc25d7ab1fc48bec53e8bd5b957bc1386a5e4"
+      },
+      "dest": "${MOONPIE_VIDEO_SOURCE}/wan22-animate-14b",
+      "note": "Apache-2.0. text_encoder/, tokenizer/ and vae/ of this repo are NOT needed: they are byte-identical to the VACE runtime set. The 15 transformer shards (fp32) are only read once, to build the fp8 cache."
+    }
+  ],
+  "vram_mb": 30000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Estimate from the VACE worker (same transformer size, same recipe). Not measured.",
+  "host_ram_mb": 48000,
+  "host_ram_note": "Estimate: 17.6 GB fp8 transformer + 21.7 GB fp32 text encoder, both page-locked. Not measured.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 2,
+  "eligible_gpus_default": [
+    2,
+    1
+  ],
+  "idle_ttl_s": 900,
+  "priority": 5,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 1,
+  "startup_timeout_s": 3600,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "recast",
+  "job_schema": {
+    "$ref": "#/ops/recast/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "video.mp4",
+      "kind": "video",
+      "mime": "video/mp4",
+      "optional": false
+    },
+    {
+      "name": "poster.jpg",
+      "kind": "poster",
+      "mime": "image/jpeg",
+      "optional": false
+    },
+    {
+      "name": "last.png",
+      "kind": "last_frame",
+      "mime": "image/png",
+      "optional": false
+    }
+  ],
+  "ops": {
+    "recast": {
+      "description": "A whole recast in one job: the pipeline cuts the video into segments of segment_frames and carries carry_frames from one to the next.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "frames_dir",
+          "pose_dir",
+          "face_dir",
+          "count",
+          "width",
+          "height",
+          "reference"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": ""
+          },
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 600,
+            "default": ""
+          },
+          "frames_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Source frames, <index:05d>.png, already width x height at 16 fps"
+          },
+          "pose_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pose pictures (cutout op video_prep)"
+          },
+          "face_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "512 x 512 face crops (video_prep with face_crops)"
+          },
+          "mask_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Person masks (white = person). Needed for mode replace"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "description": "Frames of the whole video; the pipeline cuts it into segments itself"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1280
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1280
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "base64"
+                ],
+                "properties": {
+                  "base64": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ],
+            "description": "One picture of the new character"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "animate"
+            ],
+            "default": "replace",
+            "description": "replace = the person in the source is replaced and the scene kept; animate = the character alone, moving as the pose says"
+          },
+          "mask_grow": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 0.25,
+            "default": 0.04
+          },
+          "segment_frames": {
+            "type": "integer",
+            "minimum": 17,
+            "maximum": 81,
+            "default": 77,
+            "description": "4k+1 frames per model pass"
+          },
+          "carry_frames": {
+            "type": "integer",
+            "enum": [
+              1,
+              5
+            ],
+            "default": 5,
+            "description": "Frames each segment takes over from the one before"
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2,
+            "maximum": 50,
+            "default": null,
+            "description": "Default 20 (no distilled 4-step weights are fused here)"
+          },
+          "guidance": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 8.0,
+            "default": 1.0
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "video.mp4",
+          "kind": "video",
+          "mime": "video/mp4",
+          "optional": false
+        },
+        {
+          "name": "poster.jpg",
+          "kind": "poster",
+          "mime": "image/jpeg",
+          "optional": false
+        },
+        {
+          "name": "last.png",
+          "kind": "last_frame",
+          "mime": "image/png",
+          "optional": false
+        }
+      ],
+      "result_metadata": {
+        "mode": "replace | animate",
+        "width": "int",
+        "height": "int",
+        "fps": 16,
+        "frames": "int",
+        "duration": "seconds",
+        "steps": "int",
+        "segments": "int",
+        "seed": "int",
+        "model": "Wan 2.2 Animate 14B",
+        "world": 1,
+        "ai_generated": true
+      }
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "diffusers",
+      "transformers",
+      "accelerate",
+      "safetensors",
+      "PIL",
+      "numpy",
+      "imageio",
+      "imageio_ffmpeg",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "PREPARED ONLY: this worker was written against diffusers 0.42.1's WanAnimatePipeline and has never been loaded on a GPU here. Try it on a free GPU first (docs/RECAST.md, 'Wan 2.2 Animate').",
+    "Uses the video worker's Python env (${MOONPIE_RUNTIME}/envs/video: torch 2.9.0+cu128, diffusers 0.42.1) and imports its Resident class and mask helpers from workers/video.",
+    "Do not load it while the video worker is loaded unless the host has the RAM for both (each page-locks 40 to 55 GB): the pool's host_ram_mb gate covers this.",
+    "First /load builds the fp8 cache: it reads 72 GB of fp32 shards as fp16 (about 35 GB of RAM) and writes 17.6 GB; allow an hour on a hard disk (startup_timeout_s 3600).",
+    "No pair mode (diffusers has no context-parallel plan for this transformer) and no fused 4-step LoRA: 20 steps per 77-frame segment. Expect roughly 5 times the VACE time per second of video on one V100; measure before offering it."
+  ]
+}

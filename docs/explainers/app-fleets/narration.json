@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "The fleet board runs many agents at once. Every task gets its own agent and session." },
+  { "at": 6.4, "text": "The board shows where each task is: queued, running, waiting for you, done, or stopped." },
+  { "at": 12.8, "text": "To start one, press Start a fleet. Pick a project, and how many agents may run at once. Then write one task per line." },
+  { "at": 21.6, "text": "Launch. The first agents start right away, and the rest wait their turn. Each card shows what its agent is doing." },
+  { "at": 29.7, "text": "Half a minute later, all four have landed. Results lists every agent's final answer." },
+  { "at": 35.9, "text": "If a task needs your approval, it holds its slot until you answer. Open it, and allow or deny." },
+  { "at": 43.3, "text": "A swarm is different. You give one big task, and the agent splits it over parallel workers by itself." },
+  { "at": 50.9, "text": "A fleet for many tasks. A swarm for one big one. Next: schedules." }
+]

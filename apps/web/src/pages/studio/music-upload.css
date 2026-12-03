@@ -1,0 +1,28 @@
+/* "Sing my upload in a library voice" (music-upload.tsx). Builds on the studio's .st-drop and .st-swap styles. */
+.mu-panel { display: flex; flex-direction: column; gap: 10px; }
+.mu-open { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.mu-steps { display: flex; align-items: center; gap: 6px; list-style: none; margin: 4px 0 6px; padding: 0; flex-wrap: wrap; }
+.mu-steps li { display: flex; align-items: center; gap: 6px; color: var(--mp-ink-3); }
+.mu-steps small { font-size: var(--mp-text-xs); }
+.mu-steps__icon {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--mp-ink-2);
+  background: var(--mp-surface-2); box-shadow: inset 0 0 0 1px var(--mp-line-2);
+  transition: background var(--mp-dur-2), color var(--mp-dur-2), transform var(--mp-dur-3) var(--mp-ease-spring);
+}
+.mu-steps li.is-done { color: var(--mp-ink-1); }
+.mu-steps li.is-done .mu-steps__icon { color: var(--mp-ink-1); background: color-mix(in oklab, var(--st-kind) 22%, var(--mp-surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--st-kind) 45%, transparent); transform: translateY(-1px); }
+.mu-steps__arrow { color: var(--mp-ink-3); }
+
+.mu-file { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; min-width: 0; }
+.mu-file__icon {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--mp-ink-1);
+  background: color-mix(in oklab, var(--st-kind) 20%, var(--mp-surface-2));
+}
+.mu-file__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mu-file__body b { font-size: var(--mp-text-sm); }
+.mu-file__audio { width: 100%; height: 32px; margin-top: 2px; }
+.mu-drop__error { margin: 0; padding: 0 12px 10px; color: var(--mp-danger); font-size: var(--mp-text-xs); }
+
+.mu-licence { display: flex; align-items: flex-start; gap: 6px; font-size: var(--mp-text-xs); color: var(--mp-ink-2); }
+.mu-licence svg { flex: none; margin-top: 2px; color: var(--mp-warn, currentColor); }

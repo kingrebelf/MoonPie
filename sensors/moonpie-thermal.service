@@ -1,0 +1,78 @@
+# moonpie-thermal: the GPU thermal governor of Moon-Pie (GPU power limits by temperature; BIOS fan profile).
+# Template: copy the script to /usr/local/lib/moonpie/ and this file to /etc/systemd/system/, then replace
+# `YOUR_USER` in --allow-user with the user moonpie-server runs as (see sensors/README.md, "moonpie-thermal").
+# It runs as root with one capability, CAP_SYS_ADMIN, because the NVIDIA driver allows power-limit changes only to
+# that capability (NV_IS_SUSER() is capable(CAP_SYS_ADMIN) in nv-linux.h). No network, a read-only file system
+# apart from its own two directories, and the NVIDIA and iLO character devices only.
+
+[Unit]
+Description=Moon-Pie thermal governor (GPU power limits by temperature)
+Documentation=file:/usr/local/lib/moonpie/README.md
+# gpu-power-cap.service sets the boot-time 185 W caps; the governor starts from there and returns to them on exit.
+After=nvidia-persistenced.service gpu-power-cap.service
+Wants=nvidia-persistenced.service
+# Two governors would fight over the same limits.
+Conflicts=gpu-thermal-governor.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 -I /usr/local/lib/moonpie/moonpie-thermal.py \
+    --socket /run/moonpie-thermal/control.sock --state /run/moonpie-thermal/state.json --workdir /var/lib/moonpie-thermal \
+    --allow-user YOUR_USER \
+    --min-w 100 --max-w 250 --max-total-w 740 --restore-w 185 --failsafe-w 150 \
+    --ilorest /usr/local/lib/moonpie/ilorest/ilorest --bios-read-at-start
+# Whatever ended the process (a crash, SIGKILL, an OOM kill), put every card back to the boot-time cap.
+ExecStopPost=/usr/bin/python3 -I /usr/local/lib/moonpie/moonpie-thermal.py --restore-only --restore-w 185
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+RuntimeDirectory=moonpie-thermal
+RuntimeDirectoryMode=0755
+StateDirectory=moonpie-thermal
+StateDirectoryMode=0700
+UMask=0022
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+# Only the capability the driver checks for. NoNewPrivileges: nothing it runs can gain more.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @module @raw-io @cpu-emulation @obsolete
+# Not set: MemoryDenyWriteExecute (the frozen HPE ilorest binary and ctypes in it may need executable memory).
+
+# No network. The socket is a file-system Unix socket; the iLO is reached through /dev/hpilo (CHIF), never over LAN.
+# `systemctl reboot` (only with --allow-reboot and an explicit, confirmed request) also goes over a Unix socket.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# Devices: the NVIDIA control and GPU nodes, and the HPE iLO channel.
+DevicePolicy=closed
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=char-nvidia rw
+DeviceAllow=char-hpilo rw
+
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+
+MemoryMax=256M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

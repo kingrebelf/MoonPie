@@ -1,0 +1,79 @@
+{
+  "name": "@moonpie/ui",
+  "version": "0.1.0",
+  "description": "Moon-Pie design system: tokens, logo, icons, illustrations, charts, motion and shared React components.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/styles.ts",
+    "./dist/styles.js"
+  ],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./charts": "./src/charts/index.ts",
+    "./media": "./src/media/index.ts",
+    "./media/glb": "./src/media/GlbViewer.tsx",
+    "./decisions": "./src/decisions/index.ts",
+    "./training": "./src/training/index.ts",
+    "./avatar-studio": "./src/avatar-studio/index.ts",
+    "./avatar-studio/consent": "./src/avatar-studio/ConsentCheck.tsx",
+    "./accounts": "./src/accounts/index.ts",
+    "./memory": "./src/memory/index.ts",
+    "./translate": "./src/translate/index.ts",
+    "./context-meter": "./src/context-meter/index.ts",
+    "./studio": "./src/studio/index.ts",
+    "./studio/devices": "./src/studio/devices.ts",
+    "./studio/recording-kit": "./src/studio/RecordingKit.tsx",
+    "./transcript-find": "./src/transcript-find/index.ts",
+    "./studio/multiview.css": "./src/studio/multiview.css",
+    "./schedules": "./src/schedules/index.ts",
+    "./schedules/schedules.css": "./src/schedules/schedules.css",
+    "./markdown": "./src/markdown/index.ts",
+    "./appearance": "./src/theme/AppearancePanel.tsx",
+    "./theme-boot.js": "./src/theme/theme-boot.js",
+    "./math": "./src/charts/math.ts",
+    "./format": "./src/lib/format.ts",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json",
+    "./styles.css": "./src/styles/index.css"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@moonpie/shared": "0.1.0",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "clsx": "^2.1.1",
+    "highlight.js": "^11.12.0",
+    "lucide-react": "^1.78.0",
+    "marked": "^18.2.1",
+    "motion": "^14.14.0",
+    "three": "^0.187.0"
+  }
+}

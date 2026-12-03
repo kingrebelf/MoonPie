@@ -1,0 +1,15 @@
+/* Moon-Pie product icons. Paint lives on the SVG attributes; this file only handles layout. */
+.mp-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.2em;
+  overflow: visible;
+}
+
+.mp-kind-badge {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  border-radius: 29%;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
+}

@@ -1,0 +1,33 @@
+/* Dictation (composer mic) and read aloud (answer speaker). */
+.chat-voice__mic { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.chat-voice__micbtn { position: relative; }
+.chat-voice__micbtn--rec, .chat-voice__micbtn--rec:hover { color: var(--mp-on-strong); background: var(--mp-danger); transform: none; }
+.chat-voice__micbtn--busy { color: var(--mp-violet); }
+.chat-voice__pulse {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--mp-danger) 55%, transparent);
+  animation: chat-voice-pulse 1.4s ease-out infinite;
+}
+.chat-voice__spin { animation: chat-spin 0.9s linear infinite; }
+.chat-voice__rec {
+  display: inline-flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; height: 26px; padding: 0 9px 0 7px;
+  border-radius: var(--mp-r-pill); font-size: var(--mp-text-xs); font-weight: 620; color: var(--mp-danger);
+  background: var(--mp-danger-soft); font-variant-numeric: tabular-nums;
+}
+.chat-voice__rec--busy { color: var(--mp-violet); background: var(--mp-accent-soft); }
+.chat-voice__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mp-danger); animation: chat-voice-blink 1s steps(2, start) infinite; }
+.chat-voice__bars { display: inline-flex; align-items: center; gap: 2px; height: 12px; }
+.chat-voice__bars i { display: block; width: 2px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: center; animation: chat-voice-bar 0.9s ease-in-out infinite; }
+.chat-voice__bars i:nth-child(2) { animation-delay: -0.3s; }
+.chat-voice__bars i:nth-child(3) { animation-delay: -0.6s; }
+.chat-voice__bars i:nth-child(4) { animation-delay: -0.15s; }
+.chat-voice__wave svg { color: var(--mp-violet); animation: chat-voice-throb 1.1s ease-in-out infinite; }
+
+@keyframes chat-voice-pulse { to { box-shadow: 0 0 0 10px transparent; } }
+@keyframes chat-voice-blink { to { visibility: hidden; } }
+@keyframes chat-voice-bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes chat-voice-throb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-voice__pulse, .chat-voice__dot, .chat-voice__bars i, .chat-voice__wave svg, .chat-voice__spin { animation: none; }
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logs: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<script src="img/rects.js"></script>
+<script src="engine.js"></script>
+<script>
+const { around, rect } = window.kit;
+const BOTH = [414, 96, 1464, 654]; // the file list and the viewer
+const VIEW = [888, 110, 990, 442]; // the viewer's head and first lines
+window.series({
+  duration: 49,
+  tag: 'Manage · Logs',
+  intro: {
+    to: 5.2,
+    title: 'Logs',
+    sub: 'What the server and each worker wrote, live.',
+    chips: [['Pick', 'a file'], ['Follow', 'new lines'], ['Filter', 'by level'], ['Search', 'for a word'], ['Save', 'to share']],
+  },
+  shots: [
+    { from: 5.2, to: 12, step: 'One file per service', src: 'img/top.jpg', focus: [414, 290, 1464, 654], ring: rect('top.files'), ringAt: 0.3,
+      caption: 'The server, each worker, each model. A dot shows <em>running</em> or <em>in trouble</em>.' },
+    { from: 12, to: 15.6, step: '1 · Open the worker\'s log', src: 'img/worker-1.jpg', start: BOTH, focus: BOTH, ring: rect('worker.file'), ringAt: 0.2,
+      caption: 'An image job failed? Open the <em>image worker</em>.' },
+    { from: 15.6, to: 19.4, step: '1 · Open the worker\'s log', src: 'img/worker-2.jpg', start: BOTH, focus: BOTH, ring: rect('worker.follow'), ringAt: 0.15,
+      caption: '<em>Following</em>: new lines arrive as they are written.' },
+    { from: 19.4, to: 25.6, step: '2 · Only the errors', src: 'img/errors.jpg', start: BOTH, focus: VIEW, ring: rect('worker.levels'), ringAt: 0.3, ringTo: 0.62,
+      caption: 'Filter by level. There it is: <em>CUDA out of memory</em>.' },
+    { from: 25.6, to: 30.2, step: '3 · Or search', src: 'img/search.jpg', start: VIEW, focus: VIEW, ring: [908, 275, 424, 50], ringAt: 0.12,
+      caption: 'Search for a word: <em>matches are highlighted</em>.' },
+    { from: 30.2, to: 37.6, step: 'Across every log', src: 'img/since.jpg', start: BOTH, focus: [888, 110, 990, 560], ring: [906, 206, 528, 62], ringAt: 0.36,
+      caption: '<em>All errors since…</em> the last hour, day or week, each with its file.' },
+    { from: 37.6, to: 41.6, step: 'Share it', src: 'img/worker-2.jpg', start: VIEW, focus: VIEW, ring: around([rect('worker.copy'), rect('worker.save')], 6), ringAt: 0.12,
+      caption: '<em>Copy</em> or <em>Save</em> what you see.' },
+  ],
+  outro: {
+    from: 41.6,
+    title: 'Where next',
+    cards: [
+      ['!', 'Incidents', 'What went wrong, in plain words, and what to do.', '/incidents'],
+      ['◷', 'Monitor', 'The cards, the queue and the models right now.', '/monitor'],
+      ['☰', 'Job queue', 'The job itself: open it, retry it, or cancel it.', '/queue'],
+    ],
+    foot: 'Find it under <em>Manage → Logs</em> (owner only)',
+  },
+});
+</script>
+</body>
+</html>

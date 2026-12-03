@@ -1,0 +1,69 @@
+/* Extend this clip / join clips (videoExtend.tsx). Prefix st-xt- (dialog) and st-seq- (sequence strip and tag). */
+
+/* ---------- the dialog ---------- */
+.st-xt-title { display: inline-flex; align-items: center; gap: 8px; }
+.st-xt-title svg { color: var(--st-kind, var(--mp-violet)); }
+.st-xt { display: flex; flex-direction: column; gap: 14px; }
+.st-xt-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .st-xt-modes { grid-template-columns: 1fr; } }
+.st-xt-mode {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 4px; align-items: center;
+  text-align: left; padding: 12px 14px; border-radius: 14px; color: var(--mp-ink-2);
+  background: var(--mp-surface-2); box-shadow: inset 0 0 0 1px var(--mp-line-1);
+  transition: box-shadow var(--mp-dur-2), background var(--mp-dur-2), transform var(--mp-dur-2) var(--mp-ease-spring);
+}
+.st-xt-mode:hover { transform: translateY(-1px); background: color-mix(in oklab, var(--st-kind, var(--mp-violet)) 6%, var(--mp-surface-2)); }
+.st-xt-mode.is-on { color: var(--mp-ink-1); background: color-mix(in oklab, var(--st-kind, var(--mp-violet)) 12%, var(--mp-surface-2)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--st-kind, var(--mp-violet)) 70%, transparent); }
+.st-xt-mode__icon {
+  grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+  color: var(--st-kind, var(--mp-violet)); background: color-mix(in oklab, var(--st-kind, var(--mp-violet)) 16%, transparent);
+}
+.st-xt-mode b { font-size: var(--mp-text-md); }
+.st-xt-mode small { grid-column: 2; color: var(--mp-ink-3); line-height: 1.35; }
+.st-xt-label { display: inline-flex; align-items: center; gap: 6px; }
+.st-xt-label svg { color: var(--st-kind, var(--mp-violet)); }
+.st-xt-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; }
+@media (max-width: 560px) { .st-xt-row { grid-template-columns: 1fr; } }
+.st-xt-note { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+
+/* the frame diagram */
+.st-xt-dg { width: 100%; height: auto; max-height: 86px; }
+.st-xt-dg__reel { fill: color-mix(in oklab, var(--mp-ink-1) 7%, transparent); }
+.st-xt-dg__cell { fill: color-mix(in oklab, var(--mp-ink-1) 14%, transparent); transition: fill var(--mp-dur-2); }
+.st-xt-dg__cell.is-lit { fill: var(--st-kind, var(--mp-violet)); }
+.st-xt-dg__arrow { stroke: var(--mp-ink-3); stroke-width: 2; fill: none; stroke-dasharray: 4 3; }
+.st-xt-dg__head { fill: var(--mp-ink-3); }
+.st-xt-dg__label { fill: var(--mp-ink-3); font-size: 10px; }
+
+/* ---------- the sequence strip (job drawer) ---------- */
+.st-seq .mp-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.st-seq__strip { display: flex; align-items: center; gap: 4px; margin: 0; padding: 4px 2px 8px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.st-seq__item { display: flex; align-items: center; gap: 4px; flex: none; }
+.st-seq__link { display: inline-flex; align-items: center; color: var(--mp-ink-3); }
+.st-seq__link svg:first-child { color: var(--st-kind, var(--mp-violet)); }
+.st-seq__clip {
+  position: relative; width: 104px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; padding: 0;
+  background: color-mix(in oklab, var(--mp-choc-dark) 88%, var(--mp-violet)); box-shadow: inset 0 0 0 1px var(--mp-line-1);
+  transition: transform var(--mp-dur-2) var(--mp-ease-spring), box-shadow var(--mp-dur-2);
+}
+.st-seq__clip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-seq__clip:not(:disabled):hover { transform: translateY(-2px); }
+.st-seq__clip[aria-current='true'] { box-shadow: 0 0 0 2px var(--st-kind, var(--mp-violet)), 0 8px 20px -10px var(--st-kind, var(--mp-violet)); }
+.st-seq__clip:disabled { cursor: default; }
+.st-seq__item--next .st-seq__clip { opacity: 0.75; }
+.st-seq__blank { width: 100%; height: 100%; display: grid; place-items: center; color: var(--mp-cream); opacity: 0.6; }
+.st-seq__n {
+  position: absolute; left: 5px; bottom: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center;
+  font-size: 10.5px; font-weight: 700; color: var(--mp-cream); background: color-mix(in oklab, var(--mp-choc-dark) 80%, transparent);
+}
+.st-seq__sum { margin: 0 0 10px; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+.st-seq__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+
+/* ---------- the gallery tag ---------- */
+.st-seq-tag {
+  position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--mp-r-pill);
+  font-size: 10.5px; font-weight: 600; color: var(--mp-cream); pointer-events: none;
+  background: color-mix(in oklab, var(--st-kind, var(--mp-violet)) 55%, var(--mp-choc-dark));
+}
+.st-seq-tag--joined { background: color-mix(in oklab, var(--mp-gold) 45%, var(--mp-choc-dark)); }
+@media (prefers-reduced-motion: reduce) { .st-xt-mode, .st-seq__clip { transition: none; } .st-xt-mode:hover, .st-seq__clip:not(:disabled):hover { transform: none; } }

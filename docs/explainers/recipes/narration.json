@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "Recipes chain the studios into one click." },
+  { "at": 3.1, "text": "Write, paint, cut out, model in 3D, speak, and pack." },
+  { "at": 6.0, "text": "Pick a recipe, fill in the blank, and press Bake." },
+  { "at": 12.5, "text": "One card shows the whole chain filling in. This recipe painted four pictures, and waits for you to pick one." },
+  { "at": 20.5, "text": "Every step is an ordinary job you can open, redo, or swap. While one step works, the next model is already warming up." },
+  { "at": 29.7, "text": "A minute later: the picture, its cut-out, a 3D model, and a spoken greeting, packed into one collection." },
+  { "at": 37.5, "text": "To make your own, open any finished result, choose How this was made, and save it as a recipe." },
+  { "at": 44.9, "text": "The same recipe runs from a schedule, a webhook, a chat message, or an agent. Export it as a small file, and it works on any Moon-Pie." }
+]

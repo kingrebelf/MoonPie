@@ -1,0 +1,8 @@
+dist-mock/
+.playwright/
+# ~400 MB of verification PNGs; regenerate with `npm run screenshots`
+screenshots/
+screenshots-real/
+e2e/.state.json
+e2e/.results.json
+e2e/.session-*.json

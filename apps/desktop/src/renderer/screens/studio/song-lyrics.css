@@ -1,0 +1,25 @@
+/* "Sing along" / "All lyrics" switch of a song in the viewer (SongLyrics.tsx). */
+.sd-song__tabs { gap: 4px; }
+.sd-song__tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--mp-line-2);
+  border-radius: var(--mp-r-pill);
+  background: transparent;
+  color: var(--mp-ink-2);
+  font: inherit;
+  font-size: var(--mp-text-xs);
+  cursor: pointer;
+}
+.sd-song__tab:hover { background: var(--mp-surface-3); color: var(--mp-ink-1); }
+.sd-song__tab.is-on { background: var(--mp-accent-soft); color: var(--mp-accent); border-color: transparent; }
+.sd-song__tab:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 1px; }
+
+/* MOSS denoise window slider of the sound form (sound-window.tsx). */
+.sd-window { display: flex; flex-direction: column; gap: 4px; }
+.sd-window__label { display: inline-flex; align-items: center; gap: 6px; }
+.sd-window__label svg { color: var(--mp-violet); }
+.sd-window__hint { margin: 0; }

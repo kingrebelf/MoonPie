@@ -1,0 +1,19 @@
+/* Desktop Studio: the song editor (repaint, cover, extend). Prefix sd-edit. */
+.sd-edit { display: flex; flex-direction: column; gap: 12px; padding: 14px; margin-bottom: 14px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: linear-gradient(160deg, var(--mp-accent-soft) 0%, var(--mp-surface-2) 60%); }
+.sd-edit__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sd-edit__badge { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--mp-accent-soft); color: var(--mp-ink-1); box-shadow: 0 0 14px -4px var(--mp-accent); }
+.sd-edit__titles { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sd-edit__titles b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-edit__titles small { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.sd-edit__modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sd-edit__mode-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; margin-bottom: 2px; background: var(--mp-accent-soft); }
+.sd-edit__mode.is-on .sd-edit__mode-icon { background: var(--mp-accent); color: var(--mp-bg); }
+.sd-edit__strip { position: relative; height: 72px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); overflow: hidden; }
+.sd-edit__song { position: absolute; top: 8px; bottom: 8px; display: flex; align-items: center; gap: 1px; padding: 0 4px; }
+.sd-edit__song i { flex: 1; min-width: 1px; border-radius: 2px; background: var(--mp-ink-3); opacity: 0.55; }
+.sd-edit__song i.is-in { background: var(--mp-accent); opacity: 1; }
+.sd-edit__sel { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--mp-accent); border-right: 2px solid var(--mp-accent); background: var(--mp-accent-soft); opacity: 0.6; pointer-events: none; }
+.sd-edit__new { position: absolute; top: 6px; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--mp-text-xs); border: 1.5px dashed var(--mp-accent); border-radius: var(--mp-r-md); background: var(--mp-accent-soft); white-space: nowrap; overflow: hidden; }
+.sd-edit__cover { position: absolute; right: 8px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: var(--mp-text-xs); border-radius: 999px; background: var(--mp-surface-3); color: var(--mp-ink-2); }
+.sd-edit__times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sd-edit__btns { display: flex; justify-content: flex-end; gap: 8px; }

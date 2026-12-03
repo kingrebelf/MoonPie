@@ -1,0 +1,13 @@
+/* The overlay follows the palette; its frame is the palette's gold so it reads as a warning on any desktop. */
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; font-family: var(--mp-font-ui); }
+.frame { position: fixed; inset: 0; border: 4px solid var(--mp-gold); box-shadow: inset 0 0 0 1px var(--mp-sky-0), inset 0 0 38px color-mix(in oklab, var(--mp-gold) 38%, transparent); animation: pulse 2.4s ease-in-out infinite; pointer-events: none; }
+.chip { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-radius: 999px; background: color-mix(in oklab, var(--mp-sky-0) 94%, transparent); color: var(--mp-ink-1); font-size: 13px; border: 1px solid color-mix(in oklab, var(--mp-gold) 70%, transparent); box-shadow: var(--mp-shadow-3); white-space: nowrap; max-width: 90vw; }
+.chip .text { overflow: hidden; text-overflow: ellipsis; }
+.chip strong { font-weight: 650; }
+.chip #action { color: var(--mp-ink-2); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mp-gold); animation: ping 1.6s ease-out infinite; flex: none; }
+.stop { padding: 2px 10px; border-radius: 999px; background: var(--mp-gold-soft); color: var(--mp-gold); font-weight: 650; font-size: 12px; flex: none; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--mp-gold) 70%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .frame, .dot { animation: none; } }
+:root[data-mp-motion='reduce'] .frame, :root[data-mp-motion='reduce'] .dot { animation: none; }

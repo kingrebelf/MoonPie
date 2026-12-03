@@ -1,0 +1,40 @@
+/* Server chat history in the chat list: the status chip, the one-time import card, select mode. */
+
+.chat-sync__chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 6px; margin-left: -6px; border: 0; border-radius: 999px;
+  background: transparent; font: inherit; font-size: var(--mp-text-xs); color: var(--mp-ink-3); text-align: left; cursor: pointer;
+  transition: background var(--mp-dur-2), color var(--mp-dur-2);
+}
+.chat-sync__chip:hover { background: var(--mp-line-1); color: var(--mp-ink-2); }
+.chat-sync__chip:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 1px; }
+.chat-sync__chip--idle svg { color: var(--mp-ok); }
+.chat-sync__chip--offline svg { color: var(--mp-warn); }
+.chat-sync__chip--error { color: var(--mp-danger); }
+.chat-list__count[data-phase='off'] { display: inline-flex; align-items: center; gap: 6px; }
+.chat-sync__spin { animation: chat-sync-spin 1s linear infinite; }
+@keyframes chat-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .chat-sync__spin { animation: none; } }
+
+.chat-sync__card {
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; margin: 0 12px 10px; padding: 12px;
+  border-radius: 14px; border: 1px solid color-mix(in oklab, var(--mp-accent) 35%, transparent);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--mp-accent) 14%, transparent), color-mix(in oklab, var(--mp-violet) 6%, transparent));
+}
+.chat-sync__art {
+  display: inline-flex; align-items: center; gap: 3px; padding: 6px 8px; border-radius: 10px; align-self: start;
+  background: var(--mp-surface-inset); color: var(--mp-accent);
+}
+.chat-sync__arrow { font-size: 11px; color: var(--mp-ink-3); }
+.chat-sync__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: var(--mp-text-xs); color: var(--mp-ink-2); }
+.chat-sync__text strong { font-size: var(--mp-text-sm); color: var(--mp-ink-1); }
+.chat-sync__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+
+.chat-select {
+  display: flex; align-items: center; gap: 6px; margin: 0 12px 8px; padding: 5px 6px; border-radius: 12px;
+  background: var(--mp-surface-inset); border: 1px solid var(--mp-line-2);
+}
+.chat-select__count { flex: 1; min-width: 0; font-size: var(--mp-text-xs); font-weight: 600; color: var(--mp-ink-2); }
+.chat-item__check { flex: none; margin-left: 8px; }
+.chat-item--ticked { background: color-mix(in oklab, var(--mp-danger) 9%, transparent); }
+.chat-item--ticked:hover { background: color-mix(in oklab, var(--mp-danger) 13%, transparent); }
+.chat-item__local { display: inline-grid; place-items: center; flex: none; color: var(--mp-ink-3); }

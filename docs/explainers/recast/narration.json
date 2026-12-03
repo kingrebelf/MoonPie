@@ -1,0 +1,8 @@
+[
+  { "at": 0.4, "text": "Recast takes a video with a person in it, and makes it again with a different character, doing exactly the same movements." },
+  { "at": 8.2, "text": "In the Video studio, choose Recast a video. Add your clip, and one to four pictures of the new character. Pick the sound, confirm the people shown agreed, and press Recast." },
+  { "at": 19.9, "text": "Moon-Pie reads the movement from every frame: body, hands and mouth. Then the video model repaints the person as your new character." },
+  { "at": 28.6, "text": "Long videos are made in five second parts that continue from one another." },
+  { "at": 33.6, "text": "You can also change the voice. The dialogue is spoken in a voice from your library at the same timing, so the lips still match." },
+  { "at": 42.9, "text": "Every result is marked as A I made, inside the file. Twelve seconds of video take about twenty minutes. Find it under Studio, Video, Recast." }
+]

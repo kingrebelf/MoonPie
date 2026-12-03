@@ -1,0 +1,503 @@
+{
+  "id": "sound",
+  "kind": "sound",
+  "title": "MOSS-SoundEffect v2.0",
+  "description": "Text-to-sound-effect with MOSS-SoundEffect v2.0 (mono 48 kHz, up to 30 s), plus the CPU-side export / clip / peaks operations of the legacy Sound API. The CPU ops also serve masters made by the sound-sa3 worker.",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "model_id": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+  "engine": {
+    "id": "moss",
+    "label": "MOSS-SoundEffect v2.0",
+    "license": "Apache-2.0",
+    "default_steps": 40,
+    "default_cfg_scale": 4.0,
+    "max_seconds": 30,
+    "sample_rate": 48000,
+    "channels": 1
+  },
+  "python_env": "${MOONPIE_RUNTIME}/envs/sfx",
+  "python_version": "3.12.15",
+  "entry": "workers/sound/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "TORCHDYNAMO_DISABLE": "1",
+      "SFX_DTYPE": "fp32",
+      "SFX_SRC": "${MOONPIE_RUNTIME}/src/MOSS-TTS",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/snapshots/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d/model_index.json",
+      "required": true,
+      "note": "MOSS-SoundEffect v2.0 snapshot (HF cache)"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/snapshots/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d/transformer/diffusion_pytorch_model.safetensors",
+      "required": true,
+      "note": "WanAudio 1.3B transformer, 5.66 GB"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/snapshots/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d/vae/vae_128d_48k.pth",
+      "required": true,
+      "note": "DAC VAE, 1.49 GB"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/snapshots/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d/text_encoder/model-00001-of-00002.safetensors",
+      "required": true,
+      "note": "Qwen3 text encoder part 1, 3.44 GB"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/snapshots/e35df4d82fbe87fcd5d14e5d100e349c0c3c076d/text_encoder/model-00002-of-00002.safetensors",
+      "required": true,
+      "note": "Qwen3 text encoder part 2, 0.62 GB"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/src/MOSS-TTS/moss_soundeffect_v2/pipeline_moss_soundeffect.py",
+      "required": true,
+      "note": "MOSS-TTS source checkout (the pipeline code is not a PyPI package)"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+      "files": "*",
+      "revision": "e35df4d82fbe87fcd5d14e5d100e349c0c3c076d",
+      "size_bytes": 11230170282,
+      "sha256": {
+        "transformer/diffusion_pytorch_model.safetensors": "bda86e4d6730ff47cea47851d219880191e9d21d4d264b21a6ffe7cb2db9dfb0",
+        "vae/vae_128d_48k.pth": "07e6139ff33bd21ba8a7a7f40ed24aab13ac0d100cd686f8a9f3e03dc5251cb1",
+        "text_encoder/model-00001-of-00002.safetensors": "169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5",
+        "text_encoder/model-00002-of-00002.safetensors": "912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9",
+        "tokenizer/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+      },
+      "dest": "${HF_HOME}/hub (standard Hugging Face cache layout)",
+      "note": "Loaded by repo id through huggingface_hub.snapshot_download, exactly as the legacy service did."
+    },
+    {
+      "repo": "git:https://github.com/OpenMOSS/MOSS-TTS",
+      "files": [
+        "moss_soundeffect_v2/**"
+      ],
+      "revision": null,
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "${MOONPIE_RUNTIME}/src/MOSS-TTS",
+      "note": "Source checkout, not weights. moss_soundeffect_v2 is installed editable into the env (pip install -e src/MOSS-TTS/moss_soundeffect_v2) and its directory is also put on sys.path through SFX_SRC."
+    }
+  ],
+  "vram_mb": 15500,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Legacy pool NEEDS[\"sound\"] = 18500 MiB was ONE lease for both sound processes (MOSS + Stable Audio 3). It is split here as 15500 (sound) + 3000 (sound-sa3) = 18500. Basis: nvidia-smi on the live home GPU 3 on 2026-11-23, both models loaded and idle: MOSS fp32 process 14126 MiB, SA3 process 2606 MiB (sum 16732 MiB; the remaining 1768 MiB of the legacy figure is generation headroom, split roughly 3:1). fp16/bf16 loads need about half the weight memory but the pool never used a smaller figure.",
+  "host_ram_mb": 12000,
+  "host_ram_note": "Estimate (the legacy pool had no host-RAM gate for sound). Idle RSS of the live fp32 process is 5.1 GB; parked (weights on the CPU) it holds the 10.6 GB of fp32 weights.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 3,
+  "eligible_gpus_default": [
+    1,
+    2,
+    3,
+    0
+  ],
+  "idle_ttl_s": null,
+  "priority": 2,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": null,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 60,
+  "supports_park": true,
+  "unload_exits": false,
+  "companions": [
+    {
+      "worker": "sound-sa3",
+      "same_gpu": true,
+      "required": false,
+      "note": "Legacy: one `sound` lease covered MOSS and the Stable Audio 3 worker; the pool started/offloaded/placed both together on the same GPU (home GPU 3, shared with the external OpenJEV encoders, ~6.2 GiB). Each engine works without the other; co-locate them so a sound lease serves both engines as before."
+    }
+  ],
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "audio.wav",
+      "kind": "audio",
+      "mime": "audio/wav",
+      "optional": false
+    }
+  ],
+  "ops": {
+    "generate": {
+      "description": "Text to sound effect. Master: 24-bit PCM WAV, mono, 48 kHz, clipped to +-1.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 600,
+            "description": "What the sound is, in plain words (stored stripped)"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 30.0,
+            "default": 5.0
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "null: a random seed 0..2^31-1 is drawn and reported"
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 150,
+            "default": null,
+            "description": "Diffusion steps. null: engine default 40"
+          },
+          "cfg_scale": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1.0,
+            "maximum": 12.0,
+            "default": null,
+            "description": "Prompt strength. null: engine default 4.0"
+          },
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 300,
+            "default": ""
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": true,
+            "description": "Peak-normalise the stored master to -1 dBFS"
+          },
+          "window_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2,
+            "maximum": 30,
+            "default": null,
+            "description": "Length of the denoised window; shorter is faster. null: automatic (30 s). Must be >= seconds"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "engine",
+        "model",
+        "prompt",
+        "seconds",
+        "seed",
+        "steps",
+        "cfg_scale",
+        "negative_prompt",
+        "normalize",
+        "window_seconds",
+        "sample_rate",
+        "channels",
+        "duration",
+        "dtype",
+        "peak_vram_mb"
+      ]
+    },
+    "export": {
+      "description": "Transcode / trim / fade a master WAV with ffmpeg (legacy GET /v1/jobs/{id}/audio). Works for MOSS and Stable Audio 3 masters. Filter order: atrim+asetpts, volume, afade in, afade out, dynaudnorm. Codecs: wav pcm_s24le, flac flac, mp3 libmp3lame -q:a 0, ogg libvorbis -q:a 8.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "format": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "wav",
+            "description": "wav, flac, mp3 or ogg (anything else: 422 \"Format must be wav, flac, mp3 or ogg\")"
+          },
+          "sample_rate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "description": "Output sample rate; null or 0: keep the source rate"
+          },
+          "stereo": {
+            "type": "boolean",
+            "default": false,
+            "description": "true forces 2 channels (overrides channels)"
+          },
+          "channels": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "auto",
+            "description": "auto, mono or stereo (any other text behaves as auto, as in the legacy API)"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": false,
+            "description": "ffmpeg dynaudnorm=f=150:g=3:p=0.95"
+          },
+          "gain_db": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": 30,
+            "default": 0.0
+          },
+          "fade_in": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "fade_out": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "trim_start": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0.0
+          },
+          "trim_end": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null,
+            "description": "null or 0: end of the sound"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Optional download name; sanitised like the legacy API and returned as metadata.filename with the extension"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.<format>",
+          "kind": "audio",
+          "mime": "audio/wav | audio/flac | audio/mpeg | audio/ogg",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "format",
+        "mime",
+        "filename",
+        "sample_rate",
+        "channels",
+        "duration",
+        "source_sample_rate",
+        "source_channels",
+        "source_duration",
+        "ffmpeg_args"
+      ]
+    },
+    "clip": {
+      "description": "Save a cut of a master as a new 24-bit PCM WAV (legacy POST /v1/jobs/{id}/clip). keep: only start..end. remove: cut start..end out and join the rest with a 10 ms crossfade. Minimum selection / remainder: 20 ms.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "keep",
+            "description": "keep or remove (anything else: 422 \"mode must be keep or remove\")"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "fade_in": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "fade_out": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.01
+          },
+          "gain_db": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": 30,
+            "default": 0.0,
+            "description": "Volume change in dB, applied before the fades (Moon-Pie addition for the Studio trim editor)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "sample_rate",
+        "channels",
+        "duration",
+        "seconds",
+        "clip"
+      ]
+    },
+    "peaks": {
+      "description": "Waveform overview of a master (legacy GET /v1/jobs/{id}/peaks): per-chunk absolute peaks across all channels, rounded to 4 decimals. No output file; the result is in metadata.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "default": 600,
+            "description": "Number of peaks; clamped to 50..2000 as the legacy API did (not rejected)"
+          }
+        }
+      },
+      "outputs": [],
+      "result_metadata": [
+        "duration",
+        "peaks",
+        "points",
+        "sample_rate"
+      ]
+    }
+  },
+  "load_options": {
+    "dtype": {
+      "type": "string",
+      "enum": [
+        "fp32",
+        "fp16",
+        "bf16"
+      ],
+      "default": "fp32",
+      "description": "Weight dtype. Production ran fp32 (unit env SFX_DTYPE=fp32); fp16/bf16 remain available."
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "numpy",
+      "soundfile",
+      "transformers",
+      "huggingface_hub",
+      "starlette",
+      "uvicorn",
+      "moss_soundeffect_v2"
+    ],
+    "binaries": [
+      "ffmpeg"
+    ]
+  },
+  "installer_notes": [
+    "Env is a uv venv (Python 3.12.15, uv 0.13.5) WITHOUT pip: use `uv pip` against it. requirements.txt was produced from importlib.metadata.",
+    "torch 2.9.0+cu128 / torchaudio 2.9.0+cu128 / torchvision 0.24.0+cu128 from https://download.pytorch.org/whl/cu128. Tesla V100 (sm70) is still supported by this build; TORCHDYNAMO_DISABLE=1 is mandatory there (torch.compile/Triton is fragile on sm70).",
+    "moss_soundeffect_v2 is not on PyPI: clone https://github.com/OpenMOSS/MOSS-TTS to <root>/src/MOSS-TTS and `uv pip install -e src/MOSS-TTS/moss_soundeffect_v2`; point SFX_SRC at the checkout (the worker also inserts it into sys.path, as the legacy service did).",
+    "SFX_DTYPE=fp32 is the production setting (spec 2.7 item 6). The legacy POOL clones did not pass SFX_DTYPE and therefore ran the code default fp16; this worker defaults to fp32 everywhere. Use /load options {\"dtype\": \"fp16\"} to reproduce a legacy clone.",
+    "ffmpeg (with libmp3lame and libvorbis) must be on PATH for the export op; the server has ffmpeg 8.0.1. libsndfile comes bundled with the soundfile wheel.",
+    "spawn.env sets HF_HUB_OFFLINE=1: the model loads from the populated cache only (the installer writes refs/main), and nothing is fetched or re-resolved at load. Download the weights with the installer before the first start.",
+    "Home GPU 3 is shared with the external OpenJEV encoders (~6.2 GiB resident) and the sound-sa3 worker; 15500 + 3000 + 6200 MiB fits a 32 GiB V100 with little spare.",
+    "Measured on a V100 (2026-11-23, fp32, 2 s / 20 steps / window 4): 13.4 GB allocated after load, peak 16.6 GB during a job. vram_mb keeps the legacy start gate (15500 of the shared 18500 MiB sound lease); vram_peak_mb is the observed peak plus the CUDA context, so do not co-locate anything that needs the last ~1.5 GB."
+  ],
+  "vram_peak_mb": 17100
+}

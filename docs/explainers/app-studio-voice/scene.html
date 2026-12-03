@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .wavecard { position: absolute; padding: 22px 24px; width: 520px; }
+  .wavecard .line { font-family: 'Fraunces', serif; font-size: 25px; line-height: 1.35; min-height: 68px; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 70px; margin-top: 14px; }
+  .wave i { flex: 1; border-radius: 3px; background: var(--violet); min-height: 3px; }
+  .speak { position: absolute; display: flex; align-items: center; justify-content: center; gap: 10px; height: 54px; border-radius: 16px; font-size: 22px; font-weight: 700; color: #2a1c05; background: linear-gradient(180deg, #ffd58a, #f2a94a); box-shadow: 0 12px 30px -10px rgba(242, 169, 74, 0.7); }
+  .lines { position: absolute; display: flex; flex-direction: column; gap: 10px; }
+  .lines div { padding: 10px 14px; border-radius: 12px; font-size: 18px; line-height: 1.3; background: var(--s1); border: 1px solid var(--line); border-left: 4px solid var(--tone); }
+  .lines div b { color: var(--tone); display: block; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .use { position: absolute; width: 340px; padding: 22px; text-align: left; }
+  .use b { font-size: 24px; display: block; margin-bottom: 6px; }
+  .use span { font-size: 19px; line-height: 1.35; color: var(--ink2); }
+  .use .dot { width: 46px; height: 46px; border-radius: 14px; margin-bottom: 14px; background: var(--tone); opacity: 0.9; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="6">
+    <div class="abs" style="left:80px; top:160px; width:520px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">Voice</h1>
+      <p class="lead" data-at="1.0">Text into speech:<br>in a built-in voice, or in your own.</p>
+    </div>
+    <div class="card wavecard" data-at="1.4" style="left:660px; top:170px">
+      <div class="line"><span data-type="1.8,4.4" data-text="“Good evening. The ovens are warm, and the first loaves are almost ready.”"></span></div>
+      <div class="wave" id="w1"></div>
+      <div style="margin-top:16px; display:flex; gap:8px"><span class="chip violet" data-at="2.6">Heart</span><span class="chip ice" data-at="3.0">George</span><span class="chip gold" data-at="3.4">Me on a good day</span></div>
+    </div>
+  </section>
+
+  <!-- 2. One take: line, voice, mood -->
+  <section data-from="6" data-to="13.6">
+    <div class="shot" id="form" data-shot="form-empty" data-swap="form-take@7.6" data-crop="0,96,354,500" data-pan="10.6:96,11.6:880" style="left:60px; top:40px; width:400px"></div>
+    <div class="ring" data-on="form:form-take/text" data-ring="6.5,8.2"></div>
+    <div class="ring" data-on="form:form-take/engine" data-ring="8.6,10.4"></div>
+    <div class="ring" data-on="form:form-take/warm" data-ring="11.8,13.3"></div>
+    <div class="abs eyebrow" data-at="6.3" style="left:510px; top:56px; color:var(--violet)">One take</div>
+    <div class="callout" data-at="6.5" style="left:510px; top:98px; width:420px; --tone:var(--violet)"><b>1</b><span>Type a line<small>tags add a pause, a change of speed, emphasis</small></span></div>
+    <div class="callout" data-at="8.6" style="left:510px; top:210px; width:420px; --tone:var(--ice)"><b>2</b><span>Pick a voice and an engine<small>Kokoro is fast; Chatterbox, CosyVoice and IndexTTS act, and speak cloned voices</small></span></div>
+    <div class="callout" data-at="11.8" style="left:510px; top:372px; width:420px; --tone:var(--gold)"><b>3</b><span>Set the mood<small>warm, calm, excited … or turn the dials yourself</small></span></div>
+    <div class="abs" data-at="9.2" style="left:980px; top:214px; display:flex; flex-direction:column; gap:10px; align-items:flex-start">
+      <span class="chip mint">Kokoro</span><span class="chip violet">Chatterbox</span><span class="chip ice">CosyVoice 3</span><span class="chip rose">IndexTTS-2</span>
+    </div>
+  </section>
+
+  <!-- 3. Speak it: the take -->
+  <section data-from="13.6" data-to="21.6">
+    <div class="speak" id="speak" data-at="13.8" style="left:60px; top:50px; width:400px">Speak it</div>
+    <div class="ring" data-ring="13.9,15.4" style="left:54px; top:44px; width:412px; height:66px; border-radius:20px"></div>
+    <div class="cursor" data-path="13.9:520:160,14.6:300:84"></div>
+    <div class="shot" id="sp" data-at="15.2" data-shot="spoken" data-crop="0,0,616,330" style="left:60px; top:150px; width:640px"></div>
+    <div class="ring" data-on="sp:take" data-ring="15.6,17.4" data-pad="8"></div>
+    <div class="ring" data-on="sp:keep" data-ring="17.6,19.2"></div>
+    <div class="abs eyebrow" data-at="15.4" style="left:750px; top:160px; color:var(--mint)">A moment later</div>
+    <div class="callout" data-at="15.6" style="left:750px; top:200px; width:470px; --tone:var(--mint)"><b>▶</b><span>The take plays<small>and stays in the gallery below</small></span></div>
+    <div class="callout" data-at="17.6" style="left:750px; top:296px; width:470px; --tone:var(--gold)"><b>★</b><span>Keep it, or try another<small>ask for up to four takes and keep the best</small></span></div>
+    <div class="callout" data-at="19.4" style="left:750px; top:392px; width:470px; --tone:var(--ice)"><b>A</b><span>Translate it<small>the same voice, in another language</small></span></div>
+  </section>
+
+  <!-- 4. Your own voices -->
+  <section data-from="21.6" data-to="30.4">
+    <div class="abs eyebrow" data-at="21.8" style="left:50px; top:44px; color:var(--gold)">My voices</div>
+    <div class="shot" id="mine" data-shot="mine" data-crop="0,528,354,172" style="left:50px; top:80px; width:400px"></div>
+    <div class="ring" data-on="mine:clone" data-ring="22.2,24"></div>
+    <div class="note" data-at="27.8" style="left:50px; top:310px; width:400px">A cloned voice sits beside the <b>built-in voices</b> and works with every expressive engine.</div>
+    <div class="abs chip gold" data-at="28.4" style="left:50px; top:420px">Blends: built-in voices, mixed</div>
+    <div class="abs chip" data-at="28.9" style="left:50px; top:470px">Voice profiles: several recordings</div>
+    <div class="shot" id="clone" data-at="23.6" data-shot="clone" style="left:500px; top:40px; width:440px"></div>
+    <div class="ring" data-on="clone:ways" data-ring="24.2,26" data-pad="6" style="width:0"></div>
+    <div class="ring" data-on="clone:consent" data-ring="26.2,28.2"></div>
+    <div class="callout" data-at="24.2" style="left:975px; top:70px; width:270px; --tone:var(--gold)"><b>1</b><span>Upload or record<small>10 to 20 seconds of clear speech</small></span></div>
+    <div class="callout" data-at="26.2" style="left:975px; top:220px; width:270px; --tone:var(--rose)"><b>!</b><span>Only voices you may use<small>yours, or with the owner's yes</small></span></div>
+  </section>
+
+  <!-- 5. Scripts -->
+  <section data-from="30.4" data-to="39.6">
+    <div class="shot" id="script" data-shot="script" data-crop="0,196,354,560" style="left:60px; top:36px; width:330px"></div>
+    <div class="ring" data-on="script:text" data-ring="31,34.4"></div>
+    <div class="ring" data-on="script:cast" data-ring="34.6,38"></div>
+    <div class="abs eyebrow" data-at="30.6" style="left:440px; top:56px; color:var(--ice)">Script &amp; long text</div>
+    <div class="callout" data-at="31" style="left:440px; top:98px; width:380px; --tone:var(--ice)"><b>1</b><span>Name the speakers<small>start a line with “Ava:” and it is Ava's</small></span></div>
+    <div class="callout" data-at="34.6" style="left:440px; top:214px; width:380px; --tone:var(--violet)"><b>2</b><span>Give each one a voice<small>the cast is found as you type</small></span></div>
+    <div class="callout" data-at="36.6" style="left:440px; top:330px; width:380px; --tone:var(--gold)"><b>∞</b><span>Or one narrator<small>a whole chapter, up to 100,000 characters</small></span></div>
+    <div class="lines" style="left:870px; top:92px; width:360px">
+      <div data-at="31.4" style="--tone:var(--ice)"><b>Narrator</b>The rain had not stopped for three days.</div>
+      <div data-at="32.2" style="--tone:var(--violet)"><b>Ava</b>Did you hear that?</div>
+      <div data-at="33.0" style="--tone:var(--rose)"><b>Ben</b>Hear what? I only hear the rain.</div>
+      <div data-at="33.8" style="--tone:var(--violet)"><b>Ava</b>Exactly. The rain stopped.</div>
+    </div>
+  </section>
+
+  <!-- 6. Record the script -->
+  <section data-from="39.6" data-to="46.2">
+    <h2 class="abs" data-at="39.8" style="left:60px; top:36px; font-size:38px">Press <span style="color:var(--gold)">Record the script</span></h2>
+    <div class="shot" id="board" data-at="40" data-until="42.8" data-shot="board" data-crop="0,0,616,218" style="left:60px; top:120px; width:720px"></div>
+    <div class="shot" id="done" data-at="42.8" data-shot="board-done" data-crop="0,0,616,262" style="left:60px; top:120px; width:720px"></div>
+    <div class="callout" data-at="40.4" style="left:830px; top:130px; width:410px; --tone:var(--violet)"><b>1</b><span>Spoken part by part<small>each speaker in turn; listen while the rest is made</small></span></div>
+    <div class="callout" data-at="43" style="left:830px; top:250px; width:410px; --tone:var(--mint)"><b>✓</b><span>One file comes back<small>play it, download it, find it in the gallery</small></span></div>
+  </section>
+
+  <!-- 7. Where the voices go -->
+  <section data-from="46.2" data-to="52.4">
+    <h2 class="abs" data-at="46.4" style="left:0; right:0; top:70px; text-align:center">Your voices work everywhere</h2>
+    <div class="card use" data-at="47.0" style="left:90px; top:190px; --tone:var(--violet)"><div class="dot"></div><b>Talking videos</b><span>The Avatar studio reads scripts in your cloned voice.</span></div>
+    <div class="card use" data-at="48.0" style="left:470px; top:190px; --tone:var(--mint)"><div class="dot"></div><b>Chat</b><span>Answers read aloud, in the voice you choose.</span></div>
+    <div class="card use" data-at="49.0" style="left:850px; top:190px; --tone:var(--gold)"><div class="dot"></div><b>Agents</b><span>“Read it in Grandad's voice” works for them too.</span></div>
+  </section>
+
+  <!-- 8. Where it is -->
+  <section data-from="52.4" data-to="58.5">
+    <div class="center" style="top:190px">
+      <h1 data-at="52.6">Voice</h1>
+      <p class="lead" data-at="53.1">Studio › Voice · <span style="color:var(--violet)">One take</span> and <span style="color:var(--ice)">Script &amp; long text</span></p>
+      <p data-at="53.9"><span class="chip gold">My voices: clones, blends, profiles</span> <span class="chip mint">Library: everything you record</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/coords.js"></script>
+<script src="fx.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, rand } = kit;
+  window.DURATION = 58.5;
+  fx.setup();
+  const w1 = document.getElementById('w1');
+  for (let i = 0; i < 56; i++) w1.appendChild(document.createElement('i'));
+  window.seek = (t) => {
+    fx.draw(t);
+    [...w1.children].forEach((bar, i) => {
+      const said = (t - 1.8) / 2.6;
+      const level = i / 56 < said ? 0.25 + 0.75 * Math.abs(Math.sin(i * 0.9 + t * 5) * Math.sin(i * 0.37 + 1 + t * 2)) * (0.5 + rand(i, 7) * 0.5) : 0.06;
+      bar.style.height = `${clamp(level, 0.05, 1) * 100}%`;
+    });
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

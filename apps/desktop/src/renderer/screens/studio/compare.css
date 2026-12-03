@@ -1,0 +1,54 @@
+/* Compare mode of the Studio forms (compare.tsx). Prefix sd-cmp. Tokens only. */
+
+.sd-cmp { border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-1); padding: 12px 14px; background: var(--mp-surface-inset); transition: border-color var(--mp-dur-2), box-shadow var(--mp-dur-2); }
+.sd-cmp.is-on { border-color: color-mix(in oklab, var(--mp-gold) 50%, var(--mp-line-2)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--mp-gold) 12%, transparent); }
+.sd-cmp__switch { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.sd-cmp__switch svg, .sd-cmp__title svg { color: var(--mp-gold); }
+.sd-cmp__title { display: inline-flex; align-items: center; gap: 8px; }
+.sd-cmp__in { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.sd-cmp__axis { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--mp-r-md); background: var(--mp-surface-1); border: 1px solid var(--mp-line-1); }
+.sd-cmp__axis-head { display: flex; align-items: center; gap: 8px; font-size: var(--mp-text-sm); }
+.sd-cmp__axis-head b { flex: 1; }
+.sd-cmp__axis-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: var(--mp-gold); background: color-mix(in oklab, var(--mp-gold) 14%, transparent); }
+.sd-cmp__vals { display: flex; gap: 6px; align-items: center; }
+.sd-cmp__vals > :first-child { flex: 1; min-width: 0; }
+.sd-cmp__err { margin: 0; font-size: var(--mp-text-sm); color: var(--mp-danger); }
+.sd-cmp__preview { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--mp-r-md); background: var(--mp-surface-1); border: 1px dashed var(--mp-line-2); }
+.sd-cmp__tiles { display: grid; gap: 3px; width: 92px; flex: none; }
+.sd-cmp__tile { display: block; aspect-ratio: 1; border-radius: 3px; background: linear-gradient(135deg, var(--mp-gold), var(--mp-violet)); opacity: 0.85; }
+.sd-cmp__sum { display: flex; flex-direction: column; gap: 2px; font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
+.sd-cmp__sum b { font-size: var(--mp-text-lg); color: var(--mp-ink-1); }
+.sd-cmp__recent { display: flex; flex-direction: column; gap: 4px; }
+.sd-cmp__recent-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mp-text-xs); font-weight: 600; color: var(--mp-ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.sd-cmp__recent-item { display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 5px; border-radius: var(--mp-r-md); text-align: left; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; min-width: 0; }
+.sd-cmp__recent-item:hover { background: var(--mp-surface-1); border-color: var(--mp-line-1); }
+.sd-cmp__recent-cover { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; overflow: hidden; flex: none; color: var(--mp-gold); background: var(--mp-surface-2); }
+.sd-cmp__recent-cover img { width: 100%; height: 100%; object-fit: cover; }
+.sd-cmp__recent-cover .sd-thumb__badge { width: 100%; height: 100%; }
+.sd-cmp__recent-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sd-cmp__recent-text b { font-size: var(--mp-text-sm); color: var(--mp-ink-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-cmp__recent-text small { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.sd-cmp__grid { display: grid; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.sd-cmp__corner, .sd-cmp__head { display: flex; align-items: center; gap: 6px; font-size: var(--mp-text-xs); font-weight: 600; color: var(--mp-ink-2); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sd-cmp__corner { justify-content: center; color: var(--mp-ink-3); }
+.sd-cmp__head { justify-content: center; padding: 6px 8px; border-radius: var(--mp-r-sm); background: var(--mp-surface-2); }
+.sd-cmp__head--row { justify-content: flex-start; }
+.sd-cmp__head svg { flex: none; color: var(--mp-gold); }
+.sd-cmp__cell { margin: 0; display: flex; flex-direction: column; border-radius: var(--mp-r-md); overflow: hidden; border: 1px solid var(--mp-line-2); background: var(--mp-surface-1); min-width: 0; }
+.sd-cmp__cell.is-kept { border-color: var(--mp-ok); box-shadow: 0 0 0 2px color-mix(in oklab, var(--mp-ok) 40%, transparent); }
+.sd-cmp__media { display: grid; place-items: center; aspect-ratio: 1; background: var(--mp-surface-inset); overflow: hidden; }
+.sd-cmp__media > img { width: 100%; height: 100%; object-fit: cover; }
+.sd-cmp__status { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.sd-cmp__status--failed { color: var(--mp-danger); }
+.sd-cmp__spin { animation: sd-cmp-spin 1s linear infinite; color: var(--mp-gold); }
+@keyframes sd-cmp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sd-cmp__spin { animation: none; } }
+.sd-cmp__cell figcaption { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; border-top: 1px solid var(--mp-line-1); }
+.sd-cmp__label { flex: 1; min-width: 0; font-size: var(--mp-text-xs); color: var(--mp-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-cmp__keep { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 26px; padding: 0 9px; border-radius: var(--mp-r-pill); cursor: pointer; font-size: var(--mp-text-xs); font-weight: 600; color: var(--mp-ink-2); background: var(--mp-surface-2); border: 1px solid var(--mp-line-2); }
+.sd-cmp__keep:hover:not(:disabled) { border-color: var(--mp-ok); color: var(--mp-ink-1); }
+.sd-cmp__keep.is-on { color: var(--mp-ok); border-color: var(--mp-ok); }
+.sd-cmp__keep:disabled { opacity: 0.45; cursor: default; }
+.sd-cmp__gone { display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1; border-radius: var(--mp-r-md); border: 1px dashed var(--mp-line-2); font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.sd-cmp__foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.sd-cmp__gap { flex: 1; }

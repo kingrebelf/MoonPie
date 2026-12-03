@@ -1,0 +1,95 @@
+# Unit suites and type checks on every push and pull request. No GPU, no model, no network service: the server's
+# tests use a fake llama-server and fake workers (see docs/DEVELOPMENT.md). One Linux job, to keep minutes low.
+name: CI
+
+on:
+  push:
+    branches: [main, ci-test]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+  npm_config_audit: 'false'
+  npm_config_fund: 'false'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tools the tests use (bubblewrap for the agent sandbox tests)
+        run: sudo apt-get install -y -qq bubblewrap >/dev/null && (sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true)
+
+      - name: Install
+        run: npm ci
+
+      # SEC-32 / SEC-F11. Production dependencies (what the server and the installer run): any high or critical advisory
+      # fails the job. The full tree (dev included) is report-only: everything the desktop app ships is a devDependency
+      # bundled by esbuild, so this is the desktop's audit, and test-only tools (vitest) are listed there too. The
+      # catalog and requirements lints run in the installer suite, the child-environment and RegExp gates in the server
+      # suite (test/unit/security-gates.test.ts).
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: npm audit (everything, report only)
+        if: always()
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Build
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/ci.log" && npm run build -w @moonpie/installer 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Type checks
+        run: npm run typecheck 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+
+      - name: Installer
+        if: always()
+        run: npm test -w @moonpie/installer 2>&1 | tee "$RUNNER_TEMP/installer.log"
+
+      - name: Desktop app
+        if: always()
+        run: npm test -w @moonpie/desktop 2>&1 | tee "$RUNNER_TEMP/desktop.log"
+
+      - name: Shared, harness, design system
+        if: always()
+        run: npm test -w @moonpie/shared -w @moonpie/harness -w @moonpie/ui --if-present 2>&1 | tee "$RUNNER_TEMP/packages.log"
+
+      - name: Web UI
+        if: always()
+        run: npm test -w @moonpie/web 2>&1 | tee "$RUNNER_TEMP/web.log"
+
+      - name: Server
+        if: always()
+        run: npm test -w @moonpie/server 2>&1 | tee "$RUNNER_TEMP/server.log"
+
+      - name: Report (ci-test only)
+        if: always() && github.ref_name == 'ci-test'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "# CI: ${{ job.status }}"
+            for f in ci installer desktop packages web server; do
+              echo; echo "## $f"; echo '```'
+              grep -E 'Test Files|Tests |FAIL|✗|×|error TS|Error:' "$RUNNER_TEMP/$f.log" 2>/dev/null | head -60
+              tail -5 "$RUNNER_TEMP/$f.log" 2>/dev/null
+              echo '```'
+            done
+          } > "$RUNNER_TEMP/ci.md"
+          .github/scripts/report.sh ci "$RUNNER_TEMP/ci.md"

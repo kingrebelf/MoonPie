@@ -1,0 +1,1611 @@
+{
+  "id": "train",
+  "kind": "train",
+  "title": "Training studio (Unsloth)",
+  "description": "Fine-tune, continue pre-training, align (DPO, ORPO, SimPO, KTO, GRPO), distil and pre-train language models on one GPU with Unsloth, TRL and PEFT (QLoRA, LoRA or full; fp16 on V100). Also exports runs (merged 16-bit, GGUF via llama.cpp), samples trained models, and imports / normalises datasets.",
+  "license": "Apache-2.0",
+  "commercial_use": true,
+  "license_note": "Unsloth: Apache-2.0 (unsloth_zoo: LGPL-3.0, used as a library in this separate process); TRL, PEFT, transformers, datasets, accelerate: Apache-2.0; bitsandbytes: MIT; llama.cpp: MIT. Trained weights inherit the licence of their base model.",
+  "licenses": {
+    "unsloth": "Apache-2.0",
+    "unsloth_zoo": "LGPL-3.0",
+    "trl": "Apache-2.0",
+    "peft": "Apache-2.0",
+    "transformers": "Apache-2.0",
+    "datasets": "Apache-2.0",
+    "accelerate": "Apache-2.0",
+    "bitsandbytes": "MIT",
+    "llama.cpp": "MIT"
+  },
+  "version": "1.0.0",
+  "model_id": "unsloth (per job: the run's base model)",
+  "python_env": "${MOONPIE_TRAIN_ENVS}/train",
+  "python_version": "3.12.15",
+  "entry": "workers/train/worker.py",
+  "spawn": {
+    "cwd": "${MOONPIE_TRAIN_MODELS}",
+    "env": {
+      "HF_HOME": "${MOONPIE_TRAIN_MODELS}/hf",
+      "UNSLOTH_COMPILE_LOCATION": "${MOONPIE_TRAIN_MODELS}/unsloth_compiled_cache",
+      "MOONPIE_LLAMACPP_DIR": "${MOONPIE_TRAIN_ENVS}/../src/llama.cpp",
+      "MOONPIE_LLAMA_QUANTIZE": "${MOONPIE_TRAIN_ENVS}/../tools/llama-quantize-build/bin/llama-quantize",
+      "HF_HUB_DISABLE_TELEMETRY": "1",
+      "TOKENIZERS_PARALLELISM": "false",
+      "TQDM_DISABLE": "1",
+      "OMP_NUM_THREADS": "8",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_TRAIN_MODELS}/hf",
+      "required": false,
+      "note": "Hugging Face cache of bases and datasets (filled on demand; this worker downloads, HF_HUB_OFFLINE is not set)"
+    },
+    {
+      "path": "${MOONPIE_TRAIN_ENVS}/../src/llama.cpp/convert_hf_to_gguf.py",
+      "required": false,
+      "note": "llama.cpp checkout for GGUF export (MOONPIE_LLAMACPP_DIR)"
+    },
+    {
+      "path": "${MOONPIE_TRAIN_ENVS}/../tools/llama-quantize-build/bin/llama-quantize",
+      "required": false,
+      "note": "llama-quantize for GGUF quants (MOONPIE_LLAMA_QUANTIZE)"
+    }
+  ],
+  "downloads": [],
+  "vram_mb": 31000,
+  "vram_note": "A run holds the whole GPU: the base, LoRA, optimizer and activations grow with the request (see estimateVramGb in packages/shared/src/training.ts). Measured on a V100-PCIE-32GB: QLoRA SFT of Qwen3-0.6B peaks ~1.6-3 GB; see README for the per-method numbers.",
+  "host_ram_mb": 32000,
+  "host_ram_note": "Loading a base streams safetensors through host RAM; 14B 4-bit bases and full fine-tunes need the most. Datasets are held in RAM as rows.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "idle_ttl_s": 60,
+  "priority": 9,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 4,
+  "startup_timeout_s": 600,
+  "shutdown_grace_s": 120,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "train",
+  "job_schema": {
+    "$ref": "#/ops/train/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "run.json",
+      "kind": "json",
+      "mime": "application/json",
+      "optional": false
+    },
+    {
+      "name": "metrics.jsonl",
+      "kind": "metrics",
+      "mime": "application/jsonl",
+      "optional": false
+    },
+    {
+      "name": "samples.jsonl",
+      "kind": "samples",
+      "mime": "application/jsonl",
+      "optional": true
+    },
+    {
+      "name": "adapter/adapter_model.safetensors",
+      "kind": "adapter",
+      "mime": "application/octet-stream",
+      "optional": true
+    },
+    {
+      "name": "model/model.safetensors",
+      "kind": "model",
+      "mime": "application/octet-stream",
+      "optional": true
+    }
+  ],
+  "ops": {
+    "train": {
+      "description": "One training run (TrainingRunRequest + resolved inputs). Stages: reading data, loading model, [loading teacher], preparing data, training, saving. Progress per log step (step, steps, loss, eval_loss, reward); metrics.jsonl gets one TrainingMetricPoint per log; samples.jsonl gets the sample_prompts at every checkpoint. Cancellation: stops after the current optimizer step, saves checkpoints/checkpoint-<step>, then ends with code cancelled.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "base",
+          "dataset_files"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "default": "run"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "sft",
+              "cpt",
+              "dpo",
+              "orpo",
+              "simpo",
+              "kto",
+              "grpo",
+              "distill",
+              "pretrain"
+            ]
+          },
+          "base": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "repo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+                "default": null,
+                "description": "Hub repo (unsloth/... gets Unsloth's pre-quantised weights)"
+              },
+              "revision": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100,
+                "default": null
+              },
+              "local_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096,
+                "default": null,
+                "description": "a model dir (merged or full) or a LoRA adapter dir of an earlier run, under an allowed read root"
+              },
+              "scratch": {
+                "type": "boolean",
+                "default": false,
+                "description": "method pretrain: a new randomly initialised model"
+              }
+            },
+            "description": "resolved base: exactly one of repo, local_path, scratch"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "qlora",
+              "lora",
+              "full"
+            ],
+            "default": "qlora"
+          },
+          "lora": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "r": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512,
+                "default": 16
+              },
+              "alpha": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024,
+                "default": 16
+              },
+              "dropout": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5,
+                "default": 0
+              },
+              "target_modules": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "q_proj",
+                    "k_proj",
+                    "v_proj",
+                    "o_proj",
+                    "gate_proj",
+                    "up_proj",
+                    "down_proj",
+                    "embed_tokens",
+                    "lm_head"
+                  ]
+                },
+                "default": [
+                  "q_proj",
+                  "k_proj",
+                  "v_proj",
+                  "o_proj",
+                  "gate_proj",
+                  "up_proj",
+                  "down_proj"
+                ]
+              },
+              "use_rslora": {
+                "type": "boolean",
+                "default": false,
+                "description": "alpha / sqrt(r)"
+              },
+              "use_dora": {
+                "type": "boolean",
+                "default": false
+              },
+              "loftq": {
+                "type": "boolean",
+                "default": false,
+                "description": "LoftQ initialisation (QLoRA only): the base is then loaded in 16 bit"
+              }
+            },
+            "description": "LoRA settings (ignored for adapter full and method pretrain)",
+            "default": {
+              "r": 16,
+              "alpha": 16,
+              "dropout": 0,
+              "target_modules": [
+                "q_proj",
+                "k_proj",
+                "v_proj",
+                "o_proj",
+                "gate_proj",
+                "up_proj",
+                "down_proj"
+              ],
+              "use_rslora": false,
+              "use_dora": false,
+              "loftq": false
+            }
+          },
+          "hyper": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "epochs": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 100,
+                "default": 1,
+                "description": "used when max_steps is 0"
+              },
+              "max_steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000,
+                "default": 0,
+                "description": "> 0 wins over epochs"
+              },
+              "learning_rate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "default": 0.0002
+              },
+              "scheduler": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "cosine",
+                  "cosine_with_restarts",
+                  "constant",
+                  "constant_with_warmup",
+                  "polynomial",
+                  "inverse_sqrt",
+                  "warmup_stable_decay"
+                ],
+                "default": "linear"
+              },
+              "warmup_ratio": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5,
+                "default": 0.03
+              },
+              "warmup_steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "default": 0,
+                "description": "> 0 wins over warmup_ratio"
+              },
+              "batch_size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512,
+                "default": 2
+              },
+              "grad_accum": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024,
+                "default": 4
+              },
+              "max_seq_len": {
+                "type": "integer",
+                "minimum": 64,
+                "maximum": 131072,
+                "default": 2048
+              },
+              "packing": {
+                "type": "boolean",
+                "default": false,
+                "description": "pack short rows (SFT / CPT)"
+              },
+              "completion_only": {
+                "type": "boolean",
+                "default": true,
+                "description": "SFT: loss on the assistant turns only (unsloth train_on_responses_only)"
+              },
+              "weight_decay": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0.01
+              },
+              "optimizer": {
+                "type": "string",
+                "enum": [
+                  "adamw_8bit",
+                  "paged_adamw_8bit",
+                  "adamw_torch",
+                  "adamw_torch_fused",
+                  "adafactor",
+                  "lion_8bit",
+                  "sgd"
+                ],
+                "default": "adamw_8bit"
+              },
+              "max_grad_norm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 1
+              },
+              "neftune_alpha": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 50,
+                "default": 0,
+                "description": "SFT NEFTune noise; 0 = off"
+              },
+              "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "default": 3407
+              },
+              "gradient_checkpointing": {
+                "type": "string",
+                "enum": [
+                  "unsloth",
+                  "true",
+                  "false"
+                ],
+                "default": "unsloth"
+              },
+              "eval_split": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5,
+                "default": 0.02,
+                "description": "share held out for eval when no eval_file (at most 1000 rows; needs >= 20 rows)"
+              },
+              "eval_steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000,
+                "default": 0,
+                "description": "0: same as save_steps"
+              },
+              "save_steps": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000,
+                "default": 0,
+                "description": "0: every 20% of the run"
+              },
+              "save_total_limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 3
+              },
+              "early_stopping_patience": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "default": 0
+              },
+              "logging_steps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "default": 1
+              }
+            },
+            "default": {
+              "epochs": 1,
+              "max_steps": 0,
+              "learning_rate": 0.0002,
+              "scheduler": "linear",
+              "warmup_ratio": 0.03,
+              "warmup_steps": 0,
+              "batch_size": 2,
+              "grad_accum": 4,
+              "max_seq_len": 2048,
+              "packing": false,
+              "completion_only": true,
+              "weight_decay": 0.01,
+              "optimizer": "adamw_8bit",
+              "max_grad_norm": 1,
+              "neftune_alpha": 0,
+              "seed": 3407,
+              "gradient_checkpointing": "unsloth",
+              "eval_split": 0.02,
+              "eval_steps": 0,
+              "save_steps": 0,
+              "save_total_limit": 3,
+              "early_stopping_patience": 0,
+              "logging_steps": 1
+            }
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "beta": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 0.1,
+                "description": "DPO / ORPO / SimPO / KTO strength"
+              },
+              "dpo_loss": {
+                "type": "string",
+                "enum": [
+                  "sigmoid",
+                  "ipo",
+                  "hinge",
+                  "robust",
+                  "bco_pair"
+                ],
+                "default": "sigmoid"
+              },
+              "simpo_gamma": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 0.5
+              },
+              "kto_desirable_weight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 1
+              },
+              "kto_undesirable_weight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 1
+              },
+              "num_generations": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 64,
+                "default": 4
+              },
+              "max_prompt_len": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 32768,
+                "default": 512
+              },
+              "max_completion_len": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 32768,
+                "default": 512
+              },
+              "temperature": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2,
+                "default": 1
+              },
+              "rewards": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "contains",
+                        "numeric",
+                        "regex",
+                        "format",
+                        "length",
+                        "xml_tags",
+                        "no_repeat"
+                      ]
+                    },
+                    "weight": {
+                      "type": "number",
+                      "minimum": -10,
+                      "maximum": 10,
+                      "default": 1
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "description": "regex: the pattern; format / xml_tags: tag names, e.g. think,answer"
+                    },
+                    "target": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "description": "length: ideal length in characters"
+                    }
+                  }
+                },
+                "default": [
+                  {
+                    "type": "exact",
+                    "weight": 2
+                  },
+                  {
+                    "type": "format",
+                    "weight": 0.5,
+                    "pattern": "think,answer"
+                  }
+                ]
+              },
+              "train_embeddings": {
+                "type": "boolean",
+                "default": false,
+                "description": "CPT: also train embed_tokens and lm_head at embedding_lr"
+              },
+              "embedding_lr": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "default": 5e-06
+              },
+              "distill_mode": {
+                "type": "string",
+                "enum": [
+                  "data",
+                  "logits"
+                ],
+                "default": "data"
+              },
+              "teacher_hf": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200,
+                "default": null,
+                "description": "distill logits: Hub teacher with the student's tokenizer, loaded 4-bit on the same GPU"
+              },
+              "distill_alpha": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 0.5
+              },
+              "distill_temperature": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 10,
+                "default": 2
+              }
+            },
+            "default": {
+              "beta": 0.1,
+              "dpo_loss": "sigmoid",
+              "simpo_gamma": 0.5,
+              "kto_desirable_weight": 1,
+              "kto_undesirable_weight": 1,
+              "num_generations": 4,
+              "max_prompt_len": 512,
+              "max_completion_len": 512,
+              "temperature": 1,
+              "rewards": [
+                {
+                  "type": "exact",
+                  "weight": 2
+                },
+                {
+                  "type": "format",
+                  "weight": 0.5,
+                  "pattern": "think,answer"
+                }
+              ],
+              "train_embeddings": false,
+              "embedding_lr": 5e-06,
+              "distill_mode": "data",
+              "teacher_hf": null,
+              "distill_alpha": 0.5,
+              "distill_temperature": 2
+            }
+          },
+          "pretrain": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "nano",
+                  "micro",
+                  "small",
+                  "base",
+                  "custom"
+                ],
+                "default": "micro"
+              },
+              "hidden": {
+                "type": "integer",
+                "minimum": 64,
+                "maximum": 8192
+              },
+              "layers": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 96
+              },
+              "heads": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "kv_heads": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "intermediate": {
+                "type": "integer",
+                "minimum": 64,
+                "maximum": 32768
+              },
+              "context": {
+                "type": "integer",
+                "minimum": 128,
+                "maximum": 32768
+              },
+              "tokenizer_from": {
+                "type": "string",
+                "maxLength": 200,
+                "default": "unsloth/Qwen3-0.6B"
+              }
+            },
+            "description": "method pretrain: Llama-style architecture (preset numbers, explicit fields override)"
+          },
+          "chat_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "default": null,
+            "description": "unsloth.chat_templates name; null: the base's own (chatml when it has none)"
+          },
+          "system_prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8000,
+            "default": null
+          },
+          "gpus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto"
+                ]
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15
+                }
+              }
+            ],
+            "default": "auto",
+            "description": "informational: the worker trains on the one GPU it was started on (multi-GPU DDP is not supported in-worker in v1)"
+          },
+          "sample_prompts": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "default": []
+          },
+          "dataset_files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "format"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "description": "data.jsonl (or any supported upload) under an allowed read root"
+                },
+                "format": {
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "instruction",
+                    "completion",
+                    "text",
+                    "preference",
+                    "kto",
+                    "prompt_answer"
+                  ]
+                },
+                "mapping": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "default": {},
+                  "description": "format field -> column"
+                }
+              }
+            }
+          },
+          "eval_file": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "format"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "data.jsonl (or any supported upload) under an allowed read root"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "chat",
+                      "instruction",
+                      "completion",
+                      "text",
+                      "preference",
+                      "kto",
+                      "prompt_answer"
+                    ]
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "default": {},
+                    "description": "format field -> column"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "resume_checkpoint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "default": null,
+            "description": "checkpoints/checkpoint-<step> dir of an earlier run"
+          },
+          "datasets": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "ignored (resolved into dataset_files)"
+          },
+          "eval_dataset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "ignored (resolved into eval_file)"
+          },
+          "resume_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "ignored (resolved into resume_checkpoint)"
+          },
+          "export": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "ignored (the server runs op export afterwards)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "run.json",
+          "kind": "json",
+          "mime": "application/json",
+          "optional": false
+        },
+        {
+          "name": "metrics.jsonl",
+          "kind": "metrics",
+          "mime": "application/jsonl",
+          "optional": false
+        },
+        {
+          "name": "samples.jsonl",
+          "kind": "samples",
+          "mime": "application/jsonl",
+          "optional": true
+        },
+        {
+          "name": "adapter/adapter_model.safetensors",
+          "kind": "adapter",
+          "mime": "application/octet-stream",
+          "optional": true
+        },
+        {
+          "name": "model/model.safetensors",
+          "kind": "model",
+          "mime": "application/octet-stream",
+          "optional": true
+        }
+      ],
+      "result_metadata": [
+        "method",
+        "adapter",
+        "final_dir",
+        "final_loss",
+        "train_loss",
+        "best_eval_loss",
+        "steps",
+        "total_steps",
+        "epochs",
+        "seconds",
+        "total_seconds",
+        "peak_gpu_mb",
+        "peak_gpu_reserved_mb",
+        "trainable_params",
+        "total_params",
+        "train_rows",
+        "eval_rows",
+        "checkpoints",
+        "gpu",
+        "versions",
+        "resumed_from"
+      ]
+    },
+    "export": {
+      "description": "Export a finished run (or one of its checkpoints) into this job's output dir: adapter/ (copy), merged/ (Unsloth save_pretrained_merged, 16-bit), <stem>-<quant>.gguf (llama.cpp convert_hf_to_gguf.py f16, then llama-quantize). Full / pretrain models skip the merge. Stages: copying adapter, merging, converting to gguf, quantizing <q>. adapter_gguf: the LoRA alone as a llama.cpp adapter GGUF lora-<type>.gguf (convert_lora_to_gguf.py with the base's config.json only).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_dir"
+        ],
+        "properties": {
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "output dir of a finished train job"
+          },
+          "adapter_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "qlora",
+              "lora",
+              "full",
+              null
+            ],
+            "default": null,
+            "description": "null: from the run's run.json"
+          },
+          "base": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "informational (the adapter names its base)"
+          },
+          "merged": {
+            "type": "boolean",
+            "default": true,
+            "description": "keep merged/ (16-bit safetensors); also made, then removed, when only GGUF is asked"
+          },
+          "gguf": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "enum": [
+                "q4_k_m",
+                "q5_k_m",
+                "q6_k",
+                "q8_0",
+                "f16",
+                "iq4_xs",
+                "q3_k_m"
+              ]
+            },
+            "default": [
+              "q4_k_m"
+            ]
+          },
+          "adapter": {
+            "type": "boolean",
+            "default": true,
+            "description": "copy the LoRA adapter into adapter/"
+          },
+          "checkpoint": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null
+          },
+          "max_seq_len": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 131072,
+            "default": 2048
+          },
+          "stem": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "default": "model",
+            "description": "GGUF file name stem"
+          },
+          "register": {
+            "type": "boolean",
+            "description": "ignored (the server registers)"
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "ignored"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "ignored"
+          },
+          "adapter_gguf": {
+            "type": "boolean",
+            "default": false,
+            "description": "convert the LoRA alone into lora-<adapter_gguf_type>.gguf for llama-server --lora"
+          },
+          "adapter_gguf_type": {
+            "type": "string",
+            "enum": [
+              "f16",
+              "q8_0"
+            ],
+            "default": "f16"
+          },
+          "base_repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+            "default": null,
+            "description": "the base's Hub repo for the adapter GGUF (default: adapter_config.json's)"
+          },
+          "register_adapter": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "ignored (the server registers)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "model-q4_k_m.gguf",
+          "kind": "gguf",
+          "mime": "application/octet-stream",
+          "optional": true
+        },
+        {
+          "name": "lora-f16.gguf",
+          "kind": "adapter_gguf",
+          "mime": "application/octet-stream",
+          "optional": true
+        },
+        {
+          "name": "merged/model.safetensors",
+          "kind": "merged",
+          "mime": "application/octet-stream",
+          "optional": true
+        },
+        {
+          "name": "adapter/adapter_model.safetensors",
+          "kind": "adapter",
+          "mime": "application/octet-stream",
+          "optional": true
+        }
+      ],
+      "result_metadata": [
+        "files",
+        "source",
+        "adapter_kind",
+        "merged",
+        "full_model",
+        "gguf",
+        "seconds"
+      ]
+    },
+    "sample": {
+      "description": "Generate each prompt with a trained adapter or model; compare_base also generates with the base (LoRA: adapter disabled). Writes samples.json.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prompts"
+        ],
+        "properties": {
+          "adapter_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "default": null,
+            "description": "a run's adapter/ or a LoRA checkpoint dir"
+          },
+          "model_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "default": null,
+            "description": "a full model dir (model/, merged/)"
+          },
+          "base": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "properties": {
+              "repo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$"
+              },
+              "local_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              }
+            },
+            "description": "compare_base for a full model_dir (an adapter compares with its adapter disabled)"
+          },
+          "prompts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "max_new_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 256
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0.7,
+            "description": "0: greedy"
+          },
+          "compare_base": {
+            "type": "boolean",
+            "default": false
+          },
+          "system_prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8000,
+            "default": null
+          },
+          "chat_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "default": null
+          },
+          "max_seq_len": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 131072,
+            "default": 4096
+          },
+          "load_in_4bit": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "samples.json",
+          "kind": "samples",
+          "mime": "application/json",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "samples",
+        "model",
+        "compare_base",
+        "seconds",
+        "peak_gpu_mb"
+      ]
+    },
+    "dataset_import": {
+      "description": "Stream up to max_rows rows of a Hugging Face Hub dataset split (no remote code) into data.jsonl; returns rows, columns, a 5-row preview and a guessed format + column mapping.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repo"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+            "maxLength": 200
+          },
+          "subset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "default": null
+          },
+          "split": {
+            "type": "string",
+            "maxLength": 100,
+            "default": "train"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "default": null
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000000,
+            "default": 100000
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "ignored"
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ignored (the server stores it)"
+          },
+          "mapping": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "ignored"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data.jsonl",
+          "kind": "dataset",
+          "mime": "application/jsonl",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "rows",
+        "columns",
+        "preview",
+        "bytes",
+        "tokens_est",
+        "format_guess",
+        "mapping_guess",
+        "dropped_columns",
+        "truncated",
+        "features"
+      ]
+    },
+    "dataset_inspect": {
+      "description": "Normalise an uploaded dataset (parquet, csv, tsv, json, jsonl, txt, md, zip of txt/md) into data.jsonl; text files become {text} rows (paragraphs up to chunk_chars). Returns rows, columns, a 5-row preview and a guessed format + column mapping.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "uploaded file (parquet, csv, tsv, json, jsonl, txt, md, zip of txt/md)"
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000000,
+            "default": 5000000
+          },
+          "chunk_chars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 20000,
+            "default": 2000,
+            "description": "txt / md: rows are paragraphs merged up to this many characters"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "data.jsonl",
+          "kind": "dataset",
+          "mime": "application/jsonl",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "rows",
+        "columns",
+        "preview",
+        "bytes",
+        "tokens_est",
+        "format_guess",
+        "mapping_guess",
+        "dropped_columns",
+        "truncated",
+        "source_kind"
+      ]
+    },
+    "adapter_import": {
+      "description": "Bring in a PEFT LoRA adapter: from the Hugging Face Hub (repo, revision, subfolder; only adapter_config.json, adapter_model.safetensors and tokenizer files are downloaded) or from uploaded files (one zip, or the files). Checked: peft_type LORA, a Hub base (or base), safetensors only (pickles refused), zip-slip and zip-bomb safe, 360 MiB. Writes adapter/ and run.json (origin import).",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+            "maxLength": 200,
+            "default": null
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "default": null
+          },
+          "subfolder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "default": null
+          },
+          "files": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "default": null,
+            "description": "uploaded files (absolute or relative to input_dir)"
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+            "maxLength": 200,
+            "default": null,
+            "description": "the base's Hub repo, replacing adapter_config.json's base_model_name_or_path"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "ignored"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "adapter/adapter_model.safetensors",
+          "kind": "adapter",
+          "mime": "application/octet-stream",
+          "optional": false
+        },
+        {
+          "name": "adapter/adapter_config.json",
+          "kind": "adapter",
+          "mime": "application/json",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "adapter",
+        "final_dir"
+      ]
+    },
+    "adapter_mix": {
+      "description": "Combine LoRA adapters of one base with PEFT add_weighted_adapter (linear, cat, svd, ties, dare_ties, dare_linear) into adapter/ and run.json (origin mix). The base loads once (4-bit on the GPU; on a CPU-only machine 32-bit).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "adapters",
+          "combination_type"
+        ],
+        "properties": {
+          "adapters": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "weight"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "weight": {
+                  "type": "number",
+                  "minimum": -4,
+                  "maximum": 4
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "combination_type": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "cat",
+              "svd",
+              "ties",
+              "dare_ties",
+              "dare_linear"
+            ]
+          },
+          "density": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "default": 0.5
+          },
+          "majority_sign_method": {
+            "type": "string",
+            "enum": [
+              "total",
+              "frequency"
+            ],
+            "default": "total"
+          },
+          "svd_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1024,
+            "default": null
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$",
+            "maxLength": 200,
+            "default": null,
+            "description": "default: the first adapter's base"
+          },
+          "load_in_4bit": {
+            "type": "boolean",
+            "default": true
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "ignored"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "adapter/adapter_model.safetensors",
+          "kind": "adapter",
+          "mime": "application/octet-stream",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "adapter",
+        "final_dir",
+        "seconds"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "transformers",
+      "trl",
+      "peft",
+      "datasets",
+      "bitsandbytes",
+      "accelerate",
+      "pyarrow",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Env: uv venv, Python 3.12.15. torch 2.9.1+cu128 (still ships sm_70 kernels for the V100s), unsloth 2026.11.12 + unsloth_zoo, trl 1.15, peft 0.22, transformers 5.17, datasets, bitsandbytes 0.50.2, xformers 0.0.33; torchao pinned to 0.14.1 (newer needs torch 2.11). Plus starlette 1.10.0, uvicorn 0.54.0 (worker runtime) and pytest. See requirements.txt.",
+    "No vLLM: GRPO generates with Unsloth's HF generate path (fast_inference=False); slower than vLLM rollouts.",
+    "V100 (sm70): no bf16. Every trainer runs fp16=True, bf16=False; Unsloth dtype=None picks float16 (watch unslothai/unsloth issue 4082 for bf16/fp16 mix-ups). Pretraining keeps fp32 master weights under fp16 autocast.",
+    "Unsloth is imported in load() (about 30 s) before trl / transformers / peft, so its patches apply; self-check does not import it (it needs a GPU).",
+    "Path roots MOONPIE_TRAIN_ENVS (the env lives at ${MOONPIE_TRAIN_ENVS}/train) and MOONPIE_TRAIN_MODELS (HF cache ${MOONPIE_TRAIN_MODELS}/hf, Unsloth compile cache, the worker's cwd). This worker downloads bases and datasets: never set HF_HUB_OFFLINE for it.",
+    "GGUF: MOONPIE_LLAMACPP_DIR is a llama.cpp checkout (convert_hf_to_gguf.py runs with this env's python and the checkout's gguf-py); MOONPIE_LLAMA_QUANTIZE a llama-quantize binary. A CPU-only static build is enough: cmake -S <llama.cpp> -B ${MOONPIE_RUNTIME}/tools/llama-quantize-build -DGGML_CUDA=OFF -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF && cmake --build ... --target llama-quantize.",
+    "Writes outside the job output dir: the HF cache and the Unsloth compile cache under MOONPIE_TRAIN_MODELS only."
+  ]
+}

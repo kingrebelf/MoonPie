@@ -1,0 +1,97 @@
+{
+  "id": "fake",
+  "kind": "fake",
+  "title": "Fake worker (no GPU)",
+  "description": "Implements the Moon-Pie worker protocol without any model. For scheduler development and the protocol tests.",
+  "license": "MIT",
+  "version": "1.0.0",
+  "model_id": "fake-1",
+  "python_env": "any Python >= 3.10 with starlette and uvicorn (workers/.venv)",
+  "entry": "workers/dev/fake_worker.py",
+  "model_paths": [],
+  "downloads": [],
+  "vram_mb": 0,
+  "host_ram_mb": 64,
+  "gpus_per_replica": 0,
+  "home_gpu_default": null,
+  "idle_ttl_s": 60,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "startup_timeout_s": 30,
+  "supports_park": true,
+  "default_op": "generate",
+  "batch": {"op": "generate", "max": 4},
+  "job_schema": {"$ref": "#/ops/generate/job_schema"},
+  "outputs": [{"name": "output.bin", "kind": "file"}],
+  "ops": {
+    "generate": {
+      "description": "Pretend to generate: sleeps, reports progress, writes fake files.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {"type": "string", "maxLength": 1000, "default": ""},
+          "duration_s": {"type": "number", "minimum": 0, "maximum": 3600, "default": 1.0, "description": "Total job time"},
+          "steps": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 4, "description": "Number of progress events"},
+          "stages": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 60}, "default": ["preparing", "generating", "saving"]},
+          "files": {"type": "array", "maxItems": 16, "default": [{"name": "output.bin", "bytes": 1024}],
+                    "items": {"type": "object", "required": ["name"], "additionalProperties": false,
+                              "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 120},
+                                             "bytes": {"type": "integer", "minimum": 0, "maximum": 268435456, "default": 1024},
+                                             "kind": {"type": "string", "maxLength": 40}}}},
+          "preview": {"type": "boolean", "default": false, "description": "Emit a preview event with inline bytes at every step"}, "preview_kind": {"type": "string", "enum": ["frame", "audio"], "default": "frame", "description": "audio: each preview is 0.1 s of s16le 24 kHz PCM, like the voice worker's streamed speech"},
+          "fail": {"type": ["string", "null"], "enum": [null, "error", "oom", "exception", "fatal", "crash", "hang", "invalid"], "default": null,
+                   "description": "error: JobError; oom: out-of-memory; exception: unexpected exception; fatal: error then the worker exits 1; crash: the process dies at once (exit 137 style); hang: never finishes and ignores cancel; invalid: SpecError from run()"},
+          "fail_at_step": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 1},
+          "ignore_cancel": {"type": "boolean", "default": false},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "default": 42},
+          "batch_seeds": {"type": "array", "maxItems": 7, "items": {"type": "integer", "minimum": 0}, "default": [],
+                          "description": "Variations in one pass: each extra seed n (1-based) gets a copy of every file under batch/<n>/"}
+        }
+      },
+      "outputs": [{"name": "output.bin", "kind": "file"}]
+    },
+    "cutout": {
+      "description": "Stand-in for the background-removal worker: generate under the op name the server sends for a cut-out. With --valid-media every .png written is RGBA with a transparent background and an opaque subject.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {"type": "string", "maxLength": 1000, "default": ""},
+          "duration_s": {"type": "number", "minimum": 0, "maximum": 3600, "default": 1.0, "description": "Total job time"},
+          "steps": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 4, "description": "Number of progress events"},
+          "stages": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 60}, "default": ["preparing", "generating", "saving"]},
+          "files": {"type": "array", "maxItems": 16, "default": [{"name": "output.bin", "bytes": 1024}],
+                    "items": {"type": "object", "required": ["name"], "additionalProperties": false,
+                              "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 120},
+                                             "bytes": {"type": "integer", "minimum": 0, "maximum": 268435456, "default": 1024},
+                                             "kind": {"type": "string", "maxLength": 40}}}},
+          "preview": {"type": "boolean", "default": false, "description": "Emit a preview event with inline bytes at every step"}, "preview_kind": {"type": "string", "enum": ["frame", "audio"], "default": "frame", "description": "audio: each preview is 0.1 s of s16le 24 kHz PCM, like the voice worker's streamed speech"},
+          "fail": {"type": ["string", "null"], "enum": [null, "error", "oom", "exception", "fatal", "crash", "hang", "invalid"], "default": null,
+                   "description": "error: JobError; oom: out-of-memory; exception: unexpected exception; fatal: error then the worker exits 1; crash: the process dies at once (exit 137 style); hang: never finishes and ignores cancel; invalid: SpecError from run()"},
+          "fail_at_step": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 1},
+          "ignore_cancel": {"type": "boolean", "default": false},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "default": 42}
+        }
+      },
+      "outputs": [{"name": "image.png", "kind": "cutout"}]
+    },
+    "cpu": {
+      "description": "A CPU-only op that works without a loaded model (like 3D export or audio transcoding).",
+      "requires_model": false,
+      "job_schema": {"type": "object", "additionalProperties": false,
+                     "properties": {"duration_s": {"type": "number", "minimum": 0, "maximum": 60, "default": 0.1},
+                                    "text": {"type": "string", "maxLength": 1000, "default": "hello"}}},
+      "outputs": [{"name": "echo.txt", "kind": "text"}]
+    },
+    "stt": {"description": "Avatar stand-in for the voice worker's stt: audio that starts with FAKE-STT:{json} answers that text and tone.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "tts": {"description": "Avatar stand-in for the voice worker's tts: 0.02 s of PCM per character, inline when stream_pcm is set.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "speak": {"description": "Avatar stand-in for the face worker's speak: a header and one small frame per 1/25 s of audio.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "prepare": {"description": "Avatar stand-in for the face worker's prepare: writes prepared/<variant>/ into look_dir.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "voices": {"description": "Avatar stand-in for the voice worker's voices list.", "requires_model": false, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "check_sample": {"description": "Stand-in for the voice worker's check_sample: the recording converted with ffmpeg to mono 24 kHz (speech) or 44.1 kHz (singing), with made-up measurements (a fixed pitch range per kind; FAKE-BAD in its first 4 KB reports clipping).", "requires_model": false, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "finetune": {"description": "Stand-in for the music-voice worker's finetune: a few progress steps, then a small voice_model.pth.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}}
+  }
+}

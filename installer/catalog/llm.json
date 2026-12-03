@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "kind": "llm",
+  "models": [
+    {
+      "id": "qwen3.8-27b",
+      "title": "Qwen3.8-27B (Standard)",
+      "summary": "The default chat and agent model: text, tool calling, reasoning, and vision when the optional projector is installed. This is the model the API serves as `default`.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth." },
+      "default_choice": "install",
+      "llm": {
+        "aliases": ["qwen3.8-27b-standard", "qwen3.8-flash-next-iq3_s", "qwen3.8-flash-next"],
+        "default": true,
+        "ctx_train": 262144,
+        "vram_per_1k_ctx_mb": 80,
+        "vram_overhead_mb": 1200,
+        "extra_args": []
+      },
+      "variants": [
+        { "id": "Q4_K_M", "label": "Q4_K_M (recommended, 24 GB cards and up)", "recommended": true, "min_gpu_vram_mb": 20000,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "Qwen3.8-27B-UD-Q4_K_M.gguf", "size_bytes": 16564259744, "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529" } },
+        { "id": "IQ4_XS", "label": "IQ4_XS (16 GB cards)", "min_gpu_vram_mb": 16000,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "Qwen3.8-27B-UD-IQ4_XS.gguf", "size_bytes": 14352911264, "sha256": "4b194b34ecec99fdfb74caef84445ccd01c987de87d96ae8ca50dc434b4b0a38" } },
+        { "id": "IQ3_S", "label": "IQ3_S (14 GB of VRAM; clearly lower quality)", "min_gpu_vram_mb": 13500,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "Qwen3.8-27B-UD-IQ3_S.gguf", "size_bytes": 12040883104, "sha256": "d847e2c1e4aa276e4b7b8e9ad7628050e61e165d49ab995407bc36677a6f3864" } },
+        { "id": "Q2_K_XL", "label": "Q2_K_XL (12 GB cards; a last resort)", "min_gpu_vram_mb": 11500,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "Qwen3.8-27B-UD-Q2_K_XL.gguf", "size_bytes": 9948666784, "sha256": "18f1187f38e7994b05c08cb45c674b90b7f17523687c83a4614fe493f7ea739d" } },
+        { "id": "IQ2_XXS", "label": "IQ2_XXS (8 GB cards; expect mistakes, short context)", "min_gpu_vram_mb": 7800,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "Qwen3.8-27B-UD-IQ2_XXS.gguf", "size_bytes": 7206043648, "sha256": "f51f7340110329e897623338c9458544a88a76bfbc360808c847b8d8d0277a6c" } }
+      ],
+      "extras": [
+        { "id": "mmproj", "title": "Vision projector", "summary": "Lets the model read images (`image_url` parts in chat). About 1.3 GB more VRAM.", "default_choice": "install", "vram_mb": 1300,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "mmproj-BF16.gguf", "size_bytes": 931146432, "sha256": "83ee4f4f205fa514161778c41df1ea14144faa0f713510893b63c2395f5c2d53" } },
+        { "id": "mtp", "title": "MTP draft head (speculative decoding)", "summary": "A small draft model that predicts several tokens ahead; llama-server runs it with `--spec-type draft-mtp`. Faster output for about 1.5 GB of VRAM. Needs a llama.cpp build with MTP support.", "default_choice": "skip", "vram_mb": 1500,
+          "file": { "repo": "unsloth/Qwen3.8-27B-GGUF", "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9", "path": "MTP/mtp-Qwen3.8-27B-Q4_0.gguf", "size_bytes": 1369590656, "sha256": "50d9ce5a6da381bbcfb31061cf73df94a90e6faf8efeddee379a9cb8f1501c6e" } }
+      ],
+      "detect": [
+        { "variant": "Q4_K_M", "paths": ["~/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf", "~/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf", "{models}/llm/Qwen3.8-27B-UD-Q4_K_M.gguf", "{models}/llm/Qwen3.8-27B-Q4_K_M.gguf"] },
+        { "extra": "mtp", "paths": ["~/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf", "{models}/llm/mtp-Qwen3.8-27B-Q4_0.gguf"] },
+        { "extra": "mmproj", "paths": ["{models}/llm/mmproj-BF16.gguf", "~/models/Qwen3.8-27B-GGUF/mmproj-BF16.gguf"] }
+      ]
+    },
+    {
+      "id": "qwen3.8-27b-uncensored",
+      "title": "Qwen3.8-27B OBLITERATED (Uncensored)",
+      "summary": "The same model with its refusal behaviour removed (abliteration). Useful for fiction, red-team and research prompts that the standard model declines. Loaded on demand; it swaps with the standard model when they share a GPU.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Derivative of Qwen3.8-27B published by OBLITERATUS under Apache-2.0. You are responsible for what you do with an uncensored model; limit which API keys may use it (`models` allow-list on the key)." },
+      "default_choice": "skip",
+      "llm": {
+        "aliases": ["qwen3.8-27b-obliterated", "qwen3.8-27b-abliterated"],
+        "default": false,
+        "ctx_train": 262144,
+        "vram_per_1k_ctx_mb": 80,
+        "vram_overhead_mb": 1200,
+        "extra_args": []
+      },
+      "variants": [
+        { "id": "Q4_K_M", "label": "Q4_K_M (recommended, 24 GB cards and up)", "recommended": true, "min_gpu_vram_mb": 20000,
+          "file": { "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "revision": "a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8", "path": "Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf", "size_bytes": 16810705952, "sha256": "1f74330b211a8253c96f1bf586cba6eb56d37117c97ed9e6eec18c198a4e7fe5" } },
+        { "id": "IQ4_XS", "label": "IQ4_XS (16 to 20 GB cards)", "min_gpu_vram_mb": 17000,
+          "file": { "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "revision": "a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8", "path": "Qwen3.8-27B-OBLITERATED-IQ4_XS.gguf", "size_bytes": 15420441632, "sha256": "f269deda48b0b703488bed23d7b3152f8003d7bfc14e6a327bd8757a5baac331" } },
+        { "id": "Q3_K_M", "label": "Q3_K_M (16 GB cards)", "min_gpu_vram_mb": 15000,
+          "file": { "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "revision": "a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8", "path": "Qwen3.8-27B-OBLITERATED-Q3_K_M.gguf", "size_bytes": 13500728352, "sha256": "2d088b821df3660904dd0006afd126ed9828a5d4fbd4beac43f6bde9a1b33f23" } },
+        { "id": "Q2_K", "label": "Q2_K (12 GB cards; a last resort)", "min_gpu_vram_mb": 12000,
+          "file": { "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "revision": "a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8", "path": "Qwen3.8-27B-OBLITERATED-Q2_K.gguf", "size_bytes": 10864583712, "sha256": "55f4575438582ed20920730ccf89bec8db5aa03184d99fa2072a74a867996e03" } }
+      ],
+      "extras": [
+        { "id": "mmproj", "title": "Vision projector", "summary": "Lets the model read images. About 1.3 GB more VRAM.", "default_choice": "skip", "vram_mb": 1300,
+          "file": { "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "revision": "a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8", "path": "mmproj-model-bf16.gguf", "size_bytes": 931145888, "sha256": "e484e3b7e907ed0e0644c0de56c3f5929c7ad5c9c6cc84d35a9d8dc08d461545" } }
+      ],
+      "detect": [
+        { "variant": "Q4_K_M", "paths": ["{models}/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf", "~/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf", "~/models/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"] },
+        { "extra": "mmproj", "paths": ["{models}/llm/mmproj-model-bf16.gguf", "~/moonpie-data/models/llm/mmproj-model-bf16.gguf"] }
+      ]
+    }
+  ]
+}

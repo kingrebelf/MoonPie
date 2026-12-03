@@ -1,0 +1,30 @@
+/* Sampling editor, custom instructions (Settings) and a session's instructions and sampling drawer. */
+
+.samp { display: flex; flex-direction: column; gap: 18px; }
+.samp__group { display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--mp-line-1); }
+.samp__group:last-child { border-bottom: 0; padding-bottom: 0; }
+.samp__title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: var(--mp-text-sm); font-weight: 700; letter-spacing: 0.02em; color: var(--mp-ink-1); }
+.samp__icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--mp-violet); background: var(--mp-accent-soft); flex: none; }
+.samp__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.samp__note { margin: -2px 0 0; font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
+
+.instr { display: flex; flex-direction: column; gap: 14px; }
+.instr__card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); }
+.instr__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.instr__head .samp__icon { width: 30px; height: 30px; }
+.instr__name { font-weight: 600; color: var(--mp-ink-1); min-width: 0; }
+.instr__path { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.instr__count { margin-left: auto; font-size: var(--mp-text-xs); color: var(--mp-ink-4); white-space: nowrap; }
+.instr__layers { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.instr__layer { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--mp-line-1); }
+.instr__layer[data-on='true'] { color: var(--mp-violet); border-color: color-mix(in oklab, var(--mp-violet) 40%, transparent); background: var(--mp-accent-soft); }
+.instr__add { display: flex; gap: 8px; align-items: center; }
+.instr__add > :first-child { flex: 1; min-width: 0; }
+.instr__card textarea, .sessprefs textarea { min-height: 110px; resize: vertical; font-family: var(--mp-font-ui); }
+
+.sessprefs__body { display: flex; flex-direction: column; gap: 22px; }
+.sessprefs__scope { margin: 0; font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
+.sessprefs .mp-drawer__foot { align-items: center; }
+
+/* Settings > Models: the per-model table has a Sampling column. */
+.settable--models .settable__head, .settable--models .settable__row { grid-template-columns: minmax(0, 1.3fr) 200px 220px auto auto; }

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0920" />
+    <meta name="description" content="Moon-Pie: your self-hosted AI server. Chat, agents, images, 3D, sound and video on your own GPUs." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Moon-Pie</title>
+    <!-- Stamps the saved theme on <html> before first paint. External on purpose: the CSP forbids inline scripts. -->
+    <script src="/theme-boot.js"></script>
+    <style>
+      html { background: #0a0920; }
+      html[data-theme='light'] { background: #f7efe0; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

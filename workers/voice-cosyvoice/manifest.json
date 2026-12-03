@@ -1,0 +1,431 @@
+{
+  "id": "voice-cosyvoice",
+  "kind": "voice",
+  "title": "Voice: Fun-CosyVoice 3 (instruction-controlled speech, cloning, 9 languages)",
+  "description": "Fun-CosyVoice3-0.5B-2512: zero-shot voice cloning, a free-text instruction for emotion, style, speed, volume and Chinese dialects, inline vocal tags ([breath], [laughter], <strong>), 9 languages. Serves POST /v1/audio/speech with engine \"cosyvoice\".",
+  "license": "Apache-2.0 (code: FunAudioLLM/CosyVoice; weights: FunAudioLLM/Fun-CosyVoice3-0.5B-2512, including the CosyVoice-BlankEN Qwen2.5-0.5B-derived tokenizer files)",
+  "commercial_use": "yes",
+  "version": "1.0.0",
+  "model_id": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+  "python_env": "${MOONPIE_VOICE_ENVS}/voice-cosyvoice",
+  "python_version": "3.10.16",
+  "entry": "workers/voice-cosyvoice/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "MOONPIE_COSYVOICE_MODEL": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512",
+      "MOONPIE_COSYVOICE_SRC": "${MOONPIE_VOICE_MODELS}/cosyvoice/src",
+      "HF_HUB_OFFLINE": "1",
+      "MODELSCOPE_OFFLINE": "1",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512/llm.pt",
+      "required": true,
+      "note": "CosyVoice 3 LLM"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512/flow.pt",
+      "required": true,
+      "note": "flow-matching decoder"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512/hift.pt",
+      "required": true,
+      "note": "vocoder"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512/speech_tokenizer_v3.onnx",
+      "required": true,
+      "note": "speech tokenizer (onnxruntime)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512/campplus.onnx",
+      "required": true,
+      "note": "speaker embedding"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/src/cosyvoice/cli/cosyvoice.py",
+      "required": true,
+      "note": "CosyVoice source tree (git, with the Matcha-TTS submodule)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/cosyvoice/src/asset/zero_shot_prompt.wav",
+      "required": true,
+      "note": "default voice when no sample is given"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+      "revision": "29e01c4e8d000f4bcd70751be16fa94bf3d85a18",
+      "files": [
+        "config.json",
+        "configuration.json",
+        "cosyvoice3.yaml",
+        "llm.pt",
+        "flow.pt",
+        "hift.pt",
+        "campplus.onnx",
+        "speech_tokenizer_v3.onnx",
+        "CosyVoice-BlankEN/*"
+      ],
+      "size_bytes": 5427029152,
+      "dest": "${MOONPIE_VOICE_MODELS}/cosyvoice/Fun-CosyVoice3-0.5B-2512 (snapshot_download local_dir)",
+      "note": "Apache-2.0. Not needed: llm.rl.pt (the RL-tuned LLM, 2 GB), flow.decoder.estimator.fp32.onnx and speech_tokenizer_v3.batch.onnx (TensorRT and batch serving)."
+    }
+  ],
+  "vram_mb": 6000,
+  "vram_mb_note": "Estimate until measured on a GPU (deferred): the 0.5B LLM, flow decoder and vocoder in fp32, plus onnxruntime for the speech tokenizer.",
+  "host_ram_mb": 6000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [
+    1,
+    2,
+    3
+  ],
+  "idle_ttl_s": 180,
+  "priority": 6,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 900,
+  "shutdown_grace_s": 20,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "speech",
+  "job_schema": {
+    "$ref": "#/ops/speech/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "speech.mp3",
+      "kind": "audio",
+      "mime": "audio/mpeg",
+      "optional": true
+    },
+    {
+      "name": "speech.opus",
+      "kind": "audio",
+      "mime": "audio/opus",
+      "optional": true
+    },
+    {
+      "name": "speech.aac",
+      "kind": "audio",
+      "mime": "audio/aac",
+      "optional": true
+    },
+    {
+      "name": "speech.flac",
+      "kind": "audio",
+      "mime": "audio/flac",
+      "optional": true
+    },
+    {
+      "name": "speech.wav",
+      "kind": "audio",
+      "mime": "audio/wav",
+      "optional": true
+    },
+    {
+      "name": "speech.pcm",
+      "kind": "audio",
+      "mime": "audio/pcm",
+      "optional": true
+    }
+  ],
+  "ops": {
+    "speech": {
+      "description": "Speech for POST /v1/audio/speech with engine \"cosyvoice\": the voice worker's speech op (parts, markup pieces, effects, encoding) with CosyVoice 3 as the engine.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "stream_pcm": {"type": "boolean", "default": false, "description": "Also send each part's audio as it is spoken: preview events of kind \"audio\" with mono s16le 24 kHz PCM inline (before loudness and trimming), in order; the parts are then not shared out. Set by the server for stream_format \"sse\""},
+          "input": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120,
+            "default": "",
+            "description": "Accepted for OpenAI compatibility and ignored; choose the engine with `engine`"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": "",
+            "description": "Accepted for OpenAI compatibility and ignored"
+          },
+          "voice": {
+            "type": "string",
+            "maxLength": 80,
+            "default": "cosyvoice-default",
+            "description": "Ignored (a cloned voice comes as sample); kept for the shared speech spec"
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "opus",
+              "aac",
+              "flac",
+              "wav",
+              "pcm"
+            ],
+            "default": "mp3"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 4.0,
+            "default": 1.0,
+            "description": "Clamped into 0.5..2.0, the engines' range"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "cosyvoice"
+            ],
+            "default": "cosyvoice"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "default": "",
+            "description": "Blob reference (preferably {\"path\": ...}) of a voice sample WAV (at most 30 s are read). Empty: the default voice (asset/zero_shot_prompt.wav of the CosyVoice repository)"
+          },
+          "references": {"type": "array", "maxItems": 40, "default": [], "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}, "text": {"type": ["string", "null"], "maxLength": 2000}}}, "description": "Voice profile: every kept speech recording of the voice, with transcripts. CosyVoice clones zero-shot from the most typical one of 3 to 15 s that has a transcript, with the mean CAM++ speaker embedding of all of them. Empty: cross-lingual cloning from sample alone."},
+          "pitch": {
+            "type": "number",
+            "minimum": -8.0,
+            "maximum": 8.0,
+            "default": 0.0
+          },
+          "tone": {
+            "type": "number",
+            "minimum": -1.0,
+            "maximum": 1.0,
+            "default": 0.0
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 2.0,
+            "default": 1.0
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 1.5,
+            "default": 0.8,
+            "description": "Not used by CosyVoice (its sampling is fixed in cosyvoice3.yaml); accepted for the shared spec"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "Seed of the take (part i uses seed + i); null = a random one, reported in metadata.seed"
+          },
+          "segments": {
+            "type": "array",
+            "maxItems": 200,
+            "default": [],
+            "description": "The server's speech markup pieces; vocal tags such as [breath], [laughter] and <strong>...</strong> stay in the text",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "speed": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 2.0,
+                  "default": 1.0
+                },
+                "pause_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000,
+                  "default": 0
+                }
+              }
+            }
+          },
+          "sample_rate": {
+            "type": "integer",
+            "enum": [
+              8000,
+              16000,
+              22050,
+              24000,
+              32000,
+              44100,
+              48000
+            ],
+            "default": 24000,
+            "description": "Output rate (resampled by ffmpeg); Opus only carries 8/12/16/24/48 kHz, other rates give 48 kHz Opus"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": false,
+            "description": "Loudness normalisation with ffmpeg loudnorm (one pass, true peak -1.5 dBTP)"
+          },
+          "loudness_lufs": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": -10,
+            "default": -16,
+            "description": "Target integrated loudness for normalize"
+          },
+          "trim_silence": {
+            "type": "boolean",
+            "default": false,
+            "description": "Cut silence under -45 dBFS from the start and end, 60 ms kept"
+          },
+          "pad_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1500,
+            "default": 160,
+            "description": "Pause between the internal parts of one piece (not after the last one)"
+          },
+          "instruct": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "",
+            "description": "Free-text instruction for emotion, style, speed, volume or dialect (CosyVoice 3 instruct mode, e.g. \"Please speak very happily.\"). Empty: plain cloning (cross-lingual mode)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "speech.mp3",
+          "kind": "audio",
+          "mime": "audio/mpeg",
+          "optional": true
+        },
+        {
+          "name": "speech.opus",
+          "kind": "audio",
+          "mime": "audio/opus",
+          "optional": true
+        },
+        {
+          "name": "speech.aac",
+          "kind": "audio",
+          "mime": "audio/aac",
+          "optional": true
+        },
+        {
+          "name": "speech.flac",
+          "kind": "audio",
+          "mime": "audio/flac",
+          "optional": true
+        },
+        {
+          "name": "speech.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": true
+        },
+        {
+          "name": "speech.pcm",
+          "kind": "audio",
+          "mime": "audio/pcm",
+          "optional": true
+        }
+      ],
+      "result_metadata": {
+        "sample_rate": "rate of the file",
+        "seconds": "generation time",
+        "duration_s": "length of the audio",
+        "engine": "string",
+        "voice": "voice actually used",
+        "response_format": "string",
+        "speed": "speed used",
+        "speed_requested": "speed asked for",
+        "parts": "int",
+        "characters": "int",
+        "seed": "seed of the take",
+        "normalized": "bool",
+        "trimmed_ms": "silence cut",
+        "segments": "markup pieces (0 = none)"
+      }
+    },
+    "voices": {
+      "description": "What this engine offers: languages, vocal tags.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "refresh": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [],
+      "result_metadata": {
+        "engine": "cosyvoice",
+        "languages": "map",
+        "tags": "list"
+      }
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "torchaudio",
+      "numpy",
+      "scipy.signal",
+      "librosa",
+      "onnxruntime",
+      "hyperpyyaml",
+      "transformers",
+      "x_transformers",
+      "conformer",
+      "wetext",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg"
+    ]
+  },
+  "installer_notes": [
+    "Environment: micromamba env with Python 3.10 (conda-forge python + pip only); pip: torch==2.3.1 torchaudio==2.3.1 from https://download.pytorch.org/whl/cu121, then requirements.txt (CosyVoice's requirements without deepspeed, TensorRT, gradio and fastapi, which inference does not need).",
+    "Clone https://github.com/FunAudioLLM/CosyVoice with --recursive (third_party/Matcha-TTS) at the pinned revision; the worker puts it and Matcha-TTS on sys.path (MOONPIE_COSYVOICE_SRC).",
+    "Optional, not installed: ttsfrd (better Chinese text normalisation, Python 3.10 wheels from FunAudioLLM/CosyVoice-ttsfrd); without it wetext is used.",
+    "Needs ffmpeg with librubberband, libmp3lame and libopus (the voice worker's effects and encoders)."
+  ]
+}

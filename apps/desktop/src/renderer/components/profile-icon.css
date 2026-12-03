@@ -1,0 +1,8 @@
+/* Sub-agent profile icons and badges (Settings > Sub-agent profiles, sub-agent cards in sessions). */
+.profile-icon { --_c: var(--mp-aurora-3); display: inline-grid; place-items: center; flex: none; border-radius: 10px; color: var(--_c); background: color-mix(in oklab, var(--_c) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--_c) 30%, transparent); }
+.profile-icon[data-tone='reviewer'], .profile-badge[data-tone='reviewer'] { --_c: var(--mp-info, #6aa8ff); }
+.profile-icon[data-tone='researcher'], .profile-badge[data-tone='researcher'] { --_c: var(--mp-ok, #4cc38a); }
+.profile-icon[data-tone='coder'], .profile-badge[data-tone='coder'] { --_c: var(--mp-warn, #e0a84a); }
+.profile-badge { --_c: var(--mp-aurora-3); display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--mp-text-xs, 11px); font-weight: 600; vertical-align: middle; color: var(--_c); background: color-mix(in oklab, var(--_c) 14%, transparent); }
+.profile-badge__model { font-weight: 400; opacity: 0.8; }
+.profile-badge__model::before { content: '·'; margin: 0 3px; }

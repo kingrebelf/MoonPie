@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Agents · Projects and sessions</div>
+
+<!-- what it is -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>Agents</h1>
+    <p class="sub">Give an agent a task. It works in a project on your server.</p>
+    <div class="chips" id="chips">
+      <div class="chip">Project<small>a folder of files</small></div><span class="arrow">→</span>
+      <div class="chip">Session<small>one task, one agent</small></div><span class="arrow">→</span>
+      <div class="chip">Plan<small>you approve</small></div><span class="arrow">→</span>
+      <div class="chip">Work<small>in a sandbox</small></div><span class="arrow">→</span>
+      <div class="chip">Files<small>with undo</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- the worked example, from the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- where it leads -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>One agent is the start</h2></div>
+  <div class="cards three">
+    <div class="card"><div class="ico">⚑</div><h3>Fleet board</h3><p>Many agents at once, one task each.</p><code>Agents → Fleet board</code></div>
+    <div class="card"><div class="ico">◷</div><h3>Schedules</h3><p>The same task, on a timer.</p><code>every weekday 08:30</code></div>
+    <div class="card"><div class="ico">✉</div><h3>Channels</h3><p>Text your agents from your phone.</p><code>Settings → Channels</code></div>
+  </div>
+  <div class="foot" id="foot">Every run is a session you can <em>open and read</em> afterwards.</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="stage.js"></script>
+<script>
+const { appear, $, $$ } = window.kit;
+const TRANSCRIPT = [410, 590, 1500, 670];
+window.stage({
+  duration: 58,
+  intro: { to: 6.2, draw: (t) => $$('#chips > *').forEach((el, i) => appear(el, t, 1.8 + i * 0.26, 0.5, 14)) },
+  shots: [
+    { from: 6.2, to: 9.0, n: '1 · Projects', src: 'img/projects.jpg', focus: [400, 110, 1500, 670], caption: 'A <em>project</em> is a folder on the server.' },
+    { from: 9.0, to: 12.6, n: '1 · Projects', src: 'img/project.jpg', focus: [400, 380, 1500, 670], ring: [1602, 216, 210, 54], ringAt: 0.55, caption: 'Its files on the left, its <em>sessions</em> on the right.' },
+    { from: 12.6, to: 22.4, n: '2 · Give it a task', src: 'img/new-session.jpg', focus: [{ at: 0, rect: [200, 0, 1520, 680] }, { at: 0.22, rect: [440, 60, 1040, 464] }, { at: 0.5, rect: [440, 60, 1040, 464] }, { at: 0.68, rect: [440, 660, 1040, 464] }, { at: 1, rect: [440, 660, 1040, 464] }], ring: [488, 787, 465, 233], ringAt: 0.7, caption: 'Say what you want, and pick <em>Plan first</em>.' },
+    { from: 22.4, to: 31.0, n: '3 · It plans, you approve', src: 'img/plan.jpg', focus: [470, 500, 1420, 634], ring: [581, 963, 254, 54], ringAt: 0.5, caption: 'It reads the code and shows a plan. <em>Nothing has changed yet.</em>' },
+    { from: 31.0, to: 38.4, n: '4 · Watch it work', src: 'img/finished.jpg', focus: TRANSCRIPT, ring: [552, 993, 1254, 66], ringAt: 0.5, caption: 'Every file it reads or writes is <em>a card you can open</em>.' },
+    { from: 38.4, to: 45.2, n: '5 · Approvals', src: 'img/approval.jpg', focus: [470, 690, 1420, 634], ring: [581, 1030, 193, 54], ringAt: 0.5, caption: 'Before anything risky, it <em>stops and asks</em>.' },
+    { from: 45.2, to: 52.4, n: '6 · The files, and undo', src: 'img/files.jpg', focus: [400, 560, 1240, 554], ring: [506, 670, 290, 46], ringAt: 0.3, caption: 'Its files are in the project. A turn can be <em>taken back</em>.',
+      note: { at: 0.45, html: '<span class="btn">↶ Revert this turn</span><br>Under the agent\'s answer: puts every file back <b>as it was before</b>.' } },
+  ],
+  outro: { from: 52.4, draw: (t) => {
+    $$('#outro .card').forEach((el, i) => appear(el, t, 0.5 + i * 0.6, 0.6, 24));
+    appear($('#foot'), t, 2.8, 0.7, 14);
+  } },
+});
+</script>
+</body>
+</html>

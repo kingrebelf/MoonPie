@@ -1,0 +1,256 @@
+{
+  "id": "voice",
+  "kind": "voice",
+  "title": "Voice: Kokoro + Chatterbox speech, faster-whisper listening",
+  "description": "Text to speech (Kokoro preset voices; Chatterbox expressive voice with voice copying) and speech to text (faster-whisper large-v3-turbo) in one process on one GPU. Backend of POST /v1/audio/speech and the avatar's voice process.",
+  "license": "Kokoro-82M: Apache-2.0; Chatterbox: MIT; faster-whisper: MIT; whisper-large-v3-turbo weights: MIT",
+  "version": "1.0.0",
+  "model_id": "hexgrad/Kokoro-82M + ResembleAI/chatterbox + mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+  "python_env": "${MOONPIE_RUNTIME}/envs/avatar-voice",
+  "python_version": "3.11.18",
+  "entry": "workers/voice/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "LD_LIBRARY_PATH": "${ENV}/lib/python3.11/site-packages/nvidia/cublas/lib:${ENV}/lib/python3.11/site-packages/nvidia/cudnn/lib",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_HF_HOME}/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987/kokoro-v1_0.pth", "required": true, "note": "Kokoro model (KModel(repo_id=...) resolves it through HF_HOME)"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987/voices/af_heart.pt", "required": true, "note": "default Kokoro voice; other voices are fetched from the hub on first use"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--mobiuslabsgmbh--faster-whisper-large-v3-turbo/snapshots/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/model.bin", "required": true, "note": "faster-whisper large-v3-turbo (CTranslate2)"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ResembleAI--chatterbox/snapshots/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18/t3_cfg.safetensors", "required": false, "note": "Chatterbox T3 (the expressive engine loads in the background; the worker serves without it)"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ResembleAI--chatterbox/snapshots/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18/s3gen.safetensors", "required": false, "note": "Chatterbox S3Gen"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ResembleAI--chatterbox/snapshots/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18/ve.safetensors", "required": false, "note": "Chatterbox voice encoder"},
+    {"path": "${MOONPIE_HF_HOME}/hub/models--ResembleAI--chatterbox/snapshots/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18/conds.pt", "required": false, "note": "Chatterbox built-in voice"}
+  ],
+  "downloads": [
+    {"repo": "hexgrad/Kokoro-82M", "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+     "files": ["config.json", "kokoro-v1_0.pth", "voices/*.pt"], "size_bytes": 356000000,
+     "sha256": {"kokoro-v1_0.pth": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+                "voices/af_heart.pt": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff",
+                "voices/af_jessica.pt": "cdfdccb8cc975aa34ee6b89642963b0064237675de0e41a30ae64cc958dd4e87",
+                "voices/af_nicole.pt": "c5561808bcf5250fe8c5f5de32caf2d94f27e57e95befdb098c5c85991d4c5da",
+                "voices/af_nova.pt": "e0233676ddc21908c37a1f102f6b88a59e4e5c1bd764983616eb9eda629dbcd2",
+                "voices/am_adam.pt": "ced7e284aba12472891be1da3ab34db84cc05cc02b5889535796dbf2d8b0cb34",
+                "voices/am_michael.pt": "9a443b79a4b22489a5b0ab7c651a0bcd1a30bef675c28333f06971abbd47bd37",
+                "voices/bf_emma.pt": "d0a423deabf4a52b4f49318c51742c54e21bb89bbbe9a12141e7758ddb5da701",
+                "voices/bm_lewis.pt": "b5204750dcba01029d2ac9cec17aec3b20a6d64073c579d694a23cb40effbd0e"},
+     "dest": "${HF_HOME}/hub (huggingface cache layout)",
+     "note": "kokoro-v1_0.pth is 327 MB; each voice is 0.5 MB. Only 8 voices are in the cache of the legacy server (the ones that were used); download all voices/*.pt (about 54 files, 28 MB) so no voice needs internet at run time. The worker lists voices whose first letter is a, b, e, f, h, i or p."},
+    {"repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+     "files": ["config.json", "model.bin", "preprocessor_config.json", "tokenizer.json", "vocabulary.json"],
+     "size_bytes": 1621665983,
+     "sha256": {"model.bin": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"},
+     "dest": "${HF_HOME}/hub (huggingface cache layout)",
+     "note": "faster-whisper resolves the name \"large-v3-turbo\" to this repo."},
+    {"repo": "ResembleAI/chatterbox", "revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+     "files": ["ve.safetensors", "t3_cfg.safetensors", "s3gen.safetensors", "tokenizer.json", "conds.pt"],
+     "size_bytes": 3191967092,
+     "sha256": {"ve.safetensors": "f0921cab452fa278bc25cd23ffd59d36f816d7dc5181dd1bef9751a7fb61f63c",
+                "t3_cfg.safetensors": "914cb1696f47527fe8852ca8f1fe1fa63cb34f76f9c715e84e067b744dd0da81",
+                "s3gen.safetensors": "2b78103c654207393955e4900aac14a12de8ef25f4b09424f1ef91941f161d4e",
+                "conds.pt": "6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e"},
+     "dest": "${HF_HOME}/hub (huggingface cache layout)",
+     "note": "These five files are what chatterbox-tts 0.1.4 ChatterboxTTS.from_pretrained() fetches. The legacy cache also holds s3gen.pt, ve.pt, t3_23lang.safetensors and the multilingual tokenizer (6.0 GB in all), which this worker does not use."}
+  ],
+  "vram_mb": 10000,
+  "vram_mb_note": "Measured on a V100 (nvidia-smi, one process): Kokoro + Chatterbox + faster-whisper large-v3-turbo 6.1 to 6.6 GB; 9.7 GB once Chatterbox Multilingual has loaded (on its first chatterbox_mtl request; load option chatterbox_mtl: false refuses it and keeps the process at about 6.5 GB). When this worker runs as the avatar's companion, the avatar manifest's 14000 MiB covers it (the server sends chatterbox_mtl requests to the voice model, never to the avatar's copy).",
+  "host_ram_mb": 6000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 1,
+  "eligible_gpus_default": [1, 2, 3],
+  "idle_ttl_s": 180,
+  "priority": 6,
+  "capacity": 2,
+  "pool_capacity": 1,
+  "cpu_capacity": 2,
+  "copies": {
+    "env": "MOONPIE_VOICE_CHATTERBOX_ENGINES",
+    "max": 6,
+    "vram_mb_each": 4000,
+    "host_ram_mb_each": 2500,
+    "note": "pool.models.voice.copies runs that many English Chatterbox copies in one replica (the worker's own plus extra processes, workers/voice/cb_engine.py), so several jobs speak at once on one GPU. Measured on a V100 (docs/benchmarks/voice-throughput.md): 2 copies 2.1x, 3 copies 2.8x, 4 copies 3.5x the speech per second of one. Each extra copy: about 3.4 GB VRAM allocated plus its CUDA context."
+  },
+  "max_replicas": 3,
+  "startup_timeout_s": 900,
+  "shutdown_grace_s": 20,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "tts",
+  "job_schema": {"$ref": "#/ops/tts/job_schema"},
+  "outputs": [{"name": "speech.wav", "kind": "audio", "mime": "audio/wav"}],
+  "ops": {
+    "tts": {
+      "description": "One sentence to speech (the legacy voice worker's POST /tts). Writes speech.wav (mono 16-bit 24 kHz); with stream_pcm also sends the raw PCM in one preview event of kind \"audio\" before the file is written.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 1200},
+          "engine": {"type": "string", "enum": ["kokoro", "chatterbox", "chatterbox_mtl"], "default": "kokoro", "description": "kokoro = Fast, chatterbox = Expressive, chatterbox_mtl = Expressive in 23 languages (loaded on first use)"},
+          "language_id": {"type": "string", "enum": ["", "ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh"], "default": "", "description": "chatterbox_mtl: the language of the text (empty = en)"},
+          "voice": {"type": "string", "maxLength": 80, "default": "af_heart", "description": "Kokoro voice id; an unknown id falls back to af_heart (legacy)"},
+          "voice2": {"type": "string", "maxLength": 80, "default": "", "description": "Second Kokoro voice to blend with"},
+          "blend": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "Share of voice2 in the blend"},
+          "sample": {"anyOf": [{"type": "string"}, {"type": "object"}], "default": "", "description": "Chatterbox only: blob reference (preferably {\"path\": ...}) of a voice sample WAV made by make_voice_sample. Empty: the built-in voice."},
+          "speed": {"type": "number", "minimum": 0.5, "maximum": 2.0, "default": 1.0},
+          "pitch": {"type": "number", "minimum": -8.0, "maximum": 8.0, "default": 0.0, "description": "Semitones"},
+          "tone": {"type": "number", "minimum": -1.0, "maximum": 1.0, "default": 0.0, "description": "-1 dark .. +1 bright"},
+          "gain": {"type": "number", "minimum": 0.2, "maximum": 2.0, "default": 1.0},
+          "exaggeration": {"type": "number", "minimum": 0.0, "maximum": 1.5, "default": 0.5, "description": "Chatterbox emotion level"},
+          "cfg": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5, "description": "Chatterbox cfg_weight"},
+          "temperature": {"type": "number", "minimum": 0.05, "maximum": 1.5, "default": 0.8, "description": "Chatterbox temperature"},
+          "top_p": {"type": "number", "minimum": 0.1, "maximum": 1.0, "default": 1.0, "description": "Chatterbox nucleus sampling (1 = off)"},
+          "min_p": {"type": "number", "minimum": 0.0, "maximum": 0.5, "default": 0.05, "description": "Chatterbox min-p filter"},
+          "repetition_penalty": {"type": ["number", "null"], "minimum": 1.0, "maximum": 2.5, "default": null, "description": "Chatterbox repetition penalty; null = the model's default (1.2, Multilingual 2.0)"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null, "description": "Seeds Python, NumPy and torch before the engine runs; null = not seeded"},
+          "pad_ms": {"type": "integer", "minimum": 0, "maximum": 1500, "default": 160, "description": "Silence appended after the sentence"},
+          "stream_pcm": {"type": "boolean", "default": false, "description": "Also emit one preview event kind \"audio\" with the mono s16le 24 kHz PCM inline"}
+        }
+      },
+      "outputs": [{"name": "speech.wav", "kind": "audio", "mime": "audio/wav"}],
+      "result_metadata": {"sample_rate": 24000, "seconds": "generation time (legacy X-Seconds)", "duration_s": "length of the audio", "samples": "int", "engine": "kokoro|chatterbox", "voice": "voice actually used"}
+    },
+    "speech": {
+      "description": "OpenAI-compatible speech synthesis for POST /v1/audio/speech: up to 4096 characters, cut into sentence groups of at most 1200 characters and joined; with the Voice studio's controls (seed, sampling, Kokoro blend and accent, markup pieces, sample rate, loudness, silence trim). With stream_pcm each part is also sent as preview audio the moment it is spoken (stream_format \"sse\").",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["input"],
+        "properties": {
+          "input": {"type": "string", "minLength": 1, "maxLength": 4096},
+          "model": {"type": "string", "maxLength": 120, "default": "", "description": "Accepted for OpenAI compatibility and ignored; choose the engine with `engine`"},
+          "instructions": {"type": "string", "maxLength": 4096, "default": "", "description": "Accepted for OpenAI compatibility and ignored"},
+          "voice": {"type": "string", "minLength": 1, "maxLength": 80, "default": "af_heart", "description": "Kokoro voice id, or an OpenAI voice name (alloy, echo, fable, onyx, nova, shimmer, ash, ballad, coral, sage, verse, marin, cedar)"},
+          "response_format": {"type": "string", "enum": ["mp3", "opus", "aac", "flac", "wav", "pcm"], "default": "mp3"},
+          "speed": {"type": "number", "minimum": 0.25, "maximum": 4.0, "default": 1.0, "description": "Clamped into 0.5..2.0, the engines' range"},
+          "engine": {"type": "string", "enum": ["kokoro", "chatterbox", "chatterbox_mtl"], "default": "kokoro", "description": "chatterbox_mtl: Chatterbox Multilingual, loaded on its first request"},
+          "language_id": {"type": "string", "enum": ["", "ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh"], "default": "", "description": "chatterbox_mtl: the language of the text (empty = en)"},
+          "voice2": {"type": "string", "maxLength": 80, "default": ""},
+          "blend": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0},
+          "sample": {"anyOf": [{"type": "string"}, {"type": "object"}], "default": "", "description": "Chatterbox engines only: blob reference of a voice sample WAV"},
+          "references": {"type": "array", "maxItems": 40, "default": [], "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}, "text": {"type": ["string", "null"], "maxLength": 2000}}}, "description": "Voice profile: every kept speech recording of the voice (best first, with transcripts). Chatterbox averages the speaker embeddings over all of them and takes its prompt from the most typical one; CosyVoice clones zero-shot from the most typical one with its transcript and the mean speaker embedding. Empty: only sample is used."},
+          "pitch": {"type": "number", "minimum": -8.0, "maximum": 8.0, "default": 0.0},
+          "tone": {"type": "number", "minimum": -1.0, "maximum": 1.0, "default": 0.0},
+          "gain": {"type": "number", "minimum": 0.2, "maximum": 2.0, "default": 1.0},
+          "exaggeration": {"type": "number", "minimum": 0.0, "maximum": 1.5, "default": 0.5, "description": "Chatterbox emotion intensity"},
+          "cfg": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5, "description": "Chatterbox cfg_weight (the server's cfg_weight)"},
+          "temperature": {"type": "number", "minimum": 0.05, "maximum": 1.5, "default": 0.8, "description": "Chatterbox sampling temperature"},
+          "top_p": {"type": "number", "minimum": 0.1, "maximum": 1.0, "default": 1.0, "description": "Chatterbox nucleus sampling (1 = off)"},
+          "min_p": {"type": "number", "minimum": 0.0, "maximum": 0.5, "default": 0.05, "description": "Chatterbox min-p filter"},
+          "repetition_penalty": {"type": ["number", "null"], "minimum": 1.0, "maximum": 2.5, "default": null, "description": "Chatterbox repetition penalty; null = the model's default (1.2, Multilingual 2.0)"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647, "default": null, "description": "Seed of the take (part i uses seed + i); null = a random one, reported in metadata.seed"},
+          "language": {"type": "string", "enum": ["", "a", "b", "e", "f", "h", "i", "p"], "default": "", "description": "Kokoro pipeline language (accent); empty = the voice's own (its first letter)"},
+          "mix": {"type": "array", "maxItems": 3, "default": [], "description": "Kokoro: blend of up to 3 voices; weights are normalised to sum 1 and the style vectors averaged with them. Replaces voice/voice2/blend",
+                  "items": {"type": "object", "additionalProperties": false, "required": ["voice", "weight"], "properties": {"voice": {"type": "string", "minLength": 1, "maxLength": 80}, "weight": {"type": "number", "minimum": 0, "maximum": 100}}}},
+          "segments": {"type": "array", "maxItems": 200, "default": [], "description": "The text as the server's speech markup cut it: pieces with a speed factor and a pause after. Empty: input as it is",
+                       "items": {"type": "object", "additionalProperties": false, "required": ["text"], "properties": {"text": {"type": "string", "maxLength": 4096}, "speed": {"type": "number", "minimum": 0.5, "maximum": 2.0, "default": 1.0}, "pause_ms": {"type": "integer", "minimum": 0, "maximum": 5000, "default": 0}}}},
+          "sample_rate": {"type": "integer", "enum": [8000, 16000, 22050, 24000, 32000, 44100, 48000], "default": 24000, "description": "Output rate (resampled by ffmpeg); Opus only carries 8/12/16/24/48 kHz, other rates give 48 kHz Opus"},
+          "normalize": {"type": "boolean", "default": false, "description": "Loudness normalisation with ffmpeg loudnorm (one pass, true peak -1.5 dBTP)"},
+          "loudness_lufs": {"type": "number", "minimum": -30, "maximum": -10, "default": -16, "description": "Target integrated loudness for normalize"},
+          "trim_silence": {"type": "boolean", "default": false, "description": "Cut silence under -45 dBFS from the start and end, 60 ms kept"},
+          "pad_ms": {"type": "integer", "minimum": 0, "maximum": 1500, "default": 160, "description": "Pause between the internal parts of one piece (not after the last one)"},
+          "split": {"type": "boolean", "default": false, "description": "Share the parts out (Chatterbox, two or more parts): helper jobs on other replicas speak parts from the end while this job speaks from the start; parts a helper does not deliver are spoken here. Set by the server"},
+          "help_dir": {"type": ["string", "null"], "default": null, "maxLength": 4096, "description": "Helper job of a shared speech job: that job's parts folder. Speaks unclaimed parts from the end into it and writes no output. Set by the server"},
+          "stream_pcm": {"type": "boolean", "default": false, "description": "Also send each part's audio as it is spoken: preview events of kind \"audio\" with mono s16le 24 kHz PCM inline (before loudness and trimming), in order; the parts are then not shared out. Set by the server for stream_format \"sse\""}
+        }
+      },
+      "outputs": [
+        {"name": "speech.mp3", "kind": "audio", "mime": "audio/mpeg", "optional": true},
+        {"name": "speech.opus", "kind": "audio", "mime": "audio/opus", "optional": true},
+        {"name": "speech.aac", "kind": "audio", "mime": "audio/aac", "optional": true},
+        {"name": "speech.flac", "kind": "audio", "mime": "audio/flac", "optional": true},
+        {"name": "speech.wav", "kind": "audio", "mime": "audio/wav", "optional": true},
+        {"name": "speech.pcm", "kind": "audio", "mime": "audio/pcm", "optional": true}
+      ],
+      "result_metadata": {"sample_rate": "rate of the file", "seconds": "generation time", "duration_s": "length of the audio", "engine": "string", "voice": "voice actually used", "response_format": "string", "speed": "speed used", "speed_requested": "speed asked for", "parts": "int", "characters": "int", "seed": "seed of the take", "normalized": "bool", "trimmed_ms": "silence cut", "segments": "markup pieces (0 = none)", "streamed": "bool: parts were sent as preview audio"}
+    },
+    "stt": {
+      "description": "Speech to text (the legacy voice worker's POST /stt): beam size 1, no VAD, segments with no_speech_prob >= 0.8 dropped, under 0.2 s answers empty text. Also measures how it was said.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["audio"],
+        "properties": {
+          "audio": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}], "description": "Blob reference. Default format: raw mono 16-bit little-endian PCM at 16 kHz."},
+          "format": {"type": "string", "enum": ["pcm_s16le_16k", "auto"], "default": "pcm_s16le_16k", "description": "auto: any file ffmpeg can decode (WAV, MP3, M4A, WebM, ...)"},
+          "language": {"type": "string", "maxLength": 8, "pattern": "^[A-Za-z-]*$", "default": "", "description": "Whisper language code; empty = detect"}
+        }
+      },
+      "outputs": [],
+      "result_metadata": {"text": "string", "language": "detected or given code", "seconds": "transcription time (0 when the audio was under 0.2 s)", "tone": {"seconds": "float", "loud_db": "float", "pitch_hz": "float", "pitch_spread": "float", "end_rise": "float", "speaking_part": "float"}, "segments": "[{start, end, text}]: the same words with their times in seconds"}
+    },
+    "voices": {
+      "description": "The Kokoro voice list (the legacy voice worker's GET /voices). Works without a loaded model: then it is the built-in list of 36, or the hub list when refresh is true.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "refresh": {"type": "boolean", "default": false, "description": "Ask the Hugging Face hub for the list when the worker does not already hold it (needs internet)"}
+        }
+      },
+      "outputs": [],
+      "result_metadata": {"kokoro": [{"id": "af_heart", "name": "Heart", "language": "English (US)", "gender": "female"}], "source": "hub|fallback", "openai": "map of OpenAI voice name to Kokoro voice id"}
+    },
+    "make_voice_sample": {
+      "description": "Turn a recording into a voice sample for the Chatterbox engine (legacy make_voice): mono 24 kHz, rumble cut, leading silence removed, loudness evened out, at most 20 s; under 3 s is refused.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["audio"],
+        "properties": {
+          "audio": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}], "description": "Blob reference of the recording, at most 40 MB"},
+          "input_format": {"type": "string", "enum": ["auto", "pcm_s16le_16k"], "default": "auto", "description": "pcm_s16le_16k: raw mono 16-bit PCM at 16 kHz (what the from-call flow joins together)"}
+        }
+      },
+      "outputs": [{"name": "sample.wav", "kind": "audio", "mime": "audio/wav"}],
+      "result_metadata": {"seconds": "float", "sample_rate": 24000, "bytes": "int", "sha256": "hash of sample.wav"}
+    },
+    "check_sample": {
+      "description": "One recording of a voice profile: decoded, measured (clipping, noise floor, level), silence trimmed (and, for speech, long pauses shortened), cleaned (rumble cut; noise reduction when noisy or asked; loudness -20 LUFS), transcribed (faster-whisper, when loaded) and pitch-tracked (pYIN). Speech is written at 24 kHz, singing at 44.1 kHz, at most 120 s.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["audio", "kind"],
+        "properties": {
+          "audio": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}], "description": "Blob reference of the recording (preferably {\"path\": ...}), at most 64 MB"},
+          "kind": {"type": "string", "enum": ["speech", "singing"]},
+          "denoise": {"type": "string", "enum": ["auto", "on", "off"], "default": "auto", "description": "auto: only when the voice is less than 30 dB above the background"},
+          "expected_text": {"type": ["string", "null"], "maxLength": 2000, "default": null, "description": "The sentence the person was asked to read: the transcript's word error rate against it is reported"},
+          "language": {"type": ["string", "null"], "maxLength": 8, "default": null, "description": "Whisper language code; null: detect"},
+          "start": {"type": ["number", "null"], "minimum": 0, "default": null, "description": "Seconds into the recording to start from"},
+          "end": {"type": ["number", "null"], "minimum": 0, "default": null, "description": "Seconds into the recording to stop at"}
+        }
+      },
+      "outputs": [{"name": "sample.wav", "kind": "audio", "mime": "audio/wav"}],
+      "result_metadata": {"seconds": "float", "sample_rate": "24000 or 44100", "transcript": "string|null", "language": "string|null", "wer": "float|null", "quality": "VoiceSampleQuality", "pitch": "VoicePitch|null", "sha256": "hash of sample.wav"}
+    }
+  },
+  "self_check": {
+    "imports": ["torch", "numpy", "scipy.signal", "librosa", "kokoro", "misaki", "faster_whisper", "ctranslate2", "chatterbox.tts", "huggingface_hub", "soundfile", "starlette", "uvicorn"],
+    "binaries": ["ffmpeg"]
+  },
+  "installer_notes": [
+    "Environment: micromamba env with Python 3.11 (conda-forge python + pip only), then pip: torch==2.6.0 torchaudio==2.6.0 from https://download.pytorch.org/whl/cu124.",
+    "chatterbox-tts==0.1.4 lists pkuseg (Chinese text only), which does not build: install its other pinned dependencies first (requirements.txt), then `pip install --no-deps chatterbox-tts==0.1.4`.",
+    "Then: kokoro>=0.9.4, misaki[en] (pulls spaCy and the en_core_web_sm model wheel), soundfile, faster-whisper, soxr, starlette, uvicorn.",
+    "CTranslate2 (faster-whisper) needs cuBLAS and cuDNN 9 at run time and does not find the pip-installed copies by itself: LD_LIBRARY_PATH must contain <env>/lib/python3.11/site-packages/nvidia/cublas/lib and .../nvidia/cudnn/lib before the process starts (manifest.spawn.env). The worker also preloads them, so a missing variable is not fatal.",
+    "NUMBA_CACHE_DIR must be a writable directory: librosa compiles its pitch tracker on first use (many seconds) and caches it there. The worker defaults it to $MOONPIE_HOME/cache/numba-voice (or ~/.cache/moonpie/numba-voice). The legacy server used ${MOONPIE_RUNTIME}/state/avatar-numba-cache.",
+    "HF_HOME must point at the cache that holds the three model repos. The Kokoro voice list call (huggingface_hub.list_repo_files) and Kokoro voices that are not in the cache yet need outbound internet; without it the worker uses its built-in list of 36 voices, and a voice whose .pt file is missing fails. Pre-download voices/*.pt.",
+    "System packages: ffmpeg built with librubberband (the rubberband filter), libmp3lame and libopus; espeak-ng is bundled by the espeakng-loader wheel (used by Kokoro for non-English voices).",
+    "Kokoro non-English pipelines (e, f, h, i, p) phonemise with espeak-ng; English uses misaki + spaCy en_core_web_sm.",
+    "The STT model can be changed with env MOONPIE_VOICE_STT_MODEL (or the legacy AVATAR_STT_MODEL) or load option stt_model; default large-v3-turbo, compute type float16."
+  ]
+}

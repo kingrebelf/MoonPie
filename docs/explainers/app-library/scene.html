@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .ask { position: absolute; padding: 18px 24px; font-family: 'Fraunces', serif; font-size: 30px; min-height: 76px; width: 640px; }
+  .ask small { display: block; font-family: 'Figtree', sans-serif; font-size: 17px; color: var(--ink3); margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="6">
+    <div class="abs" style="left:70px; top:160px; width:500px">
+      <div class="eyebrow" data-at="0.2">Create</div>
+      <h1 data-at="0.4" style="margin-top:14px">Library</h1>
+      <p class="lead" data-at="1.0">Everything you have made,<br>from every studio, in one place.</p>
+      <p data-at="2.6" style="display:flex; gap:8px; flex-wrap:wrap"><span class="chip rose">images</span><span class="chip gold">3D</span><span class="chip mint">sounds</span><span class="chip rose">music</span><span class="chip gold">video</span><span class="chip ice">voice</span></p>
+    </div>
+    <div class="shot" data-at="1.4" id="p0" data-shot="page" data-crop="0,130,1072,790" style="left:600px; top:90px; width:630px"></div>
+  </section>
+
+  <!-- 2. Find things -->
+  <section data-from="6" data-to="13.6">
+    <div class="shot" id="pg" data-shot="page" data-swap="search@7.8,videos@10.6" data-crop="0,270,1072,640" style="left:40px; top:50px; width:800px"></div>
+    <div class="ring" data-on="pg:search" data-ring="6.5,9.6"></div>
+    <div class="ring" data-on="pg:video" data-ring="10.2,11.6"></div>
+    <div class="ring" data-on="pg:favourites" data-ring="11.8,13.2"></div>
+    <div class="ring" data-on="pg:failed" data-ring="11.8,13.2"></div>
+    <div class="abs eyebrow" data-at="6.3" style="left:870px; top:60px; color:var(--ice)">Find things</div>
+    <div class="callout" data-at="6.5" style="left:870px; top:100px; width:380px; --tone:var(--ice)"><b>1</b><span>Search<small>prompts, names and tags: “robot”</small></span></div>
+    <div class="callout" data-at="10.2" style="left:870px; top:200px; width:380px; --tone:var(--gold)"><b>2</b><span>Filter by kind and time<small>only videos, only this week</small></span></div>
+    <div class="callout" data-at="11.8" style="left:870px; top:300px; width:380px; --tone:var(--rose)"><b>3</b><span>Favourites and failures<small>one click each, on the left</small></span></div>
+  </section>
+
+  <!-- 3. One result -->
+  <section data-from="13.6" data-to="21">
+    <div class="shot" id="dt" data-shot="details" data-crop="0,0,520,730" style="left:60px; top:30px; width:416px"></div>
+    <div class="ring" data-on="dt:next" data-ring="14,15.4" data-pad="8"></div>
+    <div class="ring" data-on="dt:download" data-ring="15.6,17"></div>
+    <div class="ring" data-on="dt:share" data-ring="17,18.2"></div>
+    <div class="ring" data-on="dt:studio" data-ring="18.2,19.2"></div>
+    <div class="ring" data-on="dt:tags" data-ring="19.4,20.8" data-pad="10"></div>
+    <div class="abs eyebrow" data-at="13.8" style="left:530px; top:60px; color:var(--violet)">Open a result</div>
+    <div class="callout" data-at="14" style="left:530px; top:100px; width:420px; --tone:var(--violet)"><b>→</b><span>Its details<small>the arrows go to the next and the one before</small></span></div>
+    <div class="callout" data-at="15.6" style="left:530px; top:200px; width:420px; --tone:var(--mint)"><b>↓</b><span>Download or share it</span></div>
+    <div class="callout" data-at="18.2" style="left:530px; top:270px; width:420px; --tone:var(--gold)"><b>↗</b><span>Open it in the Studio<small>to change it or make more like it</small></span></div>
+    <div class="callout" data-at="19.4" style="left:530px; top:370px; width:420px; --tone:var(--ice)"><b>#</b><span>Give it a tag<small>a short word to find it by later</small></span></div>
+  </section>
+
+  <!-- 4. Many at once -->
+  <section data-from="21" data-to="29.6">
+    <div class="shot" id="sel" data-shot="page" data-swap="selected@23" data-crop="0,290,1072,654" style="left:40px; top:50px; width:800px"></div>
+    <div class="ring" data-on="sel:select" data-ring="21.4,23.2"></div>
+    <div class="ring" data-on="sel:selected/bar" data-ring="25.2,29.2" data-pad="3" style="border-radius:30px"></div>
+    <div class="abs eyebrow" data-at="21.2" style="left:870px; top:60px; color:var(--gold)">Many at once</div>
+    <div class="callout" data-at="21.4" style="left:870px; top:100px; width:380px; --tone:var(--gold)"><b>1</b><span>Press Select</span></div>
+    <div class="callout" data-at="23.2" style="left:870px; top:170px; width:380px; --tone:var(--gold)"><b>2</b><span>Tick the results<small>shift-click takes everything in between</small></span></div>
+    <div class="callout" data-at="25.2" style="left:870px; top:270px; width:380px; --tone:var(--mint)"><b>3</b><span>Use the bar<small>Star · Tag · Collect · Zip · Delete</small></span></div>
+    <div class="note" data-at="27.2" style="left:870px; top:380px; width:370px">Zip downloads them as one file, with a list of every prompt.</div>
+  </section>
+
+  <!-- 5. The example: a collection -->
+  <section data-from="29.6" data-to="36.6">
+    <h2 class="abs" data-at="29.8" style="left:40px; top:26px; font-size:36px">An example: one campaign, one album</h2>
+    <div class="shot" id="cm" data-shot="collect-menu" data-crop="300,560,772,384" style="left:40px; top:100px; width:660px"></div>
+    <div class="ring" data-on="cm:collect" data-ring="30.2,32.4"></div>
+    <div class="shot" id="cn" data-at="32.4" data-shot="collection-new" style="left:740px; top:100px; width:480px"></div>
+    <div class="callout" data-at="30.2" style="left:40px; top:470px; width:600px; --tone:var(--violet)"><b>1</b><span>Collect › New collection…<small>with the three ticked results in it</small></span></div>
+    <div class="callout" data-at="32.6" style="left:740px; top:540px; width:480px; --tone:var(--gold)"><b>2</b><span>Name it: Bakery campaign</span></div>
+  </section>
+
+  <!-- 6. The album -->
+  <section data-from="36.6" data-to="42.6">
+    <div class="shot" id="col" data-shot="collection" data-crop="0,150,1072,600" style="left:40px; top:60px; width:800px"></div>
+    <div class="ring" data-on="col:collected/collection" data-ring="37,39.4" data-pad="10"></div>
+    <div class="abs eyebrow" data-at="36.8" style="left:870px; top:70px; color:var(--violet)">Collections</div>
+    <div class="callout" data-at="37" style="left:870px; top:110px; width:380px; --tone:var(--violet)"><b>✓</b><span>An album, a click away<small>on the left, with its own colour and icon</small></span></div>
+    <div class="callout" data-at="39.4" style="left:870px; top:230px; width:380px; --tone:var(--mint)"><b>∞</b><span>They stay in the library<small>a result can be in several albums</small></span></div>
+  </section>
+
+  <!-- 7. Clean up -->
+  <section data-from="42.6" data-to="50.6">
+    <div class="shot" id="pk" data-shot="pick" data-crop="230,470,842,474" style="left:40px; top:50px; width:720px"></div>
+    <div class="ring" data-on="pk:menu" data-ring="43.2,47.6"></div>
+    <div class="shot" id="del" data-at="47.6" data-shot="delete" style="left:800px; top:300px; width:440px"></div>
+    <div class="abs eyebrow" data-at="42.8" style="left:800px; top:56px; color:var(--rose)">Clean up</div>
+    <div class="callout" data-at="43.2" style="left:800px; top:96px; width:440px; --tone:var(--rose)"><b>1</b><span>Pick<small>the failed ones, or everything older than a week</small></span></div>
+    <div class="callout" data-at="45.6" style="left:800px; top:196px; width:440px; --tone:var(--gold)"><b>★</b><span>Picks by age leave favourites out</span></div>
+    <div class="callout" data-at="47.8" style="left:40px; top:486px; width:700px; --tone:var(--rose)"><b>2</b><span>Delete says what goes<small>how many of each kind, and how much space it frees</small></span></div>
+  </section>
+
+  <!-- 8. By description -->
+  <section data-from="50.6" data-to="58.5">
+    <div class="shot" id="br" data-shot="page" data-crop="262,270,790,100" style="left:90px; top:70px; width:1100px"></div>
+    <div class="ring" data-on="br:brain" data-ring="51.2,55"></div>
+    <div class="card ask" data-at="52" style="left:90px; top:250px"><small>By description</small><span data-type="52.4,54.6" data-text="“blue robot with a watering can”"></span></div>
+    <div class="note" data-at="54.2" style="left:780px; top:262px; width:420px; font-size:22px">It finds results by <b>what is in them</b>, not by the words you typed back then.</div>
+    <div class="center" style="top:410px">
+      <h2 data-at="55.4" style="font-size:54px">Library</h2>
+      <p data-at="56" class="lead" style="margin-top:8px">In the menu, under Create · <span style="color:var(--mint)">Select</span> works in every Studio gallery too</p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/coords.js"></script>
+<script src="fx.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 58.5;
+  fx.setup();
+  window.seek = (t) => fx.draw(t);
+  window.seek(0);
+</script>
+</body>
+</html>

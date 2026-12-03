@@ -1,0 +1,40 @@
+.onb { position: relative; height: 100%; display: grid; grid-template-rows: 42px minmax(0, 1fr); background: var(--mp-grad-sky); isolation: isolate; overflow: hidden; }
+.onb__sky { position: absolute; inset: 0; z-index: -1; }
+.onb__bar { display: flex; align-items: center; justify-content: space-between; padding-left: 14px; -webkit-app-region: drag; }
+.onb__bar button { -webkit-app-region: no-drag; }
+.onb__body { display: grid; place-items: center; padding: 12px 32px 40px; overflow-y: auto; }
+.onb__card { width: min(760px, 100%); padding: 34px 38px 30px; border-radius: var(--mp-r-2xl); border: 1px solid var(--mp-line-2); background: var(--mp-surface-glass); backdrop-filter: blur(22px) saturate(1.2); box-shadow: var(--mp-shadow-3); }
+.onb__card--wide { width: min(900px, 100%); }
+.onb__hero { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: center; }
+.onb__hero h1 { font-size: var(--mp-text-5xl); line-height: 1.02; }
+.onb__hero p { color: var(--mp-ink-2); font-size: var(--mp-text-lg); margin-top: 14px; max-width: 46ch; }
+.onb__art { width: 300px; filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.45)); }
+.onb__points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+.onb__point { display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.onb__point strong { display: block; color: var(--mp-ink-1); }
+.onb__steps { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; }
+.onb__step { display: flex; align-items: center; gap: 8px; font-size: var(--mp-text-xs); font-weight: 650; color: var(--mp-ink-4); }
+.onb__step i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; background: var(--mp-surface-2); border: 1px solid var(--mp-line-2); transition: all var(--mp-dur-3) var(--mp-ease-out); }
+.onb__step[data-state='done'] { color: var(--mp-ink-2); }
+.onb__step[data-state='done'] i { background: var(--mp-ok-soft); border-color: transparent; color: var(--mp-ok); }
+.onb__step[data-state='now'] { color: var(--mp-ink-1); }
+.onb__step[data-state='now'] i { background: var(--mp-accent); border-color: transparent; color: var(--mp-ink-on-accent); box-shadow: 0 0 0 4px var(--mp-accent-soft); }
+.onb__line { flex: 1; height: 1px; background: var(--mp-line-2); min-width: 14px; }
+.onb h2 { font-size: var(--mp-text-3xl); }
+.onb__lead { color: var(--mp-ink-3); margin: 6px 0 20px; }
+.onb__title { display: flex; align-items: flex-start; gap: 14px; }
+.onb__title > .mp-tile { margin-top: 2px; }
+.onb__title .onb__lead { margin-bottom: 20px; }
+.onb__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; gap: 12px; }
+.checks { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); }
+.check { display: grid; grid-template-columns: 22px 150px minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 8px; border-radius: var(--mp-r-xs); font-size: var(--mp-text-sm); animation: check-in var(--mp-dur-3) var(--mp-ease-out) both; }
+.check__icon { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+.check[data-ok='true'] .check__icon { background: var(--mp-ok-soft); color: var(--mp-ok); }
+.check[data-ok='false'] .check__icon { background: var(--mp-danger-soft); color: var(--mp-danger); }
+.check[data-ok='null'] .check__icon { background: var(--mp-idle-soft); color: var(--mp-idle); }
+.check__label { font-weight: 600; }
+.check__detail { color: var(--mp-ink-2); overflow-wrap: anywhere; }
+@keyframes check-in { from { opacity: 0; transform: translateX(-8px); } }
+.onb__done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.onb__done-art { width: 220px; }
+@media (max-width: 860px) { .onb__hero { grid-template-columns: 1fr; } .onb__art { display: none; } .onb__points { grid-template-columns: 1fr; } }

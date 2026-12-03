@@ -1,0 +1,2 @@
+# The video worker's environment ($MOONPIE_RUNTIME/envs/video): see workers/video/requirements.txt.
+# This worker adds no package of its own.

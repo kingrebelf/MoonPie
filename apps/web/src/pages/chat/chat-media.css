@@ -1,0 +1,3 @@
+/* Media result and progress cards under a chat tool call (see ChatMedia.tsx). */
+.chat-tool__media { padding: 0 10px 10px; }
+.chat-tool__media .mp-mres, .chat-tool__media .mp-mprog { max-width: 640px; }

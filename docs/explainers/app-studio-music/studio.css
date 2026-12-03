@@ -1,0 +1,27 @@
+/* Shared by the five studio explainers (Images, 3D, Sound, Music, Video); each folder keeps its own copy. */
+.shot .pan { position: absolute; left: 0; top: 0; width: 100%; }
+.shot .pan img { display: block; width: 100%; }
+.shot .ring { border-radius: 10px; opacity: 0; }
+.ring { opacity: 0; }
+.callout { max-width: 440px; }
+.field { position: absolute; background: #0d0b24; border: 1.5px solid var(--violet); border-radius: 14px; padding: 16px 20px; font-size: 22px; line-height: 1.35; color: var(--ink1); box-shadow: 0 0 0 4px rgba(157, 140, 255, 0.16); }
+.field .label { display: block; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); font-weight: 700; margin-bottom: 6px; }
+.field .caret { display: inline-block; width: 2px; height: 1em; background: var(--ink1); vertical-align: -3px; margin-left: 2px; }
+.go { position: absolute; display: flex; align-items: center; justify-content: center; gap: 10px; height: 54px; border-radius: 16px; font-size: 21px; font-weight: 700; color: #2a1905; background: linear-gradient(180deg, #ffd58a, #f2b352); box-shadow: 0 10px 30px -8px rgba(242, 189, 107, 0.6); }
+.oven { position: absolute; padding: 14px 18px; border-radius: 16px; border: 1px dashed var(--line); background: rgba(19, 17, 48, 0.7); font-size: 18px; color: var(--ink2); }
+.oven b { font-family: 'Fraunces', serif; font-size: 21px; color: var(--ink1); margin-right: 10px; }
+.oven .track { margin-top: 10px; height: 10px; border-radius: 5px; background: rgba(6, 5, 22, 0.7); border: 1px solid var(--line); overflow: hidden; }
+.oven .fill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #9d8cff, #c79bff 45%, #f2bd6b); }
+.pic { position: relative; overflow: hidden; border-radius: 14px; }
+.backdrop { background: radial-gradient(90% 70% at 50% 35%, #4b4a86 0%, #2a2858 55%, #17153a 100%); }
+.checker { background-color: #23204d; background-image: linear-gradient(45deg, #2f2b63 25%, transparent 25%, transparent 75%, #2f2b63 75%), linear-gradient(45deg, #2f2b63 25%, transparent 25%, transparent 75%, #2f2b63 75%); background-size: 28px 28px; background-position: 0 0, 14px 14px; }
+.pic svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.meta { font-size: 19px; color: var(--ink3); }
+.meta b { color: var(--ink1); font-size: 22px; font-weight: 600; margin-right: 8px; }
+.arrow { position: absolute; font-size: 44px; color: var(--ink3); }
+.bars { display: flex; align-items: center; gap: 3px; }
+.bars i { flex: 1; border-radius: 3px; background: var(--mint); min-height: 3px; }
+.tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.tabs .chip b { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.end { position: absolute; left: 0; right: 0; top: 190px; text-align: center; }
+.end .chip { margin: 0 3px; }

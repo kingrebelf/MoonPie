@@ -1,0 +1,29 @@
+{
+  "name": "@moonpie/installer",
+  "version": "0.1.0",
+  "description": "Moon-Pie guided installer: hardware scan, model catalogue, config generation, systemd units, smoke test.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "moonpie-setup": "./bin/moonpie-setup"
+  },
+  "files": ["dist", "bin", "catalog", "README.md"],
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.11.0",
+    "@moonpie/shared": "0.1.0",
+    "picocolors": "^1.1.1",
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

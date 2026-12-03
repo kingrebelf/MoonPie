@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "kind": "generators",
+  "legacy_root": "${MOONPIE_RUNTIME}",
+  "legacy_hf_home": "${MOONPIE_HF_HOME}",
+  "models": [
+    {
+      "id": "image", "worker": "image", "group": "image",
+      "title": "FLUX.2 Klein 4B (images)",
+      "summary": "Text-to-image and reference-image editing. Serves `POST /v1/images/generations` and the Image Studio.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "FLUX.2 [klein] 4B weights by Black Forest Labs are Apache-2.0 (the 9B and [dev] variants are not)." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 23000,
+      "env": {
+        "name": "flux2-api", "tool": "uv", "python": "3.12", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu128",
+        "special": [
+          "ONE merged venv. The live server split this environment across two users (web stack in one venv, torch from another through PYTHONPATH). Build a single venv from requirements.txt and leave PYTHONPATH empty.",
+          "The worker refuses GPUs that are not Tesla V100 unless IMAGE_ALLOW_ANY_GPU=1 is set. The installer sets it for every other card."
+        ]
+      },
+      "env_set": { "PYTHONPATH": "" },
+      "env_set_unless_gpu_name": { "match": "V100", "set": { "IMAGE_ALLOW_ANY_GPU": "1" } },
+      "detect_env": ["{root}/envs/flux2-api"]
+    },
+    {
+      "id": "cutout", "worker": "cutout", "group": "image",
+      "title": "BiRefNet (background removal)",
+      "summary": "Cuts the subject out of a picture. Used by `POST /v1/images/cutout`, by the Image Studio, and before image-to-3D.",
+      "license": { "name": "MIT", "commercial_use": "yes", "note": "BiRefNet code and weights are MIT. The model repo ships Python that is executed at load (trust_remote_code): the revision is pinned." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 3000,
+      "env": { "name": "trellis2", "tool": "micromamba", "python": "3.10", "requirements": ["requirements.txt"], "environment_yml": "environment.yml",
+        "special": ["Shares the TRELLIS.2 environment when 3D is installed. On its own it only needs torch, torchvision, transformers, timm, kornia and einops."] },
+      "detect_env": ["{root}/envs/trellis2"]
+    },
+    {
+      "id": "3d", "worker": "3d", "group": "3d",
+      "title": "TRELLIS.2 4B (image to 3D)",
+      "summary": "Turns one picture into a textured 3D model (GLB with PBR materials). Serves `POST /v1/assets` and the 3D Studio.",
+      "license": { "name": "MIT + DINOv3 License", "commercial_use": "check", "note": "TRELLIS.2 code and weights are MIT. It needs Meta's DINOv3 ViT-L/16 as its image encoder: a gated Hugging Face repo under the DINOv3 License, which you must accept with your own account. Read that licence before commercial use. The optional Pixal3D engine has its own licence." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 23000,
+      "gated_repos": ["facebook/dinov3-vitl16-pretrain-lvd1689m"],
+      "optional_downloads": ["TencentARC/Pixal3D", "Ruicheng/moge-2-vitl"],
+      "also_needs": ["cutout"],
+      "includes": [{ "id": "3d-post", "manifest": "manifest.post.json", "summary": "CPU worker for exports (FBX, BLEND, USD), previews and part segmentation, with Blender 4.2 LTS (about 350 MB, unpacked under tools/). No GPU; about 8 GB of host RAM." }],
+      "env": {
+        "name": "trellis2", "tool": "micromamba", "python": "3.10", "requirements": ["requirements.txt"], "environment_yml": "environment.yml",
+        "torch_index": "https://download.pytorch.org/whl/cu124",
+        "sources": [
+          { "name": "TRELLIS.2", "git": "https://github.com/microsoft/TRELLIS.2", "dest": "{root}/src/TRELLIS.2", "commit": "75fbf0183001ed9876c8dbb35de6b68552ee08bd", "note": "On PYTHONPATH and used as the working directory. The commit is the one this project tested." },
+          { "name": "CuMesh", "git": "https://github.com/JeffreyXiang/CuMesh", "dest": "{root}/src/CuMesh", "commit": "12289e1062f0603f2f0d0771b02e1395d247f26f", "note": "CUDA extension, compiled against the installed torch." },
+          { "name": "FlexGEMM", "git": "https://github.com/JeffreyXiang/FlexGEMM", "dest": "{root}/src/FlexGEMM", "commit": "6dd94a859c26ee8246888502eada3dd8ad85532e", "note": "CUDA extension, compiled against the installed torch." }
+        ],
+        "special": [
+          "CUDA-built extensions: cumesh, flex_gemm and o_voxel (in TRELLIS.2/o-voxel) are compiled from source against the installed torch and CUDA toolkit. They need gcc, the CUDA toolkit (nvcc) and several minutes each.",
+          "Do NOT install nvdiffrast or nvdiffrec (non-commercial licence). `import o_voxel` failing is expected; the worker loads it without its post-process module.",
+          "flash_attn is not used: ATTN_BACKEND=xformers and SPARSE_ATTN_BACKEND=xformers are set by the manifest.",
+          "Blender 4.2 LTS is needed for 3D post-processing (exports, previews, part segmentation) by the CPU worker 3d-post. Unpack it under {root}/tools/ (STUDIO_TOOLS_DIR).",
+          "3d-post runs in a second, small venv (requirements.post.txt) on top of this one.",
+          "{root}/models/trellis2-local/ must hold pipeline.json (edited: rembg_model = ZhengPeng7/BiRefNet) and ckpts/ linking into the Hugging Face cache."
+        ]
+      },
+      "detect_env": ["{root}/envs/trellis2"],
+      "detect_tools": [{ "name": "Blender", "paths": ["{root}/tools/blender-4.2*/blender", "{root}/tools/blender*/blender", "/usr/bin/blender"] }]
+    },
+    {
+      "id": "sound", "worker": "sound", "group": "sound",
+      "includes": [{ "id": "sound-post", "manifest": "manifest.post.json", "summary": "CPU worker for audio downloads in MP3, FLAC or OGG, clips and waveforms, so they run at once instead of waiting for a GPU model to load. No GPU; about 1 GB of host RAM." }],
+      "title": "MOSS-SoundEffect v2.0 (sound effects)",
+      "summary": "Text-to-sound-effect, up to long clips, with good prompt following. Serves `POST /v1/sounds` and the Sound Studio. Also does export, clip and waveform peaks for every sound.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Model and code by OpenMOSS under Apache-2.0." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 17000,
+      "env": {
+        "name": "sfx", "tool": "uv", "python": "3.12", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu128",
+        "sources": [{ "name": "MOSS-TTS", "git": "https://github.com/OpenMOSS/MOSS-TTS", "dest": "{root}/src/MOSS-TTS", "commit": "934d6826b084c46a0d033402174d5f8ac4ed2519", "editable": "moss_soundeffect_v2", "note": "moss_soundeffect_v2 is not on PyPI: installed editable from this checkout." }],
+        "special": ["A uv venv without pip: use `uv pip install --python <env>/bin/python`.", "Needs ffmpeg with libmp3lame and libvorbis on PATH for exports.", "TORCHDYNAMO_DISABLE=1 is set by the manifest (needed on V100)."]
+      },
+      "detect_env": ["{root}/envs/sfx"]
+    },
+    {
+      "id": "sound-sa3", "worker": "sound-sa3", "group": "sound",
+      "includes": [{ "id": "sound-post", "manifest": "../sound/manifest.post.json", "summary": "CPU worker for audio downloads in MP3, FLAC or OGG, clips and waveforms, so they run at once instead of waiting for a GPU model to load. No GPU; about 1 GB of host RAM." }],
+      "title": "Stable Audio 3 Small SFX (fast sound effects)",
+      "summary": "A small, fast second sound engine (about 3 GB of VRAM). The Sound Studio offers it beside MOSS.",
+      "license": { "name": "Stability AI Community License + Gemma Terms", "commercial_use": "restricted", "note": "Free for individuals and organisations under the revenue threshold in the Stability AI Community License; above it you need an enterprise licence. The bundled T5Gemma text encoder is under the Gemma Terms of Use. The Hugging Face repo may ask you to accept the licence." },
+      "default_choice": "skip",
+      "min_gpu_vram_mb": 4000,
+      "gated_repos": ["stabilityai/stable-audio-3-small-sfx"],
+      "env": {
+        "name": "sa3", "tool": "uv", "python": "3.12", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu126",
+        "sources": [{ "name": "stable-audio-3", "git": "https://github.com/Stability-AI/stable-audio-3", "dest": "{root}/src/stable-audio-3", "commit": "77e0398c26f7d22d801ec1bb036307e8b231f741", "editable": ".", "note": "Not on PyPI: installed editable." }],
+        "special": ["Cannot share the `sfx` environment: it needs a different torch build."]
+      },
+      "detect_env": ["{root}/envs/sa3"]
+    },
+    {
+      "id": "video", "worker": "video", "group": "video",
+      "title": "Wan 2.2 VACE-Fun A14B + Lightning (video)",
+      "summary": "Text-to-video, image-to-video, keyframes and reference images, 4-step Lightning sampling. Serves `POST /v1/videos` and the Video Studio. Best on two GPUs (one per expert); runs on one large card. A first install also downloads 72 GB of fp16 originals once, to build the fp8 experts locally.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Wan 2.2 and the Lightning LoRA are Apache-2.0." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 23000,
+      "min_host_ram_mb": 62000,
+      "gpus": 2,
+      "env": {
+        "name": "video", "tool": "uv", "python": "3.12", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu128",
+        "special": [
+          "Locally-built fp8 experts: the first load reads both fp16 experts (2 x 34.7 GB) and the Lightning LoRA, fuses them and writes 2 x 17.6 GB fp8 files to the cache directory. That first build holds about 35 GB of RAM and can take longer than the 30 minute load timeout: the installer raises `load_timeout_s` to 7200 until the cache exists. Copying the two cache files from another install skips the build.",
+          "A loaded worker pins about 55 GB of host RAM and needs 34 GB free in /dev/shm. The pool will not start it with less than 62 GB available.",
+          "The fp16 originals (69 GB) are only read once. Keep them on slow storage or delete them after the build."
+        ]
+      },
+      "path_env": { "VIDEO_MODEL_DIR": "{root}/models/wan22-vace-fun-a14b-runtime", "VIDEO_FP8_CACHE": "{root}/models/video-fp8-cache", "VIDEO_ENCODE_CACHE": "{root}/models/video-encode-cache", "VIDEO_SOURCE_DIR": "{root}/models/video-source/wan22-vace-fun-a14b", "VIDEO_LORA_DIR": "{root}/models/video-source/wan22-lightning/Wan2.2-T2V-A14B-4steps-lora-rank64-Seko-V1.1" },
+      "built_artifacts": [{ "name": "fp8 expert cache", "paths": ["{VIDEO_FP8_CACHE}/*-lightning-fp8.safetensors"], "expect": 2 }],
+      "detect_env": ["{root}/envs/video"]
+    },
+    {
+      "id": "avatar", "worker": "avatar", "group": "avatar",
+      "title": "Avatar (MuseTalk 1.5 lip-sync + LivePortrait motion)",
+      "summary": "A talking face for the avatar page: lip-sync to generated speech, with idle motion. Needs the voice worker and an LLM.",
+      "license": { "name": "MIT (models) + InsightFace non-commercial", "commercial_use": "no", "note": "MuseTalk and LivePortrait are MIT, but LivePortrait uses InsightFace buffalo_l face models, which are for non-commercial research only. Do not use the avatar commercially without replacing them." },
+      "default_choice": "skip",
+      "min_gpu_vram_mb": 15000,
+      "also_needs": ["voice"],
+      "env": {
+        "name": "avatar-face", "tool": "micromamba", "python": "3.10", "requirements": ["requirements.txt"], "environment_yml": "environment.yml",
+        "torch_index": "https://download.pytorch.org/whl/cu118",
+        "extra_envs": [{ "name": "avatar-motion", "tool": "micromamba", "python": "3.10", "requirements": ["requirements.motion.txt"], "environment_yml": "environment.motion.yml" }],
+        "sources": [
+          { "name": "MuseTalk", "git": "https://github.com/TMElyralab/MuseTalk", "dest": "{root}/src/MuseTalk", "commit": "2536eaf06b85f775d8e04b7fd81bf6699155a58d", "note": "<MuseTalk>/models must link to the weights folder." },
+          { "name": "LivePortrait", "git": "https://github.com/KwaiVGI/LivePortrait", "dest": "{root}/src/LivePortrait", "commit": "9b294b3d0536135442ea73cb01e6cb3ca7029dd3", "note": "<LivePortrait>/pretrained_weights must link to the weights folder." }
+        ],
+        "special": [
+          "Three environments (face, motion, and the voice worker's).",
+          "chumpy does not build in an isolated build: `pip install --no-build-isolation chumpy==0.70` before `mim install mmpose==1.1.0`.",
+          "mmengine, mmcv==2.0.1, mmdet==3.1.0 and mmpose==1.1.0 are installed with openmim, not pip.",
+          "Keep `huggingface_hub[cli]<0.26` in both avatar environments.",
+          "Needs ffmpeg and ffprobe with libx264 and the minterpolate filter."
+        ]
+      },
+      "detect_env": ["{root}/envs/avatar-face"]
+    },
+    {
+      "id": "voice", "worker": "voice", "group": "avatar",
+      "title": "Voice (Kokoro + Chatterbox speech, faster-whisper listening)",
+      "summary": "Text-to-speech for `POST /v1/audio/speech` and the avatar, and speech-to-text for the avatar's microphone.",
+      "license": { "name": "Apache-2.0 / MIT", "commercial_use": "yes", "note": "Kokoro-82M is Apache-2.0; Chatterbox, faster-whisper and the whisper-large-v3-turbo weights are MIT." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 8500,
+      "env": {
+        "name": "avatar-voice", "tool": "micromamba", "python": "3.11", "requirements": ["requirements.txt"], "environment_yml": "environment.yml",
+        "torch_index": "https://download.pytorch.org/whl/cu124",
+        "special": [
+          "chatterbox-tts==0.1.4 lists pkuseg, which does not build. Install requirements.txt first, then `pip install --no-deps chatterbox-tts==0.1.4`.",
+          "faster-whisper (CTranslate2) needs cuBLAS and cuDNN 9 on LD_LIBRARY_PATH; the manifest sets it relative to the environment.",
+          "Needs ffmpeg with librubberband, libmp3lame and libopus."
+        ]
+      },
+      "detect_env": ["{root}/envs/avatar-voice"]
+    },
+    {
+      "id": "voice-cosyvoice", "worker": "voice-cosyvoice", "group": "avatar",
+      "title": "CosyVoice 3 (speech with a style instruction, cloning, 9 languages)",
+      "summary": "A third speech engine for the Voice studio: emotion and style by a written instruction, vocal tags such as [breath] and [laughter], voice cloning, 9 languages and Chinese dialects.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Code (FunAudioLLM/CosyVoice) and weights (FunAudioLLM/Fun-CosyVoice3-0.5B-2512) are Apache-2.0." },
+      "default_choice": "skip",
+      "min_gpu_vram_mb": 6000,
+      "env": {
+        "name": "voice-cosyvoice", "tool": "micromamba", "python": "3.10", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu121",
+        "sources": [
+          { "name": "cosyvoice", "git": "https://github.com/FunAudioLLM/CosyVoice", "dest": "{root}/models/voice/cosyvoice/src", "commit": "074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc", "note": "Clone with --recursive (third_party/Matcha-TTS). Not installed into the environment: the worker puts it on sys.path." }
+        ],
+        "special": [
+          "Cannot share the avatar-voice environment: CosyVoice pins torch 2.3.1.",
+          "deepspeed, TensorRT, gradio and fastapi from CosyVoice's requirements are left out (training and serving extras)."
+        ]
+      },
+      "detect_env": ["{root}/envs/voice-cosyvoice"]
+    },
+    {
+      "id": "voice-indextts", "worker": "voice-indextts", "group": "avatar",
+      "title": "IndexTTS-2 (speech with explicit emotions, cloning; non-commercial)",
+      "summary": "A fourth speech engine for the Voice studio: eight emotion sliders (happy, angry, sad, afraid, disgusted, melancholic, surprised, calm), a described emotion or the emotion of another clip, with a cloned voice. Chinese and English.",
+      "license": { "name": "bilibili Model Use License + CC-BY-NC-4.0", "commercial_use": "no", "note": "Non-commercial only: it needs the MaskGCT semantic codec (amphion/MaskGCT), licensed CC-BY-NC-4.0. The bilibili Model Use License Agreement of IndexTTS-2 also forbids using its outputs to improve other AI models (except non-commercial ones), excludes high-risk uses and requires a separate licence above 100 M monthly users or RMB 1 bn revenue." },
+      "default_choice": "skip",
+      "min_gpu_vram_mb": 10000,
+      "env": {
+        "name": "voice-indextts", "tool": "micromamba", "python": "3.11", "requirements": ["requirements.txt"],
+        "torch_index": "https://download.pytorch.org/whl/cu126",
+        "sources": [
+          { "name": "index-tts", "git": "https://github.com/index-tts/index-tts", "dest": "{root}/models/voice/indextts2/src", "commit": "d9e41aac89fd00b3d71497fddb287b7f24613712", "note": "Git LFS files are not needed. Not installed into the environment: the worker puts it on sys.path." }
+        ],
+        "special": [
+          "Cannot share another environment: IndexTTS-2 pins torch 2.8 and transformers 4.52.",
+          "The BigVGAN fused CUDA kernel is not built (no compiler needed)."
+        ]
+      },
+      "detect_env": ["{root}/envs/voice-indextts"]
+    }
+  ]
+}

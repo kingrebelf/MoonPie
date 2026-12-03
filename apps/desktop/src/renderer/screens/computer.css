@@ -1,0 +1,39 @@
+.livebar { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-surface-1); min-width: 0; }
+.livebar__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mp-idle); flex: none; }
+.livebar--on { border-color: color-mix(in oklab, var(--mp-gold) 65%, transparent); background: var(--mp-gold-soft); box-shadow: 0 0 0 1px color-mix(in oklab, var(--mp-gold) 20%, transparent), 0 14px 40px -22px var(--mp-gold); }
+.livebar--on .livebar__dot { background: var(--mp-gold); animation: chip-pulse 1.6s ease-in-out infinite; color: var(--mp-gold); }
+
+.caps { display: flex; flex-direction: column; gap: 16px; }
+.caps__icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--mp-warn-soft); color: var(--mp-warn); }
+.caps__icon[data-ready='true'] { background: var(--mp-ok-soft); color: var(--mp-ok); }
+.caps__icon[data-tone='danger'] { background: var(--mp-danger-soft); color: var(--mp-danger); }
+.caps__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.caps__item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); }
+.caps__label { display: flex; align-items: center; gap: 7px; font-weight: 650; }
+.capmark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--mp-idle-soft); color: var(--mp-idle); }
+.capmark[data-ok='true'] { background: var(--mp-ok-soft); color: var(--mp-ok); }
+.capmark[data-ok='false'] { background: var(--mp-danger-soft); color: var(--mp-danger); }
+.caps__guide { padding: 12px 14px; border-radius: var(--mp-r-md); border: 1px dashed var(--mp-line-3); }
+.caps__guide ul { margin: 8px 0 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 8px; color: var(--mp-ink-2); font-size: var(--mp-text-sm); }
+.cmdline { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 6px 6px 6px 12px; border-radius: var(--mp-r-sm); background: var(--mp-code-surface, var(--mp-surface-inset)); border: 1px solid var(--mp-line-1); }
+.cmdline code { flex: 1; color: var(--mp-ink-1); font-size: 12.5px; overflow-wrap: anywhere; }
+
+.shotpreview { display: block; max-width: 100%; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); box-shadow: var(--mp-shadow-2); }
+
+.comprow { display: flex; align-items: center; gap: 24px; padding: 14px 0; border-top: 1px solid var(--mp-line-1); }
+.comprow:first-child { border-top: 0; padding-top: 2px; }
+.comprow:last-child { padding-bottom: 2px; }
+.comprow > .grow { flex: 1 1 0; min-width: 0; }
+.comprow__title { font-weight: 600; }
+.sizebox { display: flex; flex-direction: column; gap: 3px; width: 96px; }
+
+.actiongrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.actioncard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-1); transition: border-color var(--mp-dur-2), background var(--mp-dur-2); }
+.actioncard[data-allowed='true'] { border-color: color-mix(in oklab, var(--mp-ok) 45%, transparent); background: color-mix(in oklab, var(--mp-ok) 6%, var(--mp-surface-1)); }
+
+.howcard { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-grad-card); }
+.howcard p { color: var(--mp-ink-3); font-size: var(--mp-text-sm); line-height: 1.5; }
+.howcard__icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--mp-accent-soft); color: var(--mp-accent); margin-bottom: 4px; }
+.howcard__icon[data-tone='gold'] { background: var(--mp-gold-soft); color: var(--mp-gold); }
+.howcard__icon[data-tone='danger'] { background: var(--mp-danger-soft); color: var(--mp-danger); }
+.limits { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }

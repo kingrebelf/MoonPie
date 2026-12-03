@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "home": "~/moonpie-data",
+  "llm": {
+    "models": [{ "id": "qwen3.8-27b", "choice": "install", "mmproj": { "choice": "install" } }]
+  },
+  "security": { "owner_username": "owner" }
+}

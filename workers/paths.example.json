@@ -1,0 +1,19 @@
+{
+  "MOONPIE_RUNTIME": "/srv/ai",
+  "MOONPIE_HF_HOME": "/srv/ai/hf-cache",
+  "MOONPIE_TORCH_HOME": "/home/alice/.cache/torch",
+  "MOONPIE_VIDEO_SOURCE": "/mnt/slow-disk/video-source",
+  "MOONPIE_IMAGE_TORCH_SITE": "/srv/ai/envs/flux2-api/lib/python3.14/site-packages",
+  "MOONPIE_VOICE_ENVS": "/srv/ai/envs",
+  "MOONPIE_VOICE_MODELS": "/srv/ai/models/voice",
+  "MOONPIE_MUSIC_ENVS": "/srv/ai/envs",
+  "MOONPIE_MUSIC_MODELS": "/srv/ai/models/music",
+  "MOONPIE_TRAIN_ENVS": "/srv/ai/envs",
+  "MOONPIE_TRAIN_MODELS": "/srv/ai/models/train",
+  "MOONPIE_TRAIN_MODELS": "/srv/ai/models/train",
+  "MOONPIE_AVATAR_ENVS": "/srv/ai/envs",
+  "MOONPIE_AVATAR_MODELS": "/srv/ai/models/avatar-studio",
+  "MOONPIE_AVATAR_SRC": "/srv/ai/src",
+  "MOONPIE_OPENJEV_HOME": "/srv/ai/src/openjev",
+  "MOONPIE_OPENJEV_HF_HOME": "/srv/ai/hf-cache"
+}

@@ -1,0 +1,574 @@
+{
+  "id": "voice-indextts",
+  "kind": "voice",
+  "title": "Voice: IndexTTS-2 (explicit emotion control, cloning; non-commercial)",
+  "description": "IndexTTS-2: zero-shot voice cloning with explicit emotion control: an 8-value emotion vector (happy, angry, sad, afraid, disgusted, melancholic, surprised, calm), an emotion reference clip, or a text description turned into a vector. Chinese and English. Serves POST /v1/audio/speech with engine \"indextts\". Opt-in: see the licence.",
+  "license": "bilibili Model Use License Agreement (code and IndexTTS-2 weights: royalty-free incl. commercial use below 100 M monthly users / RMB 1 bn revenue; no use of outputs to improve other AI models except non-commercial ones; high-risk uses excluded) + CC-BY-NC-4.0 (amphion/MaskGCT semantic codec, required: NON-COMMERCIAL) + MIT (facebook/w2v-bert-2.0, nvidia/bigvgan_v2_22khz_80band_256x) + Apache-2.0 (funasr/campplus)",
+  "commercial_use": "no",
+  "licence_note": "Non-commercial only: IndexTTS-2 needs the MaskGCT semantic codec, which is licensed CC-BY-NC-4.0. The bilibili licence of IndexTTS-2 itself also forbids using its outputs to improve other AI models (except non-commercial ones) and excludes high-risk uses.",
+  "version": "1.0.0",
+  "model_id": "IndexTeam/IndexTTS-2",
+  "python_env": "${MOONPIE_VOICE_ENVS}/voice-indextts",
+  "python_version": "3.11",
+  "entry": "workers/voice-indextts/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "MOONPIE_INDEXTTS_MODELS": "${MOONPIE_VOICE_MODELS}/indextts2",
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/IndexTTS-2/gpt.pth",
+      "required": true,
+      "note": "IndexTTS-2 GPT"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/IndexTTS-2/s2mel.pth",
+      "required": true,
+      "note": "semantic-to-mel"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/IndexTTS-2/config.yaml",
+      "required": true,
+      "note": "config"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/w2v-bert-2.0/model.safetensors",
+      "required": true,
+      "note": "facebook/w2v-bert-2.0 (MIT)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/MaskGCT/semantic_codec/model.safetensors",
+      "required": true,
+      "note": "amphion/MaskGCT semantic codec (CC-BY-NC-4.0)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/campplus/campplus_cn_common.bin",
+      "required": true,
+      "note": "funasr/campplus (Apache-2.0)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/bigvgan_v2_22khz_80band_256x/bigvgan_generator.pt",
+      "required": true,
+      "note": "nvidia BigVGAN v2 (MIT)"
+    },
+    {
+      "path": "${MOONPIE_VOICE_MODELS}/indextts2/src/indextts/infer_v2.py",
+      "required": true,
+      "note": "IndexTTS source tree (git)"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "IndexTeam/IndexTTS-2",
+      "revision": "740dcaff396282ffb241903d150ac011cd4b1ede",
+      "files": [
+        "*"
+      ],
+      "size_bytes": 5895818637,
+      "dest": "${MOONPIE_VOICE_MODELS}/indextts2/IndexTTS-2",
+      "note": "bilibili Model Use License Agreement."
+    },
+    {
+      "repo": "facebook/w2v-bert-2.0",
+      "revision": "da985ba0987f70aaeb84a80f2851cfac8c697a7b",
+      "files": [
+        "*.json",
+        "*.safetensors",
+        "*.txt",
+        "*.model"
+      ],
+      "size_bytes": 2322065885,
+      "dest": "${MOONPIE_VOICE_MODELS}/indextts2/w2v-bert-2.0",
+      "note": "MIT."
+    },
+    {
+      "repo": "amphion/MaskGCT",
+      "revision": "265c6cef07625665d0c28d2faafb1415562379dc",
+      "files": [
+        "semantic_codec/model.safetensors"
+      ],
+      "size_bytes": 177183712,
+      "dest": "${MOONPIE_VOICE_MODELS}/indextts2/MaskGCT",
+      "note": "CC-BY-NC-4.0: non-commercial."
+    },
+    {
+      "repo": "funasr/campplus",
+      "revision": "e4b6ede7ce16997aff4ae69fbca1f0175e2afede",
+      "files": [
+        "campplus_cn_common.bin"
+      ],
+      "size_bytes": 28036335,
+      "dest": "${MOONPIE_VOICE_MODELS}/indextts2/campplus",
+      "note": "Apache-2.0."
+    },
+    {
+      "repo": "nvidia/bigvgan_v2_22khz_80band_256x",
+      "revision": "633ff708ed5b74903e86ff1298cf4a98e921c513",
+      "files": [
+        "config.json",
+        "bigvgan_generator.pt"
+      ],
+      "size_bytes": 449229576,
+      "dest": "${MOONPIE_VOICE_MODELS}/indextts2/bigvgan_v2_22khz_80band_256x",
+      "note": "MIT."
+    }
+  ],
+  "vram_mb": 10000,
+  "vram_mb_note": "Estimate until measured on a GPU (deferred): GPT in fp16, semantic-to-mel, w2v-bert-2.0, BigVGAN, the Qwen emotion model.",
+  "host_ram_mb": 8000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [
+    1,
+    2,
+    3
+  ],
+  "idle_ttl_s": 180,
+  "priority": 6,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 900,
+  "shutdown_grace_s": 20,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "speech",
+  "job_schema": {
+    "$ref": "#/ops/speech/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "speech.mp3",
+      "kind": "audio",
+      "mime": "audio/mpeg",
+      "optional": true
+    },
+    {
+      "name": "speech.opus",
+      "kind": "audio",
+      "mime": "audio/opus",
+      "optional": true
+    },
+    {
+      "name": "speech.aac",
+      "kind": "audio",
+      "mime": "audio/aac",
+      "optional": true
+    },
+    {
+      "name": "speech.flac",
+      "kind": "audio",
+      "mime": "audio/flac",
+      "optional": true
+    },
+    {
+      "name": "speech.wav",
+      "kind": "audio",
+      "mime": "audio/wav",
+      "optional": true
+    },
+    {
+      "name": "speech.pcm",
+      "kind": "audio",
+      "mime": "audio/pcm",
+      "optional": true
+    }
+  ],
+  "ops": {
+    "speech": {
+      "description": "Speech for POST /v1/audio/speech with engine \"indextts\": the voice worker's speech op with IndexTTS-2 as the engine.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "stream_pcm": {"type": "boolean", "default": false, "description": "Also send each part's audio as it is spoken: preview events of kind \"audio\" with mono s16le 24 kHz PCM inline (before loudness and trimming), in order; the parts are then not shared out. Set by the server for stream_format \"sse\""},
+          "input": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120,
+            "default": "",
+            "description": "Accepted for OpenAI compatibility and ignored; choose the engine with `engine`"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": "",
+            "description": "Accepted for OpenAI compatibility and ignored"
+          },
+          "voice": {
+            "type": "string",
+            "maxLength": 80,
+            "default": "",
+            "description": "Ignored (the voice comes as sample)"
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "opus",
+              "aac",
+              "flac",
+              "wav",
+              "pcm"
+            ],
+            "default": "mp3"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 4.0,
+            "default": 1.0,
+            "description": "Clamped into 0.5..2.0, the engines' range"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "indextts"
+            ],
+            "default": "indextts"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "default": "",
+            "description": "Required: blob reference (preferably {\"path\": ...}) of the voice sample WAV to clone (the first 15 s are read)"
+          },
+          "pitch": {
+            "type": "number",
+            "minimum": -8.0,
+            "maximum": 8.0,
+            "default": 0.0
+          },
+          "tone": {
+            "type": "number",
+            "minimum": -1.0,
+            "maximum": 1.0,
+            "default": 0.0
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 2.0,
+            "default": 1.0
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1.5,
+            "default": 0.8,
+            "description": "GPT sampling temperature"
+          },
+          "top_p": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1.0,
+            "default": 0.8,
+            "description": "GPT nucleus sampling"
+          },
+          "repetition_penalty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1.0,
+            "maximum": 20.0,
+            "default": null,
+            "description": "GPT repetition penalty; null = 10 (IndexTTS-2's default)"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "Seed of the take (part i uses seed + i); null = a random one, reported in metadata.seed"
+          },
+          "segments": {
+            "type": "array",
+            "maxItems": 200,
+            "default": [],
+            "description": "The server's speech markup pieces",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "speed": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 2.0,
+                  "default": 1.0
+                },
+                "pause_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000,
+                  "default": 0
+                }
+              }
+            }
+          },
+          "sample_rate": {
+            "type": "integer",
+            "enum": [
+              8000,
+              16000,
+              22050,
+              24000,
+              32000,
+              44100,
+              48000
+            ],
+            "default": 24000,
+            "description": "Output rate (resampled by ffmpeg); Opus only carries 8/12/16/24/48 kHz, other rates give 48 kHz Opus"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": false,
+            "description": "Loudness normalisation with ffmpeg loudnorm (one pass, true peak -1.5 dBTP)"
+          },
+          "loudness_lufs": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": -10,
+            "default": -16,
+            "description": "Target integrated loudness for normalize"
+          },
+          "trim_silence": {
+            "type": "boolean",
+            "default": false,
+            "description": "Cut silence under -45 dBFS from the start and end, 60 ms kept"
+          },
+          "pad_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1500,
+            "default": 160,
+            "description": "Pause between the internal parts of one piece (not after the last one)"
+          },
+          "emotion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "default": null,
+            "additionalProperties": false,
+            "properties": {
+              "happy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "angry": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "sad": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "afraid": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "disgusted": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "melancholic": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "surprised": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "calm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "description": "Emotion vector, 0..1 per label; biased and scaled to a sum of at most 0.8 as IndexTTS-2's own UI does. Wins over emotion_text"
+          },
+          "emotion_text": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "",
+            "description": "A description of the emotion (\"furious, about to shout\"); the bundled Qwen-based emotion model turns it into a vector"
+          },
+          "emotion_sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "default": "",
+            "description": "Blob reference of an emotion reference clip (another voice sample): its emotion, the sample's voice"
+          },
+          "emotion_alpha": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1.0,
+            "description": "Strength of the emotion (vector, text or clip); 1 = as given"
+          },
+          "emotion_random": {
+            "type": "boolean",
+            "default": false,
+            "description": "Pick emotion prototypes at random (more variety between takes)"
+          },
+          "top_k": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30,
+            "description": "GPT top-k sampling"
+          },
+          "num_beams": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "default": 3,
+            "description": "Beam search width (more = steadier, slower)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "speech.mp3",
+          "kind": "audio",
+          "mime": "audio/mpeg",
+          "optional": true
+        },
+        {
+          "name": "speech.opus",
+          "kind": "audio",
+          "mime": "audio/opus",
+          "optional": true
+        },
+        {
+          "name": "speech.aac",
+          "kind": "audio",
+          "mime": "audio/aac",
+          "optional": true
+        },
+        {
+          "name": "speech.flac",
+          "kind": "audio",
+          "mime": "audio/flac",
+          "optional": true
+        },
+        {
+          "name": "speech.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": true
+        },
+        {
+          "name": "speech.pcm",
+          "kind": "audio",
+          "mime": "audio/pcm",
+          "optional": true
+        }
+      ],
+      "result_metadata": {
+        "sample_rate": "rate of the file",
+        "seconds": "generation time",
+        "duration_s": "length of the audio",
+        "engine": "string",
+        "voice": "voice actually used",
+        "response_format": "string",
+        "speed": "speed used",
+        "speed_requested": "speed asked for",
+        "parts": "int",
+        "characters": "int",
+        "seed": "seed of the take",
+        "normalized": "bool",
+        "trimmed_ms": "silence cut",
+        "segments": "markup pieces (0 = none)"
+      }
+    },
+    "voices": {
+      "description": "What this engine offers: the emotion labels and languages.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "refresh": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [],
+      "result_metadata": {
+        "engine": "indextts",
+        "emotions": "list",
+        "languages": "map"
+      }
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "torchaudio",
+      "numpy",
+      "scipy.signal",
+      "librosa",
+      "transformers",
+      "omegaconf",
+      "safetensors",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg"
+    ]
+  },
+  "installer_notes": [
+    "Opt-in only: non-commercial (MaskGCT semantic codec, CC-BY-NC-4.0) and the bilibili Model Use License Agreement. The installer leaves it off; the Voice studio shows the licence before first use.",
+    "Environment: micromamba env with Python 3.11; pip: torch==2.8.0 torchaudio==2.8.0 from https://download.pytorch.org/whl/cu126 (keeps Volta / sm_70), then requirements.txt (the pinned dependencies of the index-tts pyproject without webui, deepspeed and accel).",
+    "The BigVGAN fused CUDA kernel is not compiled (use_cuda_kernel=False): plain PyTorch ops, a little slower, no compiler needed.",
+    "Needs ffmpeg with librubberband, libmp3lame and libopus (the voice worker's effects and encoders)."
+  ]
+}

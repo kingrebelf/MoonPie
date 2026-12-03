@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory explainer</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="7.1">
+    <div class="abs" style="left:70px; top:170px; width:540px">
+      <div class="eyebrow" data-at="0.2">Run · Memory</div>
+      <h1 data-at="0.4" style="margin-top:14px">Memory</h1>
+      <p class="lead" data-at="1.0">What Moon-Pie remembers about you.<br>Short notes that chat and your agents read.</p>
+    </div>
+    <div class="hero" data-at="0.8" style="left:650px; top:110px; width:570px; height:414px"><img src="shots/list.jpg" alt=""></div>
+  </section>
+
+  <!-- 2. The list -->
+  <section data-from="7.1" data-to="14.6">
+    <div class="shot" id="s2" data-img="shots/list.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="list.third" data-on="7.8" data-off="10.2" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="list.search+0,0,200,0" data-on="10.4" data-off="12.0" style="--tone:var(--mint)"></i>
+      <i class="ring" data-r="list.edit+0,0,38,0" data-on="12.2" data-off="14.2"></i>
+    </div>
+    <div class="abs eyebrow" data-at="7.3" style="left:880px; top:70px">Your notes</div>
+    <div class="callout" data-at="7.8" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>A name, a type, some text<small>about you · how you like answers · project · reference</small></span></div>
+    <div class="callout" data-at="10.4" style="left:880px; top:262px; --tone:var(--mint)"><b>2</b><span>Search, or show one type</span></div>
+    <div class="callout" data-at="12.2" style="left:880px; top:342px; --tone:var(--gold)"><b>3</b><span>Edit or delete<small>the pencil and the bin on each note</small></span></div>
+  </section>
+
+  <!-- 3. The example: a new memory -->
+  <section data-from="14.6" data-to="22.2">
+    <div class="shot" id="s3" data-img="shots/list.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/new.jpg" data-on="16.4" alt="">
+      <img data-src="shots/saved.jpg" data-on="21.2" alt="">
+      <i class="ring" data-r="list.add" data-on="15.0" data-off="16.2"></i>
+      <i class="ring" data-r="new.name" data-on="17.2" data-off="18.6" data-pad="2"></i>
+      <i class="ring" data-r="new.text" data-on="18.8" data-off="20.4" data-pad="2"></i>
+      <i class="cursor" id="c3"></i><i class="click" id="c3-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="14.8" style="left:880px; top:70px; color:var(--gold)">An example</div>
+    <div class="callout" data-at="15.0" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>Press New memory</span></div>
+    <div class="callout" data-at="17.2" style="left:880px; top:192px; --tone:var(--gold)"><b>2</b><span>Name it<small>“City”, type About you</small></span></div>
+    <div class="callout" data-at="18.8" style="left:880px; top:302px; --tone:var(--gold)"><b>3</b><span>Write what to remember<small>“Lives in Montreal. Use metric units and Canadian spelling.”</small></span></div>
+    <div class="callout" data-at="20.6" style="left:880px; top:462px; --tone:var(--mint)"><b>✓</b><span>Save</span></div>
+  </section>
+
+  <!-- 4. Who uses it, who can read it -->
+  <section data-from="22.2" data-to="29.8">
+    <div class="shot" id="s4" data-img="shots/saved.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="saved.city" data-on="22.6" data-off="29.4" style="--tone:var(--mint)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="22.4" style="left:880px; top:70px">Now it is known</div>
+    <div class="callout" data-at="22.8" style="left:880px; top:112px; --tone:var(--mint)"><b>→</b><span>Chat sends your notes with each message<small>“Use my memories” in the chat settings turns it off</small></span></div>
+    <div class="callout" data-at="25.8" style="left:880px; top:292px; --tone:var(--rose)"><b>🔒</b><span>Only you can read them<small>each person has their own; admins cannot look</small></span></div>
+  </section>
+
+  <!-- 5. Import -->
+  <section data-from="29.8" data-to="41.4">
+    <div class="shot" id="s5" data-img="shots/saved.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/import.jpg" data-on="31.2" alt="">
+      <img data-src="shots/pasted.jpg" data-on="33.8" alt="">
+      <img data-src="shots/preview.jpg" data-on="35.8" alt="">
+      <img data-src="shots/imported.jpg" data-on="40.0" alt="">
+      <i class="ring" data-r="list.importBtn" data-on="30.2" data-off="31.0"></i>
+      <i class="ring" data-r="import.file+-4,0,380,0" data-on="31.6" data-off="33.6" data-pad="2"></i>
+      <i class="ring" data-r="pasted.text" data-on="34.0" data-off="35.4" data-pad="2"></i>
+      <i class="ring" data-r="preview.dialog+14,112,-28,-200" data-on="36.2" data-off="37.6" data-pad="0" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="preview.go" data-on="37.9" data-off="39.8"></i>
+      <i class="cursor" id="c5"></i><i class="click" id="c5-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="30.0" style="left:880px; top:70px">Import</div>
+    <div class="callout" data-at="30.2" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>From ChatGPT, Claude, another Moon-Pie, or your own notes</span></div>
+    <div class="callout" data-at="31.6" style="left:880px; top:252px; --tone:var(--gold)"><b>2</b><span>A file, or pasted text<small>the language model can split a long text for you</small></span></div>
+    <div class="callout" data-at="36.2" style="left:880px; top:392px; --tone:var(--mint)"><b>3</b><span>Tick what to keep<small>nothing is saved until you press Import</small></span></div>
+  </section>
+
+  <!-- 6. Export -->
+  <section data-from="41.4" data-to="48.2">
+    <div class="shot" id="s6" data-img="shots/after.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="list.exportJson" data-on="42.0" data-off="44.6" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="list.exportMd" data-on="44.8" data-off="47.8" style="--tone:var(--mint)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="41.6" style="left:880px; top:70px">Export</div>
+    <div class="callout" data-at="42.0" style="left:880px; top:112px; --tone:var(--violet)"><b>{}</b><span>Export JSON<small>made to be imported again: another Moon-Pie, the desktop app</small></span></div>
+    <div class="callout" data-at="44.8" style="left:880px; top:262px; --tone:var(--mint)"><b>¶</b><span>Export Markdown<small>a page to read, grouped by type</small></span></div>
+  </section>
+
+  <!-- 7. Where next -->
+  <section data-from="48.2" data-to="54.5">
+    <div class="abs" style="left:0; right:0; top:170px; text-align:center">
+      <h1 data-at="48.4">Memory</h1>
+      <p class="lead" data-at="48.9">Tell it once. It is used in:</p>
+      <p data-at="49.6" style="margin-top:34px">
+        <span class="next" style="--tone:var(--violet)"><i></i>Chat <small>with every message</small></span>
+        <span class="next" style="--tone:var(--mint)"><i></i>Agents <small>at the start of each run</small></span>
+      </p>
+      <p data-at="51.2" style="margin-top:26px"><span class="chip rose">Incognito chats never see them</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/rects.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 54.5;
+  kit.stars();
+  kit.shots();
+  window.seek = (t) => {
+    kit.base(t);
+    kit.cam('s2', t, [{ at: 0 }, { at: 13.0, r: '500,480,504,180', z: 1.5 }]);
+    kit.cam('s3', t, [{ at: 0 }, { at: 17.4, r: 'new.dialog', z: 1.2 }, { at: 21.6 }], 0.8);
+    kit.cursor('c3', 's3', t, [{ at: 15.0, r: '600,420,0,0' }, { at: 16.2, r: 'list.add+0,6,0,0', click: true }, { at: 20.2, r: 'new.text+60,60,0,0' }, { at: 21.0, r: 'new.save+0,6,0,0', click: true }], 15.0, 21.6);
+    kit.cam('s4', t, [{ at: 0 }]);
+    kit.cam('s5', t, [{ at: 0 }, { at: 32.0, r: 'import.dialog', z: 1.15 }, { at: 36.4, r: 'preview.dialog', z: 1.1 }]);
+    kit.cursor('c5', 's5', t, [{ at: 30.0, r: '600,420,0,0' }, { at: 31.0, r: 'list.importBtn+0,6,0,0', click: true }, { at: 33.6, r: 'import.paste+0,8,0,0', click: true }, { at: 35.6, r: 'pasted.preview+0,6,0,0', click: true }, { at: 39.8, r: 'preview.go+0,6,0,0', click: true }], 30.2, 40.6);
+    kit.cam('s6', t, [{ at: 0 }, { at: 42.6, r: '28,150,620,120', z: 1.35 }]);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

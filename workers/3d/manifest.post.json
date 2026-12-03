@@ -1,0 +1,637 @@
+{
+  "id": "3d-post",
+  "kind": "3d",
+  "title": "3D Studio post-processing (CPU)",
+  "description": "CPU-only mesh post-processing of generated 3D assets: cleanup, decimation, parts, colour-atlas baking, PBR part splitting and export to GLB, glTF, OBJ, FBX, Blender, USDZ, STL, PLY. No model, no GPU.",
+  "license": "MIT (own code); uses open3d (MIT), xatlas (MIT), trimesh (MIT), OpenUSD (Apache-2.0 / modified), Blender 4.2 (GPL, run as an external program)",
+  "version": "1.0.0",
+  "model_id": "none",
+  "python_env": "${MOONPIE_RUNTIME}/envs/trellis1",
+  "python_version": "3.10.22",
+  "entry": "workers/3d/post_worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "STUDIO_TOOLS_DIR": "${MOONPIE_RUNTIME}/tools"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_RUNTIME}/tools/blender-4.2.23-linux-x64/blender",
+      "required": false,
+      "note": "Blender for fbx/blend exports and every non-GLB PBR export; found by glob $STUDIO_TOOLS_DIR/blender*/blender"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": null,
+      "url": "https://download.blender.org/release/Blender4.2/blender-4.2.23-linux-x64.tar.xz",
+      "files": "*",
+      "revision": "4.2.23",
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "${MOONPIE_RUNTIME}/tools/blender-4.2.23-linux-x64",
+      "note": "Not a Hugging Face download: unpack the Blender 4.2 LTS Linux tarball under $STUDIO_TOOLS_DIR."
+    }
+  ],
+  "vram_mb": 0,
+  "host_ram_mb": 8000,
+  "gpus_per_replica": 0,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [],
+  "idle_ttl_s": null,
+  "priority": 0,
+  "capacity": 1,
+  "cpu_capacity": 4,
+  "max_replicas": 1,
+  "startup_timeout_s": 60,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": false,
+  "companions": [],
+  "default_op": "preview",
+  "job_schema": {
+    "$ref": "#/ops/preview/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "preview.glb",
+      "kind": "glb",
+      "mime": "model/gltf-binary"
+    }
+  ],
+  "ops": {
+    "preview": {
+      "description": "Build the viewer GLB for a set of BuildOptions (legacy POST /v1/jobs/{id}/preview).",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_dir"
+        ],
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Output directory of the generate job (holds mesh.npz). Must be inside input_dir, output_dir, $MOONPIE_HOME or a configured read root."
+          },
+          "parts_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Output directory of the segment job whose parts.npz applies. null: use <source_dir>/parts.npz when it exists, else the mesh is one part."
+          },
+          "target_faces": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 100,
+            "maximum": 5000000,
+            "default": null,
+            "description": "Quadric decimation target; null keeps the base mesh."
+          },
+          "remove_debris": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 0.5,
+            "default": 0.0,
+            "description": "Drop connected components smaller than this fraction of the largest."
+          },
+          "smooth": {
+            "type": "boolean",
+            "default": true,
+            "description": "Smooth vertex normals (false: flat shading)."
+          },
+          "boxes": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "description": "Cut boxes: faces whose centroid is inside become part <id>.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "min",
+                "max"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 10000
+                },
+                "min": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "max": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          "clean_wheels": {
+            "type": "boolean",
+            "default": false,
+            "description": "PBR only: replace detected wheels by parametric tyre + rim parts (ids 20+label, 30+label)."
+          },
+          "remove_wipers": {
+            "type": "boolean",
+            "default": false,
+            "description": "PBR only: drop part 8 (windscreen wipers)."
+          },
+          "wheel_style": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "spoke",
+              "disc"
+            ],
+            "default": "auto"
+          },
+          "texture": {
+            "type": "string",
+            "enum": [
+              "vertex",
+              "baked",
+              "pbr"
+            ],
+            "default": "vertex",
+            "description": "vertex colours, xatlas-baked colour atlas (at most 400000 faces), or the PBR GLB baked by the 3d worker (needs pbr_glb)."
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              512,
+              1024,
+              2048,
+              4096
+            ],
+            "default": 2048
+          },
+          "part_state": {
+            "type": "object",
+            "default": {},
+            "description": "Per part id: name, visible, colour override (visible/color apply to exports only).",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 48,
+                  "default": null
+                },
+                "visible": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "default": null
+                }
+              }
+            }
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "Y",
+              "Z"
+            ],
+            "default": "Y",
+            "description": "Export only; Z rotates only obj, ply and stl."
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 100000.0,
+            "default": 0.0,
+            "description": "Export only: scale to this height along the up axis (0 keeps the size)."
+          },
+          "pivot": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "center",
+              "bottom"
+            ],
+            "default": "keep",
+            "description": "Export only."
+          },
+          "pbr_glb": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Required when texture is pbr: path of the GLB the 3d worker's bake op wrote for these options (see README, bake-then-export)."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "preview.glb",
+          "kind": "glb",
+          "mime": "model/gltf-binary"
+        }
+      ],
+      "result_metadata": {
+        "faces": "int (legacy X-Mesh-Faces)",
+        "vertices": "int (X-Mesh-Vertices)",
+        "parts": "int (X-Mesh-Parts)",
+        "source_faces": "int (X-Mesh-Source-Faces)",
+        "textured": "bool",
+        "file": "preview.glb",
+        "mime": "model/gltf-binary",
+        "pbr_bake": "{target_faces, texture_size} the pbr_glb had to be baked with (texture pbr only)"
+      }
+    },
+    "export": {
+      "description": "Export in one of the legacy formats with all BuildOptions (legacy POST /v1/jobs/{id}/export/{fmt}).",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_dir",
+          "fmt"
+        ],
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Output directory of the generate job (holds mesh.npz). Must be inside input_dir, output_dir, $MOONPIE_HOME or a configured read root."
+          },
+          "parts_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Output directory of the segment job whose parts.npz applies. null: use <source_dir>/parts.npz when it exists, else the mesh is one part."
+          },
+          "fmt": {
+            "type": "string",
+            "enum": [
+              "glb",
+              "gltf",
+              "obj",
+              "fbx",
+              "blend",
+              "usdz",
+              "stl",
+              "ply",
+              "npz",
+              "gaussian"
+            ]
+          },
+          "stem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9_.-]{1,80}$",
+            "default": null,
+            "description": "File stem and scene title; null = trellis-<first 8 characters of the source_dir name> (legacy trellis-<job id 8>)."
+          },
+          "target_faces": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 100,
+            "maximum": 5000000,
+            "default": null,
+            "description": "Quadric decimation target; null keeps the base mesh."
+          },
+          "remove_debris": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 0.5,
+            "default": 0.0,
+            "description": "Drop connected components smaller than this fraction of the largest."
+          },
+          "smooth": {
+            "type": "boolean",
+            "default": true,
+            "description": "Smooth vertex normals (false: flat shading)."
+          },
+          "boxes": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "description": "Cut boxes: faces whose centroid is inside become part <id>.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "min",
+                "max"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 10000
+                },
+                "min": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "max": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          "clean_wheels": {
+            "type": "boolean",
+            "default": false,
+            "description": "PBR only: replace detected wheels by parametric tyre + rim parts (ids 20+label, 30+label)."
+          },
+          "remove_wipers": {
+            "type": "boolean",
+            "default": false,
+            "description": "PBR only: drop part 8 (windscreen wipers)."
+          },
+          "wheel_style": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "spoke",
+              "disc"
+            ],
+            "default": "auto"
+          },
+          "texture": {
+            "type": "string",
+            "enum": [
+              "vertex",
+              "baked",
+              "pbr"
+            ],
+            "default": "vertex",
+            "description": "vertex colours, xatlas-baked colour atlas (at most 400000 faces), or the PBR GLB baked by the 3d worker (needs pbr_glb)."
+          },
+          "texture_size": {
+            "type": "integer",
+            "enum": [
+              512,
+              1024,
+              2048,
+              4096
+            ],
+            "default": 2048
+          },
+          "part_state": {
+            "type": "object",
+            "default": {},
+            "description": "Per part id: name, visible, colour override (visible/color apply to exports only).",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 48,
+                  "default": null
+                },
+                "visible": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "default": null
+                }
+              }
+            }
+          },
+          "up_axis": {
+            "type": "string",
+            "enum": [
+              "Y",
+              "Z"
+            ],
+            "default": "Y",
+            "description": "Export only; Z rotates only obj, ply and stl."
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 100000.0,
+            "default": 0.0,
+            "description": "Export only: scale to this height along the up axis (0 keeps the size)."
+          },
+          "pivot": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "center",
+              "bottom"
+            ],
+            "default": "keep",
+            "description": "Export only."
+          },
+          "pbr_glb": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Required when texture is pbr: path of the GLB the 3d worker's bake op wrote for these options (see README, bake-then-export)."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "<stem>.<glb|zip|obj|fbx|blend|usdz|stl|ply|npz> or <stem>-gaussian.ply",
+          "kind": "export"
+        }
+      ],
+      "result_metadata": {
+        "file": "output name = legacy default download name",
+        "filename": "same",
+        "mime": "legacy media type",
+        "format": "fmt",
+        "size_bytes": "int",
+        "pbr_bake": "{target_faces, texture_size} (texture pbr only)",
+        "edited": "bool: the PBR GLB was split/transformed (texture pbr only)"
+      }
+    },
+    "segment": {
+      "description": "Split the mesh into parts and store one label per face of the full-resolution mesh (legacy POST /v1/jobs/{id}/segment).",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_dir"
+        ],
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Output directory of the generate job (holds mesh.npz). Must be inside input_dir, output_dir, $MOONPIE_HOME or a configured read root."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "vehicle",
+              "cluster",
+              "components"
+            ],
+            "default": "vehicle"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 40,
+            "default": 8
+          },
+          "min_share": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 0.2,
+            "default": 0.01
+          },
+          "position_weight": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 4.0,
+            "default": 1.0
+          },
+          "normal_weight": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 4.0,
+            "default": 0.6
+          },
+          "color_weight": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 4.0,
+            "default": 0.5
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "parts.npz",
+          "kind": "parts",
+          "mime": "application/x-npz"
+        },
+        {
+          "name": "parts.json",
+          "kind": "json",
+          "mime": "application/json"
+        }
+      ],
+      "result_metadata": {
+        "parts": "[{id, name, share, min[3], max[3], color '#rrggbb'}] or null",
+        "method": "str"
+      }
+    },
+    "parts": {
+      "description": "Read the stored parts list (legacy GET /v1/jobs/{id}/parts).",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_dir"
+        ],
+        "properties": {
+          "source_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Output directory of the generate job (holds mesh.npz). Must be inside input_dir, output_dir, $MOONPIE_HOME or a configured read root."
+          },
+          "parts_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Output directory of the segment job whose parts.npz applies. null: use <source_dir>/parts.npz when it exists, else the mesh is one part."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "parts.json",
+          "kind": "json",
+          "mime": "application/json"
+        }
+      ],
+      "result_metadata": {
+        "parts": "[{id, name, share, min[3], max[3], color '#rrggbb'}] or null"
+      }
+    }
+  },
+  "self_check": {
+    "imports": [
+      "numpy",
+      "PIL",
+      "scipy",
+      "trimesh",
+      "open3d",
+      "xatlas",
+      "pxr",
+      "sklearn",
+      "skimage",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Environment: envs/trellis1 is a plain venv (python 3.10.22) whose base interpreter is the trellis2 micromamba env (pyvenv.cfg home = envs/trellis2/bin): it breaks if envs/trellis2 is removed or its Python changes. It is the retired TRELLIS v1 environment: it still contains torch 2.4.0+cu121 and the v1 model stack, none of which this worker imports. A fresh install needs only: numpy, scipy, pillow, trimesh, open3d 0.18, xatlas, usd-core, scikit-learn, scikit-image, starlette, uvicorn (versions in requirements.post.txt).",
+    "No GPU: gpus_per_replica 0. Start it once (it needs no /load; every op has requires_model false) and keep it running; CUDA_VISIBLE_DEVICES is ignored.",
+    "Blender 4.2 LTS must be unpacked under $STUDIO_TOOLS_DIR (default ${MOONPIE_RUNTIME}/tools) so that the glob blender*/blender finds an executable; without it fbx, blend and all non-GLB PBR exports fail with 'Blender is not installed on the server' (the legacy /v1/engines dropped fbx and blend from its format list then).",
+    "Blender runs headless (-b --factory-startup) with blender_convert.py and a 900 s timeout; it needs no display but does need its bundled libraries (the tarball is self-contained).",
+    "open3d 0.18 has no wheel for Python >= 3.12; keep this environment on Python 3.10/3.11.",
+    "Host RAM: up to three base meshes (2 M faces each) and four built cores are cached; plan about 8 GB."
+  ]
+}

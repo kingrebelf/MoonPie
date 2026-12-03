@@ -1,0 +1,5 @@
+/* MOSS denoise window slider of the sound form (soundWindow.tsx). */
+.st-window { display: flex; flex-direction: column; gap: 6px; }
+.st-window__label { display: inline-flex; align-items: center; gap: 6px; }
+.st-window__label svg { color: var(--mp-violet); }
+.st-window .st-hint.st-window__hint { margin-top: 0; }

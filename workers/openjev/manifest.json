@@ -1,0 +1,76 @@
+{
+  "id": "openjev",
+  "kind": "decisions",
+  "title": "OpenJev decision server (Laya encoder), pool-managed service",
+  "description": "Runs an OpenJev System One server (`python -m openjev`, Jev-compatible typed decisions) as an always-on service the GPU pool owns: started on the GPU the scheduler picks, health-checked, and moved to another GPU when a bigger model needs its card. Clients use OpenJev's own API on its fixed loopback port (OPENJEV_PORT, 8082); this worker is only the adapter.",
+  "license": "Apache-2.0 (OpenJev; Laya weights convaiinnovations/laya-typed-decisions)",
+  "version": "1.0.0",
+  "model_id": "convaiinnovations/laya-typed-decisions",
+  "python_env": "${MOONPIE_OPENJEV_HOME}/.venv",
+  "python_version": "3.12",
+  "entry": "workers/openjev/worker.py",
+  "spawn": {
+    "cwd": "${MOONPIE_OPENJEV_HOME}",
+    "env": {
+      "OPENJEV_BACKEND": "laya",
+      "OPENJEV_PORT": "8082",
+      "OPENJEV_DEVICE": "cuda:0",
+      "OMP_NUM_THREADS": "8",
+      "HF_HOME": "${MOONPIE_OPENJEV_HF_HOME}",
+      "HF_HUB_OFFLINE": "1",
+      "HF_HUB_DISABLE_TELEMETRY": "1",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {"path": "${MOONPIE_OPENJEV_HOME}/openjev/__main__.py", "required": true, "note": "OpenJev source (an editable install in its .venv)"},
+    {"path": "${MOONPIE_OPENJEV_HF_HOME}/hub/models--convaiinnovations--laya-typed-decisions", "required": true, "note": "Laya weights in the Hugging Face cache; HF_HUB_OFFLINE=1, so nothing is downloaded at load"}
+  ],
+  "vram_mb": 2048,
+  "vram_mb_by_gpu": {},
+  "vram_note": "nvidia-smi on 2026-11-24, openjev-laya loaded and idle: 1292 MiB. 2048 leaves room for encoder batches (OPENJEV_ENCODER_BATCH 16 x 1024 tokens).",
+  "host_ram_mb": 3000,
+  "host_ram_note": "Estimate: the model is loaded on the CPU first (fp32, 421M parameters) and then moved to the GPU.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [3, 2, 1],
+  "eligible_note": "Not GPU 0: on the reference machine that is the LLM's home, which the LLM fills (31.6 GB measured); a service that landed there first would make the LLM's load run out of memory.",
+  "placement_default": "most_free",
+  "idle_ttl_s": 0,
+  "min_replicas_default": 1,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 1,
+  "startup_timeout_s": 300,
+  "shutdown_grace_s": 25,
+  "supports_park": false,
+  "unload_exits": false,
+  "companions": [],
+  "service": {
+    "port_env": "OPENJEV_PORT",
+    "note": "The port is fixed, so there is at most one replica (max_replicas 1) and a move is stop-then-start: the old process frees the port before the new one binds it. Requests that arrive during a move (typically 10 to 20 s) fail; the Jev router may escalate them."
+  },
+  "default_op": "probe",
+  "job_schema": {"$ref": "#/ops/probe/job_schema"},
+  "outputs": [],
+  "ops": {
+    "probe": {
+      "description": "Diagnostics: returns the running service's model list (GET /v1/models). Decision traffic does not go through the pool; it goes to the service's own port.",
+      "requires_model": true,
+      "job_schema": {"type": "object", "additionalProperties": false, "properties": {}},
+      "outputs": [],
+      "result_metadata": ["url", "models"]
+    }
+  },
+  "self_check": {
+    "imports": ["starlette", "uvicorn"],
+    "binaries": []
+  },
+  "installer_notes": [
+    "OpenJev is a separate project: clone it to ${MOONPIE_OPENJEV_HOME}, create .venv there and `pip install -e .` with the encoder extras (laya). The adapter runs with that same python, which already has starlette and uvicorn.",
+    "The worker runs as the Moon-Pie server user: that user needs read access to ${MOONPIE_OPENJEV_HOME} (including .venv) and to ${MOONPIE_OPENJEV_HF_HOME}; with HF_HUB_OFFLINE=1 nothing there is written. Triton's kernel cache goes to the server user's own home.",
+    "Stop any other OpenJev on the same port (a systemd unit) before enabling this model: the worker waits up to MOONPIE_OPENJEV_PORT_WAIT_S (60 s) for the port, then the load fails."
+  ]
+}

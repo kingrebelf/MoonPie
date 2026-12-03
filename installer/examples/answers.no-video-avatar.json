@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "home": "~/moonpie-data",
+  "service": { "mode": "user", "install": false, "start": false },
+  "hardware": {
+    "gpus": [
+      { "index": 0, "vram_mb": 32768, "name": "GPU" },
+      { "index": 1, "vram_mb": 32768, "name": "GPU" },
+      { "index": 2, "vram_mb": 24576, "name": "GPU" }
+    ]
+  },
+  "llm": {
+    "models": [{ "id": "qwen3.8-27b", "choice": "install", "mmproj": { "choice": "install" } }]
+  },
+  "generators": {
+    "image": { "choice": "install", "env": "build" },
+    "cutout": { "choice": "install", "env": "build" },
+    "3d": { "choice": "install", "env": "build", "optional_downloads": false },
+    "sound": { "choice": "install", "env": "build" },
+    "sound-sa3": { "choice": "install", "env": "build" },
+    "voice": { "choice": "install", "env": "build" },
+    "video": { "choice": "skip" },
+    "avatar": { "choice": "skip" }
+  },
+  "network": { "bind": "loopback", "port": 7700 },
+  "security": { "owner_username": "owner", "firewall": "show", "agents_max_mode": "auto" },
+  "first_key": { "create": true, "name": "first-key" },
+  "smoke_test": true
+}

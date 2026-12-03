@@ -1,0 +1,11 @@
+[
+  { "at": 0.6, "text": "Share Slices sends a friend a link, not a file." },
+  { "at": 4.6, "text": "On any result or collection in the Library, press Share." },
+  { "at": 9.4, "text": "Choose when the link ends. Add a passcode if you like, and decide whether the file may be downloaded." },
+  { "at": 17.0, "text": "The link is shown once. The server keeps only a fingerprint of it." },
+  { "at": 22.6, "text": "Your friend opens a small page. A song comes with its cover and lyrics. No account is needed." },
+  { "at": 30.0, "text": "A whole collection works too, and 3D models can be turned around." },
+  { "at": 35.4, "text": "It is read only. Visitors see what the link names, and nothing else." },
+  { "at": 41.0, "text": "You see how often it was opened, and one click switches it off." },
+  { "at": 46.6, "text": "Sharing stays off until the owner turns it on in Settings." }
+]

@@ -1,0 +1,83 @@
+.mp-logo { flex: none; overflow: visible; }
+.mp-logo--tile { border-radius: 22.6%; }
+
+/*
+ * Neon colour of the mark per palette (geometry and the amber fallback: mark.ts; test/brand.test.ts keeps these
+ * values equal to MARK_TONES). Moon-Pie, Salted Caramel, Sunset and Graphite keep the amber fallback.
+ */
+:root[data-palette='aurora'], :root[data-palette='blueberry'], :root[data-palette='ocean'], :root[data-palette='midnight'],
+[data-palette-scope='aurora'], [data-palette-scope='blueberry'], [data-palette-scope='ocean'], [data-palette-scope='midnight'] {
+  --mp-logo-neon: #3ff0ff; --mp-logo-neon-glow: #00b8ff; --mp-logo-neon-core: #e8fdff; --mp-logo-tile: #08171c; --mp-logo-ink: #00738f; --mp-logo-glitch: 0;
+}
+:root[data-palette='strawberry'], :root[data-palette='red-velvet'], :root[data-palette='lavender-haze'],
+[data-palette-scope='strawberry'], [data-palette-scope='red-velvet'], [data-palette-scope='lavender-haze'] {
+  --mp-logo-neon: #ff5ad9; --mp-logo-neon-glow: #e600c4; --mp-logo-neon-core: #ffe6f9; --mp-logo-tile: #1a0a19; --mp-logo-ink: #a3168a; --mp-logo-glitch: 0;
+}
+:root[data-palette='mint-chip'], :root[data-palette='matcha'],
+[data-palette-scope='mint-chip'], [data-palette-scope='matcha'] {
+  --mp-logo-neon: #5cff74; --mp-logo-neon-glow: #00d63c; --mp-logo-neon-core: #eaffec; --mp-logo-tile: #0a190c; --mp-logo-ink: #167a2a; --mp-logo-glitch: 0;
+}
+:root[data-palette='neon-circuit'], [data-palette-scope='neon-circuit'] {
+  --mp-logo-neon: #9ff3ff; --mp-logo-neon-glow: #3aa8ff; --mp-logo-neon-core: #ffffff; --mp-logo-tile: #0d0f1c; --mp-logo-ink: #2a52c9; --mp-logo-glitch: 1;
+}
+/* High Contrast: a plain white line on black (black on paper for the bare mark), no glow. */
+:root[data-palette='high-contrast'], [data-palette-scope='high-contrast'] {
+  --mp-logo-neon: #ffffff; --mp-logo-neon-glow: #ffffff; --mp-logo-neon-core: #ffffff; --mp-logo-tile: #000000; --mp-logo-ink: #000000; --mp-logo-glitch: 0;
+}
+:root[data-palette='high-contrast'] .mp-logo__glow, [data-palette-scope='high-contrast'] .mp-logo__glow { display: none; }
+/* Custom themes: the neon takes the theme's own accent. */
+:root[data-palette='custom'] {
+  --mp-logo-neon: var(--mp-accent); --mp-logo-neon-glow: var(--mp-accent-strong); --mp-logo-neon-core: var(--mp-logo-custom-core, #fffaf0); --mp-logo-ink: var(--mp-accent); --mp-logo-glitch: 0;
+}
+
+/* The bare mark on light paper: neon on cream washes out, so the tube is drawn in the tone's deep ink. */
+:root[data-theme='light'] .mp-logo--bare { --mp-logo-neon: var(--mp-logo-ink, #a35c00); --mp-logo-neon-core: var(--mp-logo-neon-core-paper, #fff8ec); }
+:root[data-theme='light'] .mp-logo--bare .mp-logo__glow { opacity: 0.18; }
+
+/* Idle: the neon hums. Loading: a spark runs along the tube and the glow pulses. */
+.mp-logo--idle .mp-logo__glow { animation: mp-logo-hum 5.5s ease-in-out infinite; }
+.mp-logo--idle .mp-logo__tube { animation: mp-logo-flicker 9s steps(1, end) infinite; }
+.mp-logo--loading .mp-logo__glow { animation: mp-logo-hum 1.4s ease-in-out infinite; }
+.mp-logo__spark { animation: mp-logo-spark 1.4s linear infinite; }
+:root[data-palette='neon-circuit'] .mp-logo--idle .mp-logo__glitch-r,
+.mp-logo--tone-glitch.mp-logo--idle .mp-logo__glitch-r { animation: mp-logo-jitter 4.2s steps(1, end) infinite; }
+@keyframes mp-logo-hum { 0%, 100% { opacity: 0.62; } 50% { opacity: 0.9; } }
+@keyframes mp-logo-flicker { 0%, 90%, 92.5%, 100% { opacity: 1; } 91%, 93.5% { opacity: 0.72; } }
+@keyframes mp-logo-spark { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes mp-logo-jitter { 0%, 88%, 100% { transform: translate(-1.4px, 0); } 89% { transform: translate(-3px, 0.6px); } 91% { transform: translate(0.4px, -0.4px); } }
+
+/* LogoArt: the painted artwork per palette (only the matching file is downloaded); the vector mark otherwise. */
+.mp-logo-art {
+  position: relative; display: inline-block; flex: none; overflow: hidden; border-radius: 22.6%;
+  background: var(--mp-logo-tile, #1c150b) url('./art/amber.webp') center / cover no-repeat;
+}
+.mp-logo-art__vector { position: absolute; inset: 0; visibility: hidden; }
+:is(:root[data-palette='aurora'], :root[data-palette='blueberry'], :root[data-palette='ocean'], :root[data-palette='midnight']) .mp-logo-art { background-image: url('./art/cyan.webp'); }
+:is(:root[data-palette='strawberry'], :root[data-palette='red-velvet'], :root[data-palette='lavender-haze']) .mp-logo-art { background-image: url('./art/magenta.webp'); }
+:is(:root[data-palette='mint-chip'], :root[data-palette='matcha']) .mp-logo-art { background-image: url('./art/green.webp'); }
+:root[data-palette='neon-circuit'] .mp-logo-art { background-image: url('./art/glitch.webp'); }
+:is(:root[data-palette='high-contrast'], :root[data-palette='custom']) .mp-logo-art { background: none; }
+:is(:root[data-palette='high-contrast'], :root[data-palette='custom']) .mp-logo-art__vector { visibility: visible; }
+
+.mp-wordmark { display: inline-flex; align-items: center; gap: 0.5em; color: var(--mp-ink-1); text-decoration: none !important; line-height: 1; }
+.mp-wordmark__text { display: flex; flex-direction: column; gap: 0.2em; }
+.mp-wordmark__name {
+  display: inline-flex; align-items: center; font-family: var(--mp-font-display); font-variation-settings: 'SOFT' 100, 'opsz' 72;
+  font-weight: 620; letter-spacing: -0.02em; white-space: nowrap;
+}
+.mp-wordmark__dash {
+  display: inline-block; width: 0.42em; height: 0.17em; margin: 0.08em 0.09em 0; border-radius: 99px;
+  background: linear-gradient(180deg, var(--mp-logo-ring-b, #ffe2ae), var(--mp-gold-fill-b, #f0b049)); box-shadow: 0 0 0.5em var(--mp-dash-glow, rgba(242, 189, 107, 0.55));
+}
+/* Light theme: the cream band vanishes on paper; draw it in graham gold instead. */
+:root[data-theme='light'] .mp-wordmark__dash { background: linear-gradient(180deg, var(--mp-gold), var(--mp-gold-strong)); box-shadow: none; }
+.mp-wordmark__tag { font-family: var(--mp-font-ui); font-size: 0.5em; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mp-ink-3); }
+
+.mp-logoloader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 220px; height: 100%; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-logo * { animation: none !important; }
+  .mp-logo__spark { display: none; }
+}
+:root[data-mp-motion='reduce'] .mp-logo * { animation: none !important; }
+:root[data-mp-motion='reduce'] .mp-logo__spark { display: none; }

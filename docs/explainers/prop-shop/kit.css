@@ -1,0 +1,37 @@
+/* The look of the Prop Shop and Share Slices explainers: the app's Neon Circuit night sky, Fraunces and Figtree. */
+@font-face { font-family: 'Fraunces'; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Figtree'; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0a0920; }
+#stage {
+  position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: 'Figtree', system-ui, sans-serif; color: #fbf3e4;
+  background:
+    radial-gradient(70% 55% at 18% 0%, rgba(157, 140, 255, 0.34), transparent 70%),
+    radial-gradient(55% 45% at 92% 8%, rgba(242, 189, 107, 0.16), transparent 70%),
+    radial-gradient(60% 50% at 70% 100%, rgba(110, 231, 200, 0.10), transparent 70%),
+    linear-gradient(#0c0b23, #07061a);
+}
+#stage::before { content: ''; position: absolute; inset: 0; opacity: 0.5; background-image: radial-gradient(rgba(255, 243, 220, 0.5) 1px, transparent 1.4px); background-size: 97px 113px; background-position: 13px 29px; }
+.top { position: absolute; left: 0; right: 0; top: 0; height: 58px; display: flex; align-items: center; gap: 14px; padding: 0 40px; }
+.moon { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 32%, #fff3dc, #f2bd6b 45%, #8a5a3c 100%); box-shadow: 0 0 22px rgba(242, 189, 107, 0.55); }
+.top b { font-family: 'Fraunces', serif; font-weight: 600; font-size: 22px; letter-spacing: 0.01em; }
+.top .step { margin-left: auto; font-size: 15px; color: #c9c2e0; padding: 5px 14px; border-radius: 99px; background: rgba(26, 23, 64, 0.7); border: 1px solid rgba(190, 180, 255, 0.2); }
+.frame { position: absolute; left: 144px; top: 62px; width: 992px; height: 558px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(190, 180, 255, 0.3); box-shadow: 0 30px 80px -30px rgba(124, 106, 242, 0.75), 0 0 0 6px rgba(26, 23, 64, 0.55); background: #0a0920; }
+.shot { position: absolute; inset: 0; }
+.cam { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; will-change: transform; }
+.cam img { display: block; width: 1280px; height: 720px; }
+.ring { position: absolute; border-radius: 14px; border: 3px solid #f2bd6b; box-shadow: 0 0 0 5px rgba(242, 189, 107, 0.22), 0 0 34px rgba(242, 189, 107, 0.6); }
+.ring span { position: absolute; left: 0; bottom: calc(100% + 10px); white-space: nowrap; font-size: 17px; font-weight: 700; color: #120f2c; background: #f2bd6b; padding: 3px 12px; border-radius: 99px; }
+.cursor { position: absolute; left: -9px; top: -9px; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 243, 220, 0.95); border: 3px solid #120f2c; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
+.cursor[data-click='1'] { box-shadow: 0 0 0 12px rgba(242, 189, 107, 0.45), 0 4px 14px rgba(0, 0, 0, 0.5); }
+#caption { position: absolute; left: 110px; right: 110px; bottom: 30px; min-height: 58px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 25px; line-height: 1.25; font-weight: 500; color: #fff3dc; text-shadow: 0 2px 14px rgba(7, 6, 26, 0.95); transition: none; }
+#bar { position: absolute; left: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #9d8cff, #f2bd6b); }
+.card { position: absolute; visibility: hidden; }
+.center { left: 0; right: 0; text-align: center; }
+h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 76px; line-height: 1.05; margin: 0; }
+h2 { font-family: 'Fraunces', serif; font-weight: 500; font-size: 40px; margin: 0; }
+.sub { font-size: 28px; color: #c9c2e0; margin: 0; }
+.gold { color: #f2bd6b; }
+.violet { color: #9d8cff; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 99px; font-size: 24px; background: rgba(26, 23, 64, 0.8); border: 1px solid rgba(190, 180, 255, 0.28); }
+[data-type][data-caret='1']::after { content: ''; display: inline-block; width: 3px; height: 1em; margin-left: 3px; vertical-align: -0.12em; background: #f2bd6b; }

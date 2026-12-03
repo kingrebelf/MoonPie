@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:" />
+    <script src="./theme-boot.js"></script>
+    <title>Moon-Pie is controlling this computer</title>
+  </head>
+  <body>
+    <div class="frame"></div>
+    <div class="chip" id="chip">
+      <span class="dot"></span>
+      <span class="text"><strong>Moon-Pie is controlling this computer</strong><span id="action"></span></span>
+      <span class="stop" id="stop"></span>
+    </div>
+    <script type="module" src="./overlay.ts"></script>
+  </body>
+</html>

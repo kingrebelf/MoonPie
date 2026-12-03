@@ -1,0 +1,85 @@
+/*
+ * Theme options that are not colour: background effects, circuit traces, density, corner radius, font size, and the cross-fade
+ * used when the theme changes. All are attributes or variables on <html>, written by applyTheme() and by
+ * theme-boot.js before first paint. The colour blocks of the built-in palettes are in palettes.css.
+ */
+
+/* Interface font size: every --mp-text-* token is in rem, so one factor scales all text. */
+html { font-size: calc(100% * var(--mp-font-scale, 1)); }
+
+/* Background effects */
+:root[data-mp-bg='subtle'] .mp-aurora { opacity: calc(var(--mp-aurora-opacity) * 0.4); }
+:root[data-mp-bg='subtle'] .mp-sky canvas { opacity: 0.45; }
+:root[data-mp-bg='subtle'] .mp-sky__grain { opacity: 0.03; }
+:root[data-mp-bg='off'] .mp-sky { background: var(--mp-bg); }
+:root[data-mp-bg='off'] .mp-aurora,
+:root[data-mp-bg='off'] .mp-sky canvas,
+:root[data-mp-bg='off'] .mp-sky__grain { display: none; }
+
+/* Circuit traces behind the pages (motion.css): an option of their own, quieter with subtle effects, never in High
+   Contrast or when the system asks for more contrast or less transparency. Neon Circuit shows them a little stronger. */
+:root[data-mp-circuit='off'] .mp-sky__circuit,
+:root[data-palette='high-contrast'] .mp-sky__circuit { display: none; }
+:root[data-mp-bg='subtle'] { --mp-circuit-opacity: 0.05; --mp-circuit-opacity-light: 0.06; }
+:root[data-palette='neon-circuit'] { --mp-circuit-opacity: 0.12; --mp-circuit-opacity-light: 0.1; --mp-circuit-ink: var(--mp-accent); }
+@media (prefers-contrast: more) { .mp-sky__circuit { display: none; } }
+@media (prefers-reduced-transparency: reduce) { .mp-sky__circuit { display: none; } }
+
+/* Density */
+:root[data-mp-density='compact'] {
+  --mp-control-h: 32px;
+  --mp-control-h-sm: 26px;
+  --mp-control-h-lg: 40px;
+  --mp-s-3: 10px;
+  --mp-s-4: 12px;
+  --mp-s-5: 15px;
+  --mp-s-6: 18px;
+  --mp-s-8: 24px;
+  --mp-s-10: 30px;
+  --mp-s-12: 36px;
+  --mp-s-16: 48px;
+  --mp-text-md: 0.8125rem;
+  --mp-text-lg: 0.9375rem;
+}
+:root[data-mp-density='compact'] body { line-height: 1.42; }
+:root[data-mp-density='compact'] .mp-table td { padding: 6px 10px; }
+
+/* Corner radius: "soft" is the default set in tokens.css */
+:root[data-mp-radius='round'] {
+  --mp-r-xs: 8px;
+  --mp-r-sm: 12px;
+  --mp-r-md: 16px;
+  --mp-r-lg: 22px;
+  --mp-r-xl: 28px;
+  --mp-r-2xl: 36px;
+}
+:root[data-mp-radius='sharp'] {
+  --mp-r-xs: 2px;
+  --mp-r-sm: 3px;
+  --mp-r-md: 4px;
+  --mp-r-lg: 5px;
+  --mp-r-xl: 6px;
+  --mp-r-2xl: 8px;
+}
+
+/* High Contrast: a heavier focus ring and no translucent glass under text. */
+:root[data-palette='high-contrast'] :focus-visible { outline-width: 3px; }
+:root[data-palette='high-contrast'] { --mp-surface-glass: var(--mp-surface-1); }
+
+/* Palettes whose night is not violet: the aurora blobs keep their blend, the grain stays quiet. */
+:root[data-palette='midnight'] .mp-sky__grain,
+:root[data-palette='high-contrast'] .mp-sky__grain { display: none; }
+
+/* Theme change cross-fade. View Transitions when the browser has them (class set only for the switch)… */
+:root.mp-theme-vt::view-transition-old(root),
+:root.mp-theme-vt::view-transition-new(root) { animation-duration: 280ms; animation-timing-function: ease; }
+/* …otherwise a short transition on colours. */
+:root.mp-theme-fade,
+:root.mp-theme-fade *,
+:root.mp-theme-fade *::before,
+:root.mp-theme-fade *::after {
+  transition: background-color 240ms ease, color 240ms ease, border-color 240ms ease, fill 240ms ease, stroke 240ms ease, box-shadow 240ms ease, outline-color 240ms ease !important;
+}
+
+/* The palette menu lists more than a dozen entries: let a tall menu scroll instead of leaving the screen. */
+.mp-menu { max-height: calc(100dvh - 16px); overflow-y: auto; }

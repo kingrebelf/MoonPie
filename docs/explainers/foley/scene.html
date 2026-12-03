@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foley explainer</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* The worked example: a rainy alley at night whose door opens. Drawn, so it can move with t. */
+  .alley { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(180deg, #0d1230 0%, #1a1c44 55%, #0b0c22 100%); }
+  .alley .wall-l { position: absolute; left: 0; top: 0; bottom: 14%; width: 44%; background: linear-gradient(90deg, #15132b, #1e1b3a); }
+  .alley .wall-r { position: absolute; right: 0; top: 0; bottom: 14%; width: 30%; background: linear-gradient(270deg, #121027, #1b1836); clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%); }
+  .alley .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 20%; background: linear-gradient(180deg, #1a1a38, #0a0a1c); }
+  .alley .lamp { position: absolute; right: 22%; top: 12%; width: 5%; aspect-ratio: 1; border-radius: 50%; background: #cfd8ff; box-shadow: 0 0 40px 18px rgba(160, 180, 255, 0.35); }
+  .alley .frame { position: absolute; left: 15%; top: 30%; width: 17%; height: 56%; background: linear-gradient(180deg, #ffd27a, #f2a23c); box-shadow: 0 0 0 4px #0c0a1c; }
+  .alley .door { position: absolute; left: 15%; top: 30%; width: 17%; height: 56%; background: linear-gradient(90deg, #6b4428, #8a5a3c); transform-origin: 0 50%; box-shadow: inset -6px 0 0 rgba(0, 0, 0, 0.25); }
+  .alley .spill { position: absolute; left: 12%; bottom: 0; width: 42%; height: 16%; background: linear-gradient(180deg, rgba(255, 196, 96, 0.55), rgba(255, 196, 96, 0)); clip-path: polygon(8% 0, 48% 0, 100% 100%, 0 100%); }
+  .alley .rain i { position: absolute; width: 2px; height: 9%; background: linear-gradient(180deg, rgba(190, 210, 255, 0), rgba(190, 210, 255, 0.75)); transform: rotate(8deg); }
+  .alley .step { position: absolute; bottom: 5%; width: 5%; height: 2.2%; border-radius: 50%; background: rgba(160, 180, 255, 0.6); }
+  .tag { position: absolute; left: 12px; top: 12px; }
+  .frames { position: absolute; display: flex; gap: 10px; }
+  .frames .alley { width: 132px; height: 78px; border-radius: 9px; border: 1px solid var(--line); }
+  .frames small { position: absolute; bottom: -24px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--ink3); }
+  .scan { position: absolute; top: -8px; height: 94px; width: 132px; border-radius: 12px; box-shadow: 0 0 0 3px var(--violet), 0 0 26px 2px rgba(157, 140, 255, 0.6); }
+  .saw { position: absolute; font-size: 23px; line-height: 1.45; color: var(--ink2); padding: 18px 22px; }
+  .lane { position: absolute; left: 60px; width: 540px; display: flex; align-items: center; gap: 14px; }
+  .lane .track { flex: 1; height: 18px; border-radius: 9px; background: rgba(6, 5, 22, 0.6); border: 1px solid var(--line); overflow: hidden; }
+  .lane .fill { height: 100%; width: 0; border-radius: 9px; }
+  .lane .chip { width: 150px; justify-content: center; }
+  .lane span.what { width: 170px; font-size: 19px; color: var(--ink2); }
+  .wave { position: absolute; left: 6%; right: 6%; bottom: 8%; height: 22%; display: flex; align-items: center; gap: 3px; }
+  .wave i { flex: 1; border-radius: 3px; background: var(--mint); min-height: 3px; }
+  .label { position: absolute; font-size: 20px; color: var(--ink2); text-align: center; }
+  .label b { color: var(--ink1); display: block; font-size: 22px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. The problem -->
+  <section data-from="0" data-to="6">
+    <div class="abs" style="left:80px; top:150px; width:520px">
+      <div class="eyebrow" data-at="0.2">Workflows · Make</div>
+      <h1 data-at="0.4" style="margin-top:14px">Foley</h1>
+      <p class="lead" data-at="1.0">Every video Moon-Pie makes is silent.<br>One button watches the clip and gives it sound.</p>
+    </div>
+    <div class="abs card" data-at="0.8" style="left:650px; top:120px; padding:16px">
+      <div class="alley" id="a1" style="width:520px; height:300px"></div>
+      <span class="chip tag" style="left:28px; top:28px">🔇 silent</span>
+      <div style="padding:14px 6px 2px; font-size:22px; font-weight:600">Rainy alley, door opens <span style="color:var(--ink3); font-weight:400">· 5 s</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Add sound: it looks at eight frames -->
+  <section data-from="6" data-to="14">
+    <h2 class="abs" data-at="6.2" style="left:60px; top:40px">Press <span style="color:var(--mint)">Add sound</span> on any video</h2>
+    <div class="shot" data-at="6.4" style="left:60px; top:118px; width:400px"><img src="shots/card.jpg" alt=""></div>
+    <div class="ring" id="r-btn" style="left:316px; top:377px; width:40px; height:40px; border-radius:50%"></div>
+    <div class="abs eyebrow" data-at="8.6" style="left:520px; top:130px">It looks at eight frames</div>
+    <div class="frames" id="frames" data-at="8.8" style="left:520px; top:170px; width:700px; flex-wrap:wrap; row-gap:40px"></div>
+    <div class="abs card saw" data-at="10.8" style="left:520px; top:420px; width:700px">
+      <div class="eyebrow" style="margin-bottom:8px; color:var(--violet)">What it saw</div>
+      <span id="sawtext"></span>
+    </div>
+  </section>
+
+  <!-- 3. The cue sheet -->
+  <section data-from="14" data-to="29">
+    <div class="shot" style="left:40px; top:24px; width:800px; height:620px"><img id="sheet-a" src="shots/sheet.jpg" alt=""><img id="sheet-b" src="shots/sheet-dragged.jpg" alt="" style="position:absolute; left:0; top:0; opacity:0"></div>
+    <div class="ring" id="r-row1" style="left:383px; top:122px; width:434px; height:60px"></div>
+    <div class="ring" id="r-row2" style="left:383px; top:189px; width:434px; height:60px"></div>
+    <div class="ring" id="r-row3" style="left:383px; top:257px; width:434px; height:60px"></div>
+    <div class="ring" id="r-tl" style="left:388px; top:486px; width:424px; height:84px"></div>
+    <div class="cursor" id="cur"></div>
+    <div class="abs eyebrow" data-at="14.3" style="left:880px; top:70px">The cue sheet it proposes</div>
+    <div class="callout" data-at="15.6" style="left:880px; top:112px; --tone:var(--mint)"><b>1</b><span>Steady rain on a tin roof<small>whole clip · MOSS</small></span></div>
+    <div class="callout" data-at="18.2" style="left:880px; top:202px; --tone:var(--ice)"><b>2</b><span>Old wooden door creaks open<small>at 1.2 s · Stable Audio</small></span></div>
+    <div class="callout" data-at="20.2" style="left:880px; top:292px; --tone:var(--ice)"><b>3</b><span>Two slow footsteps on wet gravel<small>from 3.0 s · Stable Audio</small></span></div>
+    <div class="callout" data-at="22.8" style="left:880px; top:410px; --tone:var(--gold)"><b>✓</b><span>Tick, edit, add your own<small>nothing is made until it is ticked</small></span></div>
+    <div class="callout" data-at="25.4" style="left:880px; top:500px; --tone:var(--gold)"><b>↔</b><span>Drag a cue to the right moment<small>eight frames give rough timing</small></span></div>
+  </section>
+
+  <!-- 4. Make it -->
+  <section data-from="29" data-to="43">
+    <h2 class="abs" data-at="29.2" style="left:60px; top:44px">Press <span style="color:var(--violet)">Make it</span></h2>
+    <div class="abs eyebrow" data-at="29.8" style="left:60px; top:176px">The sound engines make each cue</div>
+    <div class="lane" data-at="30.2" style="top:220px"><span class="chip mint">MOSS</span><span class="what">rain, whole clip</span><div class="track"><div class="fill" id="f1" style="background:var(--mint)"></div></div></div>
+    <div class="lane" data-at="30.5" style="top:274px"><span class="chip ice">Stable Audio</span><span class="what">door creak</span><div class="track"><div class="fill" id="f2" style="background:var(--ice)"></div></div></div>
+    <div class="lane" data-at="30.8" style="top:328px"><span class="chip ice">Stable Audio</span><span class="what">footsteps</span><div class="track"><div class="fill" id="f3" style="background:var(--ice)"></div></div></div>
+    <div class="abs lead" data-at="34.6" style="left:60px; top:400px; width:540px; font-size:23px">Then one mix on the CPU: every cue at its moment and level, under the picture. The picture itself is copied, never encoded again.</div>
+    <div class="abs card" data-at="36.0" style="left:650px; top:170px; padding:12px; width:296px">
+      <div class="alley" id="a4a" style="width:270px; height:156px"></div>
+      <div class="label" style="position:static; margin-top:10px"><b>Rainy alley</b>the original, untouched</div>
+    </div>
+    <div class="abs card" data-at="37.4" style="left:964px; top:170px; padding:12px; width:296px; border-color:var(--mint)">
+      <div class="alley" id="a4b" style="width:270px; height:156px"><div class="wave" id="wv"></div></div>
+      <div class="label" style="position:static; margin-top:10px"><b>Rainy alley (sound)</b>a new clip, next to it</div>
+    </div>
+    <div class="abs chip mint" data-at="38.6" style="left:964px; top:420px">🔊 3 sounds · about half a minute</div>
+    <div class="abs chip" data-at="39.6" style="left:650px; top:420px">🔇 still there, still silent</div>
+  </section>
+
+  <!-- 5. Redo one cue, levels -->
+  <section data-from="43" data-to="53">
+    <div class="shot" style="left:40px; top:24px; width:800px; height:600px"><img src="shots/take-redo.jpg" alt=""></div>
+    <div class="ring" id="r-redo" style="left:720px; top:195px; width:68px; height:22px"></div>
+    <div class="ring" id="r-level" style="left:500px; top:153px; width:96px; height:28px"></div>
+    <div class="abs eyebrow" data-at="43.3" style="left:880px; top:90px">Change sound</div>
+    <div class="callout" data-at="44.2" style="left:880px; top:132px; --tone:var(--gold)"><b>↻</b><span>Redo only that cue<small>one sound is made; the others are kept</small></span></div>
+    <div class="callout" data-at="47.4" style="left:880px; top:252px; --tone:var(--violet)"><b>♪</b><span>Move a cue, change a level<small>nothing is made again: a new mix in seconds</small></span></div>
+    <div class="callout" data-at="50.0" style="left:880px; top:382px; --tone:var(--mint)"><b>+</b><span>Each change is one more clip<small>compare, keep the one you like</small></span></div>
+  </section>
+
+  <!-- 6. Where it is -->
+  <section data-from="53" data-to="58">
+    <div class="abs" style="left:0; right:0; top:200px; text-align:center">
+      <h1 data-at="53.2">Foley</h1>
+      <p class="lead" data-at="53.8">On every video card: <span style="color:var(--mint)">Add sound</span> · Workflows › Foley</p>
+      <p data-at="54.6"><span class="chip mint">MOSS-SoundEffect</span> <span class="chip ice">Stable Audio 3</span> <span class="chip gold">ACE-Step</span> <span class="chip violet">vision model</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, ease, prog, lerp, rand } = kit;
+  window.DURATION = 58;
+
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('i');
+    s.style.left = `${rand(i, 1) * 1280}px`;
+    s.style.top = `${rand(i, 2) * 720}px`;
+    s.style.opacity = String(0.15 + rand(i, 3) * 0.5);
+    document.getElementById('stars').appendChild(s);
+  }
+
+  /** Build an alley into `el`; returns a function that draws it at clip time c (0..5 s, looping). */
+  function alley(el, drops = 34) {
+    el.insertAdjacentHTML('afterbegin', '<div class="lamp"></div><div class="wall-l"></div><div class="wall-r"></div><div class="ground"></div><div class="frame"></div><div class="spill"></div><div class="door"></div><div class="step s1"></div><div class="step s2"></div><div class="rain"></div>');
+    const rain = el.querySelector('.rain');
+    for (let i = 0; i < drops; i++) rain.appendChild(document.createElement('i'));
+    return (c) => {
+      const open = ease(prog(c, 1.1, 2.3));
+      el.querySelector('.door').style.transform = `scaleX(${1 - 0.78 * open})`;
+      el.querySelector('.spill').style.opacity = String(open);
+      el.querySelector('.s1').style.cssText = `left:${36}%; opacity:${prog(c, 3.0, 3.2) * (1 - prog(c, 4.4, 5))}`;
+      el.querySelector('.s2').style.cssText = `left:${46}%; opacity:${prog(c, 3.8, 4.0) * (1 - prog(c, 4.6, 5))}`;
+      [...rain.children].forEach((d, i) => {
+        const y = ((rand(i, 5) + c * (0.9 + rand(i, 6) * 0.5)) % 1.15) - 0.1;
+        d.style.left = `${rand(i, 4) * 104 - 2}%`;
+        d.style.top = `${y * 100}%`;
+      });
+    };
+  }
+  const drawA1 = alley(document.getElementById('a1'), 46);
+  const drawA4a = alley(document.getElementById('a4a'), 22);
+  const drawA4b = alley(document.getElementById('a4b'), 22);
+
+  // The eight frames, each the alley at its own moment of the clip.
+  const frames = document.getElementById('frames');
+  const frameTimes = [0.31, 0.94, 1.56, 2.19, 2.81, 3.44, 4.06, 4.69];
+  frameTimes.forEach((time) => {
+    const wrap = document.createElement('div');
+    wrap.style.position = 'relative';
+    const box = document.createElement('div');
+    box.className = 'alley';
+    wrap.appendChild(box);
+    wrap.insertAdjacentHTML('beforeend', `<small>${time.toFixed(2)} s</small>`);
+    frames.appendChild(wrap);
+    alley(box, 12)(time);
+  });
+  const scan = document.createElement('div');
+  scan.className = 'scan';
+  frames.appendChild(scan);
+
+  const wv = document.getElementById('wv');
+  for (let i = 0; i < 44; i++) wv.appendChild(document.createElement('i'));
+
+  const SAW = '“A narrow alley at night in heavy rain. A wooden door on the left opens outward about a second in; warm light spills out. Someone steps onto wet gravel.”';
+  const ring = (id, t, a, b) => { document.getElementById(id).style.opacity = String(Math.min(prog(t, a, a + 0.3), 1 - prog(t, b, b + 0.3))); };
+
+  window.seek = (t) => {
+    kit.base(t);
+    // 1: the clip plays on a loop.
+    drawA1((t * 0.9) % 5);
+    // 2: the button, the scan across the frames, the text being read out.
+    ring('r-btn', t, 6.9, 13.4);
+    document.getElementById('r-btn').style.transform = `scale(${1 + 0.18 * Math.sin(t * 6)})`;
+    const k = clamp(Math.floor(prog(t, 9.2, 11.2) * 8), 0, 7);
+    scan.style.left = `${(k % 5) * 142}px`;
+    scan.style.top = `${Math.floor(k / 5) * 118 - 8}px`;
+    scan.style.opacity = String(Math.min(prog(t, 9.0, 9.2), 1 - prog(t, 11.3, 11.6)));
+    document.getElementById('sawtext').textContent = SAW.slice(0, Math.floor(prog(t, 11.0, 13.4) * SAW.length));
+    // 3: the rows one after the other, then the drag on the timeline.
+    ring('r-row1', t, 15.6, 17.9);
+    ring('r-row2', t, 18.2, 19.9);
+    ring('r-row3', t, 20.2, 22.4);
+    ring('r-tl', t, 25.2, 28.4);
+    const drag = ease(prog(t, 26.2, 27.6));
+    document.getElementById('sheet-b').style.opacity = String(prog(t, 27.3, 27.8));
+    const cur = document.getElementById('cur');
+    cur.style.opacity = String(Math.min(prog(t, 25.4, 25.8), 1 - prog(t, 28.2, 28.6)));
+    const approach = ease(prog(t, 25.4, 26.2));
+    cur.style.left = `${lerp(lerp(700, 560, approach), 604, drag)}px`;
+    cur.style.top = `${lerp(600, 508, approach)}px`;
+    // 4: the three sounds are made, then mixed; the new clip has a sound track.
+    document.getElementById('f1').style.width = `${ease(prog(t, 30.6, 34.2)) * 100}%`;
+    document.getElementById('f2').style.width = `${ease(prog(t, 30.9, 32.4)) * 100}%`;
+    document.getElementById('f3').style.width = `${ease(prog(t, 32.4, 34.0)) * 100}%`;
+    const c = (t * 0.9) % 5;
+    drawA4a(c);
+    drawA4b(c);
+    [...wv.children].forEach((bar, i) => {
+      const at = (i / 44) * 5;
+      const door = Math.exp(-Math.pow((at - 1.6) / 0.35, 2)) * 0.9;
+      const steps = Math.exp(-Math.pow((at - 3.1) / 0.12, 2)) * 0.8 + Math.exp(-Math.pow((at - 3.9) / 0.12, 2)) * 0.8;
+      const rainLevel = 0.22 + 0.12 * Math.sin(i * 1.7 + t * 9) * Math.sin(i * 0.6 + t * 4);
+      bar.style.height = `${clamp(rainLevel + door + steps, 0.05, 1) * 100}%`;
+      bar.style.opacity = at <= c ? '1' : '0.4';
+    });
+    // 5: the redo badge, then a level.
+    ring('r-redo', t, 44.2, 47.0);
+    ring('r-level', t, 47.4, 50.2);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

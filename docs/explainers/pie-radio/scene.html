@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pie Radio: explainer</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+  :root { --tone: #f2bd6b; }
+  .compose { left: 250px; top: 96px; width: 780px; padding: 24px 26px; display: flex; flex-direction: column; gap: 12px; }
+  .compose h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+  .gpu { position: absolute; left: 250px; top: 520px; width: 780px; display: flex; gap: 14px; }
+  .gpu div { flex: 1; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-1); font-size: 18px; color: var(--ink-2); }
+  .gpu b { display: block; font-size: 14px; letter-spacing: 0.1em; color: var(--ink-3); text-transform: uppercase; }
+  .steer { position: absolute; left: 0; right: 0; top: 96px; display: flex; justify-content: center; gap: 40px; }
+  .thumb { width: 250px; padding: 26px 22px; text-align: center; }
+  .thumb .big { font-size: 78px; line-height: 1; }
+  .thumb p { margin: 12px 0 0; font-size: 22px; color: var(--ink-2); line-height: 1.3; }
+  .wish { left: 330px; top: 408px; width: 620px; padding: 20px 24px; display: flex; gap: 14px; align-items: center; font-size: 26px; }
+  .wish .field { flex: 1; padding: 12px 18px; border-radius: 12px; background: var(--surface-1); border: 2px solid var(--tone); }
+  .wish .send { padding: 12px 20px; border-radius: 12px; background: var(--tone); color: #1a1436; font-weight: 700; }
+</style>
+<script src="engine.js"></script>
+<script>
+  window.DURATION = 58;
+  window.onSeek = (t, { clamp }) => {
+    // The equaliser of the title cards.
+    document.querySelectorAll('.eq i').forEach((bar, i) => {
+      bar.style.height = `${22 + 44 * Math.abs(Math.sin(t * (1.7 + i * 0.37) + i * 1.3))}px`;
+    });
+    // "Composing" becomes "ready" when its bar is full.
+    const done = t >= 40.5;
+    document.getElementById('newpill').textContent = done ? 'ready · new song' : 'composing';
+    document.getElementById('newpill').className = `pill ${done ? 'ok' : 'tone'}`;
+    document.getElementById('newsub').textContent = done ? 'New song · composed a moment ago · ACE-Step' : `composing ${Math.round(clamp((t - 34.5) / 6) * 100)}% · low priority`;
+    // The request is typed letter by letter.
+    const wish = 'something for a rainy day';
+    document.getElementById('wish').textContent = wish.slice(0, Math.round(clamp((t - 48.0) / 2.2) * wish.length)) || ' ';
+  };
+</script>
+</head>
+<body>
+  <div class="brand">Moon-Pie · Workflows · <b>Pie Radio</b></div>
+
+  <section class="shot" data-from="0" data-to="5.5">
+    <div class="card">
+      <div class="eq" data-at="0.2"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 data-at="0.3">Pie Radio</h1>
+      <p data-at="0.9">Your own radio station, made from your own music.</p>
+    </div>
+  </section>
+
+  <section class="shot" data-from="5.5" data-to="14">
+    <div class="window"><div class="zoom" data-s0="1" data-s1="1.45" data-ox="22" data-oy="52">
+      <img src="stations.jpg" alt="">
+      <div class="ring" style="--x:270; --y:254; --w:352; --h:142" data-at="7.0" data-until="9.1"></div>
+      <div class="ring" style="--x:270; --y:430; --w:352; --h:268" data-at="9.3" data-until="13.7"></div>
+    </div></div>
+    <div class="cap" data-at="6" data-until="9.0"><span>Pick a <em>station</em></span></div>
+    <div class="cap" data-at="9.2" data-until="13.7"><span>…or <em>describe a sound</em> of your own</span></div>
+  </section>
+
+  <section class="shot" data-from="14" data-to="23.5">
+    <div class="window"><div class="zoom" data-s0="1" data-s1="1.42" data-ox="82" data-oy="52">
+      <img src="playing.jpg" alt="">
+      <div class="ring" style="--x:648; --y:292; --w:592; --h:214" data-at="15.2" data-until="16.8"></div>
+      <div class="ring" style="--x:648; --y:548; --w:592; --h:230" data-at="17.0" data-until="23.2"></div>
+    </div></div>
+    <div class="cap" data-at="14.5" data-until="16.7"><span>Music starts <em>at once</em></span></div>
+    <div class="cap" data-at="16.9" data-until="23.2"><span>from <em>your Library</em> songs that fit</span></div>
+  </section>
+
+  <section class="shot" data-from="23.5" data-to="33.5">
+    <div class="window"><div class="zoom" data-s0="1" data-s1="1.3" data-ox="80" data-oy="34">
+      <img src="host.jpg" alt="">
+      <div class="ring" style="--x:648; --y:206; --w:592; --h:160" data-at="24.6" data-until="27.6"></div>
+    </div></div>
+    <div class="bubble" style="left: 200px; top: 392px; width: 880px;" data-at="27.2" data-until="33.2">“You just heard <b>Closing Time</b>. The time is <b>three o'clock</b>. Next up, <b>Night Shift</b>. I am Captain Biscuit. Stay close.”</div>
+    <div class="cap" data-at="24" data-until="33.2"><span>Between songs, <em>a host speaks</em></span></div>
+  </section>
+
+  <section class="shot" data-from="33.5" data-to="44">
+    <div class="panel compose">
+      <h3>Up next on Lo-fi bakery</h3>
+      <div class="row" data-at="33.8"><span class="dot">♪</span><div class="grow">Closing Time<small>from your Library · favourite</small></div><span class="pill ok">ready</span></div>
+      <div class="row" data-at="34.1"><span class="dot">♪</span><div class="grow">Night Shift<small>from your Library</small></div><span class="pill ok">ready</span></div>
+      <div class="row" data-at="34.4" style="border-style: dashed; border-color: var(--tone);"><span class="dot">✦</span><div class="grow">Neon Oven<small id="newsub">composing</small><div class="bar"><i data-grow="34.5,40.5"></i></div></div><span class="pill tone" id="newpill">composing</span></div>
+    </div>
+    <div class="gpu">
+      <div data-at="36.6"><b>GPU 0</b>chat, for people</div>
+      <div data-at="36.9"><b>GPU 1</b>pictures, for people</div>
+      <div data-at="37.2" style="border-color: var(--tone); color: var(--ink);"><b style="color: var(--tone);">GPU 2 · batch class</b>composing, gives way</div>
+    </div>
+    <div class="cap" data-at="34" data-until="39.3"><span><em>New songs</em> are composed while you listen</span></div>
+    <div class="cap" data-at="39.5" data-until="43.7"><span>at <em>low priority</em>: people go first</span></div>
+  </section>
+
+  <section class="shot" data-from="44" data-to="53">
+    <div class="steer">
+      <div class="panel thumb" style="position: static;" data-at="44.4"><div class="big">👍</div><p>More like this.<br>It shapes new songs.</p></div>
+      <div class="panel thumb" style="position: static;" data-at="45.4"><div class="big">👎</div><p>Skipped, and never<br>on this station again.</p></div>
+    </div>
+    <div class="panel wish" data-at="47.2"><div class="field" id="wish">&nbsp;</div><div class="send">Request</div></div>
+    <div class="cap" data-at="44.4" data-until="47.2"><span><em>Thumbs</em> steer the style</span></div>
+    <div class="cap" data-at="47.4" data-until="52.7"><span>Or <em>ask</em> for a song</span></div>
+  </section>
+
+  <section class="shot" data-from="53" data-to="58">
+    <div class="card">
+      <div class="eq" data-at="53.2"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 data-at="53.2">Pie Radio</h1>
+      <p class="path" data-at="53.7">Find it under <b>Workflows → Pie Radio</b></p>
+    </div>
+  </section>
+</body>
+</html>

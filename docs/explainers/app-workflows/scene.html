@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workflows: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Workflows · The hub</div>
+
+<!-- what it is, and the four groups -->
+<section class="part" id="intro">
+  <div class="center" style="top: 120px">
+    <h1>Workflows</h1>
+    <p class="sub">Bigger jobs, built from the studios you already have.</p>
+    <div class="groups" id="groups">
+      <div class="group"><h3>Make</h3><p>Something bigger from a small idea.</p><small>7 workflows</small></div>
+      <div class="group"><h3>Automate</h3><p>The machine works while you are away.</p><small>3 workflows</small></div>
+      <div class="group"><h3>Explore</h3><p>Find, compare and look inside.</p><small>4 workflows</small></div>
+      <div class="group"><h3>Share</h3><p>Show your work to other people.</p><small>1 workflow</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- the hub itself, from the app -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- how to use the hub -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>Three steps, every time</h2></div>
+  <div class="cards three">
+    <div class="card"><div class="ico">▦</div><h3>Pick a card</h3><p>Fifteen workflows, in four groups.</p><code>Create → Workflows</code></div>
+    <div class="card"><div class="ico">▷</div><h3>Watch its video</h3><p>Under a minute, with one example.</p><code>How it works</code></div>
+    <div class="card"><div class="ico">→</div><h3>Open it</h3><p>And make your own.</p><code>Open</code></div>
+  </div>
+  <div class="foot" id="foot">Each workflow runs on the <em>same studios and queue</em> as the rest of Moon-Pie.</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="stage.js"></script>
+<script>
+const { appear, $, $$ } = window.kit;
+const HUB = [1920, 4302];
+const at = (y) => [400, y, 1500, 670];
+window.stage({
+  duration: 56,
+  intro: { to: 12.3, draw: (t) => $$('#groups > *').forEach((el, i) => appear(el, t, 7.2 + i * 0.75, 0.6, 20)) },
+  shots: [
+    { from: 12.3, to: 20.2, n: 'Make', src: 'img/hub.jpg', size: HUB, focus: [{ at: 0, rect: at(90) }, { at: 0.2, rect: at(260) }, { at: 0.5, rect: at(260) }, { at: 0.85, rect: at(1000) }, { at: 1, rect: at(1000) }], caption: 'A short film, a character, a lyric video, <em>a pack of 3D props</em>.' },
+    { from: 20.2, to: 27.0, n: 'Automate', src: 'img/hub.jpg', size: HUB, focus: [{ at: 0, rect: at(1700) }, { at: 0.3, rect: at(1890) }, { at: 1, rect: at(1890) }], caption: 'Recipes, a morning briefing, <em>a night shift for idle GPUs</em>.' },
+    { from: 27.0, to: 34.0, n: 'Explore · Share', src: 'img/hub.jpg', size: HUB, focus: [{ at: 0, rect: at(2520) }, { at: 0.4, rect: at(2520) }, { at: 0.8, rect: at(3610) }, { at: 1, rect: at(3610) }], caption: 'Find and compare what you made. <em>Send it as a link.</em>' },
+    { from: 34.0, to: 37.4, n: 'How it works', src: 'img/hub.jpg', size: HUB, focus: [{ at: 0, rect: at(260) }, { at: 0.5, rect: [400, 340, 1100, 491] }, { at: 1, rect: [400, 340, 1100, 491] }], ring: [537, 766, 190, 45], ringAt: 0.5, caption: 'Every card has <em>a short video</em>.' },
+    { from: 37.4, to: 41.2, n: 'How it works', src: 'img/video.jpg', focus: [{ at: 0, rect: [240, 200, 1440, 940] }, { at: 1, rect: [285, 224, 1350, 902] }], caption: 'It shows the workflow <em>from start to finish</em>.' },
+    { from: 41.2, to: 44.2, n: 'Open', src: 'img/hub.jpg', size: HUB, focus: [{ at: 0, rect: [400, 340, 1100, 491] }, { at: 1, rect: [400, 340, 1100, 491] }], ring: [440, 766, 85, 45], ringAt: 0.15, caption: 'Then press <em>Open</em>.' },
+    { from: 44.2, to: 48.8, n: 'Open', src: 'img/showrunner.jpg', focus: [400, 60, 1500, 670], caption: 'The workflow\'s own page: here, <em>Showrunner</em>.' },
+  ],
+  outro: { from: 48.8, draw: (t) => {
+    $$('#outro .card').forEach((el, i) => appear(el, t, 0.4 + i * 0.7, 0.6, 24));
+    appear($('#foot'), t, 3.2, 0.7, 14);
+  } },
+});
+</script>
+</body>
+</html>

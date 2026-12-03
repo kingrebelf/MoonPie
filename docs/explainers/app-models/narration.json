@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "The Models page is where this server gets its language models." },
+  { "at": 5.2, "text": "Discover knows your hardware. Every model is judged against your graphics cards, so you can see what fits." },
+  { "at": 12.8, "text": "Open one to compare its versions. Each row says whether it fits one card. Press Download, and it goes straight onto the server." },
+  { "at": 22.4, "text": "Downloads shows the progress. When the file lands, add it as a model, and Moon-Pie reads its settings for you." },
+  { "at": 31.0, "text": "Already have a file? Add it from a folder on the server, or upload it from your computer." },
+  { "at": 38.0, "text": "Installed lists what you have. Edit a model, test that it loads, or make it the default." },
+  { "at": 45.0, "text": "Health checks that every generator has its files, without touching a graphics card." },
+  { "at": 51.0, "text": "Then pick your new model in Chat, or call it with an API key." }
+]

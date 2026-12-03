@@ -1,0 +1,596 @@
+{
+  "id": "avatar-video",
+  "kind": "avatar",
+  "title": "Avatar studio: talking videos of a person (LatentSync 1.6, InfiniteTalk)",
+  "description": "Talking-head and half-body videos of a person from their own footage. Instant mode: LatentSync 1.6 generates the mouth onto a driving video built from the person's own clips (their real gestures and head motion), optionally with a U-Net fine-tuned on them. Generative mode: InfiniteTalk (Wan 2.1 I2V 14B + audio adapter) makes head, face and body move from a portrait or, video-to-video, from their footage. Finishing: background keep / replace / blur / green screen (BiRefNet), GFPGAN face restoration, Real-ESRGAN upscaling, output size and frame rate. Also checks footage quality and trains the per-person lip-sync model.",
+  "license": "Apache-2.0 (LatentSync, InfiniteTalk, Wan 2.1, GFPGAN) + BSD-3 (Real-ESRGAN) + MIT (BiRefNet); InsightFace buffalo_l face detector (used by LatentSync): non-commercial research licence",
+  "commercial_use": false,
+  "license_note": "The models are Apache-2.0, MIT or BSD, but LatentSync's face alignment uses InsightFace's buffalo_l detector, whose weights are for non-commercial research only. Treat the instant and trained modes as non-commercial until the detector is replaced; the generative (InfiniteTalk) mode does not use it.",
+  "licenses": {
+    "LatentSync": "Apache-2.0",
+    "InfiniteTalk": "Apache-2.0",
+    "Wan2.1": "Apache-2.0",
+    "lightx2v LoRA": "Apache-2.0",
+    "GFPGAN": "Apache-2.0",
+    "Real-ESRGAN": "BSD-3-Clause",
+    "BiRefNet": "MIT",
+    "insightface buffalo_l": "non-commercial research",
+    "chinese-wav2vec2-base": "MIT"
+  },
+  "version": "1.0.0",
+  "model_id": "ByteDance/LatentSync-1.6 + MeiGen-AI/InfiniteTalk (Wan-AI/Wan2.1-I2V-14B-480P)",
+  "python_env": "${MOONPIE_AVATAR_ENVS}/avatar-studio",
+  "python_version": "3.10.22",
+  "entry": "workers/avatar-video/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "MOONPIE_AVATAR_MODELS": "${MOONPIE_AVATAR_MODELS}",
+      "MOONPIE_AVATAR_SRC": "${MOONPIE_AVATAR_SRC}",
+      "MOONPIE_AVATAR_BIREFNET": "${MOONPIE_HF_HOME}/hub/models--ZhengPeng7--BiRefNet/snapshots/e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "HF_HUB_OFFLINE": "1",
+      "HF_HUB_DISABLE_TELEMETRY": "1",
+      "TOKENIZERS_PARALLELISM": "false",
+      "OMP_NUM_THREADS": "8",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "TORCHDYNAMO_DISABLE": "1"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_AVATAR_SRC}/LatentSync/latentsync/pipelines/lipsync_pipeline.py",
+      "required": true,
+      "note": "bytedance/LatentSync source at a229c3948406bc2cf6eaf4873e662e70c6a04746 (put on sys.path; the worker links <src>/checkpoints to the weights)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/LatentSync-1.6/latentsync_unet.pt",
+      "required": true,
+      "note": "ByteDance/LatentSync-1.6 (5.1 GB) with whisper/tiny.pt, stable_syncnet.pt and auxiliary/"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/LatentSync-1.6/auxiliary/models/buffalo_l",
+      "required": true,
+      "note": "InsightFace buffalo_l (unzipped), the face detector LatentSync aligns with"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/sd-vae-ft-mse/config.json",
+      "required": true,
+      "note": "stabilityai/sd-vae-ft-mse (LatentSync's VAE; the same file MuseTalk uses)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_SRC}/InfiniteTalk/wan/multitalk.py",
+      "required": false,
+      "note": "MeiGen-AI/InfiniteTalk source at 50aa0a94184315407a991ae804d9b58d6d311ba8 (generative engine)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/wan-comfy/split_files/diffusion_models/wan2.1_i2v_480p_14B_fp8_e4m3fn.safetensors",
+      "required": false,
+      "note": "Wan 2.1 I2V 14B 480p DiT, fp8 (Comfy-Org/Wan_2.1_ComfyUI_repackaged, 16.4 GB)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/Wan2.1-I2V-14B-480P/models_t5_umt5-xxl-enc-bf16.pth",
+      "required": false,
+      "note": "Wan-AI/Wan2.1-I2V-14B-480P without the DiT shards: T5, CLIP, VAE, tokenizers, config.json"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/InfiniteTalk/single/infinitetalk.safetensors",
+      "required": false,
+      "note": "MeiGen-AI/InfiniteTalk single-person audio adapter"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/chinese-wav2vec2-base",
+      "required": false,
+      "note": "TencentGameMate/chinese-wav2vec2-base (+ model.safetensors of refs/pr/1)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/loras/Wan21_T2V_14B_lightx2v_cfg_step_distill_lora_rank32.safetensors",
+      "required": false,
+      "note": "Kijai/WanVideo_comfy lightx2v step-distillation LoRA (4-8 steps)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/enhance/GFPGANv1.4.pth",
+      "required": false,
+      "note": "GFPGAN 1.4 face restoration (+ enhance/gfpgan/weights/detection_Resnet50_Final.pth, parsing_parsenet.pth)"
+    },
+    {
+      "path": "${MOONPIE_AVATAR_MODELS}/enhance/RealESRGAN_x2plus.pth",
+      "required": false,
+      "note": "Real-ESRGAN x2plus upscaler"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "ByteDance/LatentSync-1.6",
+      "exclude": [
+        "auxiliary/vit_g*"
+      ],
+      "size_bytes": 7600000000,
+      "dest": "${MOONPIE_AVATAR_MODELS}/LatentSync-1.6"
+    },
+    {
+      "repo": "stabilityai/sd-vae-ft-mse",
+      "files": [
+        "config.json",
+        "diffusion_pytorch_model.bin"
+      ],
+      "size_bytes": 334707764,
+      "dest": "${MOONPIE_AVATAR_MODELS}/sd-vae-ft-mse"
+    },
+    {
+      "url": "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip",
+      "size_bytes": 288621354,
+      "dest": "${MOONPIE_AVATAR_MODELS}/LatentSync-1.6/auxiliary/models/buffalo_l (unzipped)"
+    },
+    {
+      "repo": "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
+      "files": [
+        "split_files/diffusion_models/wan2.1_i2v_480p_14B_fp8_e4m3fn.safetensors"
+      ],
+      "size_bytes": 16400000000,
+      "dest": "${MOONPIE_AVATAR_MODELS}/wan-comfy"
+    },
+    {
+      "repo": "Wan-AI/Wan2.1-I2V-14B-480P",
+      "exclude": [
+        "diffusion_pytorch_model*"
+      ],
+      "size_bytes": 16700000000,
+      "dest": "${MOONPIE_AVATAR_MODELS}/Wan2.1-I2V-14B-480P"
+    },
+    {
+      "repo": "MeiGen-AI/InfiniteTalk",
+      "files": [
+        "single/infinitetalk.safetensors"
+      ],
+      "size_bytes": 9950000000,
+      "dest": "${MOONPIE_AVATAR_MODELS}/InfiniteTalk"
+    },
+    {
+      "repo": "TencentGameMate/chinese-wav2vec2-base",
+      "size_bytes": 1530000000,
+      "dest": "${MOONPIE_AVATAR_MODELS}/chinese-wav2vec2-base",
+      "note": "and model.safetensors from revision refs/pr/1"
+    },
+    {
+      "repo": "Kijai/WanVideo_comfy",
+      "files": [
+        "Wan21_T2V_14B_lightx2v_cfg_step_distill_lora_rank32.safetensors"
+      ],
+      "dest": "${MOONPIE_AVATAR_MODELS}/loras"
+    },
+    {
+      "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth",
+      "dest": "${MOONPIE_AVATAR_MODELS}/enhance"
+    },
+    {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+      "dest": "${MOONPIE_AVATAR_MODELS}/enhance"
+    },
+    {
+      "url": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth",
+      "dest": "${MOONPIE_AVATAR_MODELS}/enhance/gfpgan/weights"
+    },
+    {
+      "url": "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/parsing_parsenet.pth",
+      "dest": "${MOONPIE_AVATAR_MODELS}/enhance/gfpgan/weights"
+    }
+  ],
+  "vram_mb": 30000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "One engine at a time on one V100 32 GB. Measured peaks in README.md: LatentSync 1.6 render, InfiniteTalk render (fp8 DiT), training. The lease is the largest so a render never runs out mid-video.",
+  "host_ram_mb": 48000,
+  "host_ram_note": "InfiniteTalk: T5-XXL in fp32 on the CPU (~22 GB) and the fp8 merge on first load (~30 GB once). LatentSync: the frames of one 30 s chunk.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [
+    3,
+    2,
+    1
+  ],
+  "eligible_note": "Not GPU 0: the LLM's home.",
+  "idle_ttl_s": 600,
+  "priority": 6,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 600,
+  "shutdown_grace_s": 60,
+  "supports_park": false,
+  "unload_exits": true,
+  "companions": [],
+  "default_op": "render",
+  "job_schema": {
+    "$ref": "#/ops/render/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "video.mp4",
+      "kind": "video",
+      "mime": "video/mp4",
+      "optional": true
+    },
+    {
+      "name": "poster.jpg",
+      "kind": "image",
+      "mime": "image/jpeg",
+      "optional": true
+    }
+  ],
+  "self_check": {
+    "imports": [
+      "torch",
+      "cv2",
+      "mediapipe",
+      "diffusers",
+      "xformers",
+      "gfpgan",
+      "realesrgan",
+      "insightface",
+      "decord",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "ops": {
+    "render": {
+      "description": "Speech -> talking video of the profile's person. engine lipsync (instant, LatentSync on their footage) or talk (InfiniteTalk from the portrait or their footage), then background, face restoration, upscaling, size and frame rate.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "driving_video": {
+            "description": "An existing video lip-synced again instead of the profile's footage (video translate): blob reference or null",
+            "anyOf": [{"type": "object"}, {"type": "null"}],
+            "default": null
+          },
+          "audio_parts": {
+            "description": "A translation spoken line by line: [{path, start, end}] (the original line's times, seconds), laid back on the timeline (plan.retime). Instead of audio",
+            "anyOf": [{"type": "array", "maxItems": 2000, "items": {"type": "object", "required": ["path", "start", "end"], "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}, "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}}}}, {"type": "null"}],
+            "default": null
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "lipsync",
+              "talk"
+            ],
+            "default": "lipsync"
+          },
+          "profile_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "default": null
+          },
+          "audio": {
+            "description": "Blob reference of the speech (any format ffmpeg reads)",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "footage",
+              "portrait"
+            ],
+            "default": "footage"
+          },
+          "portrait": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "head",
+              "half_body"
+            ],
+            "default": "auto"
+          },
+          "aspect": {
+            "type": "string",
+            "enum": [
+              "source",
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:5"
+            ],
+            "default": "source"
+          },
+          "resolution": {
+            "type": "integer",
+            "enum": [
+              480,
+              720,
+              1080,
+              1440,
+              2160
+            ],
+            "default": 1080
+          },
+          "fps": {
+            "type": "integer",
+            "enum": [
+              24,
+              25,
+              30,
+              50,
+              60
+            ],
+            "default": 25
+          },
+          "gesture": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.4
+          },
+          "head_motion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.4
+          },
+          "eye_contact": {
+            "type": "boolean",
+            "default": true
+          },
+          "emotion": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "happy",
+              "excited",
+              "serious",
+              "calm",
+              "confident",
+              "sad",
+              "surprised"
+            ],
+            "default": "neutral"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 600,
+            "default": ""
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "replace",
+              "blur",
+              "green"
+            ],
+            "default": "keep"
+          },
+          "background_image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "background_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "default": null
+          },
+          "face_restore": {
+            "type": "boolean",
+            "default": false
+          },
+          "face_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.6
+          },
+          "upscale": {
+            "type": "boolean",
+            "default": true
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "standard",
+              "high"
+            ],
+            "default": "standard"
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2,
+            "maximum": 50,
+            "default": null
+          },
+          "lip_sync_strength": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3,
+            "default": 1.5
+          },
+          "lipsync_weights": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295,
+            "default": null
+          },
+          "max_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1800,
+            "default": 600
+          },
+          "keep_work": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "video.mp4",
+          "kind": "video",
+          "mime": "video/mp4",
+          "optional": false
+        },
+        {
+          "name": "poster.jpg",
+          "kind": "image",
+          "mime": "image/jpeg",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "engine",
+        "seconds",
+        "frames",
+        "width",
+        "height",
+        "fps",
+        "steps",
+        "seed",
+        "render_seconds",
+        "seconds_per_video_second",
+        "engine_info",
+        "peak_vram_mb",
+        "timings",
+        "trained_weights"
+      ]
+    },
+    "train": {
+      "description": "Fine-tune LatentSync 1.6 on the profile's footage (attention and temporal layers, fp16 mixed precision). Output: lipsync.safetensors (only the trained tensors) and metrics.jsonl.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile_dir"
+        ],
+        "properties": {
+          "profile_dir": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 20000,
+            "default": 800
+          },
+          "lr": {
+            "type": "number",
+            "minimum": 1e-07,
+            "maximum": 0.001,
+            "default": 1e-05
+          },
+          "pixel_loss": {
+            "type": "boolean",
+            "default": true
+          },
+          "max_pieces": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 2000,
+            "default": 400
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "default": 1247
+          },
+          "keep_dataset": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "lipsync.safetensors",
+          "kind": "weights",
+          "mime": "application/octet-stream",
+          "optional": false
+        },
+        {
+          "name": "metrics.jsonl",
+          "kind": "json",
+          "mime": "application/jsonl",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "steps",
+        "train_seconds",
+        "prepare_seconds",
+        "pieces",
+        "footage_seconds",
+        "final_loss",
+        "peak_vram_mb"
+      ]
+    }
+  }
+}

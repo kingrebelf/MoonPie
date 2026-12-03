@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Slice: explainer</title>
+<link rel="stylesheet" href="scene.css">
+<style>
+  :root { --tone: #ff9fb2; }
+  .sun { width: 120px; height: 60px; border-radius: 120px 120px 0 0; background: var(--tone); box-shadow: 0 0 60px color-mix(in oklab, var(--tone) 70%, transparent); }
+  .clock { left: 110px; top: 150px; width: 250px; padding: 26px; text-align: center; }
+  .clock .time { font-family: 'Fraunces', serif; font-size: 78px; font-weight: 600; line-height: 1; }
+  .clock small { display: block; margin-top: 8px; font-size: 19px; color: var(--ink-3); }
+  .facts { position: absolute; left: 420px; top: 96px; width: 330px; display: flex; flex-direction: column; gap: 12px; }
+  .facts .row { font-size: 20px; padding: 12px 16px; }
+  .script { left: 810px; top: 96px; width: 370px; padding: 22px 24px; }
+  .script h3, .phone h3 { margin: 0 0 10px; font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+  .script p { margin: 0; font-size: 21px; line-height: 1.45; color: var(--ink-2); }
+  .wave { display: flex; align-items: center; gap: 4px; height: 56px; margin-top: 16px; }
+  .wave i { flex: 1; background: var(--tone); border-radius: 3px; min-height: 4px; }
+  .arrow { position: absolute; top: 300px; font-size: 44px; color: var(--tone); }
+  .phone { left: 400px; top: 60px; width: 480px; height: 560px; padding: 22px; border-radius: 40px; background: #0d0b26; }
+  .phone .head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 21px; font-weight: 600; }
+  .phone .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--tone); display: grid; place-items: center; color: #1a1436; font-size: 22px; }
+  .msg { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px 22px 22px 22px; padding: 16px 18px; font-size: 19px; line-height: 1.45; }
+  .msg b { display: block; margin-bottom: 6px; font-size: 20px; }
+  .msg .warn { color: var(--warn); }
+  .voice { margin-top: 12px; display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px 22px 22px 22px; padding: 14px 18px; }
+  .voice .play { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--tone); color: #1a1436; display: grid; place-items: center; font-size: 20px; }
+  .voice .wave { flex: 1; margin: 0; height: 40px; }
+  .voice span { font-size: 17px; color: var(--ink-3); }
+  .stamp { margin-top: 6px; font-size: 15px; color: var(--ink-3); text-align: right; }
+</style>
+<script src="engine.js"></script>
+<script>
+  window.DURATION = 52;
+  const SCRIPT = 'Good morning. This is Captain Biscuit with your Daily Slice. Three scheduled runs finished, and one failed: the backup check, because the data disk is ninety-one percent full…';
+  window.onSeek = (t, { clamp }) => {
+    // The clock runs up to the set time.
+    const minutes = 7 * 60 + 30 - Math.round((1 - clamp((t - 15.3) / 2.2)) * 9);
+    document.getElementById('clock').textContent = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    // The script is written out, then read: the waveform moves while it is.
+    document.getElementById('script').textContent = SCRIPT.slice(0, Math.round(clamp((t - 19.2) / 3.4) * SCRIPT.length));
+    document.querySelectorAll('.wave').forEach((wave) => {
+      const from = Number(wave.dataset.from);
+      [...wave.children].forEach((bar, i) => {
+        const live = t >= from ? 1 : 0;
+        bar.style.height = `${8 + live * 82 * Math.abs(Math.sin(i * 0.9 + t * 3.1) * Math.cos(i * 0.37 - t * 1.3))}%`;
+      });
+    });
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const wave of document.querySelectorAll('.wave')) for (let i = 0; i < Number(wave.dataset.bars); i += 1) wave.appendChild(document.createElement('i'));
+    window.seek(Number(new URLSearchParams(location.search).get('t') || 0));
+  });
+</script>
+</head>
+<body>
+  <div class="brand">Moon-Pie · Workflows · <b>Daily Slice</b></div>
+
+  <section class="shot" data-from="0" data-to="5.5">
+    <div class="card">
+      <div class="sun" data-at="0.2"></div>
+      <h1 data-at="0.3">Daily Slice</h1>
+      <p data-at="0.9">A short morning briefing about your own server.</p>
+    </div>
+  </section>
+
+  <section class="shot" data-from="5.5" data-to="15">
+    <div class="window"><div class="zoom" data-s0="1" data-s1="1.5" data-ox="30" data-oy="72">
+      <img src="page.jpg" alt="">
+      <div class="ring" style="--x:286; --y:300; --w:400; --h:172" data-at="6.8" data-until="8.1"></div>
+      <div class="ring" style="--x:286; --y:480; --w:400; --h:262" data-at="8.3" data-until="14.7"></div>
+    </div></div>
+    <div class="cap" data-at="6" data-until="8.1"><span>Choose a <em>time</em> and the <em>days</em></span></div>
+    <div class="cap" data-at="8.3" data-until="14.7"><span>and <em>what it covers</em></span></div>
+  </section>
+
+  <section class="shot" data-from="15" data-to="25">
+    <div class="panel clock"><div class="time" id="clock">07:21</div><small>weekdays</small></div>
+    <div class="arrow" style="left: 372px;" data-at="17.3">→</div>
+    <div class="facts">
+      <div class="row" data-at="17.5"><span class="dot">🤖</span><div class="grow">Agents<small>3 runs, 1 failed</small></div><span class="pill warn">!</span></div>
+      <div class="row" data-at="17.8"><span class="dot">⚙</span><div class="grow">Jobs<small>9 pictures, 1 video</small></div></div>
+      <div class="row" data-at="18.1"><span class="dot">✦</span><div class="grow">New results<small>Harbour at dawn</small></div></div>
+      <div class="row" data-at="18.4"><span class="dot">♥</span><div class="grow">Server health<small>disk 91% full</small></div><span class="pill warn">!</span></div>
+      <div class="row" data-at="18.7"><span class="dot">◷</span><div class="grow">Today<small>2 schedules</small></div></div>
+    </div>
+    <div class="arrow" style="left: 760px;" data-at="19">→</div>
+    <div class="panel script" data-at="19">
+      <h3>What the host says</h3>
+      <p id="script"></p>
+      <div class="wave" data-bars="34" data-from="21.6"></div>
+    </div>
+    <div class="cap" data-at="15.4" data-until="19.6"><span>The server gathers <em>what happened</em></span></div>
+    <div class="cap" data-at="19.8" data-until="24.7"><span>writes a script, and <em>a host reads it</em></span></div>
+  </section>
+
+  <section class="shot" data-from="25" data-to="37.5">
+    <div class="panel phone">
+      <div class="head"><span class="avatar">☀</span>Moon-Pie bot</div>
+      <div class="voice" data-at="26"><span class="play">▶</span><div class="wave" data-bars="26" data-from="26.6"></div><span>1:42</span></div>
+      <div class="msg" data-at="28.2">
+        <b>☀ Daily Slice</b>
+        <div class="warn" data-at="32.3">· Backup check failed: the disk is 91% full</div>
+        <div data-at="33.4">· 9 pictures and 1 video finished</div>
+        <div data-at="34.2">· New: video “Harbour at dawn”</div>
+        <div data-at="35.0">· Today: Night shift at 22:00</div>
+      </div>
+      <div class="stamp" data-at="28.2">07:30</div>
+    </div>
+    <div class="cap" data-at="25.4" data-until="28.2"><span>It arrives in <em>your chat</em> as a voice note</span></div>
+    <div class="cap" data-at="28.4" data-until="37.2"><span>with the same news as <em>a few lines of text</em></span></div>
+  </section>
+
+  <section class="shot" data-from="37.5" data-to="46.5">
+    <div class="window"><div class="zoom" data-s0="1" data-s1="1.4" data-ox="88" data-oy="30">
+      <img src="editions.jpg" alt="">
+      <div class="ring" style="--x:744; --y:92; --w:480; --h:70" data-at="39" data-until="40.8"></div>
+      <div class="ring" style="--x:744; --y:162; --w:480; --h:390" data-at="41.0" data-until="46.2"></div>
+    </div></div>
+    <div class="cap" data-at="38" data-until="40.8"><span>Every briefing <em>stays on its page</em></span></div>
+    <div class="cap" data-at="41.0" data-until="46.2"><span>Play it again, or <em>make one now</em></span></div>
+  </section>
+
+  <section class="shot" data-from="46.5" data-to="52">
+    <div class="card">
+      <div class="sun" data-at="46.7"></div>
+      <h1 data-at="46.7">Daily Slice</h1>
+      <p class="path" data-at="47.2">Find it under <b>Workflows → Daily Slice</b></p>
+    </div>
+  </section>
+</body>
+</html>

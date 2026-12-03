@@ -1,0 +1,9 @@
+[
+  { "at": 0.4, "text": "Everything Moon-Pie does in the app, it also does over an API. Two pages help you use it: the reference, and the explorer." },
+  { "at": 9.1, "text": "The reference opens with two addresses. One speaks the OpenAI dialect, the other Anthropic's. So tools you already use just work." },
+  { "at": 17.7, "text": "First, make a key under API keys. Name it, and pick what it may do. The secret is shown once, so copy it." },
+  { "at": 26.3, "text": "Back in the reference, try a call without leaving the page. Press Send, and the real answer comes back." },
+  { "at": 33.4, "text": "The explorer lists every route, with its fields and who may call it. Open one, press Send, and read the response." },
+  { "at": 41.3, "text": "To use Moon-Pie from another app, give it your server's address and the key. Here, the OpenAI library for Python." },
+  { "at": 49.4, "text": "Chat apps, coding tools and your own scripts all connect the same way. An address, and a key." }
+]

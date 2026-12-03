@@ -1,0 +1,66 @@
+# moonpie-sensors: optional root helper of the Moon-Pie monitor (wall power, RAPL, fans, temperatures).
+# Template: the installer copies the script to /usr/local/lib/moonpie/ and this file to /etc/systemd/system/.
+# It runs as root because /dev/ipmi0 and the RAPL energy counters are root-only, and has nothing else:
+# no capabilities, no network, a read-only file system, and one writable directory on tmpfs.
+
+[Unit]
+Description=Moon-Pie sensors helper (wall power, RAPL, fans, temperatures)
+Documentation=file:/usr/local/lib/moonpie/README.md
+After=multi-user.target
+
+[Service]
+Type=simple
+User=root
+# -I: isolated mode. Python ignores PYTHON* variables and the user site directory, and does not add the script's
+# directory to the module path, so nothing but the standard library can be imported.
+ExecStart=/usr/bin/python3 -I /usr/local/lib/moonpie/moonpie-sensors.py --output /run/moonpie-sensors/sensors.json --interval 5
+Restart=always
+RestartSec=10
+Nice=10
+
+# The only place it may write: /run/moonpie-sensors (tmpfs, created and removed by systemd, world-readable).
+RuntimeDirectory=moonpie-sensors
+RuntimeDirectoryMode=0755
+UMask=0022
+ProtectSystem=strict
+ReadWritePaths=/run/moonpie-sensors
+ProtectHome=yes
+PrivateTmp=yes
+
+# Root in name only: no capability is needed to read files root owns or to open /dev/ipmi0.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+# No network of any kind. ipmitool talks to the BMC through the local /dev/ipmi0 device.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# Devices: only the IPMI character device.
+DevicePolicy=closed
+DeviceAllow=char-ipmidev rw
+
+# Kernel surfaces it has no business with. /sys becomes read-only, which is all the RAPL counters need.
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+
+MemoryMax=64M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+/* Settings → Desktop and the display picker on Computer control (DesktopExtras.tsx). */
+.dx__icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--mp-accent-soft); color: var(--mp-accent); }
+.dx__hero { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 16px; border-radius: 12px; background: linear-gradient(120deg, var(--mp-accent-soft), transparent 70%); border: 1px solid var(--mp-line-1); }
+.dx__heroicon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--mp-accent); color: var(--mp-ink-on-accent); box-shadow: var(--mp-glow-violet, var(--mp-shadow-1)); }
+.dx__tray { display: grid; gap: 8px; }
+.dx__trayitem { display: flex; align-items: center; gap: 12px; }
+.dx__trayitem .dx__icon { width: 28px; height: 28px; border-radius: 8px; }
+.dxd { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; border-top: 1px solid var(--mp-line-1); }
+.dxd:first-child { border-top: 0; padding-top: 2px; }
+.dxd__head { display: flex; align-items: center; gap: 14px; }
+.dxd__head > .grow { flex: 1 1 0; min-width: 0; }
+.dxd__actions { display: flex; gap: 6px; flex: none; }
+.dxd__caption { display: flex; align-items: center; gap: 6px; padding-left: 48px; }
+.dxd__caption svg { color: var(--mp-ok); }
+.dx__mapwrap { display: flex; justify-content: center; padding: 18px 12px; margin-left: 48px; border-radius: 12px; border: 1px dashed var(--mp-line-2); background: radial-gradient(ellipse at top, color-mix(in oklab, var(--mp-accent) 7%, transparent), transparent 70%), var(--mp-surface-0, transparent); overflow-x: auto; }
+.dx__map { position: relative; flex: none; }
+.dx__screen { position: absolute; display: grid; place-items: center; overflow: hidden; border-radius: 7px; border: 2px solid var(--mp-line-3); background: var(--mp-surface-2); color: var(--mp-ink-3); font: inherit; cursor: pointer; padding: 0; transition: border-color var(--mp-dur-2), box-shadow var(--mp-dur-2), transform var(--mp-dur-2); }
+.dx__screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.78; transition: opacity var(--mp-dur-2); }
+.dx__screen:hover { border-color: color-mix(in oklab, var(--mp-accent) 70%, var(--mp-line-3)); color: var(--mp-ink-1); transform: translateY(-1px); }
+.dx__screen:hover img { opacity: 1; }
+.dx__screen:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; }
+.dx__screen--on { border-color: var(--mp-accent); color: var(--mp-accent); box-shadow: 0 0 0 3px var(--mp-accent-soft), 0 6px 20px -8px var(--mp-accent); }
+.dx__screen--on img { opacity: 1; }
+.dx__screenicon { opacity: 0.6; }
+.dx__screenlabel { position: absolute; left: 5px; bottom: 5px; right: 5px; display: flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 6px 2px 2px; border-radius: 6px; width: max-content; max-width: calc(100% - 10px); background: rgb(0 0 0 / 0.62); color: #fff; font-size: 11px; backdrop-filter: blur(4px); }
+.dx__screennum { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border-radius: 4px; background: rgb(255 255 255 / 0.18); font-weight: 700; font-size: 10px; }
+.dx__screen--on .dx__screennum { background: var(--mp-accent); color: var(--mp-ink-on-accent); }
+.dx__screenname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx__screentag { flex: none; padding: 0 4px; border-radius: 4px; background: rgb(255 255 255 / 0.16); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.dx__screencheck { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--mp-accent); color: var(--mp-ink-on-accent); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }

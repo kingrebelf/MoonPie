@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monitor explainer</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="7.8">
+    <div class="abs" style="left:70px; top:170px; width:540px">
+      <div class="eyebrow" data-at="0.2">Run · Monitor</div>
+      <h1 data-at="0.4" style="margin-top:14px">Monitor</h1>
+      <p class="lead" data-at="1.0">The live picture of your server.<br>Every GPU, queue, token and watt.</p>
+      <p data-at="3.2"><span class="chip mint">● one sample every 2 seconds</span></p>
+    </div>
+    <div class="hero" data-at="0.8" style="left:650px; top:110px; width:570px; height:420px"><img src="shots/overview.jpg" alt=""></div>
+  </section>
+
+  <!-- 2. Overview, tabs, range -->
+  <section data-from="7.8" data-to="16.8">
+    <div class="shot" id="s2" data-img="shots/overview.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="28,195,976,400" data-on="8.6" data-off="11.0"></i>
+      <i class="ring" data-r="38,141,610,29" data-on="11.2" data-off="13.6"></i>
+      <i class="ring" data-r="676,141,232,29" data-on="13.8" data-off="16.3"></i>
+    </div>
+    <div class="abs eyebrow" data-at="8.0" style="left:880px; top:70px">Overview</div>
+    <div class="callout" data-at="8.6" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>The headline numbers<small>tokens a second, power, cost, memory, the queue</small></span></div>
+    <div class="callout" data-at="11.2" style="left:880px; top:252px; --tone:var(--mint)"><b>2</b><span>Tabs jump to a section<small>GPUs, language model, queues, power, host, usage</small></span></div>
+    <div class="callout" data-at="13.8" style="left:880px; top:392px; --tone:var(--gold)"><b>3</b><span>Live, or look back<small>one hour to thirty days · Pause freezes the page</small></span></div>
+  </section>
+
+  <!-- 3. A GPU card -->
+  <section data-from="16.8" data-to="25">
+    <div class="shot" id="s3" data-img="shots/gpus.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="gpus.gpu1+16,60,-250,-250" data-on="18.6" data-off="20.4"></i>
+      <i class="ring" data-r="gpus.gpu1+8,150,-16,-270" data-on="20.6" data-off="22.6"></i>
+      <i class="ring" data-r="gpus.gpu1+8,238,-16,-290" data-on="22.8" data-off="24.6"></i>
+    </div>
+    <div class="abs eyebrow" data-at="17.0" style="left:880px; top:70px">GPUs</div>
+    <div class="callout" data-at="18.6" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>How busy the card is<small>and what it is doing right now</small></span></div>
+    <div class="callout" data-at="20.6" style="left:880px; top:232px; --tone:var(--rose)"><b>2</b><span>Which models are in its memory<small>one colour per model, in GiB</small></span></div>
+    <div class="callout" data-at="22.8" style="left:880px; top:352px; --tone:var(--gold)"><b>3</b><span>Heat, power and fan<small>with the last few minutes drawn under them</small></span></div>
+  </section>
+
+  <!-- 4. Thermals -->
+  <section data-from="25" data-to="33.2">
+    <div class="shot" id="s4" data-img="shots/thermals.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="thermals.hot" data-on="27.6" data-off="30.2"></i>
+      <i class="ring" data-r="433,564,553,70" data-on="30.4" data-off="32.8"></i>
+    </div>
+    <div class="abs eyebrow" data-at="25.2" style="left:880px; top:70px">Thermals</div>
+    <div class="callout" data-at="25.6" style="left:880px; top:112px; --tone:var(--mint)"><b>°</b><span>The governor keeps the cards cool<small>a target temperature and a power cap for each GPU</small></span></div>
+    <div class="callout" data-at="27.6" style="left:880px; top:262px; --tone:var(--gold)"><b>!</b><span>GPU 1 is over its target<small>79 °C against 78 °C: “Limiting”</small></span></div>
+    <div class="callout" data-at="30.4" style="left:880px; top:382px; --tone:var(--violet)"><b>↓</b><span>So its power limit was lowered<small>every step is listed under Governor actions</small></span></div>
+  </section>
+
+  <!-- 5. The example: why does my video wait? -->
+  <section data-from="33.2" data-to="43.2">
+    <div class="shot" id="s5" data-img="shots/queues.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="48,500,938,132" data-on="36.4" data-off="39.4"></i>
+      <i class="ring" data-r="54,556,190,66" data-on="39.6" data-off="42.8" data-pad="2"></i>
+    </div>
+    <div class="abs eyebrow" data-at="33.4" style="left:880px; top:70px; color:var(--gold)">An example</div>
+    <div class="callout" data-at="33.8" style="left:880px; top:112px; --tone:var(--rose)"><b>?</b><span>“My video seems stuck”</span></div>
+    <div class="callout" data-at="36.4" style="left:880px; top:202px; --tone:var(--violet)"><b>1</b><span>Open the Queues tab<small>one row per model: waiting, loading, running</small></span></div>
+    <div class="callout" data-at="39.6" style="left:880px; top:332px; --tone:var(--gold)"><b>2</b><span>Read why it waits<small>“no GPU has room yet: everything loaded is busy”</small></span></div>
+  </section>
+
+  <!-- 6. Alerts -->
+  <section data-from="43.2" data-to="49">
+    <div class="shot" id="s6" data-img="shots/alerts.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="48,138,440,86" data-on="43.8" data-off="46.0" style="--tone:var(--mint)"></i>
+      <i class="ring" data-r="48,275,440,360" data-on="46.2" data-off="48.6"></i>
+    </div>
+    <div class="abs eyebrow" data-at="43.4" style="left:880px; top:70px">Alerts</div>
+    <div class="callout" data-at="43.8" style="left:880px; top:112px; --tone:var(--mint)"><b>✓</b><span>What the server watches<small>GPUs, disks, memory, services, queues, sign-ins</small></span></div>
+    <div class="callout" data-at="46.2" style="left:880px; top:252px; --tone:var(--gold)"><b>↺</b><span>What fired in the last hour<small>and when it ended</small></span></div>
+  </section>
+
+  <!-- 7. Where next -->
+  <section data-from="49" data-to="56">
+    <div class="abs" style="left:0; right:0; top:170px; text-align:center">
+      <h1 data-at="49.2">Monitor</h1>
+      <p class="lead" data-at="49.7">Look here first. Then:</p>
+      <p data-at="50.4" style="margin-top:34px">
+        <span class="next" style="--tone:var(--rose)"><i></i>Incidents <small>what went wrong, and why</small></span>
+        <span class="next" style="--tone:var(--gold)"><i></i>Job queue <small>move or cancel a job</small></span>
+      </p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/rects.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 56;
+  kit.stars();
+  kit.shots();
+  window.seek = (t) => {
+    kit.base(t);
+    kit.cam('s2', t, [{ at: 0 }, { at: 9.4, r: '28,195,976,400', z: 1.12 }, { at: 11.9, r: '38,141,870,29', z: 1.15 }, { at: 14.6, r: '500,141,500,29', z: 1.15 }]);
+    kit.cam('s3', t, [{ at: 0 }, { at: 18.6, r: 'gpus.gpu1', z: 1.55 }]);
+    kit.cam('s4', t, [{ at: 0 }, { at: 28.2, r: 'thermals.hot', z: 1.35 }, { at: 31.2, r: '433,470,553,180', z: 1.35 }]);
+    kit.cam('s5', t, [{ at: 0 }, { at: 37.2, r: '48,500,938,132', z: 1.0 }, { at: 40.4, r: '54,540,300,90', z: 1.7 }]);
+    kit.cam('s6', t, [{ at: 0 }, { at: 44.4, r: 'alerts.panel', z: 1.25 }]);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recast explainer</title>
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Figtree'; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --bg: #0a0920; --surface: #131130; --line: rgba(190, 180, 255, 0.16); --ink: #fbf3e4; --ink2: #c9c2e0; --violet: #9d8cff; --gold: #f2bd6b; --rose: #ff9fb2; --ok: #4fd6a0; --orchid: #d58cff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Figtree', system-ui, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background: radial-gradient(900px 520px at 18% -10%, rgba(157, 140, 255, 0.28), transparent 60%), radial-gradient(800px 500px at 100% 110%, rgba(213, 140, 255, 0.16), transparent 60%), var(--bg); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 64px; letter-spacing: -0.02em; margin: 0; font-variation-settings: 'SOFT' 100, 'opsz' 72; }
+  h2 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 40px; letter-spacing: -0.015em; margin: 0; font-variation-settings: 'SOFT' 100, 'opsz' 72; }
+  .kicker { text-transform: uppercase; letter-spacing: 0.16em; font-size: 15px; font-weight: 700; color: var(--orchid); }
+  .lead { font-size: 24px; color: var(--ink2); line-height: 1.35; }
+  .card { position: absolute; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); overflow: hidden; }
+  .card svg { display: block; }
+  .tag { position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; font-size: 15px; font-weight: 700; background: rgba(10, 9, 32, 0.78); border: 1px solid var(--line); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 17px; font-weight: 650; border: 1px solid var(--line); background: rgba(157, 140, 255, 0.14); }
+  .abs { position: absolute; }
+  .step { position: absolute; left: 700px; width: 520px; display: grid; grid-template-columns: 54px 1fr; gap: 16px; align-items: start; }
+  .step .n { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 22px; background: rgba(157, 140, 255, 0.22); border: 1px solid var(--line); }
+  .step b { display: block; font-size: 25px; margin-bottom: 3px; }
+  .step span { font-size: 19px; color: var(--ink2); line-height: 1.35; }
+  .shot { position: absolute; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); background: #0d0b26; }
+  .shot img { position: absolute; left: 0; width: 100%; }
+  .label { position: absolute; font-size: 19px; font-weight: 650; color: var(--ink2); text-align: center; }
+  .strip { position: absolute; height: 54px; border-radius: 12px; border: 1px solid var(--line); background: rgba(157, 140, 255, 0.2); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; }
+  .overlap { position: absolute; top: 0; bottom: 0; width: 34px; background: repeating-linear-gradient(90deg, var(--gold) 0 5px, transparent 5px 8px); opacity: 0.9; border-radius: 6px; }
+  .wave { position: absolute; left: 150px; width: 980px; height: 76px; }
+  .wavelabel { position: absolute; left: 150px; font-size: 18px; font-weight: 700; color: var(--ink2); }
+  .consent { position: absolute; left: 150px; top: 250px; width: 620px; padding: 22px 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: grid; grid-template-columns: 38px 1fr; gap: 16px; font-size: 22px; line-height: 1.35; }
+  .box { width: 34px; height: 34px; border-radius: 9px; border: 2px solid var(--violet); display: grid; place-items: center; }
+  .file { position: absolute; left: 820px; top: 210px; width: 330px; padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); font-size: 17px; }
+  .file code { display: block; font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 15px; color: var(--ink2); margin-top: 6px; }
+  .path { position: absolute; left: 0; right: 0; bottom: 58px; text-align: center; font-size: 26px; font-weight: 650; }
+  .path em { font-style: normal; color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 1. What it is -->
+  <section class="scene" id="s1">
+    <div class="abs" style="left:80px; top:56px">
+      <div class="kicker">Moon-Pie workflows · Make</div>
+      <h1>Recast</h1>
+      <div class="lead" style="margin-top:6px">The same video. A different character. The same movements.</div>
+    </div>
+    <div class="card" id="s1a" style="left:150px; top:262px; width:400px; height:400px"><svg id="s1a-svg" viewBox="0 0 400 400" width="400" height="400"></svg><div class="tag">Your video</div></div>
+    <div class="abs" id="s1arrow" style="left:578px; top:430px; font-size:64px; color:var(--gold)">➜</div>
+    <div class="card" id="s1b" style="left:730px; top:262px; width:400px; height:400px"><svg id="s1b-svg" viewBox="0 0 400 400" width="400" height="400"></svg><div class="tag" style="color:var(--gold)">Recast</div></div>
+  </section>
+
+  <!-- 2. How to use it -->
+  <section class="scene" id="s2">
+    <div class="abs" style="left:80px; top:44px"><div class="kicker">In the Video studio</div><h2>Three things to give it</h2></div>
+    <div class="shot" id="s2shot" style="left:80px; top:140px; width:520px; height:540px"><img id="s2img" src="shots/form-consent.png" alt=""></div>
+    <div class="step" id="st1" style="top:168px"><div class="n">1</div><div><b>Your video</b><span>A clip with a person in it. One person works best.</span></div></div>
+    <div class="step" id="st2" style="top:300px"><div class="n">2</div><div><b>The new character</b><span>One to four pictures, or one of your avatar profiles.</span></div></div>
+    <div class="step" id="st3" style="top:432px"><div class="n">3</div><div><b>The sound</b><span>Keep it, or have the lines spoken in a voice from your library.</span></div></div>
+    <div class="step" id="st4" style="top:564px"><div class="n" style="background:rgba(242,189,107,.22)">✓</div><div><b>Confirm, then Recast</b><span>You confirm the people shown agreed.</span></div></div>
+  </section>
+
+  <!-- 3. How it works -->
+  <section class="scene" id="s3">
+    <div class="abs" style="left:80px; top:44px"><div class="kicker">What happens</div><h2>It reads the movement, then repaints the person</h2></div>
+    <div class="card" id="p1" style="left:90px; top:150px; width:300px; height:300px"><svg id="p1-svg" viewBox="0 0 400 400" width="300" height="300"></svg></div>
+    <div class="card" id="p2" style="left:490px; top:150px; width:300px; height:300px; background:#000"><svg id="p2-svg" viewBox="0 0 400 400" width="300" height="300"></svg></div>
+    <div class="card" id="p3" style="left:890px; top:150px; width:300px; height:300px"><svg id="p3-svg" viewBox="0 0 400 400" width="300" height="300"></svg></div>
+    <div class="label" id="l1" style="left:90px; top:460px; width:300px">Every frame of your video</div>
+    <div class="label" id="l2" style="left:490px; top:460px; width:300px">The movement: body, hands, mouth</div>
+    <div class="label" id="l3" style="left:890px; top:460px; width:300px">The new character, same scene</div>
+    <div class="abs" id="a1" style="left:412px; top:270px; font-size:44px; color:var(--gold)">➜</div>
+    <div class="abs" id="a2" style="left:812px; top:270px; font-size:44px; color:var(--gold)">➜</div>
+    <div class="abs" id="stripwrap" style="left:150px; top:540px; width:980px; height:120px">
+      <div class="strip" id="k1" style="left:0; top:0; width:340px">Part 1 · 5 s</div>
+      <div class="strip" id="k2" style="left:320px; top:0; width:340px">Part 2 · 5 s<div class="overlap" style="left:0"></div></div>
+      <div class="strip" id="k3" style="left:640px; top:0; width:340px">Part 3 · 5 s<div class="overlap" style="left:0"></div></div>
+      <div class="label" id="kl" style="left:0; top:70px; width:980px; color:var(--gold)">Each part starts on the last frames of the one before: one continuous take.</div>
+    </div>
+  </section>
+
+  <!-- 4. The voice -->
+  <section class="scene" id="s4">
+    <div class="abs" style="left:80px; top:44px"><div class="kicker">Optional</div><h2>Change the voice, keep the timing</h2></div>
+    <div class="wavelabel" id="w0l" style="top:158px">Original sound</div>
+    <svg class="wave" id="w0" style="top:186px" viewBox="0 0 980 76"></svg>
+    <div class="wavelabel" id="w1l" style="top:300px">Dialogue</div>
+    <svg class="wave" id="w1" style="top:328px" viewBox="0 0 980 76"></svg>
+    <div class="wavelabel" id="w2l" style="top:432px">Music and background</div>
+    <svg class="wave" id="w2" style="top:460px" viewBox="0 0 980 76"></svg>
+    <div class="abs" id="mouth" style="left:150px; top:580px; width:980px; display:flex; align-items:center; gap:18px; font-size:22px; color:var(--ink2)">
+      <svg id="mouth-svg" viewBox="60 40 280 200" width="130" height="92" style="border-radius:14px; border:1px solid var(--line)"></svg>
+      <span>Every word lands on the same frame as before, so the lips still match.</span>
+    </div>
+  </section>
+
+  <!-- 5. Consent, marking, where -->
+  <section class="scene" id="s5">
+    <div class="abs" style="left:80px; top:44px"><div class="kicker">Made to be used fairly</div><h2>You confirm. The file says it is AI-made.</h2></div>
+    <div class="consent" id="consent"><div class="box" id="tick"></div><div>Everyone real who appears in the video or in the reference pictures is me, or agreed to have this video made.</div></div>
+    <div class="file" id="file"><b style="font-size:20px">video.mp4</b><code>ai_generated: true</code><code>comment: AI-generated video</code><code>(Moon-Pie Recast)</code><code style="color:var(--ok); margin-top:10px">+ provenance.json</code></div>
+    <div class="abs" id="est" style="left:150px; top:430px; width:1000px; font-size:22px; color:var(--ink2); line-height:1.45">Example: a 12 second clip is made in three parts, about twenty minutes on two GPUs. It runs in the background and shows up in your Video gallery.</div>
+    <div class="path" id="path">Studio <em>›</em> Video <em>›</em> Recast a video</div>
+  </section>
+</div>
+<script src="figure.js"></script>
+<script>
+  const F = window.RecastFigure;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const ease = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
+  const span = (t, a, b) => ease((t - a) / (b - a));
+  /** 1 between `from` and `to`, fading over `fade` seconds at both ends. */
+  const show = (t, from, to, fade = 0.5) => Math.min(span(t, from, from + fade), 1 - span(t, to - fade, to));
+  const pop = (el, k, dy = 18) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
+
+  window.DURATION = 54;
+  const S = { s1: [0, 8], s2: [8, 19.5], s3: [19.5, 33], s4: [33, 42.5], s5: [42.5, 54] };
+
+  function wave(el, t, color, amp, seed, energy) {
+    let d = '';
+    for (let i = 0; i < 140; i += 1) {
+      const x = 4 + i * 7;
+      const e = energy(i / 140, t);
+      const h = Math.max(2, Math.abs(Math.sin(i * 12.9898 * seed + 4.1) * Math.sin(i * 0.37 + seed)) * 34 * amp * e);
+      d += `<rect x="${x}" y="${38 - h}" width="4" height="${h * 2}" rx="2" fill="${color}"/>`;
+    }
+    el.innerHTML = d;
+  }
+  const speech = (x, t) => 0.25 + 0.75 * Math.max(0, Math.sin(x * 22 + 0.4)) * (0.6 + 0.4 * Math.sin(x * 61));
+
+  window.seek = function seek(t) {
+    for (const [id, [a, b]] of Object.entries(S)) $(id).style.opacity = show(t, a, b, id === 's1' ? 0.6 : 0.5);
+    const j = F.joints(t);
+
+    // 1
+    if (t < S.s1[1] + 0.2) {
+      $('s1a-svg').innerHTML = F.room('a') + F.person(j, 'original');
+      const k = span(t, 2.6, 4.2); // the new character arrives
+      $('s1b-svg').innerHTML = F.room('b') + `<g opacity="${1 - k}">${F.person(j, 'original')}</g>` + F.skeleton(j, show(t, 2.2, 4.6, 0.7) * 0.9) + `<g opacity="${k}">${F.person(j, 'recast')}</g>`;
+      pop($('s1a'), span(t, 0.2, 1.0));
+      pop($('s1arrow'), span(t, 1.4, 2.0), 0);
+      pop($('s1b'), span(t, 1.6, 2.4));
+    }
+    // 2
+    if (t > S.s2[0] - 0.2 && t < S.s2[1] + 0.2) {
+      const u = t - S.s2[0];
+      // the form scrolls from the pictures down to the consent box and the button
+      $('s2img').style.top = `${-280 - span(u, 4.0, 9.2) * 1304}px`;
+      $('s2img').style.width = '520px';
+      pop($('s2shot'), span(u, 0.1, 0.9));
+      pop($('st1'), span(u, 0.8, 1.5));
+      pop($('st2'), span(u, 2.6, 3.3));
+      pop($('st3'), span(u, 5.0, 5.7));
+      pop($('st4'), span(u, 7.6, 8.3));
+    }
+    // 3
+    if (t > S.s3[0] - 0.2 && t < S.s3[1] + 0.2) {
+      const u = t - S.s3[0];
+      $('p1-svg').innerHTML = F.room('p1') + F.person(j, 'original');
+      $('p2-svg').innerHTML = `<rect width="400" height="400" fill="#000"/>` + F.skeleton(j, 1);
+      const paint = span(u, 5.2, 7.4);
+      $('p3-svg').innerHTML = F.room('p3') + `<g opacity="${(1 - paint) * 0.55}">${F.skeleton(j, 1)}</g><g opacity="${paint}">${F.person(j, 'recast')}</g>`;
+      pop($('p1'), span(u, 0.2, 0.9)); pop($('l1'), span(u, 0.5, 1.1), 8);
+      pop($('a1'), span(u, 1.8, 2.3), 0);
+      pop($('p2'), span(u, 2.0, 2.8)); pop($('l2'), span(u, 2.4, 3.0), 8);
+      pop($('a2'), span(u, 4.4, 4.9), 0);
+      pop($('p3'), span(u, 4.6, 5.4)); pop($('l3'), span(u, 5.2, 5.8), 8);
+      pop($('k1'), span(u, 8.0, 8.6), 10); pop($('k2'), span(u, 8.7, 9.3), 10); pop($('k3'), span(u, 9.4, 10.0), 10);
+      pop($('kl'), span(u, 10.0, 10.8), 8);
+      $('stripwrap').style.opacity = span(u, 7.8, 8.2);
+    }
+    // 4
+    if (t > S.s4[0] - 0.2 && t < S.s4[1] + 0.2) {
+      const u = t - S.s4[0];
+      const split = span(u, 1.6, 2.6);
+      const voice = span(u, 4.2, 5.4);
+      wave($('w0'), t, '#9d8cff', 1, 1.0, (x) => 0.45 + 0.55 * speech(x, t));
+      $('w0').style.opacity = 1 - split * 0.75; $('w0l').style.opacity = 1 - split * 0.6;
+      // the dialogue keeps its shape (the timing) while its colour (the voice) changes
+      wave($('w1'), t, voice > 0.5 ? '#f2bd6b' : '#9d8cff', 1, 1.0, speech);
+      $('w1').style.opacity = split; $('w1l').style.opacity = split;
+      $('w1l').innerHTML = voice > 0.5 ? 'Dialogue · <span style="color:#f2bd6b">now in your library voice</span>' : 'Dialogue';
+      $('w1').style.filter = `saturate(${1 + show(u, 4.0, 5.6, 0.6) * 0.8}) brightness(${1 + show(u, 4.0, 5.6, 0.6) * 0.5})`;
+      wave($('w2'), t, '#4fd6a0', 0.55, 2.3, () => 0.7);
+      $('w2').style.opacity = split * 0.9; $('w2l').style.opacity = split;
+      const mj = F.joints(t);
+      $('mouth-svg').innerHTML = `<rect x="60" y="40" width="280" height="200" fill="#2b2a5c"/>` + F.person(mj, 'recast');
+      pop($('mouth'), span(u, 6.0, 6.8), 10);
+    }
+    // 5
+    if (t > S.s5[0] - 0.2) {
+      const u = t - S.s5[0];
+      pop($('consent'), span(u, 0.3, 1.0));
+      const ticked = span(u, 1.6, 2.0);
+      $('tick').style.background = ticked > 0.5 ? 'var(--violet)' : 'transparent';
+      $('tick').innerHTML = ticked > 0.5 ? '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0a0920" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
+      pop($('file'), span(u, 2.8, 3.5));
+      pop($('est'), span(u, 4.6, 5.3), 10);
+      pop($('path'), span(u, 6.6, 7.3), 10);
+    }
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

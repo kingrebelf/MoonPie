@@ -1,0 +1,52 @@
+
+==============NVSMI LOG==============
+
+Timestamp                                              : Mon Nov 23 02:20:49 2026
+Driver Version                                         : 580.178.04
+CUDA Version                                           : 13.0
+
+Attached GPUs                                          : 4
+GPU 00000000:04:00.0
+    Temperature
+        GPU Current Temp                               : 42 C
+        GPU T.Limit Temp                               : N/A
+        GPU Shutdown Temp                              : 90 C
+        GPU Slowdown Temp                              : 87 C
+        GPU Max Operating Temp                         : 83 C
+        GPU Target Temperature                         : N/A
+        Memory Current Temp                            : 39 C
+        Memory Max Operating Temp                      : 85 C
+
+GPU 00000000:0A:00.0
+    Temperature
+        GPU Current Temp                               : 55 C
+        GPU T.Limit Temp                               : N/A
+        GPU Shutdown Temp                              : 90 C
+        GPU Slowdown Temp                              : 87 C
+        GPU Max Operating Temp                         : 83 C
+        GPU Target Temperature                         : N/A
+        Memory Current Temp                            : 55 C
+        Memory Max Operating Temp                      : 85 C
+
+GPU 00000000:84:00.0
+    Temperature
+        GPU Current Temp                               : 44 C
+        GPU T.Limit Temp                               : N/A
+        GPU Shutdown Temp                              : 90 C
+        GPU Slowdown Temp                              : 87 C
+        GPU Max Operating Temp                         : 83 C
+        GPU Target Temperature                         : N/A
+        Memory Current Temp                            : 42 C
+        Memory Max Operating Temp                      : 85 C
+
+GPU 00000000:8A:00.0
+    Temperature
+        GPU Current Temp                               : 56 C
+        GPU T.Limit Temp                               : N/A
+        GPU Shutdown Temp                              : 90 C
+        GPU Slowdown Temp                              : 87 C
+        GPU Max Operating Temp                         : 83 C
+        GPU Target Temperature                         : N/A
+        Memory Current Temp                            : 66 C
+        Memory Max Operating Temp                      : 85 C
+

@@ -1,0 +1,75 @@
+# Moon-Pie server as a systemd SYSTEM unit running as the dedicated user {{USER}}.
+# Rendered by `moonpie-setup` from deploy/systemd/moonpie-server.system.service.tmpl.
+#
+# Install by hand (root):
+#   install -m 0644 moonpie-server.service /etc/systemd/system/moonpie-server.service
+#   systemctl daemon-reload && systemctl enable --now moonpie-server
+#
+# One process tree: the server starts llama-server, the Python model workers and cloudflared as its children.
+
+[Unit]
+Description=Moon-Pie server (gateway, GPU pool, monitor, agents)
+Documentation=file://{{REPO}}/docs/OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User={{USER}}
+Group={{GROUP}}
+WorkingDirectory={{REPO}}
+Environment=MOONPIE_HOME={{HOME}}
+Environment=HOME={{USER_HOME}}
+Environment=NODE_ENV=production
+Environment=PATH={{PATH}}
+ExecStart={{NODE}} {{REPO}}/apps/server/bin/moonpie-server start --home {{HOME}} --log file
+
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+
+# Stopping: SIGTERM to the server only (it drains and stops its children); after 75 s everything left in the
+# control group is killed, so no GPU worker outlives the server.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=75
+SendSIGKILL=yes
+
+# A worker killed for memory must not take the service down with it.
+OOMPolicy=continue
+
+# Limits.
+LimitNOFILE=65536
+LimitCORE=0
+TasksMax=16384
+UMask=0077
+
+# Hardening.
+NoNewPrivileges=yes
+# The whole file system is read-only for the service, except the paths below.
+ProtectSystem=strict
+ReadWritePaths={{RW_PATHS}}
+# {{PROTECT_HOME_NOTE}}
+ProtectHome={{PROTECT_HOME}}
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Not set, on purpose:
+#   PrivateDevices: the workers need /dev/nvidia*.
+#   ProtectKernelModules: the NVIDIA driver may load a module (nvidia-uvm) on first use.
+#   RestrictNamespaces: the agent sandbox (bubblewrap) creates user, pid and network namespaces.
+#   MemoryDenyWriteExecute, SystemCallFilter: Node.js and PyTorch generate code and use a wide system call set.
+
+[Install]
+WantedBy=multi-user.target

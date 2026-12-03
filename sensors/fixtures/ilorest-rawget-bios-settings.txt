@@ -1,0 +1,11 @@
+[200] The operation completed successfully.
+{
+  "Type": "HpBios.1.2.0",
+  "ExtendedAmbientTemp": "Disabled",
+  "FanFailPolicy": "Shutdown",
+  "FanInstallReq": "EnableMessaging",
+  "PowerProfile": "Custom",
+  "PowerRegulator": "StaticHighPerf",
+  "ThermalConfig": "IncreasedCooling",
+  "ThermalShutdown": "Enabled"
+}

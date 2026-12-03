@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D studio explainer</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="studio.css">
+<style>
+  .hl { color: var(--gold); }
+  .viewer { position: relative; overflow: hidden; border-radius: 14px; background: radial-gradient(80% 60% at 40% 30%, #3a3577 0%, #1d1a47 60%, #121030 100%); }
+  .viewer .floor { position: absolute; left: -20%; right: -20%; bottom: -6%; height: 34%; background-image: linear-gradient(rgba(190, 180, 255, 0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(190, 180, 255, 0.16) 1px, transparent 1px); background-size: 34px 34px; transform: perspective(300px) rotateX(62deg); }
+  .viewer .model { position: absolute; left: 0; right: 0; top: 4%; bottom: 6%; }
+  .viewer .model svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .tile { position: absolute; width: 190px; }
+  .tile .pic { width: 190px; height: 190px; border: 2px solid var(--line); }
+  .tile .name { margin-top: 10px; font-size: 20px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .tile .name small { font-size: 16px; color: var(--ink3); font-weight: 500; }
+  .verdict { position: absolute; right: 10px; top: 10px; padding: 4px 12px; border-radius: 999px; font-size: 16px; font-weight: 700; color: #120f2c; }
+  .stat { display: inline-block; width: 128px; padding: 10px 14px; border-radius: 12px; background: #0d0b24; border: 1px solid var(--line); font-size: 13px; letter-spacing: 2px; color: var(--ink3); font-weight: 700; margin: 0 8px 10px 0; }
+  .stat b { display: block; font-size: 22px; letter-spacing: 0; color: var(--ink1); margin-top: 3px; }
+  .btn { display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 14px; font-size: 19px; font-weight: 700; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="8.4">
+    <div class="abs" style="left:70px; top:130px; width:480px">
+      <div class="eyebrow" data-at="0.2">Studio</div>
+      <h1 data-at="0.4" style="margin-top:14px">3D</h1>
+      <p class="lead" data-at="1.0">A picture of one object in.<br>A model you can turn around and download out.</p>
+    </div>
+    <div class="abs card" data-at="1.2" style="left:590px; top:170px; padding:12px"><div class="pic checker" style="width:220px; height:220px" id="t-pic"></div><div class="meta" style="padding:10px 4px 0">one cut-out picture</div></div>
+    <div class="arrow" data-at="2.6" style="left:848px; top:262px">→</div>
+    <div class="abs card" data-at="3.2" style="left:920px; top:140px; padding:12px; border-color:var(--gold)"><div class="viewer" style="width:280px; height:280px"><div class="floor"></div><div class="model" id="t-model"></div></div><div class="meta" style="padding:10px 4px 0">a mesh, as GLB and more</div></div>
+  </section>
+
+  <!-- 2. The form, and the extra views -->
+  <section data-from="8.4" data-to="25.8">
+    <div class="shot" style="left:70px; top:26px; width:330px; height:566px">
+      <div class="pan" id="formpan">
+        <img src="shots/form-views.jpg" alt="">
+        <i class="ring" data-box="38,388,700,338" data-on="8.9" data-off="12.6"></i>
+        <i class="ring" data-box="38,178,342,122" data-on="13.6" data-off="16.2"></i>
+        <i class="ring" data-box="38,760,700,268" data-on="19.4" data-off="22.2"></i>
+        <i class="ring" data-box="38,1330,540,170" data-on="22.4" data-off="23.8"></i>
+        <i class="ring" data-box="38,2402,600,90" data-on="24.2" data-off="25.5"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="8.6" style="left:460px; top:60px">A new model</div>
+    <div class="callout" data-at="9.0" style="left:460px; top:100px; --tone:var(--gold)"><b>1</b><span>Drop a cut-out of one object<small>or pick a picture from the gallery</small></span></div>
+    <div class="callout" data-at="13.6" style="left:460px; top:184px; --tone:var(--gold)"><b>2</b><span>TRELLIS.2 builds the mesh<small>up to 8 views · Pixal3D takes one picture</small></span></div>
+    <div class="abs eyebrow" data-at="16.9" style="left:460px; top:300px; color:var(--violet)">One picture leaves the back to guesswork</div>
+    <div class="callout" data-at="19.4" style="left:460px; top:340px; --tone:var(--violet)"><b>3</b><span>Make side and back views first<small>the image model draws the other sides</small></span></div>
+    <div class="callout" data-at="22.4" style="left:460px; top:424px; --tone:var(--violet)"><b>4</b><span>Choose the views, press Make 2 views<small>side and back; 3/4 and other side if needed</small></span></div>
+    <div class="abs card" data-at="17.2" style="left:930px; top:96px; padding:10px"><div class="pic checker" style="width:120px; height:120px" id="v-front"></div><div class="meta" style="padding:6px 2px 0; font-size:16px">front</div></div>
+    <div class="abs card" data-at="17.6" style="left:1090px; top:96px; padding:10px"><div class="pic backdrop" style="width:120px; height:120px; display:grid; place-items:center; font-size:60px; color:var(--ink3)">?</div><div class="meta" style="padding:6px 2px 0; font-size:16px">back</div></div>
+  </section>
+
+  <!-- 3. Check the views -->
+  <section data-from="25.8" data-to="34.3">
+    <h2 class="abs" data-at="26.0" style="left:70px; top:44px">Check each view <span class="hl">before the model is made</span></h2>
+    <div class="tile" data-at="26.3" style="left:70px; top:150px"><div class="pic checker" id="r-front"></div><div class="name">Front <small>your picture</small></div></div>
+    <div class="arrow" data-at="26.6" style="left:282px; top:215px">→</div>
+    <div class="tile" data-at="26.8" style="left:350px; top:150px"><div class="pic backdrop" id="r-side"></div><span class="verdict" id="k-side" style="background:var(--mint)">✓ Keep</span><div class="name">Side <small>drawn</small></div></div>
+    <div class="tile" data-at="27.1" style="left:570px; top:150px"><div class="pic backdrop" id="r-back"><div id="r-back-bad" style="position:absolute; inset:0"></div><div id="r-back-good" style="position:absolute; inset:0"></div></div><span class="verdict" id="k-again" style="background:var(--gold)">↻ Again</span><span class="verdict" id="k-back" style="background:var(--mint)">✓ Keep</span><div class="name">Back <small id="backno">drawn</small></div></div>
+    <div class="callout" data-at="26.6" style="left:830px; top:150px; --tone:var(--mint)"><b>✓</b><span>Keep<small>the view is used for the model</small></span></div>
+    <div class="callout" data-at="27.9" style="left:830px; top:234px; --tone:var(--gold)"><b>↻</b><span>Again<small>a wrong view is drawn with a new seed</small></span></div>
+    <div class="callout" data-at="31.8" style="left:830px; top:318px; --tone:var(--rose)"><b>×</b><span>Drop<small>a wrong view hurts more than a missing one</small></span></div>
+    <div class="go" id="go" data-at="29.4" style="left:70px; top:450px; width:690px">◆ Make 3D model from 3 pictures</div>
+    <div class="oven" data-at="31.0" style="left:70px; top:524px; width:690px; padding:10px 18px"><b>In the oven</b>Tin robot<div class="track"><div class="fill" data-fill="31.2,34.0"></div></div></div>
+  </section>
+
+  <!-- 4. The turntable -->
+  <section data-from="34.3" data-to="40.0">
+    <div class="abs card" style="left:120px; top:50px; width:1040px; height:540px; padding:16px; display:flex; gap:22px">
+      <div class="viewer" style="width:640px; height:508px"><div class="floor"></div><div class="model" id="tt-model" style="left:16%; right:16%"></div><span class="chip" style="position:absolute; left:14px; bottom:14px; font-size:15px">184,220 triangles</span></div>
+      <div style="flex:1; padding-top:6px">
+        <div class="eyebrow">On the turntable</div>
+        <h2 style="font-size:34px; margin:6px 0 16px">Tin robot</h2>
+        <span class="stat">VERTICES<b>92,480</b></span><span class="stat">FACES<b>184,220</b></span>
+        <div class="btn" style="background:linear-gradient(180deg,#a99bff,#7f6df0); color:#fff">↓ Download GLB</div>
+        <div class="btn" style="border:1px solid var(--line); color:var(--ink1)">Details</div>
+        <div class="btn" id="bench-btn" style="background:linear-gradient(180deg,#ffd58a,#f2b352); color:#2a1905">✦ Export &amp; parts…</div>
+        <p style="font-size:17px; line-height:1.4; color:var(--ink3); margin-top:14px">Drag to turn, scroll to zoom. The buttons on the viewer toggle spin, wireframe and full screen.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. The workbench -->
+  <section data-from="40.0" data-to="48.5">
+    <div class="shot" style="left:60px; top:26px; width:560px; height:566px">
+      <div class="pan" data-pan="45.4,46.0,-152,-619">
+        <img src="shots/workbench.jpg" alt="">
+        <i class="ring" data-box="56,690,512,970" data-on="42.9" data-off="44.0"></i>
+        <i class="ring" data-box="620,500,540,546" data-on="44.1" data-off="45.4"></i>
+        <i class="ring" data-box="44,2100,536,430" data-on="46.0" data-off="48.2"></i>
+      </div>
+    </div>
+    <div class="abs eyebrow" data-at="40.3" style="left:680px; top:70px">The workbench</div>
+    <h2 class="abs" data-at="40.5" style="left:680px; top:98px; font-size:36px">Export, clean up, split into parts</h2>
+    <div class="callout" data-at="42.9" style="left:680px; top:200px; --tone:var(--gold); max-width:520px"><b>1</b><span>Format<small>GLB, glTF, FBX, OBJ, USDZ, Blender, STL, PLY</small></span></div>
+    <div class="callout" data-at="44.1" style="left:680px; top:290px; --tone:var(--orchid); max-width:520px"><b>2</b><span>Parts<small>detect them, then hide or recolour each one</small></span></div>
+    <div class="callout" data-at="45.9" style="left:680px; top:380px; --tone:var(--mint); max-width:520px"><b>3</b><span>Mesh<small>fewer faces: Full, High, Game or Low</small></span></div>
+  </section>
+
+  <!-- 6. Where it goes -->
+  <section data-from="48.5" data-to="55.5">
+    <div class="end" style="top:170px">
+      <h1 data-at="48.7">3D</h1>
+      <p class="lead" data-at="49.2">Studio › 3D · download the model and take it anywhere</p>
+      <p data-at="50.2"><span class="chip gold">game engine</span> <span class="chip violet">Blender</span> <span class="chip mint">3D printer</span></p>
+      <p data-at="52.0" style="margin-top:26px"><span class="chip">TRELLIS.2</span> <span class="chip">Pixal3D</span> <span class="chip">extra views by FLUX.2</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="studio.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, ease, prog, lerp } = kit;
+  window.DURATION = 55.5;
+  studio.stars();
+  const put = (id, view, opts) => { document.getElementById(id).innerHTML = studio.robot(view, opts); };
+  put('t-pic', 'front', { shadow: false });
+  put('v-front', 'front', { shadow: false });
+  put('r-front', 'front', { shadow: false });
+  put('r-side', 'side');
+  put('r-back-bad', 'front');
+  put('r-back-good', 'back');
+  document.getElementById('r-back-bad').style.filter = 'hue-rotate(150deg)';
+
+  /** A model on a turntable: the three drawn views, squeezed as it turns. */
+  function turntable(id) {
+    const el = document.getElementById(id);
+    el.innerHTML = ['front', 'side', 'back'].map((v) => `<div data-v="${v}" style="position:absolute; inset:0">${studio.robot(v)}</div>`).join('');
+    return (deg) => {
+      const a = ((deg % 360) + 360) % 360;
+      const quarter = Math.round(a / 90) % 4;
+      const delta = (a - Math.round(a / 90) * 90) * Math.PI / 180;
+      const view = ['front', 'side', 'back', 'side'][quarter];
+      for (const v of el.children) {
+        v.style.opacity = v.dataset.v === view ? '1' : '0';
+        v.style.transform = `scaleX(${(quarter === 3 ? -1 : 1) * Math.max(0.55, Math.cos(delta))})`;
+      }
+    };
+  }
+  const turnTitle = turntable('t-model');
+  const turnTable = turntable('tt-model');
+  const opacity = (id, v) => { document.getElementById(id).style.opacity = String(v); };
+
+  window.seek = (t) => {
+    studio.apply(t);
+    turnTitle(t * 60);
+    // 2: the form scrolls to the switch, then to the button.
+    document.getElementById('formpan').style.transform = `translateY(${lerp(lerp(0, -230, ease(prog(t, 18.2, 19.2))), -529, ease(prog(t, 23.6, 24.3)))}px)`;
+    // 3: side is kept; the back is wrong, drawn again, then kept.
+    opacity('k-side', prog(t, 26.9, 27.2));
+    opacity('k-again', Math.min(prog(t, 27.9, 28.2), 1 - prog(t, 29.2, 29.5)));
+    const redo = ease(prog(t, 28.8, 29.5));
+    opacity('r-back-bad', 1 - redo);
+    opacity('r-back-good', redo);
+    document.getElementById('backno').textContent = t < 29.2 ? 'drawn' : 'drawn #2';
+    opacity('k-back', prog(t, 29.7, 30.0));
+    const press = Math.sin(Math.PI * prog(t, 30.4, 30.9));
+    document.getElementById('go').style.transform = `scale(${1 - 0.04 * press})`;
+    document.getElementById('go').style.filter = `brightness(${1 + 0.25 * press})`;
+    // 4: the model turns.
+    turnTable((t - 34.3) * 70);
+    const glow = Math.min(prog(t, 38.2, 38.5), 1 - prog(t, 39.6, 39.9));
+    document.getElementById("bench-btn").style.boxShadow = `0 0 0 ${3 * glow}px #fff3dc, 0 0 ${30 * glow}px ${6 * glow}px rgba(242, 189, 107, 0.7)`;
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

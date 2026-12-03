@@ -1,0 +1,25 @@
+.st-video-modes { display: flex; flex-direction: column; gap: 14px; }
+.rc-lead { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--mp-ink-2); font-size: var(--mp-text-sm); line-height: 1.45; }
+.rc-lead svg { flex: none; margin-top: 2px; color: var(--st-kind, var(--mp-violet)); }
+.rc-source__picked { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; padding: 10px; align-items: center; }
+.rc-source__picked video { width: 100%; max-height: 180px; border-radius: var(--mp-r-md); background: #000; } /* colour-ok: the black behind a video */
+.rc-source__meta { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; font-size: var(--mp-text-sm); }
+.rc-source__meta strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-source__cut { color: var(--mp-gold); }
+.rc-source__problem { margin: 0; padding: 0 12px 10px; color: var(--mp-danger); font-size: var(--mp-text-sm); }
+.rc-note { margin: -4px 0 0; font-size: var(--mp-text-sm); }
+.rc-consent { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); }
+.rc-consent p { margin: 0 0 0 26px; font-size: var(--mp-text-xs, 12px); line-height: 1.4; }
+@media (max-width: 560px) { .rc-source__picked { grid-template-columns: 1fr; } }
+
+/* The workflow page (/workflows/recast) */
+.rc-page { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.rc-page__video { width: 100%; border-radius: var(--mp-r-lg); background: #000; aspect-ratio: 16 / 9; } /* colour-ok: the black behind a video */
+.rc-page h1 { margin: 0 0 6px; font-size: var(--mp-text-xl); }
+.rc-page__steps { margin: 12px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.rc-page__steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; color: var(--mp-ink-2); font-size: var(--mp-text-sm); line-height: 1.45; }
+.rc-page__steps li > span:first-child { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in oklab, var(--mp-violet) 22%, transparent); color: var(--mp-ink-1); font-weight: 600; font-size: 12px; }
+.rc-page__steps strong { color: var(--mp-ink-1); }
+.rc-page__actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.rc-page__fine { margin-top: 14px; font-size: var(--mp-text-xs, 12px); color: var(--mp-ink-3); line-height: 1.5; }
+@media (max-width: 860px) { .rc-page { grid-template-columns: 1fr; } }

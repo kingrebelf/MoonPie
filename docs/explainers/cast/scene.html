@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cast explainer</title>
+<style>
+  @font-face { font-family: Fraunces; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Figtree; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --ink: #fbf3e4; --ink2: #c9c2e0; --ink3: #8f88b3; --gold: #f2bd6b; --violet: #9d8cff; --orchid: #d58cff; --mint: #6fe0b5; --surface: #1a1640; --surface2: #231d55; --line: rgba(190, 180, 255, 0.24); }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0a0920; color: var(--ink); font-family: Figtree, system-ui, sans-serif; }
+  #stage { position: absolute; inset: 0; background: radial-gradient(110% 80% at 30% 0%, #2c1b58 0%, #151238 48%, #0a0920 100%); overflow: hidden; }
+  .star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+  .layer { position: absolute; inset: 0; opacity: 0; }
+  h1 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 112px; margin: 0; letter-spacing: -0.02em; line-height: 1; }
+  h2 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 44px; margin: 0; letter-spacing: -0.01em; }
+  .eyebrow { font-size: 19px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+  .caption { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 27px; font-weight: 600; opacity: 0; }
+  .caption small { display: block; font-weight: 400; font-size: 20px; color: var(--ink2); margin-top: 4px; }
+  .card { position: absolute; background: var(--surface); border: 1.5px solid var(--line); border-radius: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
+  .pic { position: absolute; border-radius: 18px; overflow: hidden; border: 1.5px solid var(--line); background: #cfc8f2; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4); }
+  .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tag { position: absolute; left: 10px; bottom: 10px; font-size: 15px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(12, 10, 34, 0.82); }
+  .field { position: absolute; left: 40px; right: 40px; border-radius: 14px; background: #100d2c; border: 1.5px solid var(--line); padding: 16px 20px; font-size: 27px; line-height: 1.35; }
+  .label { position: absolute; left: 40px; font-size: 18px; font-weight: 600; color: var(--ink2); }
+  .btn { position: absolute; padding: 13px 24px; border-radius: 14px; font-size: 22px; font-weight: 700; background: linear-gradient(180deg, #a999ff, #7d6bf0); color: #fff; box-shadow: 0 8px 26px rgba(125, 107, 240, 0.5); }
+  .btn.gold { background: linear-gradient(180deg, #f8cf8c, #f2bd6b); color: #1c1438; box-shadow: 0 8px 26px rgba(242, 189, 107, 0.4); }
+  .chip { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgba(157, 140, 255, 0.2); border: 1px solid rgba(157, 140, 255, 0.45); font-size: 19px; font-weight: 600; margin: 0 8px 8px 0; opacity: 0; }
+  .wave { display: flex; align-items: center; gap: 4px; height: 44px; }
+  .wave i { display: block; width: 5px; border-radius: 3px; background: var(--violet); }
+  .frame { position: absolute; border-radius: 20px; overflow: hidden; border: 1.5px solid var(--line); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5); background: #0d0b24; }
+  .frame img { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .ring { position: absolute; border: 3px solid var(--gold); border-radius: 16px; box-shadow: 0 0 0 5px rgba(242, 189, 107, 0.22); opacity: 0; }
+  .studio { position: absolute; width: 350px; height: 330px; border-radius: 22px; background: var(--surface); border: 1.5px solid var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); overflow: hidden; opacity: 0; }
+  .studio h3 { margin: 0; padding: 16px 20px 6px; font-size: 26px; font-weight: 700; }
+  .studio p { margin: 0; padding: 0 20px; font-size: 18px; color: var(--ink2); line-height: 1.3; }
+  .studio .art { position: absolute; left: 20px; right: 20px; bottom: 20px; height: 176px; border-radius: 14px; overflow: hidden; background: #100d2c; }
+  .badge { display: inline-block; padding: 6px 16px; border-radius: 999px; font-size: 20px; font-weight: 700; }
+  .user { position: absolute; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 700; color: #1c1438; opacity: 0; }
+  .mini { position: absolute; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 2px solid var(--gold); opacity: 0; }
+  .mini img { width: 100%; height: 100%; object-fit: cover; }
+  .strip { position: absolute; display: flex; gap: 14px; }
+  .strip div { width: 208px; height: 117px; border-radius: 12px; overflow: hidden; border: 1.5px solid var(--line); flex: none; }
+  .strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1: title -->
+  <div class="layer" id="s1">
+    <div class="pic" id="t-portrait" style="left: 150px; top: 150px; width: 400px; height: 400px; border-radius: 50%;"><img src="art/biscuit-portrait.svg" alt=""></div>
+    <div style="position: absolute; left: 630px; top: 210px; width: 560px;">
+      <div class="eyebrow">Moon-Pie · Workflows</div>
+      <h1 style="margin-top: 14px;">Cast</h1>
+      <p style="font-size: 34px; color: var(--ink2); margin: 22px 0 0; line-height: 1.25;">Create a character once.<br><b style="color: var(--ink);">Use it in every studio.</b></p>
+    </div>
+  </div>
+
+  <!-- 2: describe someone -->
+  <div class="layer" id="s2">
+    <div class="card" id="d-card" style="left: 230px; top: 120px; width: 820px; height: 400px;">
+      <div style="position: absolute; left: 40px; top: 30px;"><div class="eyebrow">Cast · New character</div></div>
+      <div class="label" style="top: 84px;">Describe someone</div>
+      <div class="field" style="top: 116px; height: 112px;"><span id="d-text"></span><span id="d-caret" style="display: inline-block; width: 3px; height: 30px; background: var(--gold); vertical-align: -5px; margin-left: 2px;"></span></div>
+      <div class="btn" id="d-btn" style="left: 40px; top: 304px;">✦ Draft the sheet</div>
+      <div id="d-busy" style="position: absolute; left: 300px; top: 316px; font-size: 22px; color: var(--ink2); opacity: 0;">drafting the character sheet…</div>
+    </div>
+  </div>
+
+  <!-- 3: the sheet -->
+  <div class="layer" id="s3">
+    <div class="card" style="left: 70px; top: 60px; width: 1140px; height: 560px;"></div>
+    <div style="position: absolute; left: 110px; top: 84px;"><div class="eyebrow">Character sheet</div></div>
+    <div class="pic" id="p-portrait" style="left: 110px; top: 126px; width: 300px; height: 300px;"><img src="art/biscuit-portrait.svg" alt=""><span class="tag">Portrait</span></div>
+    <svg id="p-lines" style="position: absolute; left: 0; top: 0;" width="1280" height="720" fill="none" stroke="#f2bd6b" stroke-width="2.5" stroke-dasharray="6 7" stroke-linecap="round">
+      <path id="l1" d="M260 426 C 240 450, 190 446, 170 466"/><path id="l2" d="M260 426 L 260 466"/><path id="l3" d="M260 426 C 280 450, 330 446, 350 466"/>
+    </svg>
+    <div class="pic" id="p-side" style="left: 110px; top: 466px; width: 92px; height: 122px;"><img src="art/biscuit-side.svg" alt=""></div>
+    <div class="pic" id="p-back" style="left: 214px; top: 466px; width: 92px; height: 122px;"><img src="art/biscuit-back.svg" alt=""></div>
+    <div class="pic" id="p-full" style="left: 318px; top: 466px; width: 92px; height: 122px;"><img src="art/biscuit-full.svg" alt=""></div>
+    <div id="b-col" style="position: absolute; left: 470px; top: 124px; width: 700px;">
+      <h2 id="b-name" style="opacity: 0;">Captain Biscuit</h2>
+      <p id="b-bio" style="font-size: 24px; line-height: 1.4; color: var(--ink2); margin: 12px 0 18px; opacity: 0;">A grumpy tin robot who runs a bakery on the moon. Complains about everything, secretly gives away the best pies.</p>
+      <div id="b-traits"><span class="chip">dry humour</span><span class="chip">short sentences</span><span class="chip">calls everyone “crumb”</span></div>
+      <div id="b-voice" style="margin-top: 18px; padding: 18px 22px; border-radius: 16px; background: #100d2c; border: 1.5px solid var(--line); opacity: 0;">
+        <div style="font-size: 17px; font-weight: 700; color: var(--ink2); letter-spacing: 0.08em; text-transform: uppercase;">Voice</div>
+        <div style="display: flex; align-items: center; gap: 18px; margin-top: 10px;">
+          <div style="padding: 10px 20px; border-radius: 12px; border: 1.5px solid var(--violet); font-size: 21px; font-weight: 700;" id="b-audition">▶ Audition</div>
+          <div class="wave" id="b-wave"></div>
+        </div>
+        <div style="font-size: 21px; margin-top: 10px;"><b>George</b> <span style="color: var(--ink2);">· usual mood: serious · 0.95x</span></div>
+        <div id="b-line" style="font-family: Fraunces, Georgia, serif; font-size: 25px; font-style: italic; margin-top: 8px; color: var(--gold); opacity: 0;">“Crumbs. Every one of you.”</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4a: the Cast button in the Image studio (real screenshots) -->
+  <div class="layer" id="s4">
+    <div style="position: absolute; left: 70px; top: 46px;"><div class="eyebrow">In every studio</div><h2 style="margin-top: 6px;">The Cast button</h2></div>
+    <div class="frame" id="f-menu" style="left: 70px; top: 150px; width: 640px; height: 440px;"><img id="f-menu-a" src="shots/image-menu.jpg" alt=""><img id="f-menu-b" src="shots/image-refs.jpg" alt="" style="opacity: 0;"></div>
+    <div class="ring" id="f-ring"></div>
+    <div class="pic" id="f-result" style="left: 770px; top: 190px; width: 440px; height: 248px; opacity: 0;"><img src="art/scene-market.svg" alt=""><span class="tag">“serving pies at the harbour market”</span></div>
+    <div id="f-first" style="position: absolute; left: 770px; top: 214px; width: 440px; opacity: 0;">
+      <p style="font-size: 30px; font-weight: 700; margin: 0; line-height: 1.25;">One button, in each studio</p>
+      <p style="font-size: 23px; color: var(--ink2); line-height: 1.4; margin: 14px 0 0;">Pick a character and the form fills in: reference pictures, a voice, a face.</p>
+      <p style="font-size: 21px; color: var(--ink3); line-height: 1.4; margin: 14px 0 0;">Image · Video · Voice · Avatar</p>
+    </div>
+    <div id="f-note" style="position: absolute; left: 770px; top: 458px; width: 440px; font-size: 23px; line-height: 1.35; opacity: 0;"><b style="color: var(--gold);">Image</b><br>The look goes in as reference pictures: a new scene, the same robot.</div>
+  </div>
+
+  <!-- 4b: voice, video, avatar -->
+  <div class="layer" id="s5">
+    <div style="position: absolute; left: 70px; top: 46px;"><div class="eyebrow">In every studio</div><h2 style="margin-top: 6px;">Same voice, same face</h2></div>
+    <div class="studio" id="st-voice" style="left: 70px; top: 180px;">
+      <h3>Voice</h3><p>Its own voice, with its usual mood and pace.</p>
+      <div class="art" style="display: flex; flex-direction: column; justify-content: center; padding: 0 18px; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 14px;"><div style="width: 58px; height: 58px; border-radius: 50%; overflow: hidden; flex: none;"><img src="art/biscuit-portrait.svg" style="width: 100%; height: 100%; object-fit: cover;" alt=""></div><div class="wave" id="v-wave"></div></div>
+        <div style="font-size: 18px; color: var(--ink2);">George · serious · 0.95x</div>
+      </div>
+    </div>
+    <div class="studio" id="st-video" style="left: 465px; top: 180px;">
+      <h3>Video</h3><p>Cast in a clip as a subject reference.</p>
+      <div class="art"><img id="v-clip" src="art/scene-clip.svg" style="width: 100%; height: 100%; object-fit: cover; transform-origin: 40% 70%;" alt=""><div style="position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; background: rgba(12,10,34,.8); display: grid; place-items: center; font-size: 18px;">▶</div></div>
+    </div>
+    <div class="studio" id="st-avatar" style="left: 860px; top: 180px;">
+      <h3>Avatar</h3><p>The portrait becomes a look to talk to.</p>
+      <div class="art" style="display: grid; place-items: center;">
+        <div id="a-ring" style="position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 3px solid var(--mint);"></div>
+        <div style="width: 136px; height: 136px; border-radius: 50%; overflow: hidden;"><img src="art/biscuit-portrait.svg" style="width: 100%; height: 100%; object-fit: cover;" alt=""></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5: private until shared -->
+  <div class="layer" id="s6">
+    <div class="pic" id="sh-portrait" style="left: 180px; top: 190px; width: 280px; height: 280px; border-radius: 50%;"><img src="art/biscuit-portrait.svg" alt=""></div>
+    <div style="position: absolute; left: 110px; top: 496px; width: 420px; text-align: center;">
+      <span class="badge" id="sh-private" style="background: rgba(255,255,255,0.12);">🔒 Private to you</span>
+      <span class="badge" id="sh-shared" style="background: rgba(111, 224, 181, 0.2); border: 1.5px solid var(--mint); color: var(--mint); position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; opacity: 0;">Shared with everyone on this server</span>
+    </div>
+    <div style="position: absolute; left: 640px; top: 196px; width: 560px;">
+      <h2>Yours, until you share it</h2>
+      <p style="font-size: 25px; color: var(--ink2); line-height: 1.4; margin: 16px 0 0;">Others can use a shared character and copy it. Only you can change it.</p>
+      <p style="font-size: 21px; color: var(--ink3); line-height: 1.4; margin: 14px 0 0;">A real person, or a cloned voice, needs the “I have the right to use this” tick.</p>
+    </div>
+    <div class="user" id="u1" style="left: 700px; top: 470px; background: #ffb3c7;">A</div>
+    <div class="user" id="u2" style="left: 860px; top: 470px; background: #9fe3ff;">M</div>
+    <div class="user" id="u3" style="left: 1020px; top: 470px; background: #ffe28a;">J</div>
+    <div class="mini" id="m1"><img src="art/biscuit-portrait.svg" alt=""></div>
+    <div class="mini" id="m2"><img src="art/biscuit-portrait.svg" alt=""></div>
+    <div class="mini" id="m3"><img src="art/biscuit-portrait.svg" alt=""></div>
+  </div>
+
+  <!-- 6: Showrunner -->
+  <div class="layer" id="s7">
+    <div style="position: absolute; left: 0; right: 0; top: 96px; text-align: center;"><div class="eyebrow">And in Showrunner</div><h2 style="margin-top: 8px; font-size: 54px;">Cast it in a whole film</h2></div>
+    <div class="strip" id="strip" style="left: 60px; top: 262px;">
+      <div><img src="../showrunner/art/shot-01.svg" alt=""></div><div><img src="../showrunner/art/shot-02.svg" alt=""></div><div><img src="../showrunner/art/shot-05.svg" alt=""></div><div><img src="../showrunner/art/shot-06.svg" alt=""></div><div><img src="../showrunner/art/shot-09.svg" alt=""></div><div><img src="../showrunner/art/shot-10.svg" alt=""></div><div><img src="../showrunner/art/shot-12.svg" alt=""></div>
+    </div>
+    <div id="end" style="position: absolute; left: 0; right: 0; top: 446px; text-align: center; opacity: 0;">
+      <div style="display: inline-flex; align-items: center; gap: 16px; padding: 12px 26px 12px 12px; border-radius: 999px; background: var(--surface2); border: 1.5px solid var(--gold);">
+        <span style="width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: block;"><img src="art/biscuit-portrait.svg" style="width: 100%; height: 100%; object-fit: cover;" alt=""></span>
+        <span style="font-size: 26px; font-weight: 700;">Captain Biscuit <span style="color: var(--ink2); font-weight: 400;">· in the cast, or the narrator</span></span>
+      </div>
+      <p style="font-size: 30px; margin: 34px 0 0;"><b style="color: var(--gold);">Workflows › Cast</b></p>
+    </div>
+  </div>
+
+  <div class="caption" id="cap"></div>
+</div>
+<script>
+  window.DURATION = 52;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const out = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+  const back = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const p = (t, a, b) => clamp((t - a) / (b - a));
+  const win = (t, a, b, fi = 0.5, fo = 0.5) => Math.min(ease(p(t, a, a + fi)), 1 - ease(p(t, b - fo, b)));
+  const lerp = (a, b, x) => a + (b - a) * x;
+
+  // A quiet starfield, fixed so every frame is the same picture for the same time.
+  const stars = $('stars');
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.dataset.i = i;
+    s.style.left = `${(i * 197) % 1280}px`;
+    s.style.top = `${(i * 131) % 720}px`;
+    stars.appendChild(s);
+  }
+  const bars = (el, n) => { for (let i = 0; i < n; i++) el.appendChild(document.createElement('i')); };
+  bars($('b-wave'), 46);
+  bars($('v-wave'), 30);
+  const waveAt = (el, t, on) => [...el.children].forEach((bar, i) => {
+    const h = on ? 8 + 30 * Math.abs(Math.sin(i * 0.55 + t * 7.5) * Math.sin(i * 0.21 + t * 3.1)) : 6;
+    bar.style.height = `${h}px`;
+    bar.style.opacity = on ? 1 : 0.4;
+  });
+
+  const SENTENCE = 'Captain Biscuit, a grumpy tin robot who runs a bakery on the moon.';
+  const CAPTIONS = [
+    [0.4, 6.0, 'One character, every studio', ''],
+    [6.4, 11.6, '1 · Describe someone', 'One sentence is enough'],
+    [11.9, 18.0, '2 · A portrait, then three more views', 'Each view is drawn from the portrait, so it is the same character'],
+    [18.2, 24.2, '3 · A bio and a voice', 'Audition it, change anything'],
+    [24.5, 33.6, '4 · Press Cast in a studio', 'It fills in fields the studio already has'],
+    [33.9, 41.6, 'Voice · Video · Avatar', ''],
+    [41.9, 46.3, 'Private to you, unless you share', ''],
+    [46.6, 51.6, 'Showrunner casts it in a film', ''],
+  ];
+
+  // The part of a 1440 x 900 screenshot shown in a frame: x, y of the top-left corner and the zoom.
+  const view = (img, x, y, zoom) => { img.style.transform = `translate(${-x * zoom}px, ${-y * zoom}px) scale(${zoom})`; };
+
+  window.seek = (t) => {
+    for (const s of stars.children) s.style.opacity = 0.15 + 0.35 * Math.abs(Math.sin(Number(s.dataset.i) * 1.7 + t * 0.6));
+
+    // 1: title
+    const a1 = win(t, 0, 6.3, 0.7, 0.6);
+    $('s1').style.opacity = a1;
+    $('t-portrait').style.transform = `scale(${lerp(0.8, 1, back(p(t, 0.1, 1.2)))}) rotate(${Math.sin(t * 1.4) * 2}deg)`;
+
+    // 2: describe
+    const a2 = win(t, 6.1, 11.9, 0.5, 0.5);
+    $('s2').style.opacity = a2;
+    $('d-card').style.transform = `translateY(${lerp(30, 0, out(p(t, 6.1, 6.9)))}px)`;
+    const typed = Math.round(SENTENCE.length * p(t, 6.8, 9.6));
+    $('d-text').textContent = SENTENCE.slice(0, typed);
+    $('d-caret').style.opacity = Math.floor(t * 2.5) % 2 === 0 ? 1 : 0.15;
+    const press = win(t, 10.0, 10.5, 0.15, 0.25);
+    $('d-btn').style.transform = `scale(${1 - 0.06 * press})`;
+    $('d-btn').style.boxShadow = `0 8px ${26 + 30 * p(t, 9.7, 10.1)}px rgba(125, 107, 240, ${0.5 + 0.4 * p(t, 9.7, 10.1)})`;
+    $('d-busy').style.opacity = ease(p(t, 10.4, 10.8));
+
+    // 3: the sheet builds
+    const a3 = win(t, 11.7, 24.4, 0.5, 0.5);
+    $('s3').style.opacity = a3;
+    const pp = back(p(t, 12.0, 12.9));
+    $('p-portrait').style.transform = `scale(${lerp(0.6, 1, pp)})`;
+    $('p-portrait').style.opacity = ease(p(t, 12.0, 12.5));
+    [['p-side', 'l1', 14.0], ['p-back', 'l2', 14.9], ['p-full', 'l3', 15.8]].forEach(([id, line, at]) => {
+      const x = back(p(t, at, at + 0.8));
+      $(id).style.opacity = ease(p(t, at, at + 0.4));
+      $(id).style.transform = `translateY(${lerp(-60, 0, x)}px) scale(${lerp(0.5, 1, x)})`;
+      $(line).style.opacity = ease(p(t, at - 0.4, at)) * 0.9;
+    });
+    $('b-name').style.opacity = ease(p(t, 18.2, 18.7));
+    $('b-bio').style.opacity = ease(p(t, 18.6, 19.2));
+    [...$('b-traits').children].forEach((chip, i) => {
+      const x = back(p(t, 19.3 + i * 0.35, 19.8 + i * 0.35));
+      chip.style.opacity = clamp(x * 1.4);
+      chip.style.transform = `scale(${lerp(0.6, 1, x)})`;
+    });
+    $('b-voice').style.opacity = ease(p(t, 20.4, 21.0));
+    const speaking = t > 21.6 && t < 24.0;
+    waveAt($('b-wave'), t, speaking);
+    $('b-audition').style.background = speaking ? 'rgba(157, 140, 255, 0.35)' : 'transparent';
+    $('b-line').style.opacity = ease(p(t, 21.6, 22.2));
+
+    // 4a: the Cast button, in the Image studio
+    const a4 = win(t, 24.2, 33.8, 0.5, 0.5);
+    $('s4').style.opacity = a4;
+    // Pan from the form's reference field with the open menu to the filled references.
+    const zoom = lerp(1.05, 1.22, ease(p(t, 24.4, 28.5)));
+    const vx = lerp(280, 286, ease(p(t, 24.4, 28.5)));
+    const vy = lerp(400, 446, ease(p(t, 24.4, 28.5)));
+    view($('f-menu-a'), vx, vy, zoom);
+    view($('f-menu-b'), vx, vy, zoom);
+    $('f-menu-b').style.opacity = ease(p(t, 28.9, 29.5));
+    const ring = $('f-ring');
+    const onButton = win(t, 25.0, 28.6, 0.4, 0.4);
+    const onRefs = win(t, 29.6, 33.4, 0.4, 0.4);
+    const rb = { x: 70 + (580 - vx) * zoom, y: 150 + (505 - vy) * zoom, w: 70 * zoom, h: 32 * zoom };
+    const rr = { x: 70 + (296 - vx) * zoom, y: 150 + (545 - vy) * zoom, w: 352 * zoom, h: 98 * zoom };
+    const r = onRefs > 0 ? rr : rb;
+    Object.assign(ring.style, { left: `${r.x - 6}px`, top: `${r.y - 6}px`, width: `${r.w + 6}px`, height: `${r.h + 6}px`, opacity: Math.max(onButton, onRefs) * (0.75 + 0.25 * Math.sin(t * 6)) });
+    $('f-result').style.opacity = ease(p(t, 30.4, 31.2));
+    $('f-result').style.transform = `scale(${lerp(0.85, 1, back(p(t, 30.4, 31.3)))})`;
+    $('f-note').style.opacity = ease(p(t, 29.4, 30.0));
+    $('f-first').style.opacity = win(t, 25.0, 28.9, 0.5, 0.4);
+
+    // 4b: voice, video, avatar
+    const a5 = win(t, 33.6, 41.8, 0.5, 0.5);
+    $('s5').style.opacity = a5;
+    [['st-voice', 34.0], ['st-video', 37.6], ['st-avatar', 39.0]].forEach(([id, at]) => {
+      const x = back(p(t, at, at + 0.8));
+      $(id).style.opacity = ease(p(t, at, at + 0.4));
+      $(id).style.transform = `translateY(${lerp(40, 0, x)}px)`;
+    });
+    waveAt($('v-wave'), t, t > 34.6 && t < 41.6);
+    $('v-clip').style.transform = `scale(${1 + 0.12 * p(t, 37.6, 41.8)})`;
+    const pulse = (t * 1.3) % 1;
+    $('a-ring').style.transform = `scale(${1 + 0.18 * pulse})`;
+    $('a-ring').style.opacity = t > 39.2 ? 1 - pulse : 0;
+
+    // 5: private until shared
+    const a6 = win(t, 41.6, 46.5, 0.5, 0.5);
+    $('s6').style.opacity = a6;
+    const flip = ease(p(t, 43.2, 43.9));
+    $('sh-private').style.opacity = 1 - flip;
+    $('sh-shared').style.opacity = flip;
+    [['u1', 'm1', 700], ['u2', 'm2', 860], ['u3', 'm3', 1020]].forEach(([user, mini, x], i) => {
+      $(user).style.opacity = ease(p(t, 42.4 + i * 0.2, 42.9 + i * 0.2));
+      const fly = out(p(t, 43.9 + i * 0.25, 44.9 + i * 0.25));
+      Object.assign($(mini).style, { left: `${lerp(292, x + 9, fly)}px`, top: `${lerp(330, 404, fly) + 110 * Math.sin(Math.PI * fly)}px`, opacity: fly > 0 ? Math.min(1, fly * 4) : 0, transform: `scale(${lerp(1.6, 1, fly)})` });
+    });
+
+    // 6: Showrunner
+    const a7 = win(t, 46.3, 52.5, 0.5, 0.01);
+    $('s7').style.opacity = a7;
+    $('strip').style.transform = `translateX(${lerp(60, -300, p(t, 46.3, 52))}px)`;
+    $('end').style.opacity = ease(p(t, 48.0, 48.8));
+
+    // captions
+    let text = '';
+    let alpha = 0;
+    for (const [from, to, title, sub] of CAPTIONS) {
+      const a = win(t, from, to, 0.35, 0.35);
+      if (a > alpha) { alpha = a; text = `${title}${sub ? `<small>${sub}</small>` : ''}`; }
+    }
+    $('cap').innerHTML = text;
+    $('cap').style.opacity = alpha;
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

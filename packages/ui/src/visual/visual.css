@@ -1,0 +1,362 @@
+/*
+ * Visual kit: icon tiles, kind and state tags, section headers, stat tiles and decorative accents.
+ * Every component sets --_tone (a theme token or a kind hue); this file derives tints from it with color-mix, so the
+ * same tone reads on the dark sky and the cream theme. On light themes the ink of a tone is pulled toward --mp-ink-1
+ * for contrast (the fixed kind hues are pastel).
+ */
+.mp-tile,
+.mp-vtag,
+.mp-kind-glyph,
+.mp-stattile,
+.mp-decor {
+  --_tone: var(--mp-violet);
+  --_ink: color-mix(in oklab, var(--_tone) 88%, var(--mp-ink-1));
+}
+:root[data-theme='light'] :is(.mp-tile, .mp-vtag, .mp-kind-glyph, .mp-stattile) {
+  --_ink: color-mix(in oklab, var(--_tone) 62%, var(--mp-ink-1));
+}
+
+/* ---------------- IconTile ---------------- */
+.mp-tile {
+  --_box: 34px;
+  --_ic: 18px;
+  --_r: 10px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--_box);
+  height: var(--_box);
+  border-radius: var(--_r);
+  color: var(--_ink);
+  background:
+    radial-gradient(120% 90% at 25% 0%, color-mix(in oklab, var(--_tone) 30%, transparent), transparent 70%),
+    color-mix(in oklab, var(--_tone) 13%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--_tone) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  vertical-align: middle;
+}
+.mp-tile > svg {
+  width: var(--_ic);
+  height: var(--_ic);
+}
+.mp-tile--xs { --_box: 20px; --_ic: 12px; --_r: 6px; }
+.mp-tile--sm { --_box: 26px; --_ic: 15px; --_r: 8px; }
+.mp-tile--md { --_box: 34px; --_ic: 18px; --_r: 10px; }
+.mp-tile--lg { --_box: 44px; --_ic: 22px; --_r: 13px; }
+.mp-tile--xl { --_box: 60px; --_ic: 28px; --_r: 18px; }
+.mp-tile--round { --_r: 50%; }
+.mp-tile--solid {
+  --mp-icon-accent: currentColor;
+  color: color-mix(in oklab, var(--_tone) 22%, black);
+  background:
+    radial-gradient(110% 80% at 25% 0%, rgba(255, 255, 255, 0.45), transparent 60%),
+    linear-gradient(145deg, color-mix(in oklab, var(--_tone) 70%, white), var(--_tone) 60%, color-mix(in oklab, var(--_tone) 82%, black));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 4px 14px -6px color-mix(in oklab, var(--_tone) 70%, transparent);
+}
+/* Light themes: the tones are deep, so a solid tile darkens its fill a little and carries a light glyph. */
+:root[data-theme='light'] .mp-tile--solid {
+  color: color-mix(in oklab, var(--_tone) 8%, white);
+  background:
+    radial-gradient(110% 80% at 25% 0%, rgba(255, 255, 255, 0.3), transparent 60%),
+    linear-gradient(145deg, color-mix(in oklab, var(--_tone) 85%, white), color-mix(in oklab, var(--_tone) 78%, black));
+}
+.mp-tile--outline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--_tone) 55%, transparent);
+}
+.mp-tile--ghost {
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme='light'] .mp-tile--soft {
+  background:
+    radial-gradient(120% 90% at 25% 0%, color-mix(in oklab, var(--_tone) 22%, transparent), transparent 70%),
+    color-mix(in oklab, var(--_tone) 12%, var(--mp-surface-1));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--_tone) 28%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* ---------------- glyphs and tags ---------------- */
+.mp-kind-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--_ink);
+  vertical-align: middle;
+}
+.mp-vtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--mp-r-pill);
+  font-size: var(--mp-text-xs);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--_ink);
+  background: color-mix(in oklab, var(--_tone) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--_tone) 30%, transparent);
+}
+.mp-vtag > svg { flex: none; }
+.mp-vtag--sm {
+  height: 20px;
+  gap: 4px;
+  padding: 0 7px 0 5px;
+  font-size: var(--mp-text-2xs);
+}
+.mp-spin-soft {
+  animation: mp-vk-spin 1.1s linear infinite;
+}
+@keyframes mp-vk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------- SectionHeader ---------------- */
+.mp-sechead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.mp-sechead__text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mp-sechead__eyebrow {
+  font-size: var(--mp-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mp-ink-3);
+  margin-bottom: 1px;
+}
+.mp-sechead__title {
+  margin: 0;
+  font-family: var(--mp-font-display);
+  font-variation-settings: 'SOFT' 100, 'opsz' 40;
+  font-weight: 600;
+  font-size: var(--mp-text-xl);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--mp-ink-1);
+  text-wrap: balance;
+}
+.mp-sechead__sub {
+  margin: 2px 0 0;
+  font-size: var(--mp-text-sm);
+  color: var(--mp-ink-3);
+  text-wrap: pretty;
+}
+.mp-sechead__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.mp-sechead--lg { gap: 14px; }
+.mp-sechead--lg .mp-sechead__title { font-size: var(--mp-text-2xl); }
+.mp-sechead--sm { gap: 10px; }
+.mp-sechead--sm .mp-sechead__title {
+  font-family: var(--mp-font-ui);
+  font-variation-settings: normal;
+  font-size: var(--mp-text-md);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.mp-sechead--sm .mp-sechead__sub { font-size: var(--mp-text-xs); margin-top: 1px; }
+
+/* ---------------- StatTile ---------------- */
+.mp-stattile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--mp-r-lg);
+  border: 1px solid var(--mp-line-1);
+  background: var(--mp-grad-card, var(--mp-surface-1));
+  box-shadow: var(--mp-shadow-1);
+  color: var(--mp-ink-1);
+  text-align: left;
+  font: inherit;
+}
+:root[data-theme='light'] .mp-stattile { background: var(--mp-surface-1); }
+.mp-stattile--glow::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -56px;
+  top: -64px;
+  width: 170px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--_tone) 26%, transparent), transparent);
+  pointer-events: none;
+}
+.mp-stattile--glow::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 60%;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, var(--_tone), transparent);
+  opacity: 0.7;
+}
+.mp-stattile--button { cursor: pointer; transition: transform var(--mp-dur-3) var(--mp-ease-out), border-color var(--mp-dur-2), box-shadow var(--mp-dur-3); }
+.mp-stattile--button:hover { transform: translateY(-2px); border-color: var(--mp-line-3); box-shadow: var(--mp-shadow-2); }
+.mp-stattile--button:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 2px; }
+.mp-stattile__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mp-stattile__label {
+  font-size: var(--mp-text-xs);
+  font-weight: 650;
+  color: var(--mp-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-stattile__value {
+  font-family: var(--mp-font-display);
+  font-variation-settings: 'SOFT' 100, 'opsz' 40;
+  font-size: var(--mp-text-3xl);
+  font-weight: 560;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mp-stattile__unit {
+  font-family: var(--mp-font-ui);
+  font-size: var(--mp-text-sm);
+  font-weight: 600;
+  color: var(--mp-ink-3);
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+.mp-stattile__foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: var(--mp-text-xs); }
+.mp-stattile__sub { color: var(--mp-ink-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-stattile__trend { display: inline-flex; align-items: center; gap: 3px; font-weight: 650; color: var(--mp-ink-3); }
+.mp-stattile__trend--good { color: var(--mp-ok); }
+.mp-stattile__trend--bad { color: var(--mp-danger); }
+
+/* ---------------- decor ---------------- */
+.mp-decor-host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mp-decor {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.mp-decor--top-right { top: -10px; right: -10px; }
+.mp-decor--top-left { top: -10px; left: -10px; }
+.mp-decor--bottom-right { bottom: -10px; right: -10px; }
+.mp-decor--bottom-left { bottom: -10px; left: -10px; }
+.mp-decor--center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.mp-decor--fill { inset: 0; width: auto !important; }
+.mp-decor > svg, .mp-accent-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.mp-blobs {
+  --_tone: var(--mp-violet);
+  --_tone2: var(--mp-gold);
+  --_k: 1;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.mp-blobs > span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(28px);
+  opacity: calc(var(--_k) * 0.9);
+}
+.mp-blobs__a {
+  width: 60%;
+  aspect-ratio: 1;
+  top: -30%;
+  right: -12%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--_tone) 42%, transparent), transparent);
+  animation: mp-blob-drift 18s ease-in-out infinite alternate;
+}
+.mp-blobs__b {
+  width: 46%;
+  aspect-ratio: 1;
+  bottom: -32%;
+  left: -10%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--_tone2) 34%, transparent), transparent);
+  animation: mp-blob-drift 22s ease-in-out infinite alternate-reverse;
+}
+.mp-blobs__c {
+  width: 30%;
+  aspect-ratio: 1;
+  top: 20%;
+  left: 38%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--mp-aurora-3) 22%, transparent), transparent);
+  animation: mp-blob-drift 26s ease-in-out infinite alternate;
+}
+:root[data-theme='light'] .mp-blobs > span { opacity: calc(var(--_k) * 0.65); }
+@keyframes mp-blob-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(6%, 8%) scale(1.08); }
+}
+
+.mp-accent-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mp-accent-twinkle 3.4s ease-in-out infinite;
+}
+.mp-accent-orbit {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: mp-vk-spin 30s linear infinite;
+}
+@keyframes mp-accent-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-blobs > span, .mp-accent-twinkle, .mp-accent-orbit, .mp-spin-soft { animation: none; }
+}
+:root[data-mp-motion='reduce'] :is(.mp-blobs > span, .mp-accent-twinkle, .mp-accent-orbit, .mp-spin-soft) { animation: none; }
+
+/* ---------------- EmptyState extras ---------------- */
+.mp-empty__art { position: relative; isolation: isolate; }
+.mp-empty__art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8% 10%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--_tone, var(--mp-violet)) 16%, transparent), transparent);
+  pointer-events: none;
+}
+.mp-empty__icon { position: relative; margin-bottom: 6px; }
+.mp-empty__icon::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--_tone, var(--mp-violet)) 22%, transparent), transparent);
+  z-index: -1;
+}

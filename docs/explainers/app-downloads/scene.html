@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop app: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<script src="img/rects.js"></script>
+<script src="engine.js"></script>
+<script>
+const { around, rect } = window.kit;
+const CARD = [414, 200, 1100, 560]; // the first download card and its neighbour
+const STEPS = [414, 110, 1464, 654]; // Install and Connect, side by side
+const KEY = [414, 440, 1464, 640];
+const DOES = [414, 110, 1464, 654];
+window.series({
+  duration: 51.5,
+  tag: 'Help · Desktop app',
+  intro: {
+    to: 6.2,
+    title: 'Desktop app',
+    sub: 'An agent on your own computer. This server does the thinking.',
+    chips: [['Download', 'for your system'], ['Verify', 'the checksum'], ['Install', 'three steps'], ['Connect', 'address and key'], ['Work', 'next to your files']],
+  },
+  shots: [
+    { from: 6.2, to: 10.4, step: '1 · Download', src: 'img/hero.jpg', focus: [414, 330, 1464, 700], ring: rect('hero.download'), ringAt: 0.4,
+      caption: 'The <em>right download</em> for the computer you are on.' },
+    { from: 10.4, to: 13.2, step: '1 · Download', src: 'img/list-2.jpg', start: [414, 96, 1464, 654], focus: [414, 130, 1464, 700],
+      caption: '<em>Linux, Windows and macOS</em>, Intel and ARM.' },
+    { from: 13.2, to: 16, step: '2 · Check it', src: 'img/list.jpg', start: [414, 96, 1464, 654], focus: CARD, ring: [440, 660, 424, 60], ringAt: 0.45,
+      caption: 'Every file comes with its <em>SHA-256 checksum</em>.' },
+    { from: 16, to: 19.2, step: '2 · Check it', src: 'img/verify.jpg', start: CARD, focus: [414, 560, 1100, 500],
+      caption: '<em>How to verify</em> gives the one command to run.' },
+    { from: 19.2, to: 23.2, step: '3 · Install', src: 'img/install.jpg', start: STEPS, focus: STEPS, ring: [420, 190, 786, 520], ringAt: 0.18,
+      caption: 'The <em>exact steps</em> for your system.' },
+    { from: 23.2, to: 27.4, step: '4 · Connect it', src: 'img/install.jpg', start: STEPS, focus: STEPS, ring: around([rect('connect.origin'), rect('connect.qr'), rect('connect.link')], 22), ringAt: 0.12,
+      caption: 'Enter <em>this server\'s address</em>, or scan the code.' },
+    { from: 27.4, to: 31.4, step: '4 · Connect it', src: 'img/install.jpg', start: STEPS, focus: KEY, ring: rect('connect.keys'), ringAt: 0.36,
+      caption: 'Paste an <em>API key</em> made for the app: one per computer.' },
+    { from: 31.4, to: 40.2, step: 'What it adds', src: 'img/does.jpg', start: DOES, focus: DOES, ring: [416, 228, 348, 374], ringAt: 0.1,
+      caption: 'It reads, edits and runs code <em>in folders you pick</em>, and asks before anything risky.' },
+    { from: 40.2, to: 44.6, step: 'What it adds', src: 'img/does.jpg', start: DOES, focus: DOES, ring: [788, 228, 348, 374], ringAt: 0.08,
+      caption: 'The <em>models stay here</em>. Your code stays with you.' },
+  ],
+  outro: {
+    from: 44.6,
+    title: 'Where next',
+    cards: [
+      ['✱', 'API keys', 'Make a key for the app. It is shown once.', '/keys'],
+      ['✦', 'Agents', 'The same agents, run on the server instead.', '/agents'],
+      ['▦', 'Fleet board', 'Many agents side by side on one task list.', '/agents/fleets'],
+    ],
+    foot: 'Find it under <em>Help → Desktop app</em>',
+  },
+});
+</script>
+</body>
+</html>

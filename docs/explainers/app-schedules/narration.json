@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "Schedules run an agent task by itself, at the times you set. Once, every few minutes, on weekdays, or monthly." },
+  { "at": 7.9, "text": "The page shows the next seven days, and every schedule with its next run." },
+  { "at": 13.1, "text": "Press New schedule. We want release notes every Friday at four. The preview lists the next runs as you choose." },
+  { "at": 21.0, "text": "Then say what the agent should do, and in which project." },
+  { "at": 25.2, "text": "Decide what happens if a run fails, or the server was off. And how you want to hear about it." },
+  { "at": 32.4, "text": "Each run is a normal session. Open a schedule to see its history and read any answer. Or press Run now." },
+  { "at": 40.1, "text": "Results arrive as notifications in the app, by email, or to a webhook." },
+  { "at": 45.1, "text": "A clock is not the only trigger. An incoming webhook starts an agent when another system calls it. And with channels, you text an agent from Telegram, Discord, Slack or Matrix." }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "moonpie",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Moon-Pie: a self-hosted AI server (LLM, image, 3D, sound, video) with a GPU pool, API keys, a monitor, and an agentic desktop app.",
+  "license": "MIT",
+  "engines": { "node": ">=22.5" },
+  "workspaces": ["packages/*", "apps/*", "installer"],
+  "scripts": {
+    "build": "npm run build -w @moonpie/shared && npm run build -w @moonpie/harness && npm run build -w @moonpie/server && npm run build -w @moonpie/web",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

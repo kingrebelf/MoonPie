@@ -1,0 +1,284 @@
+/*
+ * Moon-Pie illustrations: layout plus ambient looping motion.
+ *
+ * Paint lives on the SVG attributes. Everything here animates transform or opacity only, runs only inside
+ * .mp-illus--animated (the `animated` prop), and is switched off under prefers-reduced-motion.
+ */
+.mp-illus {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.mp-illus--animated .mp-il-twinkle,
+.mp-illus--animated .mp-il-pop,
+.mp-illus--animated .mp-il-spin,
+.mp-illus--animated .mp-il-bob,
+.mp-illus--animated .mp-il-sway,
+.mp-illus--animated .mp-il-flame,
+.mp-illus--animated .mp-il-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mp-illus--animated .mp-il-twinkle {
+  animation: mp-il-twinkle 3.2s ease-in-out infinite;
+}
+.mp-illus--animated .mp-il-pop {
+  animation: mp-il-pop 2.6s ease-in-out infinite;
+}
+.mp-illus--animated .mp-il-float {
+  animation: mp-il-float 5.5s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-bob {
+  animation: mp-il-bob 4.5s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-drift {
+  animation: mp-il-drift 16s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-spin {
+  animation: mp-il-spin 40s linear infinite;
+}
+/* Orbits rotate around the local origin of their group (0 0), like an SVG rotate() attribute. */
+.mp-illus--animated .mp-il-orbit,
+.mp-illus--animated .mp-il-orbit-rev {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: mp-il-spin 40s linear infinite;
+}
+.mp-illus--animated .mp-il-orbit-rev {
+  animation-direction: reverse;
+}
+.mp-illus--animated .mp-il-steam {
+  animation: mp-il-steam 3.9s ease-out infinite;
+}
+.mp-illus--animated .mp-il-pulse {
+  animation: mp-il-pulse 3.4s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-shimmer {
+  animation: mp-il-shimmer 9s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-flame {
+  transform-origin: 50% 0%;
+  animation: mp-il-flame 0.42s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-sway {
+  transform-origin: 50% 0%;
+  animation: mp-il-sway 4.2s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-blink {
+  animation: mp-il-blink 1.8s steps(1, end) infinite;
+}
+.mp-illus--animated .mp-il-breathe {
+  animation: mp-il-breathe 6s ease-in-out infinite alternate;
+}
+.mp-illus--animated .mp-il-travel {
+  animation: mp-il-travel 6s linear infinite;
+}
+
+@keyframes mp-il-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+}
+@keyframes mp-il-pop {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.55) rotate(45deg);
+  }
+}
+@keyframes mp-il-float {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(-5px);
+  }
+}
+@keyframes mp-il-bob {
+  from {
+    transform: translate(-2px, 3px) rotate(-1.6deg);
+  }
+  to {
+    transform: translate(2px, -4px) rotate(1.6deg);
+  }
+}
+@keyframes mp-il-drift {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(9px);
+  }
+}
+@keyframes mp-il-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mp-il-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes mp-il-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mp-il-shimmer {
+  from {
+    opacity: 0.55;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(10px);
+  }
+}
+@keyframes mp-il-flame {
+  from {
+    transform: scaleY(0.78);
+    opacity: 0.85;
+  }
+  to {
+    transform: scaleY(1.12);
+    opacity: 1;
+  }
+}
+@keyframes mp-il-sway {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+@keyframes mp-il-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.15;
+  }
+}
+@keyframes mp-il-breathe {
+  from {
+    transform: scale(0.97);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+@keyframes mp-il-travel {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--mp-il-tx, 120px), var(--mp-il-ty, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-illus *,
+  .mp-illus--animated * {
+    animation: none !important;
+  }
+}
+:root[data-mp-motion='reduce'] .mp-illus *,
+:root[data-mp-motion='reduce'] .mp-illus--animated * {
+  animation: none !important;
+}
+
+/*
+ * Palette awareness. The night-sky literals of the scenes are written as var(--mp-il-<hex>, #<hex>) (see
+ * paint.ts). Moon-Pie defines none of them, so its scenes are the literals. Every other palette (built-in or
+ * custom) gets the same lightness and proportional chroma on the hue of its own accent.
+ */
+/* generated:night begin (UPDATE_ILLUSTRATIONS=1 npm test -w @moonpie/ui) */
+@supports (color: oklch(from red l c h)) {
+  [data-palette]:not([data-palette='moonpie']) .mp-illus {
+    --mp-il-05041a: oklch(from var(--mp-accent-strong) 0.129 calc(c * 0.252) h);
+    --mp-il-07061a: oklch(from var(--mp-accent-strong) 0.139 calc(c * 0.221) h);
+    --mp-il-0a0922: oklch(from var(--mp-accent-strong) 0.159 calc(c * 0.259) h);
+    --mp-il-0c0b26: oklch(from var(--mp-accent-strong) 0.170 calc(c * 0.276) h);
+    --mp-il-100e2e: oklch(from var(--mp-accent-strong) 0.189 calc(c * 0.316) h);
+    --mp-il-141040: oklch(from var(--mp-accent-strong) 0.215 calc(c * 0.446) h);
+    --mp-il-14122f: oklch(from var(--mp-accent-strong) 0.203 calc(c * 0.286) h);
+    --mp-il-17123a: oklch(from var(--mp-accent-strong) 0.216 calc(c * 0.379) h);
+    --mp-il-17143a: oklch(from var(--mp-accent-strong) 0.220 calc(c * 0.362) h);
+    --mp-il-1a1338: oklch(from var(--mp-accent-strong) 0.220 calc(c * 0.352) h);
+    --mp-il-1a1648: oklch(from var(--mp-accent-strong) 0.241 calc(c * 0.458) h);
+    --mp-il-1b1560: oklch(from var(--mp-accent-strong) 0.265 calc(c * 0.641) h);
+    --mp-il-1b1845: oklch(from var(--mp-accent-strong) 0.243 calc(c * 0.417) h);
+    --mp-il-1d1950: oklch(from var(--mp-accent-strong) 0.257 calc(c * 0.495) h);
+    --mp-il-1e1a4e: oklch(from var(--mp-accent-strong) 0.258 calc(c * 0.470) h);
+    --mp-il-241f58: oklch(from var(--mp-accent-strong) 0.283 calc(c * 0.505) h);
+    --mp-il-2b2566: oklch(from var(--mp-accent-strong) 0.313 calc(c * 0.561) h);
+    --mp-il-2c2770: oklch(from var(--mp-accent-strong) 0.327 calc(c * 0.620) h);
+    --mp-il-37327c: oklch(from var(--mp-accent-strong) 0.367 calc(c * 0.619) h);
+    --mp-il-3a3380: oklch(from var(--mp-accent-strong) 0.375 calc(c * 0.639) h);
+    --mp-il-3d2f9c: oklch(from var(--mp-accent-strong) 0.395 calc(c * 0.857) h);
+    --mp-il-3d3688: oklch(from var(--mp-accent-strong) 0.389 calc(c * 0.673) h);
+    --mp-il-3d3690: oklch(from var(--mp-accent-strong) 0.396 calc(c * 0.730) h);
+    --mp-il-4a418f: oklch(from var(--mp-accent-strong) 0.427 calc(c * 0.634) h);
+    --mp-il-5148a8: oklch(from var(--mp-accent-strong) 0.464 calc(c * 0.758) h);
+    --mp-il-554da6: oklch(from var(--mp-accent-strong) 0.475 calc(c * 0.705) h);
+    --mp-il-5a52ae: oklch(from var(--mp-accent-strong) 0.494 calc(c * 0.723) h);
+    --mp-il-5c54b0: oklch(from var(--mp-accent-strong) 0.501 calc(c * 0.721) h);
+    --mp-il-6552e6: oklch(from var(--mp-accent-strong) 0.546 calc(c * 1.090) h);
+    --mp-il-6a5fc0: oklch(from var(--mp-accent-strong) 0.544 calc(c * 0.747) h);
+    --mp-il-6f5cf0: oklch(from var(--mp-accent-strong) 0.577 calc(c * 1.085) h);
+    --mp-il-6f66c8: oklch(from var(--mp-accent-strong) 0.566 calc(c * 0.749) h);
+    --mp-il-7168c9: oklch(from var(--mp-accent-strong) 0.572 calc(c * 0.741) h);
+    --mp-il-8177c9: oklch(from var(--mp-accent-strong) 0.613 calc(c * 0.622) h);
+    --mp-il-8a80d0: oklch(from var(--mp-accent-strong) 0.642 calc(c * 0.601) h);
+    --mp-il-8f7fd0: oklch(from var(--mp-accent-strong) 0.644 calc(c * 0.609) h);
+    --mp-il-8f85e8: oklch(from var(--mp-accent-strong) 0.668 calc(c * 0.733) h);
+    --mp-il-9a90f0: oklch(from var(--mp-accent-strong) 0.702 calc(c * 0.704) h);
+    --mp-il-9d8cff: oklch(from var(--mp-accent-strong) 0.705 calc(c * 0.836) h);
+    --mp-il-a79bff: oklch(from var(--mp-accent-strong) 0.740 calc(c * 0.724) h);
+    --mp-il-b3a8ff: oklch(from var(--mp-accent-strong) 0.774 calc(c * 0.626) h);
+    --mp-il-b3a9e4: oklch(from var(--mp-accent-strong) 0.764 calc(c * 0.429) h);
+    --mp-il-b9acff: oklch(from var(--mp-accent-strong) 0.786 calc(c * 0.596) h);
+    --mp-il-b9b0ec: oklch(from var(--mp-accent-strong) 0.786 calc(c * 0.432) h);
+    --mp-il-b9b0f0: oklch(from var(--mp-accent-strong) 0.787 calc(c * 0.461) h);
+    --mp-il-c9b8ff: oklch(from var(--mp-accent-strong) 0.822 calc(c * 0.509) h);
+    --mp-il-cdb8e6: oklch(from var(--mp-accent-strong) 0.815 calc(c * 0.344) h);
+    --mp-il-cfc8f5: oklch(from var(--mp-accent-strong) 0.853 calc(c * 0.318) h);
+    --mp-il-cfc8ff: oklch(from var(--mp-accent-strong) 0.857 calc(c * 0.388) h);
+    --mp-il-d8bfe9: oklch(from var(--mp-accent-strong) 0.839 calc(c * 0.324) h);
+    --mp-il-e9e2ff: oklch(from var(--mp-accent-strong) 0.927 calc(c * 0.202) h);
+  }
+}
+/* generated:night end */

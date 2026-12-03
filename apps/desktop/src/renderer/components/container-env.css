@@ -1,0 +1,32 @@
+/* Container workspaces: runtime status, image presets, diagram, container list. */
+.ctr-runtime { gap: 8px; flex-wrap: wrap; }
+.ctr-probes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ctr-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.ctr-preset { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--mp-r-pill); border: 1px solid var(--mp-line-2); background: var(--mp-surface-1); color: var(--mp-ink-2); font-size: 12.5px; cursor: pointer; }
+.ctr-preset svg { color: var(--mp-gold); }
+.ctr-preset:hover { border-color: var(--mp-accent); color: var(--mp-ink-1); }
+.ctr-preset[data-active] { background: var(--mp-accent-soft); border-color: var(--mp-accent); color: var(--mp-ink-1); }
+
+.ctr-diagram { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.ctr-diagram__side { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); text-align: center; }
+.ctr-diagram__side > svg { color: var(--mp-gold); }
+.ctr-diagram__side--box { border-style: dashed; border-color: var(--mp-accent); background: var(--mp-accent-soft); }
+.ctr-diagram__side--box > svg { color: var(--mp-accent); }
+.ctr-diagram__title { font-weight: 600; color: var(--mp-ink-1); }
+.ctr-diagram__chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--mp-r-pill); background: var(--mp-surface-1); border: 1px solid var(--mp-line-1); font-size: 12px; color: var(--mp-ink-2); }
+.ctr-diagram__link { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--mp-ink-3); font-size: 11px; }
+
+.ctr-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.ctr-facts li { display: flex; gap: 8px; align-items: flex-start; }
+.ctr-facts svg { flex: none; margin-top: 2px; color: var(--mp-accent); }
+
+.ctr-list { display: flex; flex-direction: column; gap: 6px; }
+.ctr-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-grad-card); min-width: 0; }
+.ctr-row__icon { color: var(--mp-ink-3); display: inline-flex; }
+.ctr-row[data-running] .ctr-row__icon { color: var(--mp-accent); }
+
+@media (max-width: 640px) {
+  .ctr-diagram { grid-template-columns: 1fr; }
+  .ctr-diagram__link { transform: rotate(90deg); }
+}
+.ctr-inline { display: inline-flex; align-items: center; gap: 6px; }

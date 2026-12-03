@@ -1,0 +1,3 @@
+/* Media result and progress cards inside a tool card (see MediaParts.tsx). */
+.ag-tool__media { padding: 0 10px 10px; }
+.ag-tool__media .mp-mres, .ag-tool__media .mp-mprog { max-width: 680px; }

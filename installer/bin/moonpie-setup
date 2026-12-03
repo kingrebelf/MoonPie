@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// Entry of the Moon-Pie installer. The code lives in ../dist (built by `npm run build -w @moonpie/installer`).
+const emit = process.emitWarning.bind(process);
+process.emitWarning = (warning, ...rest) => {
+  const text = typeof warning === 'string' ? warning : warning?.message ?? '';
+  if (text.includes('SQLite is an experimental feature')) return;
+  emit(warning, ...rest);
+};
+try {
+  await import('../dist/cli.js');
+} catch (error) {
+  if (error?.code === 'ERR_MODULE_NOT_FOUND' && String(error.message).includes('dist/cli.js')) {
+    process.stderr.write('moonpie-setup is not built yet. Run: npm install && npm run build -w @moonpie/shared -w @moonpie/installer\n');
+    process.exit(1);
+  }
+  throw error;
+}

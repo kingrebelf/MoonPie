@@ -1,0 +1,4 @@
+/* The Decisions tab in the web shell: the playground's sticky Run bar stays above the phone tab bar. */
+@media (max-width: 760px) {
+  .st-decisions { --dp-sticky-bottom: calc(62px + env(safe-area-inset-bottom)); }
+}

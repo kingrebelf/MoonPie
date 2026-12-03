@@ -1,0 +1,20 @@
+/* "Revert this turn" (RevertTurn.tsx, docs/AGENT-UNDO.md). */
+.undo { display: inline-flex; align-items: center; }
+.undo--row { margin: -2px 0 6px; }
+.undo--card { margin-top: 6px; }
+.undo__btn { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 10px; border-radius: var(--mp-r-pill); border: 1px dashed var(--mp-line-2); background: var(--mp-surface-1); color: var(--mp-ink-2); font: inherit; font-size: var(--mp-text-2xs); font-weight: 600; cursor: pointer; }
+.undo__btn:hover:not(:disabled) { border-color: var(--mp-danger); color: var(--mp-danger); }
+.undo__btn:disabled { opacity: 0.55; cursor: default; }
+.undo__btn:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 2px; }
+.undo__hint { margin: 0 0 10px; color: var(--mp-ink-3); font-size: var(--mp-text-xs); line-height: 1.5; }
+.undo__files { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.undo__files li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 8px; background: var(--mp-surface-1); border: 1px solid var(--mp-line-1); font-size: var(--mp-text-xs); }
+.undo__files li > span.mono { flex: 1; min-width: 0; }
+.undo__files li[data-state='restore'] svg { color: var(--mp-ok); }
+.undo__files li[data-state='delete'] svg { color: var(--mp-danger); }
+.undo__files li[data-state='conflict'] svg, .undo__files li[data-state='skip'] svg { color: var(--mp-warn); }
+.undo__what { flex: none; color: var(--mp-ink-3); }
+.undo__summary { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 600; }
+.undo__summary svg { color: var(--mp-ok); flex: none; }
+.undo__summary--warn svg { color: var(--mp-warn); }
+.undo__error { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--mp-danger); font-size: var(--mp-text-xs); }

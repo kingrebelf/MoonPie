@@ -1,0 +1,59 @@
+/* Memory import and export. Prefix mt-. Colours from tokens. */
+
+.mt-grow { flex: 1 1 auto; }
+.mt-source { display: flex; flex-direction: column; gap: 14px; }
+.mt-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 16px; text-align: center;
+  border: 1.5px dashed var(--mp-line-2); border-radius: var(--mp-r-lg, 12px); color: var(--mp-ink-2);
+  background: color-mix(in oklab, var(--mp-accent) 4%, transparent);
+}
+.mt-drop--over { border-color: var(--mp-accent); background: color-mix(in oklab, var(--mp-accent) 10%, transparent); }
+.mt-help { font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.mt-help summary { cursor: pointer; color: var(--mp-ink-1); font-weight: 600; }
+.mt-help dl { margin: 10px 0 0; display: grid; gap: 8px; }
+.mt-help dt { font-weight: 600; color: var(--mp-ink-1); }
+.mt-help dd { margin: 2px 0 0; }
+.mt-prompt { margin-top: 10px; display: flex; gap: 10px; align-items: flex-start; }
+.mt-prompt code {
+  flex: 1 1 auto; white-space: pre-wrap; padding: 8px 10px; border-radius: 8px; background: var(--mp-surface-2);
+  font-family: var(--mp-font-mono); font-size: 12px; user-select: all;
+}
+
+.mt-review { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mt-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.mt-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mt-count { font-size: var(--mp-text-sm); color: var(--mp-ink-2); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.mt-conflict { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.mt-empty { color: var(--mp-ink-3); text-align: center; padding: 24px 0; margin: 0; }
+.mt-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: min(56vh, 620px); overflow-y: auto; }
+.mt-row {
+  display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--mp-line-1);
+  background: var(--mp-surface-1, transparent);
+}
+.mt-row--off { opacity: 0.62; }
+.mt-row--warn { border-color: color-mix(in oklab, var(--mp-danger) 45%, transparent); }
+.mt-row .mp-check { margin-top: 5px; }
+.mt-row__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mt-row__head { display: flex; gap: 8px; align-items: center; }
+.mt-row__head .mp-select { flex: none; width: 190px; }
+.mt-conflict .mp-select { width: auto; }
+.mt-name {
+  flex: 1 1 auto; min-width: 0; font: inherit; font-weight: 600; color: var(--mp-ink-1); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; padding: 2px 6px;
+}
+.mt-name:hover, .mt-name:focus { border-color: var(--mp-line-1); outline: none; }
+.mt-name:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 1px; }
+.mt-text {
+  width: 100%; resize: vertical; font: inherit; font-size: var(--mp-text-sm); color: var(--mp-ink-2); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; white-space: pre-wrap;
+}
+.mt-text:hover, .mt-text:focus { border-color: var(--mp-line-1); outline: none; }
+.mt-text:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 1px; }
+.mt-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-left: 6px; }
+.mt-flags:empty { display: none; }
+.mt-date { font-size: 12px; color: var(--mp-ink-3); font-variant-numeric: tabular-nums; }
+
+/* The result step of an import. */
+.mt-result { display: grid; gap: 12px; }
+.mt-result__list { list-style: none; padding-left: 0; max-height: 320px; overflow: auto; gap: 4px; }
+.mt-result__list li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }

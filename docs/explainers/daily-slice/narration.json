@@ -1,0 +1,8 @@
+[
+  { "at": 0.5, "text": "Daily Slice. A short morning briefing about your own server." },
+  { "at": 6.0, "text": "Choose a time and the days. Then pick what it covers: agents, jobs, new results, server health, and today's schedules." },
+  { "at": 15.4, "text": "At that time, the server gathers what happened while you were away, writes a short script, and a host reads it aloud." },
+  { "at": 25.4, "text": "It arrives in your chat as a voice note, with the same news as a few lines of text. For example: the backup check failed, because the disk is ninety-one percent full." },
+  { "at": 38.0, "text": "Every briefing also stays on its page. Play it again, or make one right now." },
+  { "at": 46.8, "text": "Find it under Workflows. Daily Slice." }
+]

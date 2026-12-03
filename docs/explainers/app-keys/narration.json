@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "API keys let your apps and tools use this server. Give each one its own key." },
+  { "at": 6.6, "text": "The page lists every key, what it may do, and how much it has used in the last day." },
+  { "at": 13.6, "text": "Press Create key. Give it a name, then choose its scopes: the parts of the server it may call." },
+  { "at": 22.0, "text": "Set limits if you like: its place in the queue, and how many requests a minute." },
+  { "at": 28.8, "text": "The secret is shown once. Copy it somewhere safe. If you lose it, rotate the key." },
+  { "at": 36.2, "text": "Connect your tools has ready snippets for curl, Python, and other clients, with this server's address filled in." },
+  { "at": 44.6, "text": "Open any key to see its usage and failures, or to disable it." },
+  { "at": 50.4, "text": "Next, try your key in the API explorer, or in the desktop app." }
+]

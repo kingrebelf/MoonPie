@@ -1,0 +1,264 @@
+/*
+ * Moon-Pie design tokens.
+ *
+ * Identity: a chocolate moon-pie planet on a night sky. Night-sky indigo/violet depths, warm marshmallow cream
+ * ink, chocolate and graham-gold accents, a soft aurora glow. Dark is the default theme; light is "bakery
+ * daylight" (cream paper, chocolate ink, the same violet and gold).
+ *
+ * Every colour used by a component comes from a variable in this file. Themes are selected with
+ * <html data-theme="dark|light">; with no attribute the dark theme applies (initTheme() stamps the saved choice).
+ */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Sky (page) */
+  --mp-sky-0: #07061a;
+  --mp-sky-1: #0c0b23;
+  --mp-sky-2: #13112f;
+  --mp-sky-3: #1b1840;
+
+  /* Surfaces */
+  --mp-bg: #0a0920;
+  --mp-surface-1: #131130; /* cards */
+  --mp-surface-2: #1a1740; /* raised, inputs */
+  --mp-surface-3: #231f52; /* hover, popovers */
+  --mp-surface-glass: rgba(26, 23, 64, 0.62);
+  --mp-surface-inset: rgba(6, 5, 22, 0.55);
+  --mp-overlay: rgba(4, 3, 16, 0.66);
+
+  /* Lines */
+  --mp-line-1: rgba(190, 180, 255, 0.09);
+  --mp-line-2: rgba(190, 180, 255, 0.16);
+  --mp-line-3: rgba(190, 180, 255, 0.28);
+
+  /* Ink (marshmallow cream on night) */
+  --mp-ink-1: #fbf3e4;
+  --mp-ink-2: #c9c2e0;
+  --mp-ink-3: #948eb8;
+  --mp-ink-4: #6c6791;
+  --mp-ink-on-accent: #120f2c;
+
+  /* Brand */
+  --mp-violet: #9d8cff;
+  --mp-violet-strong: #7c6af2;
+  --mp-violet-soft: rgba(157, 140, 255, 0.16);
+  --mp-gold: #f2bd6b; /* graham */
+  --mp-gold-strong: #e8a23c;
+  --mp-gold-soft: rgba(242, 189, 107, 0.15);
+  --mp-cream: #fff3dc; /* marshmallow */
+  --mp-cream-2: #f3dfc0;
+  --mp-choc: #8a5a3c;
+  --mp-choc-deep: #4a2c1c;
+  --mp-choc-dark: #2a160d;
+  --mp-aurora-1: #6ee7c8; /* mint */
+  --mp-aurora-2: #7cc4ff; /* ice */
+  --mp-aurora-3: #c79bff; /* orchid */
+  --mp-rose: #ff9fb2;
+
+  --mp-accent: var(--mp-violet);
+  --mp-accent-strong: var(--mp-violet-strong);
+  --mp-accent-soft: var(--mp-violet-soft);
+  --mp-focus: #c9beff;
+
+  /* Status (reserved; always shipped with an icon or label) */
+  --mp-ok: #4fd6a0;
+  --mp-ok-soft: rgba(79, 214, 160, 0.14);
+  --mp-warn: #f2bd6b;
+  --mp-warn-soft: rgba(242, 189, 107, 0.15);
+  --mp-danger: #ff7d8a;
+  --mp-danger-soft: rgba(255, 125, 138, 0.15);
+  --mp-info: #7cc4ff;
+  --mp-info-soft: rgba(124, 196, 255, 0.14);
+  --mp-idle: #948eb8;
+  --mp-idle-soft: rgba(148, 142, 184, 0.14);
+
+  /* Chart categorical series. Fixed order, validated for colour-vision deficiency against the chart surface
+     (adjacent CVD dE >= 8.4, normal dE >= 19). Never cycle; a 9th series folds into "Other". */
+  --mp-chart-surface: #15132f;
+  --mp-series-1: #9085e9; /* violet  */
+  --mp-series-2: #e66767; /* red     */
+  --mp-series-3: #3987e5; /* blue    */
+  --mp-series-4: #d95926; /* orange  */
+  --mp-series-5: #199e70; /* aqua    */
+  --mp-series-6: #c98500; /* gold    */
+  --mp-series-7: #d55181; /* magenta */
+  --mp-series-8: #0ca30c; /* green   */
+  --mp-series-other: #6c6791;
+  --mp-chart-grid: rgba(190, 180, 255, 0.08);
+  --mp-chart-axis: #948eb8;
+  --mp-chart-cross: rgba(251, 243, 228, 0.5);
+  /* Sequential ramp (one hue, magnitude) for heat strips */
+  --mp-heat-0: #1b1840;
+  --mp-heat-1: #33297a;
+  --mp-heat-2: #5a48c2;
+  --mp-heat-3: #9085e9;
+  --mp-heat-4: #f2bd6b;
+
+  /* Glow / shadow */
+  --mp-shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.35);
+  --mp-shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px -12px rgba(0, 0, 0, 0.65);
+  --mp-shadow-3: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  --mp-glow-violet: 0 0 0 1px rgba(157, 140, 255, 0.35), 0 8px 32px -8px rgba(124, 106, 242, 0.55);
+  --mp-glow-gold: 0 0 0 1px rgba(242, 189, 107, 0.35), 0 8px 32px -8px rgba(232, 162, 60, 0.45);
+
+  --mp-grad-brand: linear-gradient(135deg, #9d8cff 0%, #c79bff 45%, #f2bd6b 100%);
+  --mp-grad-aurora: linear-gradient(120deg, #6ee7c8 0%, #7cc4ff 35%, #9d8cff 65%, #c79bff 100%);
+  --mp-grad-card: linear-gradient(180deg, rgba(40, 35, 92, 0.55) 0%, rgba(19, 17, 48, 0.72) 100%);
+  --mp-grad-sky: radial-gradient(120% 80% at 50% -10%, #25215a 0%, #110f2c 45%, #07061a 100%);
+
+  --mp-star: #fff3dc;
+  --mp-aurora-opacity: 0.55;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --mp-sky-0: #f3ead9;
+  --mp-sky-1: #f8f1e3;
+  --mp-sky-2: #fcf7ec;
+  --mp-sky-3: #fffdf8;
+
+  --mp-bg: #f7efe0;
+  --mp-surface-1: #fffdf8;
+  --mp-surface-2: #fbf5ea;
+  --mp-surface-3: #f3e9d6;
+  --mp-surface-glass: rgba(255, 253, 248, 0.78);
+  --mp-surface-inset: rgba(120, 90, 50, 0.07);
+  --mp-overlay: rgba(42, 26, 46, 0.4);
+
+  --mp-line-1: rgba(74, 44, 28, 0.1);
+  --mp-line-2: rgba(74, 44, 28, 0.17);
+  --mp-line-3: rgba(74, 44, 28, 0.3);
+
+  --mp-ink-1: #24163a;
+  --mp-ink-2: #4d4063;
+  --mp-ink-3: #726688;
+  --mp-ink-4: #9a90ab;
+  --mp-ink-on-accent: #ffffff;
+
+  --mp-violet: #5d4bd8;
+  --mp-violet-strong: #4a39c0;
+  --mp-violet-soft: rgba(93, 75, 216, 0.11);
+  --mp-gold: #a26508;
+  --mp-gold-strong: #8f5706;
+  --mp-gold-soft: rgba(201, 133, 0, 0.14);
+  --mp-aurora-1: #0e9f7c;
+  --mp-aurora-2: #2a78d6;
+  --mp-aurora-3: #8f55d0;
+  --mp-rose: #cf3f65;
+  --mp-focus: #5d4bd8;
+
+  --mp-ok: #0b7d55;
+  --mp-ok-soft: rgba(11, 125, 85, 0.11);
+  --mp-warn: #a26508;
+  --mp-warn-soft: rgba(201, 133, 0, 0.15);
+  --mp-danger: #c62f43;
+  --mp-danger-soft: rgba(198, 47, 67, 0.1);
+  --mp-info: #1f6fc4;
+  --mp-info-soft: rgba(31, 111, 196, 0.1);
+  --mp-idle: #726688;
+  --mp-idle-soft: rgba(114, 102, 136, 0.12);
+
+  --mp-chart-surface: #fffdf8;
+  --mp-series-1: #6250d6;
+  --mp-series-2: #e34948;
+  --mp-series-3: #2a78d6;
+  --mp-series-4: #eb6834;
+  --mp-series-5: #1baf7a;
+  --mp-series-6: #eda100;
+  --mp-series-7: #e87ba4;
+  --mp-series-8: #008300;
+  --mp-series-other: #9a90ab;
+  --mp-chart-grid: rgba(74, 44, 28, 0.09);
+  --mp-chart-axis: #726688;
+  --mp-chart-cross: rgba(36, 22, 58, 0.45);
+  --mp-heat-0: #f0e8f8;
+  --mp-heat-1: #cfc6f3;
+  --mp-heat-2: #9d8fe6;
+  --mp-heat-3: #6250d6;
+  --mp-heat-4: #c98500;
+
+  --mp-shadow-1: 0 1px 2px rgba(74, 44, 28, 0.08);
+  --mp-shadow-2: 0 1px 2px rgba(74, 44, 28, 0.06), 0 12px 28px -14px rgba(74, 44, 28, 0.25);
+  --mp-shadow-3: 0 2px 4px rgba(74, 44, 28, 0.06), 0 30px 70px -24px rgba(42, 26, 46, 0.35);
+  --mp-glow-violet: 0 0 0 1px rgba(93, 75, 216, 0.3), 0 8px 26px -10px rgba(93, 75, 216, 0.45);
+  --mp-glow-gold: 0 0 0 1px rgba(201, 133, 0, 0.3), 0 8px 26px -10px rgba(201, 133, 0, 0.4);
+
+  --mp-grad-brand: linear-gradient(135deg, #5d4bd8 0%, #8f55d0 45%, #c98500 100%);
+  --mp-grad-aurora: linear-gradient(120deg, #0e9f7c 0%, #2a78d6 35%, #5d4bd8 65%, #8f55d0 100%);
+  --mp-grad-card: linear-gradient(180deg, rgba(255, 253, 248, 0.95) 0%, rgba(255, 251, 242, 0.9) 100%);
+  --mp-grad-sky: radial-gradient(120% 80% at 50% -10%, #fff6e2 0%, #f8efde 45%, #f1e6d2 100%);
+
+  --mp-star: #c98500;
+  --mp-aurora-opacity: 0.28;
+}
+
+:root {
+  /* Type */
+  --mp-font-display: 'Fraunces Variable', 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --mp-font-ui: 'Figtree Variable', 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mp-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --mp-text-2xs: 0.6875rem; /* 11 */
+  --mp-text-xs: 0.75rem; /* 12 */
+  --mp-text-sm: 0.8125rem; /* 13 */
+  --mp-text-md: 0.875rem; /* 14, UI default */
+  --mp-text-lg: 1rem;
+  --mp-text-xl: 1.125rem;
+  --mp-text-2xl: 1.375rem;
+  --mp-text-3xl: 1.75rem;
+  --mp-text-4xl: 2.25rem;
+  --mp-text-5xl: 3rem;
+  --mp-text-6xl: 4rem;
+
+  /* Space (4px grid) */
+  --mp-s-1: 4px;
+  --mp-s-2: 8px;
+  --mp-s-3: 12px;
+  --mp-s-4: 16px;
+  --mp-s-5: 20px;
+  --mp-s-6: 24px;
+  --mp-s-8: 32px;
+  --mp-s-10: 40px;
+  --mp-s-12: 48px;
+  --mp-s-16: 64px;
+
+  /* Radius: soft, marshmallowy */
+  --mp-r-xs: 6px;
+  --mp-r-sm: 9px;
+  --mp-r-md: 12px;
+  --mp-r-lg: 16px;
+  --mp-r-xl: 22px;
+  --mp-r-2xl: 28px;
+  --mp-r-pill: 999px;
+
+  /* Motion */
+  --mp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --mp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --mp-dur-1: 120ms;
+  --mp-dur-2: 200ms;
+  --mp-dur-3: 320ms;
+  --mp-dur-4: 520ms;
+
+  --mp-z-nav: 40;
+  --mp-z-drawer: 60;
+  --mp-z-dialog: 70;
+  --mp-z-popover: 80;
+  --mp-z-toast: 90;
+
+  --mp-control-h: 36px;
+  --mp-control-h-sm: 30px;
+  --mp-control-h-lg: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mp-dur-1: 0ms;
+    --mp-dur-2: 0ms;
+    --mp-dur-3: 0ms;
+    --mp-dur-4: 0ms;
+  }
+}

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interpreter explainer</title>
+<style>
+  @font-face { font-family: Fraunces; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Figtree; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0a0920; color: #fbf3e4; font-family: Figtree, system-ui, sans-serif; }
+  #stage { position: absolute; inset: 0; background: radial-gradient(110% 80% at 30% 0%, #2a2470 0%, #151238 50%, #0a0920 100%); }
+  .layer { position: absolute; inset: 0; opacity: 0; }
+  h1 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 96px; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 44px; margin: 0; }
+  .title { position: absolute; left: 0; right: 0; top: 200px; text-align: center; }
+  .title p { font-size: 32px; color: #c9c2e0; margin: 18px auto 0; max-width: 900px; }
+  .pair { position: absolute; left: 50%; top: 470px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; font-size: 34px; font-weight: 600; }
+  .pair span { padding: 10px 26px; border-radius: 999px; background: rgba(157,140,255,.2); border: 1.5px solid rgba(190,180,255,.4); }
+  .pair i { font-style: normal; color: #f2bd6b; font-size: 40px; }
+  .crop { position: absolute; background-repeat: no-repeat; border-radius: 22px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); border: 1px solid rgba(190,180,255,.25); }
+  .head { position: absolute; left: 70px; top: 46px; }
+  .head small { display: block; font-family: Figtree, sans-serif; font-size: 22px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #f2bd6b; margin-bottom: 4px; }
+  .note { position: absolute; font-size: 27px; line-height: 1.35; color: #c9c2e0; }
+  .note b { color: #fbf3e4; }
+  /* the worked example */
+  .face { left: 70px; top: 150px; width: 520px; height: 518px; }
+  .face div { position: absolute; inset: 0; background-repeat: no-repeat; background-position: -316px -208px; opacity: 0; }
+  .bubble { position: absolute; left: 640px; top: 150px; width: 560px; padding: 18px 24px; border-radius: 20px 20px 20px 4px; background: #fff3dc; color: #120f2c; font-size: 28px; font-weight: 600; line-height: 1.3; }
+  .bubble small { display: block; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; color: #6c5a3a; margin-bottom: 4px; }
+  .pipe { position: absolute; left: 640px; top: 318px; width: 600px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 90px; align-items: center; gap: 14px; margin-bottom: 16px; font-size: 24px; opacity: .35; }
+  .row b { font-weight: 700; }
+  .row .bar { height: 12px; border-radius: 6px; background: rgba(190,180,255,.15); overflow: hidden; }
+  .row .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #9d8cff, #f2bd6b); }
+  .row span { text-align: right; color: #c9c2e0; font-variant-numeric: tabular-nums; }
+  .out { position: absolute; left: 640px; top: 548px; width: 560px; padding: 18px 24px; border-radius: 20px 20px 4px 20px; background: rgba(157,140,255,.22); border: 1.5px solid #9d8cff; font-size: 28px; font-weight: 600; line-height: 1.3; }
+  .out small { display: block; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; color: #c9beff; margin-bottom: 4px; }
+  /* conversation */
+  .cap { position: absolute; left: 150px; width: 980px; padding: 18px 26px; border-radius: 18px; background: rgba(19,17,48,.92); border: 1px solid rgba(190,180,255,.25); display: grid; grid-template-columns: 110px 1fr; gap: 6px 18px; font-size: 28px; opacity: 0; }
+  .cap em { font-style: normal; font-weight: 700; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; padding-top: 6px; }
+  .cap.you em { color: #9d8cff; } .cap.them em { color: #f2bd6b; }
+  .cap p { margin: 0; font-weight: 600; } .cap p + p { grid-column: 2; font-weight: 400; color: #c9c2e0; font-size: 25px; }
+  /* voices */
+  .voice { position: absolute; top: 210px; width: 430px; padding: 28px 30px; border-radius: 24px; background: rgba(19,17,48,.92); border: 1.5px solid rgba(190,180,255,.3); opacity: 0; }
+  .voice h3 { margin: 0 0 6px; font-size: 34px; } .voice p { margin: 0 0 22px; color: #c9c2e0; font-size: 23px; line-height: 1.35; min-height: 62px; }
+  .voice .big { font-family: Fraunces, serif; font-size: 62px; font-weight: 600; color: #f2bd6b; }
+  .voice .big small { font-family: Figtree, sans-serif; font-size: 22px; color: #c9c2e0; font-weight: 400; margin-left: 10px; }
+  .voice .bar { height: 14px; border-radius: 7px; background: rgba(190,180,255,.15); overflow: hidden; margin-top: 14px; } .voice .bar i { display: block; height: 100%; width: 0; border-radius: 7px; background: linear-gradient(90deg, #9d8cff, #f2bd6b); }
+  .foot { position: absolute; left: 0; right: 0; bottom: 50px; text-align: center; font-size: 27px; color: #c9c2e0; }
+  .foot b { color: #f2bd6b; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="intro">
+    <div class="title"><h1>Interpreter</h1><p>Speak your language. Your avatar answers in theirs.</p></div>
+    <div class="pair"><span>English</span><i>⇄</i><span>Spanish</span></div>
+  </div>
+
+  <div class="layer" id="setup">
+    <div class="head"><h2><small>Step 1</small>Choose the two languages</h2></div>
+    <div class="crop" id="barshot" style="left:70px; top:170px; width:760px; height:372px; background-image:url('shots/setup.jpg'); background-size:1743px auto; background-position:-405px -1082px;"></div>
+    <p class="note" style="left:870px; top:190px; width:350px;">On the <b>Avatar</b> page, switch to <b>Interpreter</b>.<br><br>"I speak English. They speak Spanish."<br><br>Then pick the voice: a fast built-in one, or <b>your own</b>.</p>
+  </div>
+
+  <div class="layer" id="example">
+    <div class="head"><h2><small>Step 2</small>Say a sentence, then pause</h2></div>
+    <div class="crop face"><div id="f-idle" style="background-image:url('shots/setup.jpg')"></div><div id="f-wait" style="background-image:url('shots/translating.jpg')"></div><div id="f-a" style="background-image:url('shots/speaking-a.jpg')"></div><div id="f-b" style="background-image:url('shots/speaking-b.jpg')"></div></div>
+    <div class="bubble" id="said"><small>You say</small><span id="said-text"></span></div>
+    <div class="pipe">
+      <div class="row" id="p0"><b>Listen</b><div class="bar"><i></i></div><span>0.6 s</span></div>
+      <div class="row" id="p1"><b>Translate</b><div class="bar"><i></i></div><span>0.9 s</span></div>
+      <div class="row" id="p2"><b>Speak</b><div class="bar"><i></i></div><span>0.2 s</span></div>
+      <div class="row" id="p3"><b>Lips</b><div class="bar"><i></i></div><span>0.16 s</span></div>
+    </div>
+    <div class="out" id="heard"><small>Your avatar says</small>¿Podemos mover la reunión al jueves por la tarde?</div>
+  </div>
+
+  <div class="layer" id="talk">
+    <div class="head"><h2><small>Conversation</small>They answer; you read and hear it in English</h2></div>
+    <div class="cap you" style="top:180px"><em>You</em><p>Can we move the meeting to Thursday afternoon?</p><p>¿Podemos mover la reunión al jueves por la tarde?</p></div>
+    <div class="cap them" style="top:330px"><em>Them</em><p>Sí, a las tres me va bien.</p><p>Yes, three works for me.</p></div>
+    <div class="cap you" style="top:480px"><em>You</em><p>Great. I will bring the drawings.</p><p>Perfecto. Llevaré los planos.</p></div>
+    <p class="note" style="left:150px; top:626px; width:980px; text-align:center; font-size:24px;">Captions show both languages, so names and numbers can be checked.</p>
+  </div>
+
+  <div class="layer" id="voices">
+    <div class="head"><h2><small>Which voice?</small>Fast, or really yours</h2></div>
+    <div class="voice" id="v-fast" style="left:110px"><h3>Built-in voice</h3><p>A voice of the other language. Quick enough for a chat.</p><div class="big">1.9 s<small>to the first moving lips</small></div><div class="bar"><i></i></div></div>
+    <div class="voice" id="v-mine" style="left:670px"><h3>My voice</h3><p>Your cloned voice speaks Spanish. A pause, like a human interpreter.</p><div class="big">4.7 s<small>to the first moving lips</small></div><div class="bar"><i></i></div></div>
+  </div>
+
+  <div class="layer" id="outro">
+    <div class="title" style="top:150px"><h1 style="font-size:62px; padding:0 40px">Your face. Your voice. Their language.</h1><p>Speak in whole sentences and wait for the avatar. Share the browser tab to use it in a video call.</p></div>
+    <div class="foot">Find it under <b>Workflows → Interpreter</b>, or on the <b>Avatar</b> page</div>
+  </div>
+</div>
+<script>
+  window.DURATION = 56;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+  const win = (t, a, b, f = 0.6) => ease((t - a) / f) * ease((b - t) / f);
+  const SAID = 'Can we move the meeting to Thursday afternoon?';
+  const caps = [...document.querySelectorAll('.cap')];
+  // The four stages of the worked example: [start, seconds on screen].
+  const STAGES = [[17.6, 1.2], [18.8, 1.8], [20.6, 0.8], [21.4, 0.6]];
+  window.seek = (t) => {
+    $('intro').style.opacity = win(t, -1, 5.2, 0.7);
+    $('setup').style.opacity = win(t, 5.2, 12.6);
+    $('barshot').style.transform = `scale(${1 + 0.02 * clamp((t - 5.2) / 7)})`;
+    $('example').style.opacity = win(t, 12.6, 29);
+    $('said-text').textContent = SAID.slice(0, Math.round(SAID.length * clamp((t - 13.6) / 3.2)));
+    $('said').style.opacity = ease((t - 13.2) / 0.5);
+    STAGES.forEach(([start, length], i) => {
+      const k = clamp((t - start) / length);
+      const row = $('p' + i);
+      row.style.opacity = t >= start ? 1 : 0.35;
+      row.querySelector('i').style.width = `${k * [35, 52, 14, 10][i]}%`;
+    });
+    const speaking = t >= 22 && t < 28.4;
+    $('f-idle').style.opacity = t < 17.6 ? 1 : 0;
+    $('f-wait').style.opacity = t >= 17.6 && t < 22 ? 1 : 0;
+    // The lips move: the two speaking pictures take turns four times a second.
+    $('f-a').style.opacity = speaking && Math.floor(t * 4) % 2 === 0 ? 1 : 0;
+    $('f-b').style.opacity = (speaking && Math.floor(t * 4) % 2 === 1) || t >= 28.4 ? 1 : 0;
+    $('heard').style.opacity = ease((t - 22) / 0.5);
+    $('talk').style.opacity = win(t, 29, 40.4);
+    caps.forEach((el, i) => { const k = ease((t - 29.8 - i * 3) / 0.6); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 16}px)`; });
+    $('voices').style.opacity = win(t, 40.4, 49.2);
+    [['v-fast', 41.2, 28], ['v-mine', 44.2, 70]].forEach(([id, at, width]) => {
+      const k = ease((t - at) / 0.6);
+      $(id).style.opacity = k;
+      $(id).querySelector('i').style.width = `${clamp((t - at - 0.4) / 1.6) * width}%`;
+    });
+    $('outro').style.opacity = win(t, 49.2, 70, 0.7);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+/* Shared by the app explainer scenes, on top of kit.css. */
+.callout { max-width: none; }
+.callout span { min-width: 0; }
+.shot img { max-width: none; }
+.bar { height: 10px; border-radius: 5px; background: rgba(6, 5, 22, 0.6); border: 1px solid var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #6ee7c8, #9d8cff); }
+.note { position: absolute; font-size: 19px; line-height: 1.35; color: var(--ink2); }
+.note b { color: var(--ink1); }
+.mono { font-family: 'JetBrains Mono', monospace; }
+.center { position: absolute; left: 0; right: 0; text-align: center; }
+.center p { margin: 14px 0 0; }
+#cap { left: 90px; right: 90px; font-size: 21px; bottom: 22px; }

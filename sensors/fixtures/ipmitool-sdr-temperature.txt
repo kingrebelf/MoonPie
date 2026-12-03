@@ -1,0 +1,46 @@
+01-Inlet Ambient | 03h | ok  | 64.1 | 22 degrees C
+02-CPU 1         | 04h | ok  | 65.1 | 40 degrees C
+03-CPU 2         | 05h | ok  | 65.2 | 40 degrees C
+04-P1 DIMM 1-6   | 06h | ok  | 32.1 | 30 degrees C
+05-P1 DIMM 7-12  | 07h | ok  | 32.2 | 30 degrees C
+06-P2 DIMM 1-6   | 08h | ok  | 32.3 | 29 degrees C
+07-P2 DIMM 7-12  | 09h | ok  | 32.4 | 30 degrees C
+08-HD Max        | 0Ah | ok  |  4.1 | 35 degrees C
+09-Chipset       | 0Bh | ok  | 66.1 | 27 degrees C
+10-P/S 1         | 0Ch | ok  | 10.1 | 40 degrees C
+11-P/S 2         | 0Dh | ok  | 10.2 | 46 degrees C
+12-P/S 3         | 0Eh | ns  | 10.3 | Disabled
+13-P/S 4         | 0Fh | ns  | 10.4 | Disabled
+14-VR P1         | 10h | ok  | 19.1 | 36 degrees C
+15-VR P2         | 11h | ok  | 19.2 | 36 degrees C
+16-VR P1 Mem 1   | 12h | ok  | 19.3 | 29 degrees C
+17-VR P1 Mem 2   | 13h | ok  | 19.4 | 29 degrees C
+18-VR P2 Mem 1   | 14h | ok  | 19.5 | 26 degrees C
+19-VR P2 Mem 2   | 15h | ok  | 19.6 | 27 degrees C
+20-Exp Bay Drive | 16h | ns  |  4.2 | Disabled
+21-HD Cntlr Zone | 17h | ok  | 66.2 | 27 degrees C
+22-Storage Batt  | 18h | ok  | 40.1 | 24 degrees C
+23-LOM           | 19h | ns  | 66.3 | Disabled
+24-HD Controller | 1Ah | ok  | 11.1 | 47 degrees C
+25-PCI 1         | 1Bh | ns  | 11.2 | Disabled
+26-PCI 2         | 1Ch | ns  | 11.3 | Disabled
+27-PCI 3         | 1Dh | ns  | 11.4 | Disabled
+28-PCI 4         | 1Eh | ns  | 11.5 | Disabled
+29-PCI 5         | 1Fh | ns  | 11.6 | Disabled
+30-PCI 6         | 20h | ns  | 11.7 | Disabled
+31-PCI 7         | 21h | ns  | 11.8 | Disabled
+32-PCI 8         | 22h | ns  | 11.9 | Disabled
+33-PCI 9         | 23h | ns  | 11.10 | Disabled
+34-Chipset Zone  | 24h | ok  | 66.4 | 28 degrees C
+35-iLO Zone      | 25h | ok  |  6.1 | 31 degrees C
+36-Sys Exhaust   | 26h | ok  | 13.1 | 30 degrees C
+37-VR P2 Zone    | 27h | ok  | 19.7 | 27 degrees C
+38-PCI 1 Zone    | 28h | ok  | 16.1 | 31 degrees C
+39-PCI 2 Zone    | 29h | ok  | 16.2 | 30 degrees C
+40-PCI 3 Zone    | 2Ah | ok  | 16.3 | 30 degrees C
+41-PCI 4 Zone    | 2Bh | ok  | 16.4 | 29 degrees C
+42-PCI 5 Zone    | 2Ch | ok  | 16.5 | 27 degrees C
+43-PCI 6 Zone    | 2Dh | ok  | 16.6 | 27 degrees C
+44-PCI 7 Zone    | 2Eh | ok  | 16.7 | 27 degrees C
+45-PCI 8 Zone    | 2Fh | ok  | 16.8 | 27 degrees C
+46-PCI 9 Zone    | 30h | ok  | 16.9 | 26 degrees C

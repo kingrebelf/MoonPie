@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat explainer</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="7.1">
+    <div class="abs" style="left:70px; top:170px; width:540px">
+      <div class="eyebrow" data-at="0.2">Run · Chat</div>
+      <h1 data-at="0.4" style="margin-top:14px">Chat</h1>
+      <p class="lead" data-at="1.0">Talk to the models on your own server.<br>Every chat is saved for you alone.</p>
+      <p data-at="3.6"><span class="chip violet">follows you to any browser you sign in on</span></p>
+    </div>
+    <div class="hero" data-at="0.8" style="left:650px; top:110px; width:570px; height:406px"><img src="shots/empty.jpg" alt=""></div>
+  </section>
+
+  <!-- 2. Pick a model -->
+  <section data-from="7.1" data-to="14.6">
+    <div class="shot" id="s2" data-w="1152" data-img="shots/empty.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/picker.jpg" data-on="8.8" alt="">
+      <i class="ring" data-r="empty.picker" data-on="7.5" data-off="8.7"></i>
+      <i class="ring" data-r="picker.menu+8,30,-16,-124" data-on="10.4" data-off="12.4" data-pad="0"></i>
+      <i class="ring" data-r="picker.menu+8,132,-16,-140" data-on="12.6" data-off="14.2" data-pad="0" style="--tone:var(--violet)"></i>
+      <i class="cursor" id="c2"></i><i class="click" id="c2-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="7.3" style="left:880px; top:70px">Answer with</div>
+    <div class="callout" data-at="7.5" style="left:880px; top:112px; --tone:var(--violet)"><b>1</b><span>Pick the model at the top<small>the default is already chosen</small></span></div>
+    <div class="callout" data-at="10.4" style="left:880px; top:232px; --tone:var(--gold)"><b>2</b><span>What each one can do<small>context size · reads images or text only</small></span></div>
+    <div class="callout" data-at="12.6" style="left:880px; top:362px; --tone:var(--mint)"><b>3</b><span>How busy it is<small>slots in use right now</small></span></div>
+  </section>
+
+  <!-- 3. Files, pictures, the three switches -->
+  <section data-from="14.6" data-to="22.4">
+    <div class="shot" id="s3" data-w="1152" data-img="shots/attached.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="attached.attach+-2,-2,44,4" data-on="15.2" data-off="17.4"></i>
+      <i class="ring" data-r="attached.dock+14,10,-668,-112" data-on="16.0" data-off="18.2" style="--tone:var(--mint)"></i>
+      <i class="ring" data-r="attached.thinking" data-on="19.2" data-off="22" data-pad="2" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="attached.tools" data-on="19.9" data-off="22" data-pad="2" style="--tone:var(--ice)"></i>
+      <i class="ring" data-r="attached.media" data-on="20.6" data-off="22" data-pad="2" style="--tone:var(--rose)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="14.8" style="left:880px; top:70px">The message box</div>
+    <div class="callout" data-at="15.2" style="left:880px; top:112px; --tone:var(--gold)"><b>📎</b><span>Attach text files and pictures<small>or drop them on the page</small></span></div>
+    <div class="callout" data-at="19.2" style="left:880px; top:242px; --tone:var(--violet)"><b>1</b><span>Thinking<small>the model reasons before it answers</small></span></div>
+    <div class="callout" data-at="19.9" style="left:880px; top:332px; --tone:var(--ice)"><b>2</b><span>Tools<small>web search and reading pages</small></span></div>
+    <div class="callout" data-at="20.6" style="left:880px; top:422px; --tone:var(--rose)"><b>3</b><span>Media<small>pictures, sound, video, voice</small></span></div>
+  </section>
+
+  <!-- 4. The example -->
+  <section data-from="22.4" data-to="30.4">
+    <div class="shot" id="s4" data-w="1152" data-img="shots/typed.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/thinking.jpg" data-on="25.2" alt="">
+      <img data-src="shots/answer.jpg" data-on="27.4" alt="">
+      <i class="ring" data-r="typed.input" data-on="23.0" data-off="24.8"></i>
+      <i class="ring" data-r="thinking.thinking" data-on="25.5" data-off="27.2" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="answer.text+0,96,0,-405" data-on="27.9" data-off="30"></i>
+      <i class="cursor" id="c4"></i><i class="click" id="c4-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="22.6" style="left:880px; top:70px; color:var(--gold)">An example</div>
+    <div class="callout" data-at="23.0" style="left:880px; top:112px; --tone:var(--gold)"><b>1</b><span>Ask<small>“Compare server-sent events and WebSockets…”</small></span></div>
+    <div class="callout" data-at="25.5" style="left:880px; top:242px; --tone:var(--violet)"><b>2</b><span>It thinks first<small>open “Thought for…” to read its reasoning</small></span></div>
+    <div class="callout" data-at="27.9" style="left:880px; top:372px; --tone:var(--mint)"><b>3</b><span>Then the answer<small>with a table, code and links where they help</small></span></div>
+  </section>
+
+  <!-- 5. Tools and media -->
+  <section data-from="30.4" data-to="37.4">
+    <div class="shot" id="s5" data-w="1152" data-img="shots/tools.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/media.jpg" data-on="34.0" alt="">
+      <i class="ring" data-r="tools.tool" data-on="31.2" data-off="33.8" style="--tone:var(--ice)"></i>
+      <i class="ring" data-r="media.media" data-on="34.3" data-off="37" data-pad="2" style="--tone:var(--rose)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="30.6" style="left:880px; top:70px">The switches at work</div>
+    <div class="callout" data-at="31.2" style="left:880px; top:112px; --tone:var(--ice)"><b>🔍</b><span>Tools on: it searches the web<small>each call shows as a card you can open</small></span></div>
+    <div class="callout" data-at="34.3" style="left:880px; top:252px; --tone:var(--rose)"><b>✦</b><span>Media on: it makes things<small>pictures, cut-outs, 3D, sound, video, voice, on this server</small></span></div>
+  </section>
+
+  <!-- 6. The context meter and the side panel -->
+  <section data-from="37.4" data-to="46.4">
+    <div class="shot" id="s6" data-w="1152" data-img="shots/answer.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/info.jpg" data-on="40.6" alt="">
+      <i class="ring" data-r="answer.meter" data-on="38.0" data-off="40.4"></i>
+      <i class="ring" data-r="info.environment" data-on="41.8" data-off="43.2" data-pad="0" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="841,231,303,271" data-on="43.3" data-off="44.7" data-pad="0"></i>
+      <i class="ring" data-r="info.outputs" data-on="44.8" data-off="46.0" data-pad="0" style="--tone:var(--mint)"></i>
+      <i class="cursor" id="c6"></i><i class="click" id="c6-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="37.6" style="left:880px; top:70px">Context</div>
+    <div class="callout" data-at="38.0" style="left:880px; top:112px; --tone:var(--gold)"><b>◔</b><span>The ring: how full the context is<small>a long chat fills it up</small></span></div>
+    <div class="callout" data-at="41.0" style="left:880px; top:242px; --tone:var(--violet)"><b>▯</b><span>Click it for the side panel<small>the model · what fills the context · what the chat made</small></span></div>
+  </section>
+
+  <!-- 7. Incognito -->
+  <section data-from="46.4" data-to="53.2">
+    <div class="shot" id="s7" data-w="1152" data-img="shots/empty.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/incognito.jpg" data-on="48.4" alt="">
+      <i class="ring" data-r="empty.newIncognito" data-on="46.9" data-off="48.3"></i>
+      <i class="ring" data-r="incognito.badge" data-on="48.8" data-off="52.8"></i>
+      <i class="ring" data-r="incognito.bar" data-on="50.2" data-off="52.8"></i>
+      <i class="cursor" id="c7"></i><i class="click" id="c7-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="46.6" style="left:880px; top:70px">Incognito</div>
+    <div class="callout" data-at="46.9" style="left:880px; top:112px; --tone:var(--gold)"><b>◌</b><span>New incognito chat<small>or <span class="kbd">Ctrl</span> <span class="kbd">Shift</span> <span class="kbd">L</span></small></span></div>
+    <div class="callout" data-at="50.2" style="left:880px; top:232px; --tone:var(--rose)"><b>×</b><span>Nothing is kept<small>this tab only · no memories sent · gone when you close it</small></span></div>
+  </section>
+
+  <!-- 8. Where next -->
+  <section data-from="53.2" data-to="58">
+    <div class="abs" style="left:0; right:0; top:170px; text-align:center">
+      <h1 data-at="53.4">Chat</h1>
+      <p class="lead" data-at="53.8">Ask, attach, search, make.</p>
+      <p data-at="54.4" style="margin-top:34px">
+        <span class="next" style="--tone:var(--violet)"><i></i>Memory <small>what the models know about you</small></span>
+        <span class="next" style="--tone:var(--mint)"><i></i>Agents <small>when it should do the work itself</small></span>
+      </p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/rects.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 58;
+  kit.stars();
+  kit.shots();
+  window.seek = (t) => {
+    kit.base(t);
+    kit.cam('s2', t, [{ at: 0 }, { at: 10.2, r: 'picker.menu', z: 1.6 }]);
+    kit.cursor('c2', 's2', t, [{ at: 7.4, r: '700,300,0,0' }, { at: 8.6, r: 'empty.picker+0,6,0,0', click: true }], 7.5, 9.6);
+    kit.cam('s3', t, [{ at: 0 }, { at: 15.8, r: 'attached.dock', z: 1.4 }]);
+    kit.cam('s4', t, [{ at: 0 }, { at: 23.6, r: 'typed.dock', z: 1.25 }, { at: 26.0, r: '334,60,780,420', z: 1.25 }, { at: 28.6, r: 'answer.text+0,40,0,-300', z: 1.3 }]);
+    kit.cursor('c4', 's4', t, [{ at: 23.6, r: '900,640,0,0' }, { at: 24.8, r: 'typed.send+0,6,0,0', click: true }], 23.8, 25.6);
+    kit.cam('s5', t, [{ at: 0 }, { at: 31.8, r: 'tools.tool+0,-60,0,120', z: 1.3 }, { at: 34.6, r: 'media.media+-200,-140,400,160', z: 1.5 }]);
+    kit.cam('s6', t, [{ at: 0 }, { at: 38.6, r: 'answer.meter+-300,0,400,300', z: 1.4 }, { at: 41.8, r: 'info.panel', z: 1.0 }, { at: 42.4, r: '760,0,392,560', z: 1.42 }]);
+    kit.cursor('c6', 's6', t, [{ at: 38.6, r: '880,200,0,0' }, { at: 40.4, r: 'answer.meter+0,6,0,0', click: true }], 38.8, 41.4);
+    kit.cam('s7', t, [{ at: 0 }]);
+    kit.cursor('c7', 's7', t, [{ at: 46.8, r: '420,300,0,0' }, { at: 48.2, r: 'empty.newIncognito+0,6,0,0', click: true }], 46.9, 49.4);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

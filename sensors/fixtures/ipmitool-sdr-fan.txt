@@ -1,0 +1,25 @@
+Fan 1            | 31h | ok  | 29.1 | 36.85 percent, Transition to Running
+Fan 1 DutyCycle  | 32h | ok  | 29.1 | 36.85 percent
+Fan 1 Presence   | 33h | ok  | 29.1 | Device Present
+Fan 2            | 34h | ok  | 29.2 | 36.85 percent, Transition to Running
+Fan 2 DutyCycle  | 35h | ok  | 29.2 | 36.85 percent
+Fan 2 Presence   | 36h | ok  | 29.2 | Device Present
+Fan 3            | 37h | ok  | 29.3 | 36.85 percent, Transition to Running
+Fan 3 DutyCycle  | 38h | ok  | 29.3 | 36.85 percent
+Fan 3 Presence   | 39h | ok  | 29.3 | Device Present
+Fan 4            | 3Ah | ok  | 29.4 | 36.85 percent, Transition to Running
+Fan 4 DutyCycle  | 3Bh | ok  | 29.4 | 36.85 percent
+Fan 4 Presence   | 3Ch | ok  | 29.4 | Device Present
+Fan 5            | 3Dh | ok  | 29.5 | 36.85 percent, Transition to Running
+Fan 5 DutyCycle  | 3Eh | ok  | 29.5 | 36.85 percent
+Fan 5 Presence   | 3Fh | ok  | 29.5 | Device Present
+Fan 6            | 40h | ok  | 29.6 | 36.85 percent, Transition to Running
+Fan 6 DutyCycle  | 41h | ok  | 29.6 | 36.85 percent
+Fan 6 Presence   | 42h | ok  | 29.6 | Device Present
+Fan 7            | 43h | ok  | 29.7 | 36.85 percent, Transition to Running
+Fan 7 DutyCycle  | 44h | ok  | 29.7 | 36.85 percent
+Fan 7 Presence   | 45h | ok  | 29.7 | Device Present
+Fan 8            | 46h | ok  | 29.8 | 36.85 percent, Transition to Running
+Fan 8 DutyCycle  | 47h | ok  | 29.8 | 36.85 percent
+Fan 8 Presence   | 48h | ok  | 29.8 | Device Present
+Fans             | 52h | ok  | 29.9 | Fully Redundant

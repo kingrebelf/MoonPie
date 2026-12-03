@@ -1,0 +1,14 @@
+/* The "model loading" pill (ModelLoading.tsx; same look as the web UI's): bottom centre, above the screens. */
+.mp-loadpill {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 60; transform-origin: 50% 100%;
+  translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 10px 10px 12px; border-radius: 18px; border: 1px solid var(--mp-line-2);
+  background: var(--mp-surface-glass, var(--mp-surface-2)); backdrop-filter: blur(18px) saturate(1.2); box-shadow: var(--mp-shadow-3, var(--mp-shadow-2));
+}
+.mp-loadpill__text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.mp-loadpill__text strong { font-size: 13.5px; color: var(--mp-ink-1); font-variant-numeric: tabular-nums; }
+.mp-loadpill__text span { font-size: 12px; color: var(--mp-ink-3); }
+.mp-loadpill__glass { animation: mp-loadpill-flip 2.4s ease-in-out infinite; color: var(--mp-gold, var(--mp-accent)); }
+@keyframes mp-loadpill-flip { 0%, 40% { rotate: 0deg; } 50%, 90% { rotate: 180deg; } 100% { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .mp-loadpill__glass { animation: none; } }
+

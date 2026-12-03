@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Moon-Pie Windows release files (docs/CODE-SIGNING.md).
+
+  SignPath keeps artifact configurations in the SignPath project itself, not in this repository: paste this file into
+  SignPath (Project -> Artifact configurations -> Add -> Custom XML) and give it the slug you put in the
+  SIGNPATH_ARTIFACT_CONFIGURATION_SLUG repository variable (or make it the project's default). This copy is the
+  reviewed source; when you change one, change the other.
+
+  Input: the "windows-unsigned" GitHub artifact uploaded by .github/workflows/desktop.yml, which GitHub delivers as a
+  zip holding, at its root, for each processor (x64, arm64):
+    Moon-Pie-<version>-win-<arch>-setup.exe      NSIS installer
+    Moon-Pie-<version>-win-<arch>-portable.exe   portable app (NSIS self-extractor)
+  Each is Authenticode-signed (SHA-256, RFC 3161 timestamp) as a whole. SignPath cannot sign files inside an NSIS
+  installer, so the installed Moon-Pie.exe and the uninstaller stay unsigned (docs/CODE-SIGNING.md, "What is signed").
+
+  SignPath Foundation requires every signed file to carry the project's product name and the build's version:
+  ProductName must be "Moon-Pie" and ProductVersion the version the workflow passes as the "version" parameter
+  (electron-builder writes both into the NSIS version resource from apps/desktop/package.json).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Moon-Pie-${version}-win-*-setup.exe" min-matches="1" max-matches="unbounded"
+             product-name="Moon-Pie" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="Moon-Pie-${version}-win-*-portable.exe" min-matches="0" max-matches="unbounded"
+             product-name="Moon-Pie" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

@@ -1,0 +1,20 @@
+/* Recording quality of life (UI-F07): RecordingKit.tsx. */
+.mp-devpick { display: inline-flex; align-items: center; gap: 6px; color: var(--mp-ink-3); min-width: 0; max-width: 100%; }
+.mp-devpick .mp-select { max-width: 260px; min-width: 0; }
+.mp-takecheck { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--mp-warn); }
+.mp-takecheck svg { flex: none; margin-top: 2px; }
+.mp-takecheck--clipping, .mp-takecheck--silent { color: var(--mp-danger, var(--mp-rose)); }
+.mp-takecheck--ok { color: var(--mp-ok, var(--mp-ink-2)); }
+.mp-takes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.mp-takes li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--mp-line-2); border-radius: 10px; background: var(--mp-surface-1); }
+.mp-takes li.is-on { border-color: var(--mp-violet); background: var(--mp-violet-soft); }
+.mp-takes__play { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--mp-surface-3); color: var(--mp-ink-1); cursor: pointer; }
+.mp-takes__play:focus-visible, .mp-takes__use:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 1px; }
+.mp-takes__name { font-weight: 600; }
+.mp-takes__len { color: var(--mp-ink-3); }
+.mp-takes__verdict { font-size: 12px; padding: 0 6px; border-radius: 6px; background: var(--mp-surface-3); color: var(--mp-ink-2); }
+.mp-takes__verdict.is-quiet { color: var(--mp-warn); background: var(--mp-warn-soft); }
+.mp-takes__verdict.is-clipping, .mp-takes__verdict.is-silent { color: var(--mp-danger, var(--mp-rose)); }
+.mp-takes__used { margin-left: auto; font-size: 12px; color: var(--mp-violet-strong); }
+.mp-takes__use { margin-left: auto; border: 1px solid var(--mp-line-3); border-radius: 8px; background: transparent; color: var(--mp-ink-1); font: inherit; font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.mp-takes__use:disabled { opacity: 0.5; cursor: default; }

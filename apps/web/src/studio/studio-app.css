@@ -1,0 +1,24 @@
+/* The focused studio entry: a slim header over one Studio, and the key gate. Tokens only, so every theme applies. */
+.sa { min-height: 100dvh; display: flex; flex-direction: column; background: var(--mp-bg, transparent); color: var(--mp-ink-1); }
+.sa-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px clamp(14px, 3vw, 28px); border-bottom: 1px solid var(--mp-line-2); background: color-mix(in oklab, var(--mp-surface-1) 88%, transparent); backdrop-filter: blur(14px); }
+.sa-head__brand { display: grid; place-items: center; border-radius: var(--mp-r-md); }
+.sa-head__titles { min-width: 0; }
+.sa-head__titles h1 { margin: 0; font-size: var(--mp-text-lg); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-head__titles p { margin: 2px 0 0; font-size: var(--mp-text-xs); color: var(--mp-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-head__grow { flex: 1 1 auto; }
+.sa-head__docs { text-decoration: none; display: inline-flex; gap: 6px; align-items: center; flex: none; }
+.sa-main { flex: 1 1 auto; width: 100%; max-width: 1920px; margin: 0 auto; padding: 20px clamp(14px, 3vw, 28px) 40px; min-width: 0; }
+.sa-foot { padding: 14px clamp(14px, 3vw, 28px) 22px; font-size: var(--mp-text-xs); color: var(--mp-ink-3); text-align: center; }
+.sa-foot a, .sa-gate__foot a { color: var(--mp-accent); }
+.sa-center { min-height: 100dvh; display: grid; place-items: center; padding: 24px; position: relative; }
+.sa-gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; position: relative; }
+.sa-gate__card { position: relative; width: min(100%, 440px); display: flex; flex-direction: column; gap: 16px; padding: 28px 26px 22px; border-radius: var(--mp-r-2xl); border: 1px solid var(--mp-line-2); background: var(--mp-grad-card); box-shadow: var(--mp-shadow-3); }
+.sa-gate__mark { display: flex; align-items: center; gap: 10px; }
+.sa-gate__card h1 { margin: 0; font-size: var(--mp-text-2xl); }
+.sa-gate__blurb { margin: -6px 0 2px; color: var(--mp-ink-2); font-size: var(--mp-text-sm); line-height: 1.5; }
+.sa-gate__foot { margin: 0; font-size: var(--mp-text-xs); color: var(--mp-ink-3); text-align: center; }
+@media (max-width: 640px) {
+  .sa-head { gap: 8px; padding: 8px 12px; }
+  .sa-head__titles p, .sa-head__docs span, .sa-head__forget { display: none; }
+  .sa-head__titles h1 { font-size: var(--mp-text-md); }
+}

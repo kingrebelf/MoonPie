@@ -1,0 +1,44 @@
+/* Settings → Channels: connector cards, the guided setup and the "screenshots in text". */
+.chn-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.chn-conn { border: 1px solid var(--mp-line-1); border-radius: var(--mp-r-lg); padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--mp-surface-inset); }
+.chn-conn__head { display: flex; align-items: center; gap: 10px; }
+.chn-conn__name { font-weight: 600; color: var(--mp-ink-1); }
+.chn-conn__sub { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.chn-conn__facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.chn-conn__facts dt { color: var(--mp-ink-3); }
+.chn-conn__facts dd { margin: 0; overflow-wrap: anywhere; }
+.chn-conn__error { font-size: var(--mp-text-sm); color: var(--mp-danger); overflow-wrap: anywhere; }
+.chn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chn-logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--mp-accent-soft); border: 1px solid currentColor; font-size: 15px; flex: none; }
+.chn-logo--telegram { color: var(--mp-accent); }
+.chn-logo--discord { color: var(--mp-violet); }
+.chn-logo--slack { color: var(--mp-gold); }
+.chn-logo--matrix { color: var(--mp-ok); }
+.chn-picker { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.chn-pick { text-align: left; border: 1px solid var(--mp-line-2); border-radius: var(--mp-r-md); padding: 12px; background: transparent; color: inherit; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
+.chn-pick:hover, .chn-pick:focus-visible { border-color: var(--mp-accent); background: var(--mp-accent-soft); }
+.chn-pick p { margin: 4px 0 0; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.chn-pick--off { cursor: default; border-style: dashed; opacity: 0.62; }
+.chn-pick--off:hover { border-color: var(--mp-line-2); background: transparent; }
+.chn-logo--off { display: inline-grid; place-items: center; background: var(--mp-surface-2); color: var(--mp-ink-3); }
+.chn-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 12px; color: var(--mp-ink-2); }
+.chn-steps li::marker { color: var(--mp-violet); font-weight: 600; }
+.chn-shot { margin-top: 8px; border: 1px solid var(--mp-line-2); border-radius: var(--mp-r-md); padding: 10px 12px; font-size: var(--mp-text-sm); background: var(--mp-surface-inset); display: flex; flex-direction: column; gap: 6px; max-width: 460px; }
+.chn-shot__cap { font-size: var(--mp-text-xs); color: var(--mp-ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.chn-bubble { padding: 6px 10px; border-radius: 12px; max-width: 85%; line-height: 1.35; overflow-wrap: anywhere; }
+.chn-bubble--me { align-self: flex-end; background: var(--mp-accent-soft); color: var(--mp-ink-1); }
+.chn-bubble--bot { align-self: flex-start; background: var(--mp-line-1); color: var(--mp-ink-1); }
+.chn-bubble code { font-size: 0.92em; }
+.chn-toggle { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.chn-toggle__pill { width: 34px; height: 18px; border-radius: 9px; background: var(--mp-ok); position: relative; flex: none; }
+.chn-toggle__pill::after { content: ''; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--mp-surface-inset); }
+.chn-code { font-family: var(--mp-font-mono, ui-monospace, monospace); font-size: 30px; letter-spacing: 0.2em; color: var(--mp-ink-1); font-weight: 600; }
+.chn-ids { width: 100%; border-collapse: collapse; font-size: var(--mp-text-sm); }
+.chn-ids th { text-align: left; color: var(--mp-ink-3); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--mp-line-1); }
+.chn-ids td { padding: 8px; border-bottom: 1px solid var(--mp-line-1); vertical-align: top; }
+.chn-ids-wrap { overflow-x: auto; }
+.chn-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chn-cmds { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: var(--mp-text-sm); }
+.chn-cmds code { white-space: nowrap; }
+.chn-cmds span { color: var(--mp-ink-2); }
+.chn-form { display: flex; flex-direction: column; gap: 12px; }

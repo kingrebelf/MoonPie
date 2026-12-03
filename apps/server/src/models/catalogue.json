@@ -1,0 +1,539 @@
+{
+ "$comment": "Curated GGUF families for the model library's recommendations. The fields are described in docs/OPERATIONS.md (Models, The recommended catalogue). Sizes here are only a fallback for when Hugging Face cannot be reached; live sizes win. Every repo was checked to exist on huggingface.co on 2026-11-24.",
+ "version": 1,
+ "entries": [
+  {
+   "repo": "unsloth/Qwen3.8-27B-GGUF",
+   "title": "Qwen3.8 27B",
+   "family": "qwen",
+   "uses": [
+    "general",
+    "coding",
+    "reasoning",
+    "vision"
+   ],
+   "blurb": "The server's default model: strong general chat, code and tool use, with a vision projector and an MTP draft head for faster replies.",
+   "current_default": true,
+   "params": 27320697856,
+   "arch": {
+    "architecture": "qwen35",
+    "block_count": 65,
+    "kv_layers": 16,
+    "head_count": 24,
+    "head_count_kv": 4,
+    "key_length": 256,
+    "value_length": 256,
+    "embedding_length": 5120,
+    "full_attention_interval": 4,
+    "ssm_inner_size": 6144,
+    "ssm_state_size": 128,
+    "ssm_conv_kernel": 4,
+    "ssm_group_count": 16,
+    "context_length": 262144,
+    "vocab_size": 248320,
+    "nextn_predict_layers": 1
+   },
+   "fallback_sizes": {
+    "Q8_0": 29050000000,
+    "UD-Q6_K_XL": 25300000000,
+    "UD-Q5_K_XL": 20980000000,
+    "UD-Q4_K_XL": 17660000000,
+    "Q4_0": 16060000000
+   }
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+   "title": "Qwen3.8 27B OBLITERATED",
+   "family": "qwen",
+   "uses": [
+    "uncensored",
+    "general"
+   ],
+   "blurb": "The server's uncensored default: Qwen3.8 27B with refusals removed. Its GGUFs ship a short chat template without tools; registering it adds the base model's template.",
+   "current_default": true,
+   "params": 27320697856,
+   "arch": {
+    "architecture": "qwen35",
+    "block_count": 65,
+    "kv_layers": 16,
+    "head_count": 24,
+    "head_count_kv": 4,
+    "key_length": 256,
+    "value_length": 256,
+    "embedding_length": 5120,
+    "full_attention_interval": 4,
+    "ssm_inner_size": 6144,
+    "ssm_state_size": 128,
+    "ssm_conv_kernel": 4,
+    "ssm_group_count": 16,
+    "context_length": 262144,
+    "vocab_size": 248320
+   },
+   "fallback_sizes": {
+    "Q8_0": 29050000000,
+    "Q6_K": 22430000000,
+    "Q5_K_M": 19540000000,
+    "Q4_K_M": 16810000000,
+    "IQ4_XS": 15420000000,
+    "Q3_K_M": 13500000000
+   },
+   "template_repo": "unsloth/Qwen3.8-27B-GGUF"
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+   "title": "Huihui Qwen3.8 27B abliterated",
+   "family": "qwen",
+   "uses": [
+    "uncensored",
+    "vision"
+   ],
+   "blurb": "Another uncensored Qwen3.8 27B, with a tool-capable template, a vision projector and MTP heads.",
+   "current_default": false,
+   "params": 27320697856,
+   "arch": {
+    "architecture": "qwen35",
+    "block_count": 65,
+    "kv_layers": 16,
+    "head_count": 24,
+    "head_count_kv": 4,
+    "key_length": 256,
+    "value_length": 256,
+    "embedding_length": 5120,
+    "full_attention_interval": 4,
+    "ssm_inner_size": 6144,
+    "ssm_state_size": 128,
+    "ssm_conv_kernel": 4,
+    "ssm_group_count": 16,
+    "context_length": 262144,
+    "vocab_size": 248320
+   },
+   "fallback_sizes": {
+    "Q8_0": 29050000000,
+    "UD-Q6_K_XL": 24830000000,
+    "Q6_K": 22430000000,
+    "UD-Q5_K_XL": 20670000000,
+    "UD-Q4_K_XL": 17380000000,
+    "Q4_K_M": 16550000000
+   }
+  },
+  {
+   "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
+   "title": "Qwen3.6 35B-A3B",
+   "family": "qwen",
+   "uses": [
+    "general",
+    "coding",
+    "small"
+   ],
+   "blurb": "Mixture of experts with 3B active parameters: much faster per token than a dense 27B, at a similar size on disk.",
+   "current_default": false,
+   "params": 34660610688,
+   "arch": {
+    "architecture": "qwen35moe",
+    "block_count": 40,
+    "kv_layers": 10,
+    "head_count": 16,
+    "head_count_kv": 2,
+    "key_length": 256,
+    "value_length": 256,
+    "embedding_length": 2048,
+    "full_attention_interval": 4,
+    "ssm_inner_size": 4096,
+    "ssm_state_size": 128,
+    "ssm_conv_kernel": 4,
+    "ssm_group_count": 16,
+    "expert_count": 256,
+    "expert_used_count": 8,
+    "context_length": 262144,
+    "vocab_size": 248320
+   },
+   "fallback_sizes": {
+    "Q8_0": 36900000000,
+    "UD-Q6_K_XL": 31840000000,
+    "UD-Q5_K_XL": 26590000000,
+    "UD-Q4_K_XL": 22360000000,
+    "MXFP4": 21710000000
+   }
+  },
+  {
+   "repo": "HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive",
+   "title": "Qwen3.6 35B-A3B Uncensored",
+   "family": "qwen",
+   "uses": [
+    "uncensored"
+   ],
+   "blurb": "An uncensored Qwen3.6 35B-A3B: the fast mixture-of-experts model without refusals.",
+   "current_default": false,
+   "params": 34660610688,
+   "arch": {
+    "architecture": "qwen35moe",
+    "block_count": 40,
+    "kv_layers": 10,
+    "head_count": 16,
+    "head_count_kv": 2,
+    "key_length": 256,
+    "value_length": 256,
+    "embedding_length": 2048,
+    "full_attention_interval": 4,
+    "ssm_inner_size": 4096,
+    "ssm_state_size": 128,
+    "ssm_conv_kernel": 4,
+    "ssm_group_count": 16,
+    "expert_count": 256,
+    "expert_used_count": 8,
+    "context_length": 262144,
+    "vocab_size": 248320
+   },
+   "fallback_sizes": {
+    "Q6_K": 30650000000,
+    "Q4_K_M": 21170000000,
+    "IQ4_XS": 18730000000
+   }
+  },
+  {
+   "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
+   "title": "Gemma 4 26B-A4B",
+   "family": "gemma",
+   "uses": [
+    "general",
+    "vision"
+   ],
+   "blurb": "Google's mixture-of-experts Gemma 4 with 4B active parameters: quick, multilingual, reads images.",
+   "current_default": false,
+   "params": 25233142046,
+   "arch": {
+    "architecture": "gemma4",
+    "block_count": 30,
+    "kv_layers": 30,
+    "head_count": 16,
+    "head_count_kv": 8,
+    "key_length": 512,
+    "value_length": 512,
+    "embedding_length": 2816,
+    "sliding_window": 1024,
+    "swa_layers": 25,
+    "expert_count": 128,
+    "expert_used_count": 8,
+    "context_length": 262144,
+    "vocab_size": 262144
+   },
+   "fallback_sizes": {
+    "Q8_0": 26860000000,
+    "UD-Q6_K_XL": 23300000000,
+    "UD-Q5_K_XL": 21220000000,
+    "UD-Q4_K_XL": 17010000000,
+    "MXFP4": 16550000000
+   }
+  },
+  {
+   "repo": "unsloth/gemma-4-12b-it-GGUF",
+   "title": "Gemma 4 12B",
+   "family": "gemma",
+   "uses": [
+    "small",
+    "vision"
+   ],
+   "blurb": "A dense 12B Gemma 4 that reads images; leaves plenty of room on a card for other models.",
+   "current_default": false,
+   "params": 11907350576,
+   "arch": {
+    "architecture": "gemma4",
+    "block_count": 48,
+    "kv_layers": 48,
+    "head_count": 16,
+    "head_count_kv": 8,
+    "key_length": 512,
+    "value_length": 512,
+    "embedding_length": 3840,
+    "sliding_window": 1024,
+    "swa_layers": 40,
+    "context_length": 262144,
+    "vocab_size": 262144
+   },
+   "fallback_sizes": {
+    "Q8_0": 12670000000,
+    "UD-Q6_K_XL": 10690000000,
+    "Q6_K": 9790000000,
+    "UD-Q5_K_XL": 8610000000,
+    "Q5_K_M": 8410000000,
+    "UD-Q4_K_XL": 7370000000,
+    "Q4_K_M": 7120000000,
+    "IQ4_XS": 6380000000,
+    "Q4_0": 6740000000,
+    "Q3_K_M": 5690000000
+   }
+  },
+  {
+   "repo": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+   "title": "Gemma 4 E4B (QAT Q4_0)",
+   "family": "gemma",
+   "uses": [
+    "small",
+    "vision"
+   ],
+   "blurb": "Google's own quantisation-aware Q4_0 of the small Gemma 4: about 5 GB, fast, good for simple tasks.",
+   "current_default": false,
+   "params": 7463013674,
+   "arch": {
+    "architecture": "gemma4",
+    "block_count": 42,
+    "kv_layers": 42,
+    "head_count": 8,
+    "head_count_kv": 2,
+    "key_length": 512,
+    "value_length": 512,
+    "embedding_length": 2560,
+    "sliding_window": 512,
+    "swa_layers": 35,
+    "context_length": 131072,
+    "vocab_size": 262144
+   },
+   "fallback_sizes": {
+    "Q4_0": 5150000000
+   }
+  },
+  {
+   "repo": "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF",
+   "title": "Devstral Small 2 24B",
+   "family": "mistral",
+   "uses": [
+    "coding"
+   ],
+   "blurb": "Mistral's coding-agent model: trained for tool use in repositories, with a 384k context.",
+   "current_default": false,
+   "params": 23572403200,
+   "arch": {
+    "architecture": "mistral3",
+    "block_count": 40,
+    "kv_layers": 40,
+    "head_count": 32,
+    "head_count_kv": 8,
+    "key_length": 128,
+    "value_length": 128,
+    "embedding_length": 5120,
+    "context_length": 393216,
+    "vocab_size": 131072
+   },
+   "fallback_sizes": {
+    "Q8_0": 25060000000,
+    "UD-Q6_K_XL": 20790000000,
+    "Q6_K": 19350000000,
+    "UD-Q5_K_XL": 16770000000,
+    "Q5_K_M": 16760000000,
+    "UD-Q4_K_XL": 14510000000,
+    "Q4_K_M": 14330000000,
+    "IQ4_XS": 12780000000,
+    "Q4_0": 13490000000,
+    "Q3_K_M": 11470000000
+   }
+  },
+  {
+   "repo": "unsloth/GLM-4.7-Flash-GGUF",
+   "title": "GLM-4.7 Flash",
+   "family": "glm",
+   "uses": [
+    "coding",
+    "reasoning"
+   ],
+   "blurb": "Z.ai's 30B mixture of experts for code and reasoning, with tool calling.",
+   "current_default": false,
+   "params": 29943393920,
+   "arch": {
+    "architecture": "deepseek2",
+    "block_count": 47,
+    "kv_layers": 47,
+    "head_count": 20,
+    "head_count_kv": 1,
+    "key_length": 576,
+    "value_length": 512,
+    "embedding_length": 2048,
+    "vocab_size": 154880,
+    "expert_count": 64,
+    "expert_used_count": 4,
+    "context_length": 202752
+   },
+   "fallback_sizes": {
+    "Q8_0": 31840000000,
+    "UD-Q6_K_XL": 26180000000,
+    "Q6_K": 24690000000,
+    "UD-Q5_K_XL": 21690000000,
+    "Q5_K_M": 21410000000,
+    "UD-Q4_K_XL": 17520000000,
+    "Q4_K_M": 18310000000,
+    "IQ4_XS": 16270000000,
+    "MXFP4": 16970000000,
+    "Q4_0": 17220000000,
+    "Q3_K_M": 14610000000
+   }
+  },
+  {
+   "repo": "unsloth/gpt-oss-20b-GGUF",
+   "title": "gpt-oss 20B",
+   "family": "gpt-oss",
+   "uses": [
+    "reasoning",
+    "small"
+   ],
+   "blurb": "OpenAI's open-weight reasoning model: 21B parameters as a mixture of experts, about 12 GB in MXFP4.",
+   "current_default": false,
+   "params": 20914757184,
+   "arch": {
+    "architecture": "gpt-oss",
+    "block_count": 24,
+    "kv_layers": 24,
+    "head_count": 64,
+    "head_count_kv": 8,
+    "key_length": 64,
+    "value_length": 64,
+    "embedding_length": 2880,
+    "sliding_window": 128,
+    "swa_layers": 12,
+    "expert_count": 32,
+    "expert_used_count": 4,
+    "context_length": 131072,
+    "vocab_size": 201088
+   },
+   "fallback_sizes": {
+    "Q8_0": 12110000000,
+    "UD-Q6_K_XL": 12040000000,
+    "Q6_K": 12040000000,
+    "Q5_K_M": 11720000000,
+    "UD-Q4_K_XL": 11870000000,
+    "Q4_K_M": 11620000000,
+    "Q4_0": 11500000000,
+    "Q3_K_M": 11510000000
+   }
+  },
+  {
+   "repo": "ggml-org/gpt-oss-120b-GGUF",
+   "title": "gpt-oss 120B",
+   "family": "gpt-oss",
+   "uses": [
+    "reasoning"
+   ],
+   "blurb": "The large gpt-oss: 117B parameters in about 63 GB. More than one 32 GB card holds; listed to show what a split would need.",
+   "current_default": false,
+   "params": 116829156672,
+   "arch": {
+    "architecture": "gpt-oss",
+    "block_count": 36,
+    "kv_layers": 36,
+    "head_count": 64,
+    "head_count_kv": 8,
+    "key_length": 64,
+    "value_length": 64,
+    "embedding_length": 2880,
+    "sliding_window": 128,
+    "swa_layers": 18,
+    "expert_count": 128,
+    "expert_used_count": 4,
+    "context_length": 131072,
+    "vocab_size": 201088
+   },
+   "fallback_sizes": {
+    "MXFP4": 63390000000
+   }
+  },
+  {
+   "repo": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+   "title": "Mistral Small 3.2 24B",
+   "family": "mistral",
+   "uses": [
+    "general",
+    "vision"
+   ],
+   "blurb": "A dependable dense 24B for chat and tools, with a vision projector.",
+   "current_default": false,
+   "params": 23572403200,
+   "arch": {
+    "architecture": "llama",
+    "block_count": 40,
+    "kv_layers": 40,
+    "head_count": 32,
+    "head_count_kv": 8,
+    "key_length": 128,
+    "value_length": 128,
+    "embedding_length": 5120,
+    "vocab_size": 131072,
+    "context_length": 131072
+   },
+   "fallback_sizes": {
+    "Q8_0": 25050000000,
+    "UD-Q6_K_XL": 20790000000,
+    "Q6_K": 19350000000,
+    "UD-Q5_K_XL": 16790000000,
+    "Q5_K_M": 16760000000,
+    "UD-Q4_K_XL": 14550000000,
+    "Q4_K_M": 14330000000,
+    "IQ4_XS": 12780000000,
+    "Q4_0": 13490000000,
+    "Q3_K_M": 11470000000
+   }
+  },
+  {
+   "repo": "unsloth/Phi-4-mini-instruct-GGUF",
+   "title": "Phi-4 mini",
+   "family": "phi",
+   "uses": [
+    "small"
+   ],
+   "blurb": "Microsoft's 3.8B model: a few GB, for classification, extraction and quick answers.",
+   "current_default": false,
+   "params": 3836021856,
+   "arch": {
+    "architecture": "phi3",
+    "block_count": 32,
+    "kv_layers": 32,
+    "head_count": 24,
+    "head_count_kv": 8,
+    "key_length": 128,
+    "value_length": 128,
+    "embedding_length": 3072,
+    "context_length": 131072,
+    "vocab_size": 200064
+   },
+   "fallback_sizes": {
+    "Q8_0": 4080000000,
+    "Q6_K": 3160000000,
+    "Q5_K_M": 2850000000,
+    "Q4_K_M": 2490000000,
+    "Q3_K_M": 2120000000
+   }
+  },
+  {
+   "repo": "unsloth/Llama-3.2-3B-Instruct-GGUF",
+   "title": "Llama 3.2 3B",
+   "family": "llama",
+   "uses": [
+    "small"
+   ],
+   "blurb": "Meta's small instruct model: tiny, fast, tool-capable.",
+   "current_default": false,
+   "params": 3212749888,
+   "arch": {
+    "architecture": "llama",
+    "block_count": 28,
+    "kv_layers": 28,
+    "head_count": 24,
+    "head_count_kv": 8,
+    "key_length": 128,
+    "value_length": 128,
+    "embedding_length": 3072,
+    "vocab_size": 128256,
+    "context_length": 131072
+   },
+   "fallback_sizes": {
+    "Q8_0": 3420000000,
+    "UD-Q6_K_XL": 2970000000,
+    "Q6_K": 2640000000,
+    "UD-Q5_K_XL": 2330000000,
+    "Q5_K_M": 2320000000,
+    "UD-Q4_K_XL": 2060000000,
+    "Q4_K_M": 2020000000,
+    "IQ4_XS": 1830000000,
+    "Q4_0": 1920000000,
+    "Q3_K_M": 1690000000
+   }
+  }
+ ]
+}

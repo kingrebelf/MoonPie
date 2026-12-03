@@ -1,0 +1,7 @@
+/* A song's lyrics under its player (SongPlayer.tsx): plain or synced. */
+.st-songlyrics { display: flex; flex-direction: column; gap: 8px; }
+.st-songlyrics__tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.st-songlyrics__tab { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; border-radius: var(--mp-r-pill); }
+.st-songlyrics__tab:hover { background: var(--mp-surface-3); }
+.st-songlyrics__tab.is-on { background: var(--mp-accent-soft); }
+.st-songlyrics .st-hint.st-songlyrics__note { margin: 0; }

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API docs and explorer: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Help · API docs and explorer</div>
+
+<!-- what it is -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>The API</h1>
+    <p class="sub">Everything the app does, other programs can do too.</p>
+    <div class="chips" id="chips">
+      <div class="chip">API reference<small>every route, with examples</small></div><span class="arrow">+</span>
+      <div class="chip">API keys<small>who may call what</small></div><span class="arrow">+</span>
+      <div class="chip">API explorer<small>try any route live</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- the worked example, from the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- what connects -->
+<section class="part" id="outro">
+  <div class="center" style="top: 96px"><h2>They all connect the same way</h2></div>
+  <div class="cards three">
+    <div class="card"><div class="ico">✉</div><h3>Chat apps</h3><p>Anything with a base URL box.</p><code>…/v1</code></div>
+    <div class="card"><div class="ico">⌘</div><h3>Coding tools</h3><p>Cursor, Continue, Claude Code.</p><code>OpenAI or Anthropic</code></div>
+    <div class="card"><div class="ico">❯</div><h3>Your own scripts</h3><p>curl, Python, JavaScript.</p><code>Bearer mp_…</code></div>
+  </div>
+  <div class="foot" id="foot">An <em>address</em> and a <em>key</em>. That is all.</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="stage.js"></script>
+<script>
+const { appear, $, $$ } = window.kit;
+const still = (rect) => [{ at: 0, rect }, { at: 1, rect }];
+window.stage({
+  duration: 57,
+  intro: { to: 8.8, draw: (t) => $$('#chips > *').forEach((el, i) => appear(el, t, 4.6 + i * 0.5, 0.5, 14)) },
+  shots: [
+    { from: 8.8, to: 17.4, n: '1 · Two addresses', src: 'img/docs.jpg', focus: [{ at: 0, rect: [400, 80, 1500, 670] }, { at: 0.25, rect: [640, 300, 1340, 598] }, { at: 1, rect: [640, 300, 1340, 598] }], ring: [851, 465, 486, 180], ringAt: 0.3, caption: 'One speaks <em>OpenAI</em>, the other <em>Anthropic</em>.' },
+    { from: 17.4, to: 22.0, n: '2 · Make a key', src: 'img/key-new.jpg', focus: [{ at: 0, rect: [120, 0, 1680, 750] }, { at: 0.4, rect: [180, 230, 1200, 536] }, { at: 1, rect: [180, 230, 1200, 536] }], ring: [218, 379, 489, 54], ringAt: 0.45, caption: 'Name it, and pick <em>what it may do</em>.' },
+    { from: 22.0, to: 26.0, n: '2 · Make a key', src: 'img/key-secret.jpg', focus: still([380, 90, 1170, 522]), ring: [440, 270, 1045, 215], ringAt: 0.15, caption: 'The secret is shown <em>once</em>. Copy it.' },
+    { from: 26.0, to: 29.6, n: '3 · Try a call in the page', src: 'img/tryit.jpg', focus: still([600, 130, 1500, 670]), ring: [1682, 765, 168, 45], ringAt: 0.4, caption: 'A ready-made chat request. Press <em>Send</em>.' },
+    { from: 29.6, to: 33.1, n: '3 · Try a call in the page', src: 'img/tryit-result.jpg', focus: still([640, 470, 1500, 670]), ring: [930, 1040, 950, 44], ringAt: 0.3, caption: '<em>200 OK</em>, and the real answer.' },
+    { from: 33.1, to: 35.9, n: '4 · The explorer', src: 'img/explorer.jpg', focus: still([400, 150, 1500, 670]), caption: 'Every route, <em>read live from the server</em>.' },
+    { from: 35.9, to: 38.4, n: '4 · The explorer', src: 'img/explorer-op.jpg', focus: still([640, 440, 1320, 590]), ring: [1718, 982, 109, 45], ringAt: 0.4, caption: 'Open one: its fields, <em>who may call it</em>, and Send.' },
+    { from: 38.4, to: 41.0, n: '4 · The explorer', src: 'img/explorer-result.jpg', focus: still([640, 600, 1400, 625]), caption: 'The response, <em>right there</em>.' },
+    { from: 41.0, to: 49.1, n: '5 · From another app', src: 'img/key-snippet.jpg', focus: [{ at: 0, rect: [380, 340, 1170, 522] }, { at: 0.3, rect: [380, 580, 1170, 522] }, { at: 1, rect: [380, 580, 1170, 522] }], ring: [570, 618, 235, 54], ringAt: 0.35, caption: 'The <em>OpenAI library</em>, pointed at your own server.' },
+  ],
+  outro: { from: 49.1, draw: (t) => {
+    $$('#outro .card').forEach((el, i) => appear(el, t, 0.4 + i * 0.7, 0.6, 24));
+    appear($('#foot'), t, 3.8, 0.7, 14);
+  } },
+});
+</script>
+</body>
+</html>

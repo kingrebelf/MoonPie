@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonlight Shift: explainer</title>
+<link rel="stylesheet" href="scene.css">
+<link rel="stylesheet" href="moonlight.css">
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="brand"><b></b>Moon-Pie</div>
+<div class="tag">Workflows · Moonlight Shift</div>
+
+<!-- 0: why -->
+<section class="part" id="intro">
+  <div class="center">
+    <h1>Moonlight Shift</h1>
+    <p class="sub">Most nights your GPUs sit idle. Leave wishes; they work while you sleep.</p>
+    <div class="gpus" id="gpus">
+      <div class="gpu"><b>GPU 0</b><span>idle</span><i></i></div>
+      <div class="gpu"><b>GPU 1</b><span>idle</span><i></i></div>
+      <div class="gpu"><b>GPU 2</b><span>idle</span><i></i></div>
+      <div class="gpu"><b>GPU 3</b><span>idle</span><i></i></div>
+    </div>
+  </div>
+</section>
+
+<!-- 1, 2, 4, 5: the app itself -->
+<section class="part" id="shots">
+  <div class="step" id="step"></div>
+  <div class="frame" id="frame"><img alt=""><div class="ring"></div></div>
+  <div class="caption" id="caption"></div>
+</section>
+
+<!-- 3: the night -->
+<section class="part" id="night">
+  <div class="clock"><span id="time">01:00</span><small id="day">Night shift · batch class</small></div>
+  <div class="moon" id="moon"></div>
+  <div class="lanes" id="lanes">
+    <div class="lane"><b>GPU 0</b></div>
+    <div class="lane"><b>GPU 1</b></div>
+    <div class="lane"><b>GPU 2</b></div>
+    <div class="lane"><b>GPU 3</b></div>
+  </div>
+  <div class="status"><span class="pill" id="pill">Working</span><span id="count">0 of 31 jobs</span></div>
+  <div class="caption" id="ncap"></div>
+</section>
+
+<!-- 6: the morning message -->
+<section class="part" id="outro">
+  <div class="center" style="top: 70px"><h2>And in your chat, at 06:02</h2></div>
+  <div class="phone" id="phone">
+    <div class="from">Moon-Pie · Telegram</div>
+    <p>Morning. 3 wishes done in 2 h 31 min of GPU time: 31 results are on your breakfast tray. My favourites are attached.</p>
+    <div class="pics">
+      <i style="background-position: -733px -443px"></i>
+      <i style="background-position: -904px -443px"></i>
+      <i style="background-position: -1076px -443px"></i>
+    </div>
+  </div>
+  <div class="foot" id="foot" style="top: 600px">The owner sets <em>the window and the budget</em>. People always go first.</div>
+</section>
+
+<script src="engine.js"></script>
+<script>
+const { appear, shot, span, ease, lerp, clamp, $, $$ } = window.kit;
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$('#stars').innerHTML = Array.from({ length: 90 }, () => `<i style="left:${(rnd() * 1280).toFixed(0)}px;top:${(rnd() * 720).toFixed(0)}px;opacity:${(0.15 + rnd() * 0.55).toFixed(2)}"></i>`).join('');
+
+const FULL = [0, 0, 1920, 1080];
+const SHOTS = [
+  { from: 6, to: 15.3, n: '1 · The moon button', src: 'img/studio-moon-toast.jpg', focus: [{ at: 0, rect: FULL }, { at: 0.22, rect: [400, 830, 640, 250] }, { at: 0.58, rect: [400, 830, 640, 250] }, { at: 0.78, rect: [1290, 850, 630, 230] }, { at: 1, rect: [1290, 850, 630, 230] }], ring: [908, 926, 66, 66], ringAt: 0.24, ringUntil: 0.6, caption: 'Beside every Create button: a moon. <em>Do it tonight.</em>' },
+  { from: 15.3, to: 22.8, n: '2 · Or type a wish', src: 'img/moonlight-typing.jpg', focus: [395, 395, 670, 685], ring: [440, 917, 578, 160], ringAt: 0.5, caption: 'The list shows a rough estimate: <em>GPU time, electricity, disk</em>.' },
+  { from: 36.5, to: 44.5, n: '4 · The breakfast tray', src: 'img/moonlight-typing.jpg', focus: [1060, 395, 835, 685], ring: [1100, 665, 496, 302], ringAt: 0.45, caption: 'In the morning the results wait, <em>top picks marked</em>.' },
+  { from: 44.5, to: 52, n: '5 · Keep or toss', src: 'img/moonlight-typing.jpg', focus: [{ at: 0, rect: [1060, 395, 835, 685] }, { at: 0.3, rect: [1085, 640, 790, 440] }, { at: 1, rect: [1085, 640, 790, 440] }], ring: [1236, 908, 96, 54], ringAt: 0.36, caption: 'Keep what you like, toss the rest. Leftovers are <em>deleted after two weeks</em>.' },
+];
+
+// The night: jobs per GPU lane as [start, end, label], in "night progress" 0..1 (01:00 to 06:00); a person shows up
+// on GPU 2 between 0.42 and 0.58, and the shift starts nothing new meanwhile.
+const JOBS = [
+  [[0.02, 0.2, 'logo 1–8'], [0.22, 0.4, 'logo 9–16'], [0.6, 0.78, 'robot 3'], [0.8, 0.97, 'robot 5']],
+  [[0.03, 0.4, 'robot 1 · 3D'], [0.6, 0.96, 'robot 4 · 3D']],
+  [[0.04, 0.22, 'logo 17–20'], [0.24, 0.4, 'robot 2'], [0.62, 0.9, 'Closing Time']],
+  [[0.05, 0.4, 'Flour Dust · song'], [0.6, 0.86, 'song 3'], [0.87, 0.98, 'song 4']],
+];
+const PERSON = [0.42, 0.58];
+const lanes = $$('#lanes .lane');
+JOBS.forEach((jobs, g) => jobs.forEach((job) => lanes[g].insertAdjacentHTML('beforeend', `<span class="job" data-a="${job[0]}" data-b="${job[1]}">${job[2]}</span>`)));
+lanes[2].insertAdjacentHTML('beforeend', `<span class="job person" data-a="${PERSON[0]}" data-b="${PERSON[1]}">someone’s own picture</span>`);
+const LANE_W = 1120 - 110;
+
+window.explainer({
+  duration: 58.5,
+  parts: [
+    { el: '#intro', from: 0, to: 6, draw: (_p, t) => $$('#gpus .gpu').forEach((el, i) => appear(el, t, 2.4 + i * 0.22, 0.5, 14)) },
+    { el: '#shots', from: 6, to: 22.8, draw: (_p, _t, abs) => drawShot(abs) },
+    { el: '#night', from: 22.8, to: 36.5, draw: (p, t) => {
+      const n = ease(clamp((t - 0.8) / 11.6));
+      const minutes = Math.round(lerp(60, 360, n) / 5) * 5;
+      $('#time').textContent = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+      const moon = $('#moon');
+      moon.style.left = `${lerp(560, 1130, n)}px`;
+      moon.style.top = `${150 - Math.sin(n * Math.PI) * 70}px`;
+      let done = 0;
+      for (const el of $$('#lanes .job')) {
+        const a = Number(el.dataset.a);
+        const b = Number(el.dataset.b);
+        const grown = clamp((n - a) / (b - a));
+        el.style.left = `${100 + a * LANE_W}px`;
+        el.style.width = `${Math.max(0, grown * (b - a) * LANE_W - 6)}px`;
+        el.style.opacity = n >= a ? '1' : '0';
+        el.style.padding = grown * (b - a) * LANE_W > 60 ? '0 12px' : '0';
+        if (!el.classList.contains('person') && n >= b) done += 1;
+      }
+      const paused = n > PERSON[0] && n < PERSON[1];
+      const pill = $('#pill');
+      pill.textContent = paused ? 'Paused: someone is using the GPUs' : n >= 0.985 ? 'Done · 2 h 31 min of GPU time' : 'Working';
+      pill.className = `pill${paused ? ' paused' : ''}`;
+      $('#count').textContent = `${Math.min(31, Math.round((done / 11) * 31))} of 31 jobs`;
+      $('#ncap').innerHTML = paused ? 'Someone needs a GPU: <em>the shift waits</em>, then carries on.' : 'At the owner’s hour the idle cards work through the list, <em>as batch jobs</em>.';
+      void p;
+    } },
+    { el: '#shots2', from: 36.5, to: 52, draw: () => undefined },
+    { el: '#outro', from: 52, to: 59, draw: (_p, t) => {
+      appear($('#phone'), t, 0.5, 0.7, 26);
+      $$('#outro .pics i').forEach((el, i) => appear(el, t, 1.6 + i * 0.35, 0.5, 12));
+      appear($('#foot'), t, 3.6, 0.7, 14);
+    } },
+  ],
+  // The app shots come in two stretches (before and after the night): one element, shown in both.
+  always: (t) => {
+    const second = t >= 36.5 - 0.4 && t < 52 + 0.4;
+    if (!second) return;
+    const el = $('#shots');
+    const fade = Math.min(ease(span(t, 36.3, 36.75)), 1 - ease(span(t, 51.75, 52.2)));
+    el.style.opacity = String(fade);
+    el.style.visibility = fade > 0.001 ? 'visible' : 'hidden';
+    drawShot(t);
+  },
+});
+
+function drawShot(abs) {
+  const s = SHOTS.find((x) => abs >= x.from - 0.4 && abs < x.to) ?? SHOTS[SHOTS.length - 1];
+  const p = span(abs, s.from, s.to);
+  const ringOn = s.ringUntil === undefined || p < s.ringUntil;
+  shot($('#frame'), { src: s.src, focus: s.focus, p, ring: ringOn ? s.ring : null, ringAt: s.ringAt ?? 0.4 });
+  const fade = Math.min(ease(span(abs, s.from, s.from + 0.5)), 1 - ease(span(abs, s.to - 0.4, s.to)));
+  for (const id of ['#caption', '#step']) $(id).style.opacity = String(fade);
+  $('#frame').style.opacity = String(0.35 + 0.65 * fade);
+  $('#caption').innerHTML = s.caption;
+  $('#step').textContent = s.n;
+}
+</script>
+</body>
+</html>

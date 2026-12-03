@@ -1,0 +1,9 @@
+[
+  { "at": 0.4, "text": "Which of your models is really the best? With Taste Test, you find out blind." },
+  { "at": 6.5, "text": "Ask anything once. Pick the contestants, or let Moon-Pie pick the ones already in memory." },
+  { "at": 13, "text": "The answers arrive as A, B and C. The names are hidden, so you judge the writing, not the label." },
+  { "at": 21, "text": "Pick the one you like. The names turn over, and your rating for stories moves." },
+  { "at": 27.5, "text": "Every vote builds your own leaderboard, one board per kind of task, with the margin of error beside each number." },
+  { "at": 36, "text": "It also works for voices, sound effects and music." },
+  { "at": 40, "text": "And when you add a model or a LoRA, replay your old prompts to see whether it is really better." }
+]

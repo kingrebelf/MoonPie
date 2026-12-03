@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prop Shop explainer</title>
+<link rel="stylesheet" href="kit.css" />
+<style>
+  .hero { top: 150px; }
+  .hero h1 span { color: #f2bd6b; }
+  .hero .sub { margin-top: 18px; }
+  .sentence { top: 396px; left: 190px; right: 190px; padding: 22px 30px; border-radius: 20px; font-size: 30px; line-height: 1.3; background: rgba(26, 23, 64, 0.86); border: 1px solid rgba(190, 180, 255, 0.3); text-align: left; min-height: 124px; }
+  .sentence small { display: block; font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; color: #948eb8; margin-bottom: 8px; }
+  .pipe { left: 90px; right: 90px; top: 250px; display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .stage { width: 196px; padding: 22px 14px; border-radius: 20px; text-align: center; background: rgba(26, 23, 64, 0.86); border: 2px solid rgba(190, 180, 255, 0.25); }
+  .stage b { display: block; font-size: 25px; margin-top: 10px; }
+  .stage small { display: block; font-size: 16px; color: #948eb8; margin-top: 4px; }
+  .stage svg { width: 62px; height: 62px; }
+  .arrow { font-size: 34px; color: #9d8cff; }
+  .lane { left: 150px; right: 150px; top: 208px; }
+  .lane .row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .lane .who { width: 170px; font-size: 21px; color: #c9c2e0; text-align: right; }
+  .lane .track { flex: 1; height: 50px; border-radius: 14px; background: rgba(6, 5, 22, 0.6); border: 1px solid rgba(190, 180, 255, 0.18); position: relative; overflow: hidden; }
+  .job { position: absolute; top: 7px; height: 34px; border-radius: 9px; display: flex; align-items: center; padding: 0 12px; font-size: 17px; font-weight: 600; color: #120f2c; white-space: nowrap; }
+  .job.you { background: #9d8cff; }
+  .job.prop { background: #f2bd6b; }
+  .night { left: 0; right: 0; top: 470px; text-align: center; font-size: 26px; color: #c9c2e0; }
+  .night b { color: #f2bd6b; }
+  .zip { left: 180px; right: 180px; top: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center; }
+  .zip pre { margin: 0; font: 500 22px/1.55 ui-monospace, 'JetBrains Mono', monospace; color: #fff3dc; padding: 24px 28px; border-radius: 20px; background: rgba(6, 5, 22, 0.7); border: 1px solid rgba(190, 180, 255, 0.25); }
+  .zip pre i { color: #948eb8; font-style: normal; }
+  .engines { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="top"><span class="moon"></span><b>Prop Shop</b><span class="step" id="step">Workflows · Make</span></div>
+
+  <div class="card center hero" data-in="0.3" data-out="5.7">
+    <h1>One sentence in.<br /><span>A pack of 3D props out.</span></h1>
+    <p class="sub">Approve the pictures first. Build the models in the background.</p>
+  </div>
+
+  <div class="card sentence" data-in="6.0" data-out="9.7">
+    <small>What props do you need?</small>
+    <span data-type="6.5,22">twelve props for an abandoned subway station, chunky low-poly, muted colours</span>
+  </div>
+
+  <div class="card pipe" data-in="31.6" data-out="37.2">
+    <div class="stage" id="s1"><svg viewBox="0 0 64 64" fill="none" stroke="#9d8cff" stroke-width="3"><rect x="8" y="10" width="48" height="44" rx="8"/><circle cx="24" cy="26" r="6"/><path d="M8 44l14-12 12 10 8-6 14 12"/></svg><b>Concept</b><small>approved by you</small></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s2"><svg viewBox="0 0 64 64" fill="none" stroke="#6ee7c8" stroke-width="3"><path d="M20 12a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM20 36a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><path d="M27 24l29 22M27 40l29-22"/></svg><b>Cut out</b><small>background removed</small></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s3"><svg viewBox="0 0 64 64" fill="none" stroke="#f2bd6b" stroke-width="3" stroke-linejoin="round"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M8 19l24 13 24-13M32 32v26"/></svg><b>3D model</b><small>TRELLIS.2</small></div>
+    <span class="arrow">→</span>
+    <div class="stage" id="s4"><svg viewBox="0 0 64 64" fill="none" stroke="#ff9fb2" stroke-width="3" stroke-linecap="round"><path d="M32 8v32M20 30l12 12 12-12"/><path d="M10 48v6h44v-6"/></svg><b>Export</b><small>8,000 faces · pivot at the bottom</small></div>
+  </div>
+
+  <div class="card lane" data-in="37.4" data-out="45.0">
+    <div class="row"><span class="who">People</span><div class="track" id="people"></div></div>
+    <div class="row"><span class="who">Your pack (batch)</span><div class="track" id="batch"></div></div>
+  </div>
+  <div class="card night" data-in="40.6" data-out="45.0">Press <b>Tonight</b> and it starts at 22:00. The page shows “7 of 12 built”.</div>
+
+  <div class="card zip" data-in="49.2" data-out="53.2">
+    <pre>models/crate.glb
+models/crate.fbx
+icons/crate.png
+concepts/crate.png
+pack.json
+LICENCES.txt   <i>read before selling</i></pre>
+    <div class="engines"><span class="pill">Godot</span><span class="pill">Unity</span><span class="pill">Unreal</span><span class="pill">Blender</span></div>
+  </div>
+
+  <div id="caption"></div>
+  <div id="bar"></div>
+</div>
+<script src="shots/marks.js"></script>
+<script src="kit.js"></script>
+<script>
+  const captions = [
+    { at: 0.6, text: 'Prop Shop turns one sentence into a pack of matching 3D models.', until: 5.5 },
+    { at: 6.0, text: 'Say what you need. For example: twelve props for an abandoned subway station.', until: 11.4 },
+    { at: 12.4, text: 'A language model writes the list. Every concept is painted from one shared style picture, so the set matches.', until: 20.0 },
+    { at: 20.6, text: 'Untick what you do not want. Press Again for a different picture.', until: 24.9 },
+    { at: 26.2, text: 'Then choose the mesh size and the formats, and press Build pack.', until: 30.5 },
+    { at: 31.8, text: 'Each approved prop is cut out and turned into 3D, one after another.', until: 37.0 },
+    { at: 37.6, text: 'The build waits behind everyone else, so it never slows people down. Leave it for the night if you like.', until: 44.1 },
+    { at: 45.6, text: 'Open a prop to turn it around. Then download one zip, ready for Godot, Unity or Unreal.', until: 52.1 },
+  ];
+  const steps = [[0, 'Workflows · Make'], [6, '1 · Describe the set'], [12.2, '2 · Concepts in one style'], [20.4, '3 · Approve or paint again'], [26, '4 · Pack settings'], [31.6, '5 · The build'], [45.4, '6 · Look and download']];
+  // Jobs of people come and go on their lane; the pack's props wait for the gaps.
+  const people = [[0.3, 1.4, 'chat'], [2.2, 1.2, 'picture'], [4.4, 1.6, 'song']];
+  const props = [[1.75, 0.4, 'Crate'], [3.45, 0.9, 'Barrel'], [6.05, 1.2, 'Sign']];
+  const lane = (id, jobs, cls) => jobs.map(([start, len, label]) => {
+    const el = document.createElement('div');
+    el.className = `job ${cls}`;
+    el.textContent = label;
+    document.getElementById(id).appendChild(el);
+    return { el, start, len };
+  });
+  const laneJobs = [...lane('people', people, 'you'), ...lane('batch', props, 'prop')];
+  Kit.init({
+    duration: 53.5,
+    captions,
+    marks: window.MARKS,
+    shots: [
+      { img: 'shots/02-typed.png', from: 9.5, to: 12.2, cams: [{ t: 9.5, zoom: 1.05 }, { t: 11.0, on: 'start', zoom: 1.45 }], rings: [{ on: 'start', from: 10.4, to: 12.0 }], cursor: [{ t: 9.8, on: 'prompt' }, { t: 11.2, on: 'start', click: true }] },
+      { img: 'shots/03-painting.png', from: 12.0, to: 16.2, cams: [{ t: 12.0, zoom: 1 }, { t: 15.6, on: 'sheet', zoom: 1.25 }] },
+      { img: 'shots/04-review.png', from: 15.8, to: 20.4, cams: [{ t: 15.8, zoom: 1.1 }, { t: 18.2, on: 'style', zoom: 1.35 }], rings: [{ on: 'style', from: 17.0, to: 20.0, label: 'one shared reference' }] },
+      { img: 'shots/05-again.png', from: 20.2, to: 26.0, cams: [{ t: 20.2, zoom: 1.15 }, { t: 22.0, on: 'untick', zoom: 1.55 }, { t: 24.4, on: 'again', zoom: 1.55 }], rings: [{ on: 'untick', from: 21.2, to: 23.2, label: 'not this one' }, { on: 'again', from: 23.6, to: 25.7, label: 'paint it again' }], cursor: [{ t: 20.6, on: 'sheet' }, { t: 22.0, on: 'untick', click: true }, { t: 24.4, on: 'again', click: true }] },
+      { img: 'shots/06-settings.png', from: 25.8, to: 31.6, cams: [{ t: 25.8, zoom: 1.1 }, { t: 27.4, on: 'side', zoom: 1.3 }, { t: 30.0, on: 'build', zoom: 1.5 }], rings: [{ on: 'build', from: 29.0, to: 31.3 }], cursor: [{ t: 27.0, on: 'side' }, { t: 30.0, on: 'build', click: true }] },
+      { img: 'shots/07-building.png', from: 43.6, to: 45.6, cams: [{ t: 43.6, on: 'progress', zoom: 1.3 }] },
+      { img: 'shots/09-preview.png', from: 45.4, to: 49.4, cams: [{ t: 45.4, zoom: 1.05 }, { t: 48.0, zoom: 1.2, on: { x: 250, y: 120, w: 780, h: 480 } }] },
+    ],
+    onSeek(t, { clamp, ease }) {
+      let label = steps[0][1];
+      for (const [at, text] of steps) if (t >= at) label = text;
+      document.getElementById('step').textContent = label;
+      // The pipeline: each stage lights up in turn.
+      ['s1', 's2', 's3', 's4'].forEach((id, i) => {
+        const on = clamp((t - (32.2 + i * 1.05)) / 0.4);
+        const el = document.getElementById(id);
+        el.style.borderColor = `rgba(242, 189, 107, ${(0.25 + 0.75 * on).toFixed(2)})`;
+        el.style.transform = `translateY(${(-8 * ease(on)).toFixed(1)}px)`;
+        el.style.boxShadow = on > 0 ? `0 18px 40px -18px rgba(242, 189, 107, ${(0.7 * on).toFixed(2)})` : 'none';
+      });
+      // The lanes: a play head moves over eight "minutes"; jobs appear as it reaches them.
+      const head = clamp((t - 37.8) / 5.6) * 8;
+      for (const job of laneJobs) {
+        const shown = clamp((head - job.start) / job.len);
+        job.el.style.left = `${(job.start / 8) * 100}%`;
+        job.el.style.width = `${((job.len * shown) / 8) * 100}%`;
+        job.el.style.opacity = shown > 0.02 ? '1' : '0';
+        job.el.style.padding = shown > 0.35 ? '0 12px' : '0';
+        job.el.style.color = shown > 0.6 ? '#120f2c' : 'transparent';
+      }
+    },
+  });
+</script>
+</body>
+</html>

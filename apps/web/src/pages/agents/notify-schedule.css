@@ -1,0 +1,41 @@
+/* notify_me and schedule_task previews (NotifyScheduleParts.tsx). */
+.ag-notify { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 6px 2px; }
+.ag-notify__avatar {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--mp-aurora-2), var(--mp-aurora-3)); color: var(--mp-surface-1);
+  box-shadow: 0 4px 14px -6px var(--mp-aurora-3);
+}
+.ag-notify__bubble {
+  position: relative; max-width: 560px; padding: 8px 12px 10px; border-radius: 4px 14px 14px 14px;
+  background: var(--mp-surface-2); border: 1px solid var(--mp-line-2); border-left: 3px solid var(--mp-info);
+}
+.ag-notify__bubble--success { border-left-color: var(--mp-ok); }
+.ag-notify__bubble--failure { border-left-color: var(--mp-danger); }
+.ag-notify__meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: var(--mp-text-xs); color: var(--mp-ink-3); margin-bottom: 2px; }
+.ag-notify__level { display: inline-flex; align-items: center; gap: 4px; color: var(--mp-ink-2); font-weight: 600; }
+.ag-notify__title { font-weight: 650; color: var(--mp-ink-1); }
+.ag-notify__text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mp-ink-2); font-size: var(--mp-text-sm); }
+.ag-notify__result { grid-column: 2; }
+
+.ag-sched { display: flex; gap: 12px; align-items: flex-start; padding: 8px 4px; }
+.ag-sched__art {
+  position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px;
+  color: var(--mp-accent); background: radial-gradient(circle at 30% 25%, var(--mp-accent-soft), transparent 70%), var(--mp-surface-2);
+  border: 1px solid var(--mp-line-2);
+}
+.ag-sched__repeat { position: absolute; right: 5px; bottom: 5px; color: var(--mp-aurora-1); }
+.ag-sched__main { min-width: 0; flex: 1; display: grid; gap: 6px; }
+.ag-sched__name { font-weight: 650; color: var(--mp-ink-1); overflow-wrap: anywhere; }
+.ag-sched__when { color: var(--mp-accent); font-weight: 600; font-size: var(--mp-text-sm); }
+.ag-sched__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-sched__chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: var(--mp-text-xs);
+  color: var(--mp-ink-2); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1);
+}
+.ag-sched__prompt {
+  margin: 0; padding: 6px 10px; border-left: 3px solid var(--mp-line-3); border-radius: 0 8px 8px 0; background: var(--mp-surface-inset);
+  color: var(--mp-ink-2); font-size: var(--mp-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto;
+}
+@media (max-width: 520px) {
+  .ag-sched { flex-direction: column; }
+}

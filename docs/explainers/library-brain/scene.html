@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library Brain: explainer</title>
+<!--
+  The Library Brain explainer (scripts/explainer/README.md). Everything is drawn from window.seek(t); nothing animates
+  by itself. The pictures in shots/ are element screenshots of the workflow in the mock app (npm run dev:mock),
+  taken at 1.5x. The mock app's result pictures are abstract stand-ins, so the example result (a blue tin robot with
+  a watering can) is drawn here and laid over them. Fonts come from node_modules, as in the web UI.
+-->
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Figtree'; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --sky: #07061a; --surface: #131130; --surface2: #1a1740; --line: rgba(157, 140, 255, 0.28); --ink: #fbf3e4; --ink2: #c9c2e6; --ink3: #8f88b8; --violet: #9d8cff; --gold: #f2bd6b; --ok: #58d6a4; --ice: #7fd4ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--sky); }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: 'Figtree', system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(900px 520px at 78% 0%, rgba(84, 150, 242, 0.34), transparent 70%), radial-gradient(700px 500px at 0% 100%, rgba(157, 140, 255, 0.16), transparent 70%), var(--sky); }
+  .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+  .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; }
+  .display { font-family: 'Fraunces', Georgia, serif; font-weight: 640; letter-spacing: -0.015em; }
+  .frame { border-radius: 22px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); background: #121030; }
+  .frame img { display: block; }
+  .ring { position: absolute; border: 3px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 6px rgba(242, 189, 107, 0.18), 0 0 30px rgba(242, 189, 107, 0.45); }
+  .note { position: absolute; padding: 10px 16px; border-radius: 14px; background: rgba(19, 17, 48, 0.94); border: 1px solid var(--line); font-size: 21px; font-weight: 600; white-space: nowrap; box-shadow: 0 16px 40px -18px #000; }
+  .note small { display: block; font-size: 15px; font-weight: 500; color: var(--ink2); margin-top: 2px; }
+  .step { position: absolute; left: 56px; top: 34px; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 700; }
+  .step b { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ice); color: #0b1a33; font-size: 21px; }
+  #caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 90px 26px; text-align: center; font-size: 25px; line-height: 1.35; font-weight: 500;
+    background: linear-gradient(to top, rgba(7, 6, 26, 0.96) 55%, transparent); text-wrap: balance; }
+  .tile { position: absolute; width: 96px; height: 96px; border-radius: 18px; background: var(--surface2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 34px; }
+  .bar { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 64px; border-radius: 22px; border: 1.5px solid var(--violet); background: #17143c; font-size: 24px; box-shadow: 0 0 0 5px rgba(157, 140, 255, 0.16); }
+  .bar i { display: inline-block; width: 2px; height: 28px; background: var(--ink); margin-left: 1px; }
+  .pic { position: absolute; overflow: hidden; }
+  .pic svg { display: block; width: 100%; height: 100%; }
+  .kind { position: absolute; left: 8px; top: 8px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: rgba(7, 6, 26, 0.72); color: var(--ink); }
+  .scan { position: absolute; left: 0; right: 0; height: 60px; background: linear-gradient(to bottom, transparent, rgba(127, 212, 255, 0.5), transparent); border-bottom: 2px solid var(--ice); }
+  .fact { position: absolute; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 600; }
+  .fact small { display: block; font-size: 19px; color: var(--ink2); font-weight: 500; margin-top: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- The example result: a small blue tin robot holding a copper watering can over seedlings. -->
+    <symbol id="robot" viewBox="0 0 200 200">
+      <ellipse cx="100" cy="182" rx="62" ry="8" fill="#000" opacity="0.25"/>
+      <line x1="100" y1="34" x2="100" y2="18" stroke="#9fb7e8" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="100" cy="15" r="6" fill="#ffd27a"/>
+      <rect x="66" y="34" width="68" height="50" rx="12" fill="#4f84e6" stroke="#2b4f9e" stroke-width="3"/>
+      <circle cx="86" cy="58" r="8" fill="#fff"/><circle cx="114" cy="58" r="8" fill="#fff"/>
+      <circle cx="87" cy="59" r="3.5" fill="#14244d"/><circle cx="115" cy="59" r="3.5" fill="#14244d"/>
+      <path d="M90 72 q10 7 20 0" fill="none" stroke="#14244d" stroke-width="3" stroke-linecap="round"/>
+      <rect x="58" y="90" width="84" height="64" rx="12" fill="#3f73d8" stroke="#2b4f9e" stroke-width="3"/>
+      <circle cx="68" cy="100" r="2.5" fill="#bcd0f7"/><circle cx="132" cy="100" r="2.5" fill="#bcd0f7"/><circle cx="68" cy="144" r="2.5" fill="#bcd0f7"/><circle cx="132" cy="144" r="2.5" fill="#bcd0f7"/>
+      <rect x="84" y="106" width="32" height="22" rx="5" fill="#16295c"/><rect x="88" y="111" width="14" height="4" rx="2" fill="#58d6a4"/><rect x="88" y="119" width="22" height="4" rx="2" fill="#ffd27a"/>
+      <rect x="72" y="154" width="18" height="24" rx="6" fill="#2f5cba"/><rect x="110" y="154" width="18" height="24" rx="6" fill="#2f5cba"/>
+      <path d="M58 104 q-22 6 -18 30" fill="none" stroke="#2f5cba" stroke-width="10" stroke-linecap="round"/>
+      <path d="M142 104 q16 4 22 18" fill="none" stroke="#2f5cba" stroke-width="10" stroke-linecap="round"/>
+      <g transform="translate(150 112) rotate(18)">
+        <rect x="0" y="6" width="34" height="28" rx="5" fill="#c9783a" stroke="#8a4a1c" stroke-width="2.5"/>
+        <path d="M34 14 l22 -12" stroke="#c9783a" stroke-width="6" stroke-linecap="round"/>
+        <path d="M4 6 q13 -16 26 0" fill="none" stroke="#8a4a1c" stroke-width="3"/>
+        <ellipse cx="58" cy="1" rx="5" ry="3.5" fill="#8a4a1c"/>
+      </g>
+      <path d="M196 132 q-2 8 -1 14 M188 138 q-2 8 -1 14" stroke="#7fd4ff" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M176 182 q0 -14 8 -18 M184 182 q2 -12 10 -12" stroke="#58d6a4" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <pattern id="checker" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#241f55"/><rect width="10" height="10" fill="#1a1740"/><rect x="10" y="10" width="10" height="10" fill="#1a1740"/></pattern>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#3b3580" stroke-width="1"/></pattern>
+    <linearGradient id="studio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e6d2"/><stop offset="1" stop-color="#d8c7a8"/></linearGradient>
+  </defs>
+</svg>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1: title -->
+  <div class="layer" id="title" style="width:1280px;height:720px">
+    <div id="tiles"></div>
+    <div class="display" style="position:absolute;left:0;right:0;top:300px;text-align:center;font-size:92px">Library Brain</div>
+    <div style="position:absolute;left:0;right:0;top:416px;text-align:center;font-size:27px;color:var(--ink2)">Find anything you ever made by describing it.</div>
+  </div>
+
+  <!-- 2: looking -->
+  <div class="layer" id="s2" style="width:1280px;height:720px">
+    <div class="step"><b>1</b> It looks at your Library when the GPUs are idle</div>
+    <div class="layer frame" id="lookFrame" style="width:479px;height:540px">
+      <img id="lookImg" src="shots/details.png" width="479" height="874" alt="" style="position:absolute;left:0;top:0">
+      <div class="pic" id="lookPic" style="left:60px;top:0;width:359px;height:360px;border-radius:18px"><svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><rect width="200" height="200" fill="url(#studio)"/><use href="#robot"/></svg><div class="scan" id="scan"></div></div>
+    </div>
+    <div class="ring" id="lookRing"></div>
+    <div class="note" id="n1" style="left:740px;top:150px">A vision model looks at the picture<small>video frames and 3D previews too</small></div>
+    <div class="note" id="n2" style="left:740px;top:290px">It writes what it sees<small>one or two plain sentences</small></div>
+    <div class="note" id="n3" style="left:740px;top:430px">And adds tags<small>songs and speech add their words</small></div>
+  </div>
+
+  <!-- 3: the counter -->
+  <div class="layer" id="s3" style="width:1280px;height:720px">
+    <div class="step"><b>2</b> Only when nobody else needs the model</div>
+    <div class="layer frame" id="pillFrame" style="width:244px;height:45px;border-radius:99px">
+      <img id="pillA" src="shots/status-indexing.png" width="244" height="45" alt="" style="position:absolute;left:0;top:0">
+      <img id="pillB" src="shots/status-done.png" width="244" height="45" alt="" style="position:absolute;left:0;top:0">
+    </div>
+    <div class="fact" id="f1" style="top:330px">People first<small>every look is a batch request: a person chatting never waits for it</small></div>
+    <div class="fact" id="f2" style="top:440px">It never loads a model by itself<small>it rides along on one that is in memory anyway</small></div>
+  </div>
+
+  <!-- 4: search -->
+  <div class="layer" id="s4" style="width:1280px;height:720px">
+    <div class="step"><b>3</b> Describe what you want</div>
+    <div class="layer frame" id="resFrame" style="width:836px;height:322px;border-color:transparent;background:transparent;box-shadow:none;border-radius:0">
+      <img src="shots/results.png" width="836" height="322" alt="" style="position:absolute;left:0;top:0">
+      <div class="bar" style="left:0;top:0;width:836px;height:50px;border-radius:17px;font-size:15.5px;padding:0 18px;gap:12px;box-shadow:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8f88b8" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span id="typed"></span><i id="caret"></i></div>
+      <div class="pic" id="p1" style="left:1px;top:111px;width:198px;height:149px;border-radius:15px 15px 0 0"><svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice"><rect width="200" height="150" fill="url(#checker)"/><use href="#robot" x="35" y="8" width="134" height="134"/></svg><span class="kind">Cut-out</span></div>
+      <div class="pic" id="p2" style="left:213px;top:111px;width:198px;height:149px;border-radius:15px 15px 0 0"><svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice"><rect width="200" height="150" fill="url(#studio)"/><use href="#robot" x="35" y="8" width="134" height="134"/></svg><span class="kind">Picture</span></div>
+      <div class="pic" id="p3" style="left:425px;top:111px;width:198px;height:149px;border-radius:15px 15px 0 0"><svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice"><rect width="200" height="150" fill="#15123a"/><rect width="200" height="150" fill="url(#grid)"/><g transform="translate(100 75) skewY(-6) scale(0.92) translate(-100 -75)" opacity="0.95"><use href="#robot" x="35" y="8" width="134" height="134"/></g></svg><span class="kind">3D model</span></div>
+      <div id="hideAll" style="position:absolute;left:-2px;top:54px;width:840px;height:270px;background:#0a0920"></div>
+    </div>
+    <div class="ring" id="whyRing"></div>
+    <div class="note" id="n4" style="left:848px;top:470px">Each one says why it matched</div>
+  </div>
+
+  <!-- 5: what it wrote is yours -->
+  <div class="layer" id="s5" style="width:1280px;height:720px">
+    <div class="step"><b>4</b> What it wrote is yours to change</div>
+    <div class="layer frame" id="editFrame" style="width:479px;height:440px">
+      <div id="editScroll" style="position:absolute;left:0;top:0;width:479px;height:874px">
+        <img src="shots/details.png" width="479" height="874" alt="" style="position:absolute;left:0;top:0">
+        <div class="pic" style="left:60px;top:0;width:359px;height:360px;border-radius:18px"><svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><rect width="200" height="200" fill="url(#studio)"/><use href="#robot"/></svg></div>
+        <div class="pic" style="left:1px;top:694px;width:112px;height:112px;border-radius:14px"><svg viewBox="0 0 200 200"><rect width="200" height="200" fill="url(#checker)"/><use href="#robot" x="20" y="20" width="160" height="160"/></svg></div>
+        <div class="pic" style="left:122px;top:694px;width:112px;height:112px;border-radius:14px"><svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#15123a"/><rect width="200" height="200" fill="url(#grid)"/><use href="#robot" x="20" y="20" width="160" height="160"/></svg></div>
+      </div>
+    </div>
+    <div class="ring" id="editRing"></div>
+    <div class="note" id="n5" style="left:760px;top:170px">Edit or delete the description<small>one you wrote is never overwritten</small></div>
+    <div class="note" id="n6" style="left:760px;top:300px">✓ keep a tag as your own &nbsp;·&nbsp; ✕ remove it<small>your own tags are never touched</small></div>
+    <div class="note" id="n7" style="left:760px;top:430px">More like this<small>shared tags, words and looks</small></div>
+  </div>
+
+  <!-- 6: suggestions -->
+  <div class="layer" id="s6" style="width:1280px;height:720px">
+    <div class="step"><b>5</b> And it suggests</div>
+    <div class="layer frame" id="sugFrame"><img src="shots/suggested.png" width="280" height="525" alt=""></div>
+    <div class="note" id="n8" style="left:640px;top:150px">Collections from its tags<small>“Robots”, made in one click</small></div>
+    <div class="note" id="n9" style="left:640px;top:290px">Pictures that look the same<small>to review; nothing is deleted for you</small></div>
+    <div class="note" id="n10" style="left:640px;top:430px">A reel of what you starred<small>cut on the CPU, with a tune</small></div>
+  </div>
+
+  <!-- 7: privacy and outro -->
+  <div class="layer" id="s7" style="width:1280px;height:720px">
+    <div class="display" style="position:absolute;left:0;right:0;top:150px;text-align:center;font-size:84px">Library Brain</div>
+    <div class="fact" id="f3" style="top:290px">It all stays on this server<small>incognito results are never looked at</small></div>
+    <div class="fact" id="f4" style="top:392px">Each account can switch it off<small>and have what it wrote forgotten</small></div>
+    <div style="position:absolute;left:0;right:0;top:508px;text-align:center;font-size:22px;color:var(--ink3)">Workflows → Explore → Library Brain, or “By description” in the Library</div>
+  </div>
+
+  <div id="caption"></div>
+</div>
+<script>
+  const DURATION = 51;
+  const LINES = [
+    [0.4, 6.4, 'You have made a thousand things. So where is that blue robot with the watering can?'],
+    [6.8, 14.8, 'In idle moments, a vision model looks at each result in your Library, and writes a short description and tags.'],
+    [15.2, 20.8, 'It only works when nobody else needs the model. A counter shows how far it is.'],
+    [21.2, 29.2, 'Then just describe what you want. Results come from every studio at once, and each one says why it matched.'],
+    [29.6, 36.4, 'Open a result to read what it wrote. Keep a tag, remove it, or edit the description.'],
+    [36.8, 43.6, 'It also suggests collections, spots near duplicates, and cuts your starred results into a reel.'],
+    [44, 49.4, 'Everything stays on this server, and each account can switch it off.'],
+  ];
+  const QUERY = 'blue robot with a watering can';
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const span = (t, a, b) => ease(clamp((t - a) / (b - a)));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const shown = (t, a, b, fade = 0.5) => clamp(Math.min((t - a) / fade, (b - t) / fade));
+  const put = (el, { x = 0, y = 0, s = 1, o = 1 } = {}) => {
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    el.style.opacity = String(o);
+    el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  };
+  const box = (el, x, y, w, h, o) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, opacity: String(o), visibility: o <= 0.001 ? 'hidden' : 'visible' });
+  const fade = (el, o) => { el.style.opacity = String(o); el.style.visibility = o <= 0.001 ? 'hidden' : 'visible'; };
+  const slide = (id, k) => { $(id).style.transform = `translateX(${lerp(40, 0, k)}px)`; fade($(id), k); };
+
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const stars = Array.from({ length: 70 }, () => {
+    const el = document.createElement('div');
+    el.className = 'star';
+    el.style.left = `${rnd() * 1280}px`;
+    el.style.top = `${rnd() * 720}px`;
+    $('stars').appendChild(el);
+    return { el, phase: rnd() * 6.28, base: 0.15 + rnd() * 0.5 };
+  });
+  // The title's pile of results: pictures, songs, clips, models.
+  const GLYPHS = ['🖼', '🎵', '🎬', '🧊', '🔊', '🗣', '🖼', '🎬', '🖼', '🎵', '🧊', '🖼'];
+  const tiles = GLYPHS.map((glyph, i) => {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    el.textContent = glyph;
+    $('tiles').appendChild(el);
+    return { el, x: 90 + (i % 6) * 190 + rnd() * 40, y: i < 6 ? 70 + rnd() * 90 : 520 + rnd() * 60, r: (rnd() - 0.5) * 16, phase: rnd() * 6 };
+  });
+
+  window.DURATION = DURATION;
+  window.seek = (t) => {
+    for (const star of stars) star.el.style.opacity = String(star.base * (0.6 + 0.4 * Math.sin(t * 1.3 + star.phase)));
+    const line = LINES.find(([a, b]) => t >= a && t < b + 0.3);
+    $('caption').textContent = line ? line[2] : '';
+    $('caption').style.opacity = line ? String(shown(t, line[0], line[1] + 0.3, 0.3)) : '0';
+
+    // 1: title, 0 to 6.6
+    put($('title'), { o: shown(t, -1, 6.6) });
+    tiles.forEach((tile, i) => {
+      const k = span(t, 0.1 + i * 0.08, 0.9 + i * 0.08);
+      tile.el.style.transform = `translate(${tile.x}px, ${tile.y + lerp(40, 0, k) + 5 * Math.sin(t * 1.2 + tile.phase)}px) rotate(${tile.r}deg)`;
+      tile.el.style.opacity = String(0.85 * k);
+    });
+
+    // 2: looking, 6.6 to 15
+    put($('s2'), { o: shown(t, 6.6, 15) });
+    const lx = 170;
+    const ly = 96;
+    const ls = 0.96;
+    put($('lookFrame'), { x: lx, y: ly, s: ls, o: 1 });
+    // The frame follows what is being talked about: the picture, then the words under it.
+    const lookShift = -120 * span(t, 10.2, 11.2);
+    $('lookImg').style.top = `${lookShift}px`;
+    $('lookPic').style.top = `${lookShift}px`;
+    const sweep = (t - 7.2) / 2.6;
+    $('scan').style.top = `${lerp(-60, 360, clamp(sweep % 1))}px`;
+    fade($('scan'), t > 7.2 && t < 10 ? 1 : 0);
+    const descR = [0, 458 - 120, 479, 62];
+    const tagsR = [0, 592 - 120, 400, 66];
+    const kr = span(t, 12.4, 13);
+    const rr = descR.map((v, i) => lerp(v, tagsR[i], kr));
+    box($('lookRing'), lx + rr[0] * ls - 4, ly + rr[1] * ls - 4, rr[2] * ls + 8, rr[3] * ls + 8, shown(t, 11, 14.8, 0.3));
+    slide('n1', span(t, 7.4, 8.1));
+    slide('n2', span(t, 10.8, 11.5));
+    slide('n3', span(t, 12.6, 13.3));
+
+    // 3: the counter, 15 to 21
+    put($('s3'), { o: shown(t, 15, 21) });
+    const ps = lerp(2.5, 2.7, span(t, 15, 21));
+    put($('pillFrame'), { x: (1280 - 244 * ps) / 2, y: 150, s: ps, o: 1 });
+    fade($('pillB'), span(t, 17.6, 18.6));
+    fade($('f1'), span(t, 16, 16.7));
+    fade($('f2'), span(t, 18.2, 18.9));
+
+    // 4: search, 21 to 29.4
+    put($('s4'), { o: shown(t, 21, 29.4) });
+    const rs = 1.3;
+    const rx = (1280 - 836 * rs) / 2;
+    const ry = 110;
+    put($('resFrame'), { x: rx, y: ry, s: rs, o: 1 });
+    const chars = Math.round(clamp((t - 21.5) / 2.1) * QUERY.length);
+    $('typed').textContent = QUERY.slice(0, chars);
+    fade($('caret'), chars < QUERY.length || Math.floor(t * 2) % 2 === 0 ? 1 : 0);
+    fade($('hideAll'), 1 - span(t, 23.8, 24.6));
+    box($('whyRing'), rx + 6 * rs, ry + 288 * rs, 620 * rs, 26 * rs, shown(t, 26.4, 29.2, 0.3));
+    slide('n4', span(t, 26.6, 27.3));
+
+    // 5: yours to change, 29.4 to 36.6
+    put($('s5'), { o: shown(t, 29.4, 36.6) });
+    const ex = 190;
+    const ey = 100;
+    put($('editFrame'), { x: ex, y: ey, s: 1, o: 1 });
+    const sc = lerp(-380, -430, span(t, 33.8, 34.6));
+    $('editScroll').style.top = `${sc}px`;
+    const editR = [0, 525 + sc, 262, 34];
+    const tagR = [0, 592 + sc, 400, 66];
+    const moreR = [0, 688 + sc, 240, 124];
+    const which = t < 32 ? editR : t < 34.2 ? tagR : moreR;
+    box($('editRing'), ex + which[0] - 4, ey + which[1] - 4, which[2] + 8, which[3] + 8, shown(t, 30, 36.4, 0.3));
+    slide('n5', span(t, 30, 30.7));
+    slide('n6', span(t, 32, 32.7));
+    slide('n7', span(t, 34.2, 34.9));
+
+    // 6: suggestions, 36.6 to 44
+    put($('s6'), { o: shown(t, 36.6, 44) });
+    put($('sugFrame'), { x: 250, y: 92, s: 0.98, o: 1 });
+    slide('n8', span(t, 37.2, 37.9));
+    slide('n9', span(t, 39.4, 40.1));
+    slide('n10', span(t, 41.4, 42.1));
+
+    // 7: privacy and outro, 44 to the end
+    put($('s7'), { o: shown(t, 44, 53) });
+    fade($('f3'), span(t, 44.4, 45.1));
+    fade($('f4'), span(t, 46.4, 47.1));
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

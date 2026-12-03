@@ -1,0 +1,51 @@
+ ok   Node.js 22.5 or newer: v22.23.4
+ ok   server is built: /home/alice/git/Moon-pie/apps/server/dist
+ ok   web UI is built: /home/alice/git/Moon-pie/apps/web/dist
+ ok   disk space: 124 GB free under <tmp>/home
+ ok   server: Node.js 22.5 or newer: v22.23.4
+ ok   server: data directory: <tmp>/home
+ ok   server: config.json is valid
+ ok   server: database: schema version 2
+ ok   server: secrets/master.key is private: mode 600
+ ok   server: secrets/ is private: mode 700
+ ok   server: owner account: present
+ ok   server: listener main 127.0.0.1:7790 (full): free
+ ok   server: listener public-api 127.0.0.1:7791 (public-api): free
+ ok   server: web UI directory: /home/alice/git/Moon-pie/apps/web/dist
+ ok   server: model qwen3.8-27b: llama-server binary: /home/alice/llama.cpp-qwen38/build/bin/llama-server
+ ok   server: model qwen3.8-27b: gguf: <tmp>/home/models/llm/Qwen3.8-27B-Q4_K_M.official.gguf
+ ok   server: model qwen3.8-27b: draft model: <tmp>/home/models/llm/mtp-Qwen3.8-27B-Q4_0.gguf
+ ok   server: model qwen3.8-27b-uncensored: llama-server binary: /home/alice/llama.cpp-qwen38/build/bin/llama-server
+ ok   server: model qwen3.8-27b-uncensored: gguf: <tmp>/home/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+ ok   server: model small (external http://127.0.0.1:18500): healthy
+WARN  GPU pool: pool.simulate is on: no real GPU is used (a rehearsal install)
+ ok   worker image: Python environment: /srv/ai/envs/flux2-api
+ ok   worker cutout: Python environment: /srv/ai/envs/trellis2
+ ok   worker 3d: Python environment: /srv/ai/envs/trellis2
+ ok   worker sound: Python environment: /srv/ai/envs/sfx
+ ok   worker sound-sa3: Python environment: /srv/ai/envs/sa3
+ ok   worker video: Python environment: /srv/ai/envs/video
+ ok   worker avatar: Python environment: /srv/ai/envs/avatar-face
+ ok   worker voice: Python environment: /srv/ai/envs/avatar-voice
+ ok   worker 3d: source tree TRELLIS.2: /srv/ai/src/TRELLIS.2
+ ok   worker 3d: source tree CuMesh: /srv/ai/src/CuMesh
+ ok   worker 3d: source tree FlexGEMM: /srv/ai/src/FlexGEMM
+ ok   worker sound: source tree MOSS-TTS: /srv/ai/src/MOSS-TTS
+ ok   worker sound-sa3: source tree stable-audio-3: /srv/ai/src/stable-audio-3
+ ok   worker avatar: source tree MuseTalk: /srv/ai/src/MuseTalk
+ ok   worker avatar: source tree LivePortrait: /srv/ai/src/LivePortrait
+ ok   worker image: weights: all required files are present
+ ok   worker cutout: weights: all required files are present
+ ok   worker 3d: weights: all required files are present
+ ok   worker sound: weights: all required files are present
+ ok   worker sound-sa3: weights: all required files are present
+ ok   worker video: weights: all required files are present
+ ok   worker avatar: weights: all required files are present
+ ok   worker voice: weights: all required files are present
+ ok   agent sandbox (bubblewrap): /usr/bin/bwrap
+WARN  unit moonpie-server.service: not installed (/home/alice/.config/systemd/user/moonpie-server.service)
+WARN  other services listen on the network: tcp/22, tcp/139, tcp/445, udp/546, udp/3702, udp/5353, tcp/5357, tcp/8080, tcp/8086 (python3), tcp/8787, tcp/8788, tcp/9182 (python3), udp/24599 (example-game), udp/24600 (example-game), udp/32863, udp/44768, udp/45384, udp/53232, udp/54937, udp/58506
+WARN  SSH accepts passwords: keys only is safer (PasswordAuthentication no)
+WARN  server: not answering on port 7790 (not started?)
+
+no failures, 5 warning(s)

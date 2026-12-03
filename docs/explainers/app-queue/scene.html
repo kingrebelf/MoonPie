@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job queue explainer</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="7.1">
+    <div class="abs" style="left:70px; top:160px; width:540px">
+      <div class="eyebrow" data-at="0.2">Run · Job queue</div>
+      <h1 data-at="0.4" style="margin-top:14px; font-size:88px">Job queue</h1>
+      <p class="lead" data-at="1.0">Every image, 3D, sound, music, video, voice and avatar job on the server, live.</p>
+      <p data-at="3.4"><span class="chip gold">for owners and admins</span></p>
+    </div>
+    <div class="hero" data-at="0.8" style="left:650px; top:110px; width:570px; height:414px"><img src="shots/top.jpg" alt=""></div>
+  </section>
+
+  <!-- 2. Totals, who is waiting -->
+  <section data-from="7.1" data-to="15">
+    <div class="shot" id="s2" data-img="shots/top.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="top.stats" data-on="7.8" data-off="10.8" style="--tone:var(--mint)"></i>
+      <i class="ring" data-r="top.who" data-on="11.0" data-off="14.6"></i>
+    </div>
+    <div class="abs eyebrow" data-at="7.3" style="left:880px; top:70px">At a glance</div>
+    <div class="callout" data-at="7.8" style="left:880px; top:112px; --tone:var(--mint)"><b>1</b><span>Running, loading, waiting<small>and how long the oldest job has waited</small></span></div>
+    <div class="callout" data-at="11.0" style="left:880px; top:252px; --tone:var(--gold)"><b>2</b><span>Who is waiting<small>people in the order the queue serves them</small></span></div>
+  </section>
+
+  <!-- 3. One line per model -->
+  <section data-from="15" data-to="23.4">
+    <div class="shot" id="s3" data-img="shots/lane.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="28,14,976,72" data-on="15.6" data-off="17.8" style="--tone:var(--rose)"></i>
+      <i class="ring" data-r="lane.first" data-on="18.0" data-off="20.4" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="718,114,168,32" data-on="20.6" data-off="23.0" data-pad="2"></i>
+    </div>
+    <div class="abs eyebrow" data-at="15.2" style="left:880px; top:70px">The lines</div>
+    <div class="callout" data-at="15.6" style="left:880px; top:112px; --tone:var(--rose)"><b>1</b><span>One card per model<small>busiest first</small></span></div>
+    <div class="callout" data-at="18.0" style="left:880px; top:212px; --tone:var(--violet)"><b>2</b><span>One row per job<small>what it is, whose it is, how long it has waited, and why</small></span></div>
+    <div class="callout" data-at="20.6" style="left:880px; top:362px; --tone:var(--gold)"><b>3</b><span>Its priority and state<small>Interactive, Standard or Batch</small></span></div>
+  </section>
+
+  <!-- 4. The example: move to the front -->
+  <section data-from="23.4" data-to="30.2">
+    <div class="shot" id="s4" data-img="shots/lane.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/moved.jpg" data-on="29.0" alt="">
+      <i class="ring" data-r="lane.target" data-on="24.0" data-off="28.9"></i>
+      <i class="ring" data-r="lane.move" data-on="27.0" data-off="28.9" data-pad="2" style="--tone:var(--mint)"></i>
+      <i class="cursor" id="c4"></i><i class="click" id="c4-click"></i>
+    </div>
+    <div class="abs eyebrow" data-at="23.6" style="left:880px; top:70px; color:var(--gold)">An example</div>
+    <div class="callout" data-at="24.0" style="left:880px; top:112px; --tone:var(--gold)"><b>5</b><span>Fifth in line<small>and someone needs it now</small></span></div>
+    <div class="callout" data-at="27.0" style="left:880px; top:232px; --tone:var(--mint)"><b>⤒</b><span>Press Move to the front<small>the arrow on its row</small></span></div>
+  </section>
+
+  <!-- 5. The result -->
+  <section data-from="30.2" data-to="36.6">
+    <div class="shot" id="s5" data-img="shots/moved.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="moved.target" data-on="30.4" data-off="36.2" style="--tone:var(--mint)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="30.4" style="left:880px; top:70px; color:var(--gold)">The result</div>
+    <div class="callout" data-at="30.6" style="left:880px; top:112px; --tone:var(--mint)"><b>1</b><span>Next to be served<small>it is now “Interactive”, ahead of every class</small></span></div>
+    <div class="callout" data-at="33.4" style="left:880px; top:252px; --tone:var(--violet)"><b>=</b><span>Everyone else keeps their order<small>only this one job moved</small></span></div>
+  </section>
+
+  <!-- 6. Priority, cancel, cancel many -->
+  <section data-from="36.6" data-to="44.2">
+    <div class="shot" id="s6" data-img="shots/moved.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <img data-src="shots/ticked.jpg" data-on="41.2" alt="">
+      <img data-src="shots/confirm.jpg" data-on="42.9" alt="">
+      <i class="ring" data-r="924,285,30,30" data-on="37.2" data-off="39.0" data-pad="2" style="--tone:var(--violet)"></i>
+      <i class="ring" data-r="956,285,30,30" data-on="39.2" data-off="41.0" data-pad="2" style="--tone:var(--rose)"></i>
+      <i class="ring" data-r="ticked.cancel" data-on="41.5" data-off="42.8" style="--tone:var(--rose)"></i>
+    </div>
+    <div class="abs eyebrow" data-at="36.8" style="left:880px; top:70px">On every waiting job</div>
+    <div class="callout" data-at="37.2" style="left:880px; top:112px; --tone:var(--violet)"><b>◔</b><span>Change priority<small>up to Interactive, or down to Batch</small></span></div>
+    <div class="callout" data-at="39.2" style="left:880px; top:222px; --tone:var(--rose)"><b>×</b><span>Cancel<small>a running job asks first: its work so far is lost</small></span></div>
+    <div class="callout" data-at="41.4" style="left:880px; top:362px; --tone:var(--gold)"><b>☑</b><span>Cancel several<small>tick them, then confirm</small></span></div>
+  </section>
+
+  <!-- 7. Only mine, Everyone -->
+  <section data-from="44.2" data-to="49.7">
+    <div class="shot" id="s7" data-img="shots/top.jpg" style="left:30px; top:22px; width:820px; height:584px">
+      <i class="ring" data-r="top.mine" data-on="44.8" data-off="49.3"></i>
+    </div>
+    <div class="abs eyebrow" data-at="44.4" style="left:880px; top:70px">Whose jobs</div>
+    <div class="callout" data-at="44.8" style="left:880px; top:112px; --tone:var(--gold)"><b>⇄</b><span>Only mine, or Everyone<small>the page starts on yours and remembers your choice</small></span></div>
+  </section>
+
+  <!-- 8. Where next -->
+  <section data-from="49.7" data-to="55.5">
+    <div class="abs" style="left:0; right:0; top:170px; text-align:center">
+      <h1 data-at="49.9">Job queue</h1>
+      <p class="lead" data-at="50.4">See the line. Reorder it. Clear it.</p>
+      <p data-at="51.0" style="margin-top:34px">
+        <span class="next" style="--tone:var(--mint)"><i></i>Monitor <small>why jobs wait</small></span>
+        <span class="next" style="--tone:var(--rose)"><i></i>Studio <small>where new jobs come from</small></span>
+      </p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="shots/rects.js"></script>
+<script src="narration.js"></script>
+<script>
+  window.DURATION = 55.5;
+  kit.stars();
+  kit.shots();
+  window.seek = (t) => {
+    kit.base(t);
+    kit.cam('s2', t, [{ at: 0 }, { at: 8.6, r: '28,90,976,300', z: 1.12 }]);
+    kit.cam('s3', t, [{ at: 0 }, { at: 18.6, r: '28,14,976,260', z: 1.15 }, { at: 21.2, r: '560,60,444,160', z: 1.6 }]);
+    kit.cam('s4', t, [{ at: 0 }, { at: 27.2, r: 'lane.target+420,-60,-420,120', z: 1.5 }, { at: 30.0 }]);
+    kit.cursor('c4', 's4', t, [{ at: 26.6, r: '760,560,0,0' }, { at: 28.6, r: 'lane.move+0,6,0,0', click: true }], 26.8, 29.4);
+    kit.cam('s5', t, [{ at: 0 }, { at: 31.4, r: '28,14,976,330', z: 1.15 }]);
+    kit.cam('s6', t, [{ at: -5, r: '28,14,976,330', z: 1.15 }, { at: 37.6, r: '640,220,364,160', z: 1.7 }, { at: 41.6 }]);
+    kit.cam('s7', t, [{ at: 0 }, { at: 45.4, r: '500,60,504,120', z: 1.45 }]);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

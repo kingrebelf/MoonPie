@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taste Test: explainer</title>
+<!--
+  The Taste Test explainer (scripts/explainer/README.md). Everything is drawn from window.seek(t); nothing animates
+  by itself. The pictures in shots/ are element screenshots of the workflow in the mock app (npm run dev:mock),
+  taken at 1.5x. Fonts come from node_modules, as in the web UI.
+-->
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Figtree'; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  :root { --sky: #07061a; --surface: #131130; --surface2: #1a1740; --line: rgba(157, 140, 255, 0.28); --ink: #fbf3e4; --ink2: #c9c2e6; --ink3: #8f88b8; --violet: #9d8cff; --gold: #f2bd6b; --ok: #58d6a4; --rose: #ff7d9c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--sky); }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: 'Figtree', system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(900px 520px at 22% 0%, rgba(124, 106, 242, 0.42), transparent 70%), radial-gradient(700px 500px at 100% 100%, rgba(242, 189, 107, 0.10), transparent 70%), var(--sky); }
+  .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+  .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; }
+  .display { font-family: 'Fraunces', Georgia, serif; font-weight: 640; letter-spacing: -0.015em; }
+  .frame { border-radius: 22px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.03); background: var(--surface); }
+  .frame img { display: block; }
+  .ring { position: absolute; border: 3px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 6px rgba(242, 189, 107, 0.18), 0 0 30px rgba(242, 189, 107, 0.45); }
+  .note { position: absolute; padding: 10px 16px; border-radius: 14px; background: rgba(19, 17, 48, 0.94); border: 1px solid var(--line); font-size: 21px; font-weight: 600; white-space: nowrap; box-shadow: 0 16px 40px -18px #000; }
+  .note small { display: block; font-size: 15px; font-weight: 500; color: var(--ink2); margin-top: 2px; }
+  .step { position: absolute; left: 56px; top: 34px; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 700; }
+  .step b { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--violet); color: #14103a; font-size: 21px; }
+  #caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 90px 26px; text-align: center; font-size: 25px; line-height: 1.35; font-weight: 500; color: var(--ink);
+    background: linear-gradient(to top, rgba(7, 6, 26, 0.96) 55%, transparent); text-wrap: balance; }
+  .mystery { position: absolute; width: 150px; height: 190px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--line); display: grid; place-items: center; box-shadow: 0 26px 60px -30px #000; }
+  .mystery b { font-family: 'Fraunces', serif; font-size: 76px; color: var(--violet); }
+  .mystery span { position: absolute; bottom: 16px; font-size: 14px; color: var(--ink3); letter-spacing: 0.12em; text-transform: uppercase; }
+  .cursor { position: absolute; width: 26px; height: 26px; }
+  .card { position: absolute; border-radius: 16px; background: var(--surface2); border: 1px solid var(--line); padding: 14px 18px; font-size: 20px; font-weight: 600; box-shadow: 0 18px 44px -24px #000; }
+  .card small { display: block; font-weight: 500; font-size: 15px; color: var(--ink3); margin-top: 3px; }
+  .pill { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 14px; font-weight: 700; background: rgba(157, 140, 255, 0.2); color: var(--violet); margin-left: 8px; }
+  .pill.gold { background: rgba(242, 189, 107, 0.18); color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1: title -->
+  <div class="layer" id="title" style="width:1280px;height:720px">
+    <div class="mystery" id="mA" style="left:330px;top:120px"><b>A</b><span>name hidden</span></div>
+    <div class="mystery" id="mB" style="left:565px;top:96px"><b>B</b><span>name hidden</span></div>
+    <div class="mystery" id="mC" style="left:800px;top:120px"><b>C</b><span>name hidden</span></div>
+    <div class="display" style="position:absolute;left:0;right:0;top:340px;text-align:center;font-size:96px">Taste Test</div>
+    <div style="position:absolute;left:0;right:0;top:462px;text-align:center;font-size:27px;color:var(--ink2)">Blind tastings between your models, scored by you.</div>
+  </div>
+
+  <!-- 2: ask -->
+  <div class="layer" id="s2" style="width:1280px;height:720px">
+    <div class="step"><b>1</b> Ask once</div>
+    <div class="layer frame" id="askFrame"><img src="shots/ask.png" width="776" height="390" alt=""></div>
+    <div class="ring" id="askRing"></div>
+    <div class="note" id="askNote1" style="left:968px;top:238px">One question for everyone</div>
+    <div class="note" id="askNote2" style="left:968px;top:372px">Choose who competes<small>green dot: in memory now</small></div>
+  </div>
+
+  <!-- 3 and 4: the round, blind then revealed -->
+  <div class="layer" id="s3" style="width:1280px;height:720px">
+    <div class="step" id="step2"><b>2</b> Read the answers, names hidden</div>
+    <div class="step" id="step3"><b>3</b> Pick one: the names turn over</div>
+    <div class="layer frame" id="roundFrame" style="width:776px">
+      <img id="blindImg" src="shots/round-blind.png" width="776" height="431" alt="" style="position:absolute;left:0;top:0">
+      <img id="openImg" src="shots/round-revealed.png" width="776" height="405" alt="" style="position:absolute;left:0;top:0">
+      <div id="hideB" style="position:absolute;left:268px;top:91px;width:240px;height:278px;border-radius:16px;background:#151238"></div>
+      <div id="hideC" style="position:absolute;left:519px;top:91px;width:241px;height:278px;border-radius:16px;background:#151238"></div>
+    </div>
+    <div class="ring" id="pickRing"></div>
+    <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 9-7 1.5L9.5 20z" fill="#fff" stroke="#14103a" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <div class="note" id="deltaNote" style="left:690px;top:28px">Qwen3.8 27B wrote your pick<span class="pill gold">+10 on Stories</span></div>
+  </div>
+
+  <!-- 5: the board -->
+  <div class="layer" id="s5" style="width:1280px;height:720px">
+    <div class="step"><b>4</b> Your own leaderboard</div>
+    <div class="layer frame" id="boardFrame" style="width:340px;height:431px">
+      <img id="boardA" src="shots/board-before.png" width="340" height="431" alt="" style="position:absolute;left:0;top:0">
+      <img id="boardB" src="shots/board-after.png" width="340" height="431" alt="" style="position:absolute;left:0;top:0">
+    </div>
+    <div class="note" id="bNote1" style="left:700px;top:170px">One board per kind of task<small>Stories, Coding, Explaining, Voices…</small></div>
+    <div class="note" id="bNote2" style="left:700px;top:290px">± margin of error<small>few votes: a wide margin, and the board says so</small></div>
+    <div class="note" id="bNote3" style="left:700px;top:410px">Your taste, not a benchmark<small>built from your votes alone</small></div>
+  </div>
+
+  <!-- 6: other kinds -->
+  <div class="layer" id="s6" style="width:1280px;height:720px">
+    <div class="step"><b>+</b> Voices, sound effects and music too</div>
+    <div class="layer frame" id="voiceFrame"><img src="shots/voices.png" width="776" height="354" alt=""></div>
+  </div>
+
+  <!-- 7: re-tasting -->
+  <div class="layer" id="s7" style="width:1280px;height:720px">
+    <div class="step"><b>+</b> Added a model? Replay your prompts</div>
+    <div class="card" id="newModel" style="left:120px;top:300px;width:300px;border-color:var(--gold)">27B + my LoRA<span class="pill gold">new</span><small>replayed against your favourites</small></div>
+    <svg id="arrows" width="1280" height="720" style="position:absolute;left:0;top:0">
+      <g fill="none" stroke="#9d8cff" stroke-width="3" stroke-linecap="round" opacity="0.8">
+        <path id="ar1" d="M430 335 C 520 335, 520 240, 610 240"/>
+        <path id="ar2" d="M430 340 C 520 340, 520 350, 610 350"/>
+        <path id="ar3" d="M430 345 C 520 345, 520 460, 610 460"/>
+      </g>
+    </svg>
+    <div class="card" id="rp1" style="left:620px;top:200px;width:520px">“Open a ghost story in three sentences”<small>Stories · waiting for your vote, names hidden</small></div>
+    <div class="card" id="rp2" style="left:620px;top:312px;width:520px">“Remove duplicates from a list, keep the order”<small>Coding · waiting for your vote, names hidden</small></div>
+    <div class="card" id="rp3" style="left:620px;top:424px;width:520px">“Explain what a tide is to a ten-year-old”<small>Explaining · waiting for your vote, names hidden</small></div>
+  </div>
+
+  <!-- 8: outro -->
+  <div class="layer" id="outro" style="width:1280px;height:720px">
+    <div class="display" style="position:absolute;left:0;right:0;top:250px;text-align:center;font-size:84px">Taste Test</div>
+    <div style="position:absolute;left:0;right:0;top:362px;text-align:center;font-size:27px;color:var(--ink2)">Workflows → Explore → Taste Test, or the Taste test chip in Chat</div>
+  </div>
+
+  <div id="caption"></div>
+</div>
+<script>
+  const DURATION = 50;
+  const LINES = [
+    [0.4, 6.2, 'Which of your models is really the best? With Taste Test, you find out blind.'],
+    [6.5, 12.8, 'Ask anything once. Pick the contestants, or let Moon-Pie pick the ones already in memory.'],
+    [13, 20.6, 'The answers arrive as A, B and C. The names are hidden, so you judge the writing, not the label.'],
+    [21, 27.2, 'Pick the one you like. The names turn over, and your rating for stories moves.'],
+    [27.5, 35.6, 'Every vote builds your own leaderboard, one board per kind of task, with the margin of error beside each number.'],
+    [36, 39.8, 'It also works for voices, sound effects and music.'],
+    [40, 47.6, 'And when you add a model or a LoRA, replay your old prompts to see whether it is really better.'],
+  ];
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const span = (t, a, b) => ease(clamp((t - a) / (b - a)));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  /** Opacity of something shown from `a` to `b`, with half-second fades. */
+  const shown = (t, a, b, fade = 0.5) => clamp(Math.min((t - a) / fade, (b - t) / fade));
+  const put = (el, { x = 0, y = 0, s = 1, o = 1, sx = 1 } = {}) => {
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s * sx}, ${s})`;
+    el.style.opacity = String(o);
+    el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  };
+  const box = (el, x, y, w, h, o) => {
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, opacity: String(o), visibility: o <= 0.001 ? 'hidden' : 'visible' });
+  };
+  const fade = (el, o) => { el.style.opacity = String(o); el.style.visibility = o <= 0.001 ? 'hidden' : 'visible'; };
+
+  // A fixed sky.
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const stars = Array.from({ length: 70 }, () => {
+    const el = document.createElement('div');
+    el.className = 'star';
+    el.style.left = `${rnd() * 1280}px`;
+    el.style.top = `${rnd() * 720}px`;
+    $('stars').appendChild(el);
+    return { el, phase: rnd() * 6.28, base: 0.15 + rnd() * 0.5 };
+  });
+
+  window.DURATION = DURATION;
+  window.seek = (t) => {
+    for (const star of stars) star.el.style.opacity = String(star.base * (0.6 + 0.4 * Math.sin(t * 1.3 + star.phase)));
+    const line = LINES.find(([a, b]) => t >= a && t < b + 0.3);
+    $('caption').textContent = line ? line[2] : '';
+    $('caption').style.opacity = line ? String(shown(t, line[0], line[1] + 0.3, 0.3)) : '0';
+
+    // 1: title, 0 to 6.3
+    put($('title'), { o: shown(t, -1, 6.3), y: -20 * span(t, 5.6, 6.3) });
+    ['mA', 'mB', 'mC'].forEach((id, i) => {
+      const k = span(t, 0.2 + i * 0.25, 1.1 + i * 0.25);
+      $(id).style.transform = `translateY(${lerp(60, 0, k) + 6 * Math.sin(t * 1.4 + i)}px) rotate(${(i - 1) * 4}deg)`;
+      $(id).style.opacity = String(k);
+    });
+
+    // 2: ask, 6.3 to 13
+    put($('s2'), { o: shown(t, 6.3, 13) });
+    const askS = lerp(1.1, 1.15, span(t, 6.3, 13));
+    const askX = 40;
+    const askY = 120;
+    put($('askFrame'), { x: askX, y: askY, s: askS, o: 1 });
+    const rects = [[17, 93, 742, 83], [17, 215, 723, 72], [17, 337, 161, 35]];
+    const at = t < 9 ? 0 : t < 11.4 ? 1 : 2;
+    const from = rects[Math.max(0, at - 1)];
+    const to = rects[at];
+    const k2 = at === 0 ? 1 : span(t, at === 1 ? 9 : 11.4, at === 1 ? 9.6 : 12);
+    const r = from.map((v, i) => lerp(v, to[i], k2));
+    box($('askRing'), askX + r[0] * askS - 4, askY + r[1] * askS - 4, r[2] * askS + 8, r[3] * askS + 8, shown(t, 7, 12.8, 0.3));
+    fade($('askNote1'), shown(t, 7.2, 9, 0.3));
+    fade($('askNote2'), shown(t, 9.4, 12.6, 0.3));
+
+    // 3: blind, 13 to 21; 4: reveal, 21 to 27.6
+    put($('s3'), { o: shown(t, 13, 27.6) });
+    fade($('step2'), shown(t, 13, 21.4, 0.4));
+    fade($('step3'), shown(t, 21.4, 27.6, 0.4));
+    const rs = 1.22;
+    const rx = (1280 - 776 * rs) / 2;
+    const ry = 88;
+    const flip = clamp((t - 22.5) / 0.9);
+    const sx = Math.abs(Math.cos(flip * Math.PI));
+    const frame = $('roundFrame');
+    frame.style.height = `${flip < 0.5 ? 431 : 405}px`;
+    frame.style.transformOrigin = '50% 50%';
+    frame.style.transform = `translate(${rx + (776 * rs - 776) / 2}px, ${ry + ((flip < 0.5 ? 431 : 405) * rs - (flip < 0.5 ? 431 : 405)) / 2}px) scale(${rs * Math.max(0.02, sx)}, ${rs})`;
+    fade($('blindImg'), flip < 0.5 ? 1 : 0);
+    fade($('openImg'), flip < 0.5 ? 0 : 1);
+    // The answers arrive one after another.
+    fade($('hideB'), flip < 0.5 ? 1 - span(t, 14.6, 15.1) : 0);
+    fade($('hideC'), flip < 0.5 ? 1 - span(t, 16, 16.5) : 0);
+    // The cursor goes to "Pick A" and clicks.
+    const cx = lerp(980, rx + 70 * rs, span(t, 21.2, 22.1));
+    const cy = lerp(640, ry + 342 * rs, span(t, 21.2, 22.1));
+    const cur = $('cursor');
+    cur.style.left = `${cx}px`;
+    cur.style.top = `${cy}px`;
+    cur.style.transform = `scale(${1 - 0.25 * shown(t, 22.1, 22.45, 0.15)})`;
+    fade(cur, shown(t, 21, 22.7, 0.25));
+    box($('pickRing'), rx + 30 * rs - 5, ry + 327 * rs - 5, 79 * rs + 10, 29 * rs + 10, shown(t, 21.9, 22.6, 0.2));
+    fade($('deltaNote'), shown(t, 24, 27.4, 0.4));
+
+    // 5: the board, 27.6 to 36
+    put($('s5'), { o: shown(t, 27.6, 36) });
+    const bs = 1.12;
+    put($('boardFrame'), { x: 190, y: 96, s: bs, o: 1 });
+    fade($('boardB'), span(t, 29, 30.2));
+    ['bNote1', 'bNote2', 'bNote3'].forEach((id, i) => {
+      const k = span(t, 28.6 + i * 2.1, 29.3 + i * 2.1);
+      $(id).style.transform = `translateX(${lerp(40, 0, k)}px)`;
+      fade($(id), k);
+    });
+
+    // 6: voices, 36 to 40
+    put($('s6'), { o: shown(t, 36, 40) });
+    put($('voiceFrame'), { x: (1280 - 776 * 1.4) / 2, y: 110, s: lerp(1.36, 1.4, span(t, 36, 40)), o: 1 });
+
+    // 7: re-tasting, 40 to 48
+    put($('s7'), { o: shown(t, 40, 48) });
+    const nm = span(t, 40.3, 41);
+    $('newModel').style.transform = `scale(${lerp(0.8, 1, nm)})`;
+    fade($('newModel'), nm);
+    ['ar1', 'ar2', 'ar3'].forEach((id, i) => {
+      const path = $(id);
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = String(len);
+      path.style.strokeDashoffset = String(len * (1 - span(t, 41.3 + i * 0.5, 42.1 + i * 0.5)));
+    });
+    ['rp1', 'rp2', 'rp3'].forEach((id, i) => {
+      const k = span(t, 42 + i * 0.5, 42.7 + i * 0.5);
+      $(id).style.transform = `translateX(${lerp(30, 0, k)}px)`;
+      fade($(id), k);
+    });
+
+    // 8: outro, 48 to 50
+    put($('outro'), { o: shown(t, 48, 51) });
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

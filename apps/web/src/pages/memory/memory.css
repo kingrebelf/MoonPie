@@ -1,0 +1,22 @@
+/* The Memory page. Prefix mem-. */
+.mem-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mem-grow { flex: 1 1 auto; }
+.mem-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.mem-search { flex: 1 1 260px; max-width: 420px; }
+.mem-toolbar .mp-select { flex: none; width: auto; min-width: 170px; }
+.mem-count { color: var(--mp-ink-3); font-size: var(--mp-text-sm); font-variant-numeric: tabular-nums; margin-left: auto; }
+.mem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mem-item {
+  padding: 12px 14px; border-radius: var(--mp-r-lg, 12px); border: 1px solid var(--mp-line-1); background: var(--mp-surface-1);
+  border-left: 3px solid var(--mem-hue, var(--mp-line-2));
+}
+.mem-item--feedback { --mem-hue: var(--mp-accent); }
+.mem-item--project { --mem-hue: var(--mp-info, var(--mp-accent)); }
+.mem-item--reference { --mem-hue: var(--mp-gold, var(--mp-line-2)); }
+.mem-item__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mem-item__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mp-ink-1); }
+.mem-item__desc { margin: 4px 0 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); }
+.mem-item__text { margin: 6px 0 0; color: var(--mp-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow: hidden; }
+.mem-date { color: var(--mp-ink-3); font-size: 12px; white-space: nowrap; }
+.mem-none { color: var(--mp-ink-3); text-align: center; padding: 20px 0; }
+.mem-form { display: grid; gap: 12px; }

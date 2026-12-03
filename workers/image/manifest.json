@@ -1,0 +1,140 @@
+{
+  "id": "image",
+  "kind": "image",
+  "title": "FLUX.2 Klein 4B",
+  "description": "Text-to-image and reference editing (up to four reference pictures) with FLUX.2 Klein 4B, 4-step distilled, fp16.",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "model_id": "black-forest-labs/FLUX.2-klein-4B",
+  "python_env": "${MOONPIE_RUNTIME}/envs/flux2-api",
+  "python_version": "3.14.4",
+  "entry": "workers/image/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "PYTHONPATH": "${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages:${MOONPIE_IMAGE_TORCH_SITE}",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
+    },
+    "args": []
+  },
+  "model_paths": [
+    "${MOONPIE_HF_HOME}/hub/models--black-forest-labs--FLUX.2-klein-4B/snapshots/e7b7dc27f91deacad38e78976d1f2b499d76a294/model_index.json",
+    "${MOONPIE_HF_HOME}/hub/models--black-forest-labs--FLUX.2-klein-4B/snapshots/e7b7dc27f91deacad38e78976d1f2b499d76a294/transformer/diffusion_pytorch_model.safetensors",
+    "${MOONPIE_HF_HOME}/hub/models--black-forest-labs--FLUX.2-klein-4B/snapshots/e7b7dc27f91deacad38e78976d1f2b499d76a294/text_encoder/model-00001-of-00002.safetensors",
+    "${MOONPIE_HF_HOME}/hub/models--black-forest-labs--FLUX.2-klein-4B/snapshots/e7b7dc27f91deacad38e78976d1f2b499d76a294/text_encoder/model-00002-of-00002.safetensors",
+    "${MOONPIE_HF_HOME}/hub/models--black-forest-labs--FLUX.2-klein-4B/snapshots/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/diffusion_pytorch_model.safetensors",
+    {"path": "${MOONPIE_IMAGE_TORCH_SITE}/torch", "required": true,
+     "note": "torch/diffusers live in ANOTHER USER's venv; the installer must replace this with an own environment"}
+  ],
+  "downloads": [
+    {"repo": "black-forest-labs/FLUX.2-klein-4B", "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294", "files": "*",
+     "size_bytes": 15981000000, "dest": "$HF_HOME/hub",
+     "sha256": {
+       "transformer/diffusion_pytorch_model.safetensors": "9f29f9edcfdae452a653ffb51a534ca4decd389952c225724ff3b94042612a6e",
+       "text_encoder/model-00001-of-00002.safetensors": "8c0506e7f4936fa7e26183a4fd8da4e2bdbc5990ba64ae441f965d51228f36ea",
+       "text_encoder/model-00002-of-00002.safetensors": "82f2bd839378541b0557bfabaf37c7d3d637071fdcb73302dedd7cf61162ce07",
+       "vae/diffusion_pytorch_model.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+       "tokenizer/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+     },
+     "note": "Loaded by repo id through the HF cache (HF_HOME); spawn.env sets HF_HUB_OFFLINE=1, so nothing is fetched at load."}
+  ],
+  "vram_mb": 22500,
+  "host_ram_mb": 20000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 2,
+  "eligible_gpus_default": [1, 2, 3, 0],
+  "idle_ttl_s": null,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "default_op": "generate",
+  "batch": {"op": "generate", "max": 4},
+  "job_schema": {"$ref": "#/ops/generate/job_schema"},
+  "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}],
+  "limits": {"max_size": 1536, "max_references": 4, "max_reference_bytes": 16777216, "legacy_max_queue": 12, "legacy_max_variations": 4},
+  "ops": {
+    "generate": {
+      "description": "Text-to-image; with reference_images it is an edit (kind 'edit'). Legacy POST /v1/images/generations for one variation.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": ["prompt"],
+        "properties": {
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 8000, "description": "Must not be blank"},
+          "width": {"type": "integer", "minimum": 256, "maximum": 1536, "default": 1024, "description": "Multiple of 16"},
+          "height": {"type": "integer", "minimum": 256, "maximum": 1536, "default": 1024, "description": "Multiple of 16"},
+          "seed": {"type": ["integer", "null"], "minimum": 0, "maximum": 9223372036854775807, "default": 42,
+                   "description": "Legacy default is 42, not random. null draws randrange(2**31). The parent sends seed+n for variation n."},
+          "steps": {"type": "integer", "minimum": 1, "maximum": 12, "default": 4, "description": "The distilled model is tuned for 4"},
+          "batch_seeds": {"type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 9223372036854775807},
+                          "description": "Variations in one pass (server setting generators.batch_variations.image): extra seeds made in the same pipeline call; variation n is written to batch/<n>/image.png. Text-to-image only. Default: none (one image, as before)."},
+          "reference_images": {"type": "array", "maxItems": 4, "default": [],
+                               "description": "Blob references (PROTOCOL.md section 6). Covers the legacy reference_images_base64 and, resolved by the parent into paths, reference_image_ids; together at most 4. Each 1 byte..16 MiB; alpha is flattened onto white.",
+                               "items": {"anyOf": [{"type": "string", "minLength": 1},
+                                                   {"type": "object", "properties": {"path": {"type": "string"}, "base64": {"type": "string"}}}]}}
+        }
+      },
+      "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}],
+      "result_metadata": ["model", "prompt", "width", "height", "seed", "steps", "guidance_scale", "kind", "references", "peak_allocated_gib", "elapsed_seconds", "image_pixels"]
+    },
+    "convert": {
+      "description": "Legacy GET /v1/images/{id}/file: re-encode as png/jpg/webp with optional proportional resize (LANCZOS). CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": ["source"],
+        "properties": {
+          "source": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}], "description": "Blob reference of the image"},
+          "format": {"type": "string", "default": "png", "description": "png, jpg or webp (422 'format must be png, jpg or webp')"},
+          "quality": {"type": "integer", "default": 92, "description": "Clamped to 40..100; ignored for png"},
+          "width": {"type": ["integer", "null"], "default": null},
+          "height": {"type": ["integer", "null"], "default": null, "description": "Either side given -> proportional; result must be 16..8192"},
+          "filename": {"type": ["string", "null"], "default": null, "description": "Returned sanitised (<=80 chars) in metadata.filename for the Content-Disposition stem"}
+        }
+      },
+      "outputs": [{"name": "image.<format>", "kind": "image"}],
+      "result_metadata": ["format", "width", "height", "filename"]
+    },
+    "derive": {
+      "description": "Legacy POST /v1/images/{id}/derive: crop -> rotate clockwise -> flip_x -> flip_y -> resize. CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": ["source"],
+        "properties": {
+          "source": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}]},
+          "crop": {"type": ["array", "null"], "minItems": 4, "maxItems": 4, "items": {"type": "integer"}, "default": null, "description": "x, y, width, height in pixels"},
+          "rotate": {"type": "integer", "default": 0, "description": "Degrees clockwise, multiple of 90"},
+          "flip_x": {"type": "boolean", "default": false},
+          "flip_y": {"type": "boolean", "default": false},
+          "width": {"type": ["integer", "null"], "minimum": 16, "maximum": 8192, "default": null},
+          "height": {"type": ["integer", "null"], "minimum": 16, "maximum": 8192, "default": null}
+        }
+      },
+      "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}],
+      "result_metadata": ["kind", "width", "height", "has_alpha"]
+    },
+    "thumb": {
+      "description": "Legacy GET /v1/images/{id}/thumb: 512-px JPEG (quality 84), alpha composited on (46,51,60). CPU only.",
+      "requires_model": false,
+      "job_schema": {"type": "object", "required": ["source"],
+                     "properties": {"source": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}]}}},
+      "outputs": [{"name": "thumb.jpg", "kind": "thumbnail", "mime": "image/jpeg"}],
+      "result_metadata": ["width", "height"]
+    }
+  },
+  "self_check": {"imports": ["torch", "diffusers", "transformers", "PIL", "starlette", "uvicorn"], "binaries": []},
+  "installer_notes": [
+    "An existing install may split this environment in two: envs/flux2-api holding only the web stack, with torch, diffusers, transformers and Pillow imported from another venv through PYTHONPATH (${MOONPIE_IMAGE_TORCH_SITE}, set in workers/paths.local.json or pool.paths). A fresh install builds one venv from requirements.txt (merged freeze of both); the default of MOONPIE_IMAGE_TORCH_SITE is that venv's own site-packages, so the extra PYTHONPATH entry is harmless.",
+    "Python 3.14 is unusual; the same package set should install on 3.12, but that was not tested here.",
+    "The load refuses any GPU that is not a V100 with compute capability (7, 0), as the legacy service did (the fp16 recipe exists because the V100 has no bf16). Pass --allow-any-gpu (or IMAGE_ALLOW_ANY_GPU=1) on other cards.",
+    "Weights load by repo id from the HF cache; pre-download black-forest-labs/FLUX.2-klein-4B (about 16 GB) into HF_HOME.",
+    "The legacy 'cutout' and 'to-3d' image routes are orchestration: the parent chains the cutout and 3d workers."
+  ]
+}

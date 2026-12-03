@@ -1,0 +1,14 @@
+/* Monitor → Thermals. The GPU cards, fans and timeline are in components/thermal/thermal.css. */
+.mon-th { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mon-th__strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: var(--mp-text-sm); }
+.mon-th__profile, .mon-th__quiet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.mon-th__profile b { color: var(--mp-ink-1); }
+.mon-th__air { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; margin-left: auto; font-size: var(--mp-text-xs); }
+.mon-th__problem { margin: 0; padding: 8px 10px; border-radius: var(--mp-r-md); background: var(--mp-warn-soft); color: var(--mp-ink-1); font-size: var(--mp-text-sm); }
+.mon-th__cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; }
+.mon-th__col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mon-th__col .mp-eyebrow + * { margin-bottom: 6px; }
+@media (max-width: 900px) {
+  .mon-th__cols { grid-template-columns: minmax(0, 1fr); }
+  .mon-th__air { margin-left: 0; }
+}

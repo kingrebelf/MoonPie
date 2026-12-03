@@ -1,0 +1,256 @@
+[200] The operation completed successfully.
+{
+  "@odata.context": "/redfish/v1/$metadata#Chassis/Members/1/Thermal$entity",
+  "@odata.id": "/redfish/v1/Chassis/1/Thermal/",
+  "@odata.type": "#Thermal.1.2.0.Thermal",
+  "Fans": [
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 1",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 2",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 3",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 4",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 5",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 6",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 7",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    },
+    {
+      "CurrentReading": 37,
+      "FanName": "Fan 8",
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpServerFan.1.0.0.HpServerFan",
+          "Location": "System",
+          "Type": "HpServerFan.1.0.0"
+        }
+      },
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Percent"
+    }
+  ],
+  "Id": "Thermal",
+  "Name": "Thermal",
+  "Temperatures": [
+    {
+      "CurrentReading": 23,
+      "Name": "01-Inlet Ambient",
+      "Number": 1,
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpSeaOfSensors.1.0.0.HpSeaOfSensors",
+          "LocationXmm": 10,
+          "LocationYmm": 0,
+          "Type": "HpSeaOfSensors.1.0.0"
+        }
+      },
+      "PhysicalContext": "Intake",
+      "ReadingCelsius": 23,
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Celsius",
+      "UpperThresholdCritical": 42,
+      "UpperThresholdFatal": 46,
+      "UpperThresholdUser": 0
+    },
+    {
+      "CurrentReading": 40,
+      "Name": "02-CPU 1",
+      "Number": 2,
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpSeaOfSensors.1.0.0.HpSeaOfSensors",
+          "LocationXmm": 8,
+          "LocationYmm": 12,
+          "Type": "HpSeaOfSensors.1.0.0"
+        }
+      },
+      "PhysicalContext": "CPU",
+      "ReadingCelsius": 40,
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Celsius",
+      "UpperThresholdCritical": 70,
+      "UpperThresholdFatal": 0
+    },
+    {
+      "CurrentReading": 0,
+      "Name": "25-PCI 1",
+      "Number": 25,
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpSeaOfSensors.1.0.0.HpSeaOfSensors",
+          "LocationXmm": 15,
+          "LocationYmm": 13,
+          "Type": "HpSeaOfSensors.1.0.0"
+        }
+      },
+      "PhysicalContext": "SystemBoard",
+      "ReadingCelsius": 0,
+      "Status": {
+        "State": "Absent"
+      },
+      "Units": "Celsius",
+      "UpperThresholdCritical": 0,
+      "UpperThresholdFatal": 0
+    },
+    {
+      "CurrentReading": 29,
+      "Name": "36-Sys Exhaust",
+      "Number": 36,
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpSeaOfSensors.1.0.0.HpSeaOfSensors",
+          "LocationXmm": 7,
+          "LocationYmm": 15,
+          "Type": "HpSeaOfSensors.1.0.0"
+        }
+      },
+      "PhysicalContext": "Exhaust",
+      "ReadingCelsius": 29,
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Celsius",
+      "UpperThresholdCritical": 90,
+      "UpperThresholdFatal": 95
+    },
+    {
+      "CurrentReading": 31,
+      "Name": "38-PCI 1 Zone",
+      "Number": 38,
+      "Oem": {
+        "Hp": {
+          "@odata.type": "#HpSeaOfSensors.1.0.0.HpSeaOfSensors",
+          "LocationXmm": 15,
+          "LocationYmm": 14,
+          "Type": "HpSeaOfSensors.1.0.0"
+        }
+      },
+      "PhysicalContext": "SystemBoard",
+      "ReadingCelsius": 31,
+      "Status": {
+        "Health": "OK",
+        "State": "Enabled"
+      },
+      "Units": "Celsius",
+      "UpperThresholdCritical": 70,
+      "UpperThresholdFatal": 75
+    }
+  ],
+  "Type": "ThermalMetrics.0.10.0",
+  "links": {
+    "self": {
+      "href": "/redfish/v1/Chassis/1/Thermal/"
+    }
+  }
+}

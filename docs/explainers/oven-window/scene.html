@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oven Window explainer</title>
+<style>
+  @font-face { font-family: Fraunces; src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Figtree; src: url('../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); font-weight: 300 900; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0a0920; color: #fbf3e4; font-family: Figtree, system-ui, sans-serif; }
+  #stage { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 100%, #2a1436 0%, #151238 46%, #0a0920 100%); }
+  .layer { position: absolute; inset: 0; opacity: 0; }
+  .shot { position: absolute; inset: 0; background-size: cover; background-position: center; transform-origin: 50% 40%; opacity: 0; }
+  h1 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 96px; margin: 0; letter-spacing: -0.02em; }
+  .title { position: absolute; left: 0; right: 0; top: 190px; text-align: center; }
+  .title p { font-size: 30px; color: #c9c2e0; margin: 18px auto 0; max-width: 900px; }
+  .mini { position: absolute; left: 50%; top: 470px; display: flex; gap: 26px; transform: translateX(-50%); }
+  .mini i { display: block; width: 92px; height: 120px; border-radius: 16px; border: 2px solid rgba(190,180,255,.3); background: linear-gradient(180deg, #262056, #161236); }
+  .scrim { position: absolute; inset: 0; background: rgba(8, 7, 26, 0.0); }
+  .callout { position: absolute; padding: 12px 18px; border-radius: 14px; background: rgba(12, 10, 34, 0.92); border: 1.5px solid #f2bd6b; color: #fbf3e4; font-size: 25px; font-weight: 600; line-height: 1.25; max-width: 430px; box-shadow: 0 10px 40px rgba(0,0,0,.5); opacity: 0; }
+  .callout small { display: block; font-size: 19px; font-weight: 400; color: #c9c2e0; margin-top: 4px; }
+  .ring { position: absolute; border: 3px solid #f2bd6b; border-radius: 18px; box-shadow: 0 0 0 4px rgba(242,189,107,.25); opacity: 0; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 60px 26px; background: linear-gradient(180deg, rgba(8,7,26,0), rgba(8,7,26,.94) 38%); font-size: 30px; font-weight: 600; text-align: center; opacity: 0; }
+  .band small { display: block; font-weight: 400; font-size: 22px; color: #c9c2e0; margin-top: 6px; }
+  .steps { position: absolute; left: 90px; top: 150px; width: 520px; }
+  .steps h2 { font-family: Fraunces, Georgia, serif; font-size: 50px; margin: 0 0 26px; font-weight: 600; }
+  .step { display: flex; gap: 18px; align-items: flex-start; font-size: 27px; margin: 0 0 22px; opacity: 0; }
+  .step b { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #f2bd6b; color: #120f2c; display: grid; place-items: center; font-size: 24px; }
+  .step code { font-family: ui-monospace, monospace; background: rgba(157,140,255,.2); padding: 2px 9px; border-radius: 8px; color: #c9beff; }
+  .cardshot { position: absolute; right: 60px; top: 170px; width: 560px; height: 315px; border-radius: 20px; overflow: hidden; border: 1px solid rgba(190,180,255,.3); box-shadow: 0 20px 60px rgba(0,0,0,.5); background: url('shots/busy-2.jpg') center/cover; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; font-size: 26px; color: #c9c2e0; opacity: 0; }
+  .foot b { color: #f2bd6b; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="shots">
+    <div class="shot" data-s="busy-0"></div><div class="shot" data-s="busy-1"></div><div class="shot" data-s="busy-2"></div>
+    <div class="shot" data-s="busy-3"></div><div class="shot" data-s="busy-4"></div><div class="shot" data-s="busy-5"></div>
+    <div class="shot" data-s="names"></div><div class="shot" data-s="idle"></div>
+    <div class="ring" id="r-gpu"></div><div class="ring" id="r-win"></div><div class="ring" id="r-tray"></div><div class="ring" id="r-shelf"></div><div class="ring" id="r-names"></div>
+    <div class="callout" id="c-gpu">One oven per GPU<small>It glows warmer as the card heats up.</small></div>
+    <div class="callout" id="c-win">The model and the job inside<small>with a progress ring and what it is doing.</small></div>
+    <div class="callout" id="c-tray">Waiting jobs sit on trays</div>
+    <div class="callout" id="c-shelf">Finished results slide onto the shelf</div>
+    <div class="band" id="b-priv">It shows your own work by name.<small>Other people's jobs appear without their words. Incognito jobs never appear.</small></div>
+    <div class="callout" id="c-names">Names only<small>One button hides every picture on this screen.</small></div>
+    <div class="band" id="b-idle">Nothing baking?<small>The ovens step back and the screen drifts through your favourites.</small></div>
+  </div>
+  <div class="layer" id="intro">
+    <div class="title"><h1>Oven Window</h1><p>A living view of what your server is baking, for a spare screen on the wall.</p></div>
+    <div class="mini"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="layer" id="outro">
+    <div class="steps">
+      <h2>Put it on a wall</h2>
+      <div class="step"><b>1</b><span>Open <code>/oven</code> on a spare monitor, a tablet or the TV.</span></div>
+      <div class="step"><b>2</b><span>Press <strong>Wall mode</strong> for full screen.</span></div>
+      <div class="step"><b>3</b><span>That is all. It only watches: nothing on it can change anything.</span></div>
+    </div>
+    <div class="cardshot"></div>
+    <div class="foot">Find it under <b>Workflows → Oven Window</b></div>
+  </div>
+</div>
+<script>
+  window.DURATION = 50;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+  /** 0 outside [a, b]; fades in over `f` seconds after a and out before b. */
+  const win = (t, a, b, f = 0.6) => ease((t - a) / f) * ease((b - t) / f);
+  const shots = [...document.querySelectorAll('.shot')];
+  for (const s of shots) s.style.backgroundImage = `url('shots/${s.dataset.s}.jpg')`;
+  const place = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', ...(w ? { width: w + 'px' } : {}), ...(h ? { height: h + 'px' } : {}) });
+  place($('r-gpu'), 30, 78, 302, 476); place($('c-gpu'), 348, 96);
+  place($('r-win'), 336, 78, 302, 476); place($('c-win'), 654, 250);
+  place($('r-tray'), 124, 556, 510, 70); place($('c-tray'), 660, 520);
+  place($('r-shelf'), 124, 628, 1126, 82); place($('c-shelf'), 420, 548);
+  place($('r-names'), 1000, 34, 122, 40); place($('c-names'), 790, 96);
+  const minis = [...document.querySelectorAll('.mini i')];
+  const steps = [...document.querySelectorAll('.step')];
+  // [shot, from, to]: the busy shots follow each other so the progress rings move.
+  const TIMELINE = [['busy-0', 4.6, 8], ['busy-1', 7.4, 11], ['busy-2', 10.4, 14], ['busy-3', 13.4, 17], ['busy-4', 16.4, 20], ['busy-5', 19.4, 27.6], ['names', 27, 33.6], ['idle', 33, 41.6]];
+  window.seek = (t) => {
+    $('intro').style.opacity = win(t, -1, 5, 0.7);
+    minis.forEach((el, i) => {
+      const heat = clamp((t - 0.6 - i * 0.5) / 2.2) * [0.9, 0.55, 0.7, 0.4][i];
+      el.style.boxShadow = `0 0 ${10 + heat * 50}px rgba(242, ${Math.round(189 - heat * 60)}, 107, ${heat * 0.8})`;
+      el.style.borderColor = `rgba(242, 189, 107, ${0.25 + heat * 0.7})`;
+    });
+    $('shots').style.opacity = win(t, 4.4, 41.8, 0.7);
+    for (const s of shots) {
+      const row = TIMELINE.find((r) => r[0] === s.dataset.s);
+      s.style.opacity = win(t, row[1], row[2], 0.6);
+      s.style.transform = `scale(${1 + 0.015 * clamp((t - row[1]) / (row[2] - row[1]))})`;
+    }
+    const pair = (ring, call, a, b) => { $(ring).style.opacity = win(t, a, b, 0.4); $(call).style.opacity = win(t, a + 0.2, b, 0.4); $(call).style.transform = `translateY(${(1 - ease((t - a) / 0.5)) * 14}px)`; };
+    pair('r-gpu', 'c-gpu', 5.4, 10.4);
+    pair('r-win', 'c-win', 10.8, 16);
+    pair('r-tray', 'c-tray', 16.4, 19.6);
+    pair('r-shelf', 'c-shelf', 19.8, 22.6);
+    $('b-priv').style.opacity = win(t, 22.8, 27.4, 0.5);
+    pair('r-names', 'c-names', 28, 33.2);
+    $('b-idle').style.opacity = win(t, 34, 41.4, 0.5);
+    $('outro').style.opacity = win(t, 41.6, 60, 0.7);
+    steps.forEach((el, i) => { const k = ease((t - 42.6 - i * 1.5) / 0.6); el.style.opacity = k; el.style.transform = `translateX(${(1 - k) * -18}px)`; });
+    document.querySelector('.foot').style.opacity = ease((t - 47.4) / 0.6);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

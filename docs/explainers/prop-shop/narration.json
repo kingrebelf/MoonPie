@@ -1,0 +1,10 @@
+[
+  { "at": 0.6, "text": "Prop Shop turns one sentence into a pack of matching 3D models." },
+  { "at": 6.0, "text": "Say what you need. For example: twelve props for an abandoned subway station." },
+  { "at": 12.4, "text": "A language model writes the list. Every concept is painted from one shared style picture, so the set matches." },
+  { "at": 20.6, "text": "Untick what you do not want. Press Again for a different picture." },
+  { "at": 26.2, "text": "Then choose the mesh size and the formats, and press Build pack." },
+  { "at": 31.8, "text": "Each approved prop is cut out and turned into 3D, one after another." },
+  { "at": 37.6, "text": "The build waits behind everyone else, so it never slows people down. Leave it for the night if you like." },
+  { "at": 45.6, "text": "Open a prop to turn it around. Then download one zip, ready for Godot, Unity or Unreal." }
+]

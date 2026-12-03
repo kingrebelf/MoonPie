@@ -1,0 +1,10 @@
+[
+  { "at": 0.4, "text": "The desktop app puts an agent on your own computer, and lets this server do the thinking." },
+  { "at": 6.6, "text": "This page offers the right download for your computer. Linux, Windows, and Mac are all here." },
+  { "at": 13.6, "text": "Every file comes with a checksum, so you can check that it arrived intact." },
+  { "at": 19.6, "text": "Install shows the exact steps for your system." },
+  { "at": 23.6, "text": "Then connect it. Enter this server's address, or scan the code, and paste an API key made for the app." },
+  { "at": 31.8, "text": "The agent works next to your files. It reads, edits and runs code in folders you pick, and asks before anything risky." },
+  { "at": 40.4, "text": "The models stay on the server. Your code stays with you." },
+  { "at": 45.0, "text": "Next, make a key under API keys, then start an agent, or a whole fleet." }
+]

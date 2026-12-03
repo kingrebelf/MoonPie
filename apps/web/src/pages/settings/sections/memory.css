@@ -1,0 +1,81 @@
+/* Settings → Memory (model preloading). Only `mem-*` classes; the shared settings styles are untouched. */
+.mem-head-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.mem-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.mem-facts > div { padding: 8px 10px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); min-width: 0; }
+.mem-facts dt { font-size: var(--mp-text-2xs); color: var(--mp-ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.mem-facts dd { margin: 2px 0 0; font-weight: 650; color: var(--mp-ink-1); }
+
+.mem-modes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mem-mode { display: flex; gap: 10px; padding: 12px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-1); background: var(--mp-surface-inset); min-width: 0; }
+.mem-mode strong { font-size: var(--mp-text-sm); color: var(--mp-ink-1); }
+.mem-mode p { margin: 4px 0 0; font-size: var(--mp-text-xs); color: var(--mp-ink-2); line-height: 1.45; }
+.mem-mode__icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--mp-r-md); background: var(--mp-surface-2); color: var(--mp-ink-2); }
+.mem-mode--warm .mem-mode__icon { background: var(--mp-ok-soft); color: var(--mp-ok); }
+.mem-mode--pin .mem-mode__icon { background: var(--mp-gold-soft); color: var(--mp-gold-strong); }
+
+.mem-tablewrap { overflow-x: auto; width: 100%; max-width: 100%; min-width: 0; }
+.mem-table { width: 100%; border-collapse: collapse; font-size: var(--mp-text-sm); }
+.mem-table th { text-align: left; font-size: var(--mp-text-2xs); font-weight: 650; color: var(--mp-ink-3); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px; border-bottom: 1px solid var(--mp-line-2); white-space: nowrap; }
+.mem-table td { padding: 10px 8px; border-bottom: 1px solid var(--mp-line-1); vertical-align: top; }
+.mem-table tbody tr:last-child td { border-bottom: 0; }
+.mem-table tr[data-state='warming'] td, .mem-table tr[data-state='pinning'] td { background: color-mix(in oklab, var(--mp-info-soft) 35%, transparent); }
+.mem-table td.mem-actions { text-align: right; white-space: nowrap; }
+.mem-model { display: flex; align-items: flex-start; gap: 8px; min-width: 0; max-width: 250px; }
+.mem-table select { min-width: 124px; }
+.mem-model__text { display: flex; flex-direction: column; min-width: 0; }
+.mem-model__text code { font-size: 0.95em; }
+.mem-disk { display: block; margin-top: 2px; font-size: var(--mp-text-xs); color: var(--mp-ink-2); white-space: nowrap; }
+.mem-disk svg { display: inline-block; vertical-align: -1px; }
+.mem-disk b { color: var(--mp-ink-1); font-weight: 650; }
+.mem-sub { display: block; margin-top: 3px; font-size: var(--mp-text-2xs); color: var(--mp-ink-3); }
+.mem-err { display: block; margin-top: 3px; font-size: var(--mp-text-2xs); color: var(--mp-danger); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-state { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 130px; }
+.mem-progress { display: block; width: 100%; max-width: 180px; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--mp-surface-inset); overflow: hidden; }
+.mem-progress > span { display: block; height: 100%; background: var(--mp-info); transition: width var(--mp-dur-3) var(--mp-ease-out); }
+.mem-load { display: flex; flex-direction: column; white-space: nowrap; }
+.mem-load small { color: var(--mp-ink-3); font-size: var(--mp-text-2xs); }
+.mem-load__warm { color: var(--mp-ok); }
+.mem-table td[data-label='In RAM'] .mp-badge { margin-top: 4px; }
+
+.mem-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--mp-text-sm); }
+.mem-events li { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
+
+.mem-plan { display: flex; flex-direction: column; gap: 12px; }
+.mem-plan__ram { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--mp-r-lg); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-1); }
+.mem-plan__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mem-plan__row { padding: 8px 10px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-1); }
+.mem-plan__row--changed { border-color: var(--mp-accent-soft); background: color-mix(in oklab, var(--mp-accent-soft) 25%, transparent); }
+.mem-plan__head { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.mem-plan__modes { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--mp-ink-3); }
+.mem-plan__reason { margin: 4px 0 0 30px; font-size: var(--mp-text-xs); color: var(--mp-ink-2); }
+
+@media (max-width: 1100px) {
+  .mem-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mem-modes { grid-template-columns: 1fr; }
+}
+
+/* Phone: each model becomes a card of label / value pairs. */
+@media (max-width: 760px) {
+  .mem-table select { min-width: 0; width: 100%; }
+  .mem-tablewrap { overflow: visible; margin: 0; padding: 0; }
+  .mem-table, .mem-table tbody, .mem-table tr, .mem-table td { display: block; width: 100%; }
+  .mem-table thead { display: none; }
+  .mem-table tr { padding: 10px 0; border-bottom: 1px solid var(--mp-line-2); }
+  .mem-table tbody tr:last-child { border-bottom: 0; }
+  .mem-table td { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: start; padding: 4px 0; border: 0; }
+  .mem-table td::before { content: attr(data-label); font-size: var(--mp-text-2xs); font-weight: 650; color: var(--mp-ink-3); text-transform: uppercase; letter-spacing: 0.04em; padding-top: 3px; }
+  .mem-table td[data-label='Model'] { grid-template-columns: minmax(0, 1fr); }
+  .mem-table td[data-label='Model']::before, .mem-table td.mem-actions::before { display: none; }
+  .mem-table td.mem-actions { grid-template-columns: minmax(0, 1fr); text-align: left; padding-top: 6px; }
+  .mem-model { max-width: none; }
+  .mem-state { min-width: 0; }
+  .mem-load { flex-direction: row; gap: 10px; }
+  .mem-err { max-width: 100%; white-space: normal; }
+  .mem-plan__modes { margin-left: 0; width: 100%; }
+  .mem-plan__reason { margin-left: 0; }
+  .mem-events li { grid-template-columns: 1fr; gap: 0; }
+  .mem-head-actions { justify-content: flex-start; width: 100%; }
+  .mem-head-actions > * { flex: 1 1 auto; }
+  .mem .set-card__actions { flex: 1 1 100%; min-width: 0; max-width: 100%; margin-left: 0; }
+}

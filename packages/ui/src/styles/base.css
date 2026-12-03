@@ -1,0 +1,95 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--mp-line-3) transparent;
+  scrollbar-width: thin;
+}
+body {
+  margin: 0;
+  background: var(--mp-bg);
+  color: var(--mp-ink-1);
+  font-family: var(--mp-font-ui);
+  font-size: var(--mp-text-md);
+  line-height: 1.5;
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, h5, p { margin: 0; }
+h1, h2, h3 {
+  font-family: var(--mp-font-display);
+  font-variation-settings: 'SOFT' 100, 'opsz' 72;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+h1 { font-size: var(--mp-text-4xl); }
+h2 { font-size: var(--mp-text-2xl); }
+h3 { font-size: var(--mp-text-xl); }
+h4 { font-size: var(--mp-text-md); font-weight: 650; letter-spacing: 0; }
+a { color: var(--mp-accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, kbd, pre, samp { font-family: var(--mp-font-mono); font-size: 0.92em; }
+img, svg, canvas, video { display: block; max-width: 100%; }
+::selection { background: color-mix(in oklab, var(--mp-violet) 45%, transparent); color: var(--mp-ink-1); }
+:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 2px; border-radius: var(--mp-r-xs); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--mp-line-2); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--mp-line-3); background-clip: content-box; border: 2px solid transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.mp-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.mp-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum', 'ss01'; }
+.mp-mono { font-family: var(--mp-font-mono); font-size: 0.92em; }
+.mp-display { font-family: var(--mp-font-display); font-variation-settings: 'SOFT' 100, 'opsz' 72; letter-spacing: -0.015em; }
+.mp-eyebrow { font-size: var(--mp-text-2xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mp-ink-3); }
+.mp-muted { color: var(--mp-ink-3); }
+.mp-dim { color: var(--mp-ink-2); }
+.mp-grad-text { background: var(--mp-grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mp-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mp-row { display: flex; align-items: center; gap: var(--mp-s-2); min-width: 0; }
+.mp-row--wrap { flex-wrap: wrap; }
+.mp-row--between { justify-content: space-between; }
+.mp-col { display: flex; flex-direction: column; gap: var(--mp-s-3); min-width: 0; }
+.mp-grow { flex: 1 1 0; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Opt-in mirror of the media query above: <html data-mp-motion="reduce">. For an in-app "reduce motion" setting
+ * and the gallery preview. It covers CSS animation and transitions; motion/react components follow the OS setting
+ * unless the app also wraps them in <MotionConfig reducedMotion="always">.
+ */
+:root[data-mp-motion='reduce'] {
+  --mp-dur-1: 0ms;
+  --mp-dur-2: 0ms;
+  --mp-dur-3: 0ms;
+  --mp-dur-4: 0ms;
+}
+:root[data-mp-motion='reduce'] *,
+:root[data-mp-motion='reduce'] *::before,
+:root[data-mp-motion='reduce'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-mp-motion='reduce'] .mp-logo__moon { display: none; }

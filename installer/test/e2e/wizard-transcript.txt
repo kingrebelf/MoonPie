@@ -1,0 +1,631 @@
+# moonpie-setup --home <temp dir> --rehearsal, driven through a pty by drive-wizard.py
+# result: ok; exit status word: 0
+
+┌   Moon-Pie  guided setup  (rehearsal: nothing will be loaded on a GPU)
+│
+◇  What happens next ───────────────────────────────────────────────────────────╮
+│                                                                               │
+│  Nine short steps: where data lives, your hardware, which models to install,  │
+│  their Python environments, the network, security, monitoring, services,      │
+│  and a first API key with a smoke test.                                       │
+│                                                                               │
+│  Nothing is changed until you approve the summary at the end.                 │
+│  Press Enter to accept a suggestion. Ctrl+C leaves at any time.               │
+│                                                                               │
+├───────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Step 1 of 9 · Data directory and service user
+│
+│  Moon-Pie keeps everything in one directory: settings, the database, API key hashes, model files,
+│  generated images and sounds, agent workspaces and logs. Put it on a disk with room for models.
+│
+◆  Data directory
+│  <data dir>
+└
+◇  Data directory
+│  <data dir>
+│
+●  124 GB free of 126 GB on the disk that holds /tmp/claude-1001/-home-alice/e6014cca-21c1-462a-b03d-9625e56ca521/scratchpad/e2e.
+│
+◆  Who runs the server?
+│  ● You (alice), as a systemd user service (simplest; starts at boot once lingering is enabled)
+│  ○ A dedicated "moonpie" user, as a system service
+│  ○ No service: I start it myself
+└
+◇  Who runs the server?
+│  You (alice), as a systemd user service
+│
+◇  Step 2 of 9 · Hardware
+│
+◇  This machine ────────────────────────────────────────────────────────────────────╮
+│                                                                                   │
+│  Ubuntu 26.04.1 LTS                                                               │
+│  Intel(R) Xeon(R) CPU E5-2699 v3 @ 2.30GHz (72 threads), 252 GB RAM, 511 MB swap  │
+│  NVIDIA driver: 580.178.04                                                        │
+│                                                                                   │
+│  GPU  Name                  VRAM   Power cap  Temp   In use                       │
+│  ---  --------------------  -----  ---------  -----  ------                       │
+│  0    Tesla V100-PCIE-32GB  32 GB  185 W      44 °C  30 GB                        │
+│  1    Tesla V100-PCIE-32GB  32 GB  185 W      44 °C  319 MB                       │
+│  2    Tesla V100-PCIE-32GB  32 GB  185 W      46 °C  17 GB                        │
+│  3    Tesla V100-PCIE-32GB  32 GB  185 W      45 °C  29 GB                        │
+│                                                                                   │
+├───────────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Step 3 of 9 · Models
+│
+│  For each model you can install it now (download), use files that are already on this machine
+│  (they are linked, not copied), or skip it. Skipped models can be added later with `moonpie-setup add-model`.
+│
+◇  Qwen3.8-27B (Standard) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                        │
+│  The default chat and agent model: text, tool calling, reasoning, and vision when the optional projector is installed. This is the model the API serves as `default`.  │
+│                                                                                                                                                                        │
+│  Licence: Apache-2.0: commercial use allowed. Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth.                                                    │
+│  Download: 17 GB (unsloth/Qwen3.8-27B-GGUF, Qwen3.8-27B-UD-Q4_K_M.gguf)                                                                                                │
+│  On this machine: fits: fits with the recommended Q4_K_M file                                                                                                          │
+│  Found on disk: /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf (19 GB)                                                                  │
+│                                                                                                                                                                        │
+├────────────────────────────────────────────────────────────────────────────────���───────────────────────────────────────────────────────────────────────────────────────╯
+│
+◆  Qwen3.8-27B (Standard)
+│  ○ Install now (download 17 GB)
+│  ● Use the file found at /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf (linked into the data directory, not copied)
+│  ○ Skip
+└
+◇  Qwen3.8-27B (Standard)
+│  Use the file found at /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf
+│
+◆  Path of the GGUF file
+│  /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf
+└
+◇  Path of the GGUF file
+│  /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf
+│
+◆  Vision projector: Lets the model read images (`image_url` parts in chat). About 1.3 GB more VRAM.
+│  ● Use /mnt/data/Qwen/Qwen3.8-27B/vision/mmproj-Qwen3.8-27B-F16.gguf
+│  ○ Download (931 MB)
+│  ○ Skip
+└
+◇  Vision projector: Lets the model read images (`image_url` parts in chat). About 1.3 GB more VRAM.
+│  Use /mnt/data/Qwen/Qwen3.8-27B/vision/mmproj-Qwen3.8-27B-F16.gguf
+│
+◆  MTP draft head (speculative decoding): A small draft model that predicts several tokens ahead; llama-server runs it with `--spec-type draft-mtp`.
+Faster output for about 1.5 GB of VRAM. Needs a llama.cpp build with MTP support.
+│  ● Use /home/alice/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf
+│  ○ Download (1.4 GB)
+│  ○ Skip
+└
+◇  MTP draft head (speculative decoding): A small draft model that predicts several tokens ahead; llama-server runs it with `--spec-type draft-mtp`.
+Faster output for about 1.5 GB of VRAM. Needs a llama.cpp build with MTP support.
+│  Use /home/alice/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf
+│
+◇  Qwen3.8-27B OBLITERATED (Uncensored) ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                                                                                                     │
+│  The same model with its refusal behaviour removed (abliteration). Useful for fiction, red-team and research prompts that the standard model declines. Loaded on demand; it swaps with the standard model when they share a GPU.                    │
+│                                                                                                                                                                                                                                                     │
+│  Licence: Apache-2.0: commercial use allowed. Derivative of Qwen3.8-27B published by OBLITERATUS under Apache-2.0. You are responsible for what you do with an uncensored model; limit which API keys may use it (`models` allow-list on the key).  │
+│  Download: 17 GB (OBLITERATUS/Qwen3.8-27B-OBLITERATED, Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf)                                                                                                                                                         │
+│  On this machine: fits: fits with the recommended Q4_K_M file                                                                                                                                                                                       │
+│  Found on disk: /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf (17 GB)                                                                                                                                            │
+│                                                                                                                                                                                                                                                     │
+├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+◆  Qwen3.8-27B OBLITERATED (Uncensored)
+│  ○ Install now (download 17 GB)
+│  ● Use the file found at /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf (linked into the data directory, not
+copied)
+│  ○ Skip
+└
+◇  Qwen3.8-27B OBLITERATED (Uncensored)
+│  Use the file found at /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+│
+◆  Path of the GGUF file
+│  /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+└
+◇  Path of the GGUF file
+│  /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+│
+◆  Vision projector: Lets the model read images. About 1.3 GB more VRAM.
+│  ○ Download (931 MB)
+│  ● Skip
+└
+◇  Vision projector: Lets the model read images. About 1.3 GB more VRAM.
+│  Skip
+│
+◆  Add a model server that is already running (any OpenAI-compatible URL, for example another llama-server)?
+│  ○ Yes / ● No
+└
+
+◇  Add a model server that is already running (any OpenAI-compatible URL, for example another llama-server)?
+│  Yes
+│
+◆  Its base URL
+│  http://127.0.0.1:8000
+└
+│  [QR code shown here: 25 lines of block characters, removed from the transcript]
+│  http://127.0.0.1:18500
+│
+◆  Public model id for it
+│  local-model
+└
+│  s█│  sm█│  sma█│  smal█│  small█◇  Public model id for it
+│  small
+│
+◆  Model name the upstream expects (empty = the same id)
+│  _
+└
+│  m█│  mo█│  moo█│  moon█│  moonp█│  moonpi█│  moonpie█│  moonpie-█│  moonpie-d█│  moonpie-de█│  moonpie-dev█◇  Model name the upstream expects (empty = the same id)
+│  moonpie-dev
+│
+◆  How many requests may it serve at once?
+│  1
+└
+│  2█◇  How many requests may it serve at once?
+│  2
+│
+◆  Its context window in tokens
+│  32768
+└
+│  1█│  16█│  163█│  1638█│  16384█◇  Its context window in tokens
+│  16384
+│
+◇  Image, 3D, sound, video, avatar and voice models ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                                                             │
+│  Model      Does                                                          Licence                                                                        Download  VRAM    RAM     Here                     │
+│  ---------  ------------------------------------------------------------  -----------------------------------------------------------------------------  --------  ------  ------  -----------------------  │
+│  image      FLUX.2 Klein 4B (images)                                      Apache-2.0 (commercial ok)                                                     16 GB     22 GB   20 GB   fits: fits on every GPU  │
+│  cutout     BiRefNet (background removal)                                 MIT (commercial ok)                                                            445 MB    2.0 GB  2.0 GB  fits: fits on every GPU  │
+│  3d         TRELLIS.2 4B (image to 3D)                                    MIT + DINOv3 License (check a dependency licence before commercial use)        17 GB     29 GB   29 GB   fits: fits on every GPU  │
+│  sound      MOSS-SoundEffect v2.0 (sound effects)                         Apache-2.0 (commercial ok)                                                     11 GB     15 GB   12 GB   fits: fits on every GPU  │
+│  sound-sa3  Stable Audio 3 Small SFX (fast sound effects)                 Stability AI Community License + Gemma Terms (commercial use with conditions)  3.5 GB    2.9 GB  3.9 GB  fits: fits on every GPU  │
+│  video      Wan 2.2 VACE-Fun A14B + Lightning (video)                     Apache-2.0 (commercial ok)                                                     12 GB     29 GB   61 GB   fits: fits on every GPU  │
+│  avatar     Avatar (MuseTalk 1.5 lip-sync + LivePortrait motion)          MIT (models) + InsightFace non-commercial (NOT for commercial use)             8.5 GB    14 GB   7.8 GB  fits: fits on every GPU  │
+│  voice      Voice (Kokoro + Chatterbox speech, faster-whisper listening)  Apache-2.0 / MIT (commercial ok)                                               5.2 GB    7.8 GB  5.9 GB  fits: fits on every GPU  │
+│                                                                                                                                                                                                             │
+├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+◆  Which of these do you want? (space to tick, Enter to continue; none is fine)
+│  ◻ FLUX.2 Klein 4B (images) (16 GB; fits)
+│  ◻ BiRefNet (background removal)
+│  ◻ TRELLIS.2 4B (image to 3D)
+│  ◻ MOSS-SoundEffect v2.0 (sound effects)
+│  ◻ Stable Audio 3 Small SFX (fast sound effects)
+│  ◻ Wan 2.2 VACE-Fun A14B + Lightning (video)
+│  ◻ Avatar (MuseTalk 1.5 lip-sync + LivePortrait motion)
+│  ◻ Voice (Kokoro + Chatterbox speech, faster-whisper listening)
+└
+◇  Which of these do you want? (space to tick, Enter to continue; none is fine)
+│  none
+│
+◇  Proposed GPU homes ─────────────────────────────────────────────────────────────────────╮
+│                                                                                          │
+│  GPU  Name                  VRAM   Home of                                               │
+│  ---  --------------------  -----  -----------------------------------                   │
+│  0    Tesla V100-PCIE-32GB  32 GB  qwen3.8-27b, qwen3.8-27b-uncensored                   │
+│  1    Tesla V100-PCIE-32GB  32 GB  (spare: lent to whoever needs it)                     │
+│  2    Tesla V100-PCIE-32GB  32 GB  (spare: lent to whoever needs it)                     │
+│  3    Tesla V100-PCIE-32GB  32 GB  (spare: lent to whoever needs it)                     │
+│  qwen3.8-27b: always loaded; adds copies on GPU 1, 2, 3 when requests queue              │
+│  qwen3.8-27b-uncensored: loaded on demand; swaps with the default model on the same GPU  │
+│                                                                                          │
+│  A home is where a model normally lives. Idle GPUs are lent to whoever has work,         │
+│  and a home model gets its card back as soon as it has a job waiting.                    │
+│                                                                                          │
+├──────────────────────────────────────────────────────────────────────────────────────────╯
+│
+◆  Change any home GPU?
+│  ○ Yes / ● No
+└
+◇  Change any home GPU?
+│  No
+│
+●  qwen3.8-27b: suggested 3 parallel slot(s) of 32768 tokens, up to 4 copies for agent fan-out.
+│  22 GB for the weights and overhead leaves about 9 GB of a 32 GB card for context: 3 slots of 32768 tokens. Up to 4 copies may run when requests queue (they borrow idle GPUs).
+│  (The VRAM figures are estimates; the monitor shows the real use.)
+│
+◆  Use these suggestions for qwen3.8-27b?
+│  ● Yes / ○ No
+└
+◇  Use these suggestions for qwen3.8-27b?
+│  Yes
+│
+●  qwen3.8-27b-uncensored: suggested 4 parallel slot(s) of 32768 tokens.
+│  17 GB for the weights and overhead leaves about 14 GB of a 32 GB card for context: 4 slots of 32768 tokens. One copy only: no other GPU can hold it.
+│  (The VRAM figures are estimates; the monitor shows the real use.)
+│
+◆  Use these suggestions for qwen3.8-27b-uncensored?
+│  ● Yes / ○ No
+└
+◇  Use these suggestions for qwen3.8-27b-uncensored?
+│  Yes
+│
+●  llama-server: /home/alice/llama.cpp-qwen38/build/bin/llama-server
+│
+◇  Step 4 of 9 · Python environments
+│
+│  No generator model was selected, so no Python environment is needed. The LLM runs in llama-server.
+│
+◇  Step 5 of 9 · Network
+│
+│  The server listens on this machine only, unless you say otherwise. To reach it from elsewhere,
+│  use a Cloudflare Tunnel or your own reverse proxy rather than opening the port.
+│
+◆  Who may connect directly?
+│  ● This machine only (127.0.0.1) (safest; use a tunnel or proxy for the rest)
+│  ○ Any machine on my network (0.0.0.0)
+└
+◇  Who may connect directly?
+│  This machine only (127.0.0.1)
+│
+◆  Port for the web UI and API
+│  7700
+└
+│  7█│  77█│  779█│  7792█◇  Port for the web UI and API
+│  7792
+│
+◆  Public access from the internet
+│  ● None
+│  ○ Cloudflare Tunnel
+│  ○ My own reverse proxy (nginx or Caddy)
+└
+◇  Public access from the internet
+│  None
+│
+◆  Browser origins allowed to call the API from other sites (comma separated; empty = none)
+│  _
+└
+◇  Browser origins allowed to call the API from other sites (comma separated; empty = none)
+│
+◇  Step 6 of 9 · Security
+│
+◆  Create the owner account (it can do everything)
+│  ● Here, in the terminal
+│  ○ Continue in the browser
+└
+◇  Create the owner account (it can do everything)
+│  Here, in the terminal
+│
+◆  Owner user name
+│  owner
+└
+◇  Owner user name
+│  owner
+│
+◆  Owner password (10 characters or more)
+│  _
+└
+│  ▪_│  ▪▪_│  ▪▪▪_│  ▪▪▪▪_│  ▪▪▪▪▪_│  ▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_◇  Owner password (10 characters or more)
+│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪
+│
+●  Strength [########] strong (about 153 bits)  Strong.
+│
+◆  Again
+│  _
+└
+│  ▪_│  ▪▪_│  ▪▪▪_│  ▪▪▪▪_│  ▪▪▪▪▪_│  ▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_◇  Again
+│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪
+│
+◆  Add a second factor (TOTP: an authenticator app code at sign-in)? A QR code is shown after the server starts.
+│  ○ Yes / ● No
+└
+
+◇  Add a second factor (TOTP: an authenticator app code at sign-in)? A QR code is shown after the server starts.
+│  Yes
+│
+◆  Days a sign-in lasts
+│  14
+└
+◇  Days a sign-in lasts
+│  14
+│
+│  Default limits for new API keys (0 = no limit). Each key can be changed later in the web UI.
+│
+◆  Requests per minute per key
+│  0
+└
+◇  Requests per minute per key
+│  0
+│
+◆  Requests at once per key
+│  0
+└
+◇  Requests at once per key
+│  0
+│
+◆  Store prompts and answers with each request record? (Off is the private choice.)
+│  ○ Yes / ● No
+└
+◇  Store prompts and answers with each request record? (Off is the private choice.)
+│  No
+│
+◇  Other services on this machine that accept connections from the network ───────────────╮
+│                                                                                         │
+│  Proto  Address                     Port   Program                                      │
+│  -----  --------------------------  -----  -------------------------------------------  │
+│  tcp    0.0.0.0                     22     (another user; run `sudo ss -lntup` to see)  │
+│  tcp    0.0.0.0                     139    (another user; run `sudo ss -lntup` to see)  │
+│  tcp    0.0.0.0                     445    (another user; run `sudo ss -lntup` to see)  │
+│  udp    fe80::1234:56ff:fe78:9abc]  546    (another user; run `sudo ss -lntup` to see)  │
+│  udp    192.168.1.20                3702   (another user; run `sudo ss -lntup` to see)  │
+│  udp    0.0.0.0                     5353   (another user; run `sudo ss -lntup` to see)  │
+│  tcp    192.168.1.20                5357   (another user; run `sudo ss -lntup` to see)  │
+│  tcp    0.0.0.0                     8080   (another user; run `sudo ss -lntup` to see)  │
+│  tcp    0.0.0.0                     8086   python3                                      │
+│  tcp    0.0.0.0                     8787   (another user; run `sudo ss -lntup` to see)  │
+│  tcp    0.0.0.0                     8788   (another user; run `sudo ss -lntup` to see)  │
+│  tcp    192.168.1.20                9182   python3                                      │
+│  udp    *                           24599  example-game                                 │
+│  udp    *                           24600  example-game                                 │
+│  udp    *                           32863  (another user; run `sudo ss -lntup` to see)  │
+│  udp    *                           44768  (another user; run `sudo ss -lntup` to see)  │
+│  udp    *                           45384  (another user; run `sudo ss -lntup` to see)  │
+│  udp    0.0.0.0                     53232  (another user; run `sudo ss -lntup` to see)  │
+│  udp    *                           54937  (another user; run `sudo ss -lntup` to see)  │
+│  udp    *                           58506  (another user; run `sudo ss -lntup` to see)  │
+│                                                                                         │
+├─────────────────────────────────────────────────────────────────────────────────────────╯
+│
+▲  Moon-Pie does not manage these. Check that each one is meant to be reachable.
+│
+▲  SSH accepts passwords. Keys only is safer: set `PasswordAuthentication no` in /etc/ssh/sshd_config.d/ once your key works. The installer does not change SSH.
+│
+◇  Firewall ────────────────────────────────────╮
+│                                               │
+│  ufw is active. A matching profile would be:  │
+│                                               │
+│    sudo ufw default deny incoming             │
+│    sudo ufw default allow outgoing            │
+│    sudo ufw allow 22/tcp comment 'SSH'        │
+│    sudo ufw --force enable                    │
+│    sudo ufw status verbose                    │
+│                                               │
+├───────────────────────────────────────────────╯
+│
+◆  Apply this firewall profile during install? (You are asked once more before it runs.)
+│  ○ Yes / ● No
+└
+◇  Apply this firewall profile during install? (You are asked once more before it runs.)
+│  No
+│
+◆  Agent sandbox: bubblewrap works. Commands of server-side agents run confined to their project.
+│
+◆  Highest permission mode a server-side agent may use
+│  ○ ask
+│  ● auto (safe actions run, risky ones ask (suggested))
+│  ○ bypass
+└
+◇  Highest permission mode a server-side agent may use
+│  auto
+│
+◇  Step 7 of 9 · Monitoring
+│
+◆  Currency for cost figures
+│  USD
+└
+◇  Currency for cost figures
+│  USD
+│
+◆  Electricity price per kWh
+│  0.12
+└
+◇  Electricity price per kWh
+│  0.12
+│
+│  Wall power and CPU power can only be read by root (the BMC device and the RAPL counters). A small
+│  helper, `moonpie-sensors`, does only that: no network, no capabilities, one writable file.
+│  Without it the monitor shows GPU power only. Its unit is sensors/moonpie-sensors.service.
+│
+◆  Install the root sensors helper? (Needs sudo; shown before it runs.)
+│  ○ Yes / ● No
+└
+◇  Install the root sensors helper? (Needs sudo; shown before it runs.)
+│  No
+│
+◆  Alert webhook URL (empty = none)
+│  _
+└
+◇  Alert webhook URL (empty = none)
+│
+◇  Step 8 of 9 · Services
+│
+◇  moonpie-server.service → /home/alice/.config/systemd/user/moonpie-server.service (new) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                                                                                                   │
+│  # Moon-Pie server as a systemd USER unit of alice.                                                                                                                                                                                      │
+│  # Rendered by `moonpie-setup` from deploy/systemd/moonpie-server.user.service.tmpl. Edit the template or the wizard                                                                                                                              │
+│  # answers, not the installed copy: `moonpie-setup render-units` writes it again.                                                                                                                                                                 │
+│  #                                                                                                                                                                                                                                                │
+│  # Install by hand:                                                                                                                                                                                                                               │
+│  #   mkdir -p ~/.config/systemd/user && cp moonpie-server.service ~/.config/systemd/user/                                                                                                                                                         │
+│  #   systemctl --user daemon-reload && systemctl --user enable --now moonpie-server                                                                                                                                                               │
+│  #   sudo loginctl enable-linger alice        # start at boot, without a login                                                                                                                                                           │
+│  #                                                                                                                                                                                                                                                │
+│  # One process tree: the server starts llama-server, the Python model workers and cloudflared as its children.                                                                                                                                    │
+│                                                                                                                                                                                                                                                   │
+│  [Unit]                                                                                                                                                                                                                                           │
+│  Description=Moon-Pie server (gateway, GPU pool, monitor, agents)                                                                                                                                                                                 │
+│  Documentation=file:///home/alice/git/Moon-pie/docs/OPERATIONS.md                                                                                                                                                                        │
+│  StartLimitIntervalSec=300                                                                                                                                                                                                                        │
+│  StartLimitBurst=5                                                                                                                                                                                                                                │
+│                                                                                                                                                                                                                                                   │
+│  [Service]                                                                                                                                                                                                                                        │
+│  Type=simple                                                                                                                                                                                                                                      │
+│  WorkingDirectory=/home/alice/git/Moon-pie                                                                                                                                                                                               │
+│  Environment=MOONPIE_HOME=<data dir>                                                                                                                      │
+│  Environment=NODE_ENV=production                                                                                                                                                                                                                  │
+│  Environment=PATH=/home/alice/.local/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin                                                                                                                               │
+│  ExecStart=/home/alice/.local/node/bin/node /home/alice/git/Moon-pie/apps/server/bin/moonpie-server start --home <data dir> --log file  │
+│                                                                                                                                                                                                                                                   │
+│  Restart=on-failure                                                                                                                                                                                                                               │
+│  RestartSec=5                                                                                                                                                                                                                                     │
+│  TimeoutStartSec=120                                                                                                                                                                                                                              │
+│                                                                                                                                                                                                                                                   │
+│  # Stopping. SIGTERM goes to the server only; it drains requests and stops its children itself (it gives up after                                                                                                                                 │
+│  # 45 s). Whatever is still alive in the unit's control group after 75 s is killed, so a GPU worker can never                                                                                                                                     │
+│  # outlive the server and keep VRAM.                                                                                                                                                                                                              │
+│  KillMode=mixed                                                                                                                                                                                                                                   │
+│  KillSignal=SIGTERM                                                                                                                                                                                                                               │
+│  TimeoutStopSec=75                                                                                                                                                                                                                                │
+│  SendSIGKILL=yes                                                                                                                                                                                                                                  │
+│                                                                                                                                                                                                                                                   │
+│  # The video worker asks the kernel to kill it first when RAM runs out (oom_score_adj 1000). That must end one                                                                                                                                    │
+│  # worker, not the whole service, which is what the default policy would do.                                                                                                                                                                      │
+│  OOMPolicy=continue                                                                                                                                                                                                                               │
+│                                                                                                                                                                                                                                                   │
+│  # Limits.                                                                                                                                                                                                                                        │
+│  LimitNOFILE=65536                                                                                                                                                                                                                                │
+│  LimitCORE=0                                                                                                                                                                                                                                      │
+│  TasksMax=16384                                                                                                                                                                                                                                   │
+│  UMask=0077                                                                                                                                                                                                                                       │
+│                                                                                                                                                                                                                                                   │
+│  # Hardening that works in a user unit. No process of the service can gain privileges (no setuid, no sudo).                                                                                                                                       │
+│  # The agent sandbox (bubblewrap with user namespaces) was checked to work under this setting.                                                                                                                                                    │
+│  NoNewPrivileges=yes                                                                                                                                                                                                                              │
+│  # Not set, on purpose:                                                                                                                                                                                                                           │
+│  #   ProtectSystem / ProtectHome / PrivateTmp: in a user unit they need a private user namespace, which hides the                                                                                                                                 │
+│  #     NVIDIA device nodes' ownership and breaks nested bubblewrap. The system unit template sets them.                                                                                                                                           │
+│  #   PrivateDevices: the workers need /dev/nvidia*.                                                                                                                                                                                               │
+│  #   RestrictNamespaces: the agent sandbox creates namespaces.                                                                                                                                                                                    │
+│  #   MemoryDenyWriteExecute: Node.js and PyTorch generate code at run time.                                                                                                                                                                       │
+│                                                                                                                                                                                                                                                   │
+│  [Install]                                                                                                                                                                                                                                        │
+│  WantedBy=default.target                                                                                                                                                                                                                          │
+│                                                                                                                                                                                                                                                   │
+├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+│  Hardened where it is compatible: no new privileges, restart on failure, limits, and a kill mode
+│  that makes sure GPU workers die with the server. deploy/systemd/README.md explains each line.
+│
+◆  Install and enable moonpie-server.service at the end?
+│  ○ Yes / ● No
+└
+◇  Install and enable moonpie-server.service at the end?
+│  No
+│
+◇  Step 9 of 9 · First API key and smoke test
+│
+◆  Create a first API key? (Shown once at the end.)
+│  ● Yes / ○ No
+└
+◇  Create a first API key? (Shown once at the end.)
+│  Yes
+│
+◆  Name of the key
+│  first-key
+└
+◇  Name of the key
+│  first-key
+│
+◆  Run a smoke test at the end (health, model list, a short chat, the queue snapshot)?
+│  ● Yes / ○ No
+└
+◇  Run a smoke test at the end (health, model list, a short chat, the queue snapshot)?
+│  Yes
+│
+◇  Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                       │
+│  Data directory   <data dir>  │
+│  Service          user unit, user alice (rendered only)                                                      │
+│  Listeners        127.0.0.1:7792 full                                                                                 │
+│  Public access    none                                                                                                │
+│  LLM              qwen3.8-27b (disabled): 3 x 32768 tokens, home GPU 0, up to 4 copies, vision, MTP                   │
+│  LLM              qwen3.8-27b-uncensored (disabled): 4 x 32768 tokens, home GPU 0, up to 1 copies                     │
+│  LLM              small: external http://127.0.0.1:18500, 2 slot(s)                                                   │
+│  Default LLM      small                                                                                               │
+│  Generators       none                                                                                                │
+│  Downloads        0 file(s)                                                                                           │
+│  Links            4 existing file(s) linked into models/                                                              │
+│  Environments     none                                                                                                │
+│  Owner            owner + TOTP; sessions last 14 days                                                                 │
+│  Agents           max permission mode auto; body logging off                                                          │
+│  Monitoring       0.12 USD/kWh; sensors helper no; webhook none                                                       │
+│  First API key    first-key; smoke test yes                                                                           │
+│                                                                                                                       │
+├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+◆  Apply this setup?
+│  ● Yes, apply
+│  ○ Save my answers and stop
+│  ○ Cancel: change nothing
+└
+◇  Apply this setup?
+│  Yes, apply
+
+◆ Data directory
+│ create <data dir> (config, secrets, database, models, outputs, logs)
+
+◆ Existing model files
+│ link <data dir>/models/llm/Qwen3.8-27B-Q4_K_M.official.gguf -> /home/alice/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.official.gguf
+│ link <data dir>/models/llm/mmproj-Qwen3.8-27B-F16.gguf -> /mnt/data/Qwen/Qwen3.8-27B/vision/mmproj-Qwen3.8-27B-F16.gguf
+│ link <data dir>/models/llm/mtp-Qwen3.8-27B-Q4_0.gguf -> /home/alice/models/Qwen3.8-27B-GGUF/mtp-Qwen3.8-27B-Q4_0.gguf
+│ link <data dir>/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf -> /home/alice/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf
+
+◆ Configuration
+│ write <data dir>/config.json
+
+◆ Services
+│ render <data dir>/install/units/moonpie-server.service (not installed yet; target /home/alice/.config/systemd/user/moonpie-server.service)
+│ The units were not installed. To install them later:
+│       install -D -m 0644 <data dir>/install/units/moonpie-server.service /home/alice/.config/systemd/user/moonpie-server.service
+│       systemctl --user daemon-reload
+│       systemctl --user enable moonpie-server
+│       sudo loginctl enable-linger alice
+
+◆ Firewall
+│ ufw profile for this install (nothing is changed unless you run it):
+│       sudo ufw default deny incoming
+│       sudo ufw default allow outgoing
+│       sudo ufw allow 22/tcp comment 'SSH'
+│       sudo ufw --force enable
+│       sudo ufw status verbose
+
+◆ Database and owner account
+✓ database <data dir>/db/moonpie.sqlite is at schema version 2 of 2
+✓ owner "owner" created
+
+◆ First API key
+
+API key "first-key" (shown once, store it now)
+
+    mp_<id>_<redacted>
+
+◆ Smoke test
+│ starting the server for the test: /home/alice/git/Moon-pie/apps/server/bin/moonpie-server start --home <data dir>
+✓ health: GET /health 200
+✓ models: GET /v1/models: small
+✓ chat completion: model small replied "pie" (2 tokens), request id req_kaf1trsb57u9jua1c1vm
+✓ queue snapshot: GET /api/pool: 4 GPU(s), 0 model(s), 0 queue(s), 0 replica(s) loaded, 0 problem(s)
+│
+◇  Two-factor sign-in ────────────────────────────────────────────────╮
+│                                                                     │
+│  [QR code shown here: 25 lines of block characters, removed from the transcript]
+│                                                                     │
+│  Scan this with an authenticator app, or enter the secret by hand:  │
+│                                                                     │
+│      <TOTP secret redacted>                               │
+│                                                                     │
+├─────────────────────────────────────────────────────────────────────╯
+│
+◆  The 6-digit code the app shows now (Enter to skip)
+│  123456
+└
+│  1█│  17█│  177█│  1774█│  17743█│  177436█◇  The 6-digit code the app shows now (Enter to skip)
+│  177436
+│
+◆  Two-factor sign-in is on.
+│
+◇  Done. What next ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                                                    │
+│  Web UI          http://127.0.0.1:7792                                                                                                                                                             │
+│  API             http://127.0.0.1:7792/v1   (OpenAI and Anthropic compatible)                                                                                                                      │
+│  Config          <data dir>/config.json                                                                    │
+│  Units           <data dir>/install/units/moonpie-server.service                                           │
+│  Start by hand   /home/alice/git/Moon-pie/apps/server/bin/moonpie-server start --home <data dir>  │
+│  Check again     moonpie-setup doctor --home <data dir>                                                    │
+│  Desktop app     apps/desktop/release/ (AppImage, .deb, Windows portable); connect it with an API key. docs/DESKTOP.md                                                                             │
+│  Docs            docs/INSTALL.md, docs/OPERATIONS.md, docs/API.md, docs/GPU-POOL.md                                                                                                                │
+│                                                                                                                                                                                                    │
+├────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+└  Moon-Pie is set up.
+

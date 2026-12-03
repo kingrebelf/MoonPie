@@ -1,0 +1,73 @@
+/* Studio: the song editor (repaint, cover, extend). Prefix st-edit / st-ewave. Colours from tokens; --st-kind is the music hue. */
+.st-edit {
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; margin-bottom: 16px; border-radius: var(--mp-r-lg);
+  border: 1px solid color-mix(in oklab, var(--st-kind) 40%, var(--mp-line-2));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--st-kind) 10%, var(--mp-surface-2)) 0%, var(--mp-surface-2) 55%);
+  box-shadow: 0 10px 30px -18px color-mix(in oklab, var(--st-kind) 60%, transparent);
+}
+.st-edit__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.st-edit__badge {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: var(--mp-ink-1);
+  background: color-mix(in oklab, var(--st-kind) 28%, var(--mp-surface-3)); box-shadow: 0 0 16px -4px var(--st-kind);
+}
+.st-edit__titles { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.st-edit__titles small { font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+
+.st-edit__modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .st-edit__modes { grid-template-columns: minmax(0, 1fr); } }
+.st-edit__mode {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; text-align: left;
+  border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); color: var(--mp-ink-2);
+  font: inherit; cursor: pointer; transition: border-color var(--mp-dur-2), background var(--mp-dur-2), transform var(--mp-dur-2);
+}
+.st-edit__mode:hover { border-color: var(--mp-line-3); transform: translateY(-1px); }
+.st-edit__mode.is-on { color: var(--mp-ink-1); background: color-mix(in oklab, var(--st-kind) 12%, var(--mp-surface-2)); border-color: transparent; }
+.st-edit__mode b { font-size: var(--mp-text-sm); }
+.st-edit__mode small { font-size: var(--mp-text-xs); color: var(--mp-ink-3); line-height: 1.35; }
+.st-edit__mode-icon {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; margin-bottom: 2px;
+  background: color-mix(in oklab, var(--st-kind) 18%, transparent); color: var(--mp-ink-1);
+}
+.st-edit__mode.is-on .st-edit__mode-icon { background: var(--st-kind); color: var(--mp-bg); }
+
+/* the waveform with its region */
+.st-ewave { display: flex; flex-direction: column; gap: 4px; user-select: none; }
+.st-ewave__track {
+  position: relative; height: 92px; border-radius: var(--mp-r-md); background: var(--mp-surface-inset); border: 1px solid var(--mp-line-2);
+  overflow: hidden; touch-action: none;
+}
+.st-ewave--repaint .st-ewave__track { cursor: crosshair; }
+.st-ewave__song { position: absolute; top: 8px; bottom: 8px; display: flex; align-items: center; gap: 1px; padding: 0 4px; transition: left var(--mp-dur-3), width var(--mp-dur-3); }
+.st-ewave__song i { flex: 1; min-width: 1px; border-radius: 2px; background: color-mix(in oklab, var(--mp-ink-3) 70%, transparent); transition: background var(--mp-dur-2); }
+.st-ewave__song i.is-in { background: var(--st-kind); }
+.st-ewave--cover .st-ewave__song i { background: color-mix(in oklab, var(--st-kind) 45%, var(--mp-ink-3)); }
+.st-ewave__sel {
+  position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--st-kind); border-right: 2px solid var(--st-kind);
+  background: color-mix(in oklab, var(--st-kind) 18%, transparent); pointer-events: none;
+}
+.st-ewave__handle { position: absolute; top: 50%; width: 10px; height: 26px; margin-top: -13px; border-radius: 5px; background: var(--st-kind); box-shadow: 0 0 10px -2px var(--st-kind); }
+.st-ewave__handle--l { left: -6px; }
+.st-ewave__handle--r { right: -6px; }
+.st-ewave__tag {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 1px 7px; border-radius: var(--mp-r-pill); font-size: var(--mp-text-2xs); color: var(--mp-bg); background: var(--st-kind);
+}
+.st-ewave__new {
+  position: absolute; top: 6px; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: var(--mp-text-xs);
+  border: 1.5px dashed var(--st-kind); border-radius: var(--mp-r-md); color: var(--mp-ink-1);
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--st-kind) 16%, transparent) 0 8px, transparent 8px 16px);
+  overflow: hidden; white-space: nowrap;
+}
+.st-ewave__cover {
+  position: absolute; right: 8px; bottom: 6px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: var(--mp-text-xs);
+  border-radius: var(--mp-r-pill); background: color-mix(in oklab, var(--mp-surface-3) 85%, transparent); color: var(--mp-ink-2);
+}
+.st-ewave__cover svg { animation: st-edit-spin 4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .st-ewave__cover svg { animation: none; } }
+@keyframes st-edit-spin { to { transform: rotate(360deg); } }
+.st-ewave__playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--mp-ink-1); box-shadow: 0 0 6px var(--mp-ink-1); pointer-events: none; }
+.st-ewave__axis { display: flex; justify-content: space-between; font-size: var(--mp-text-2xs); color: var(--mp-ink-3); }
+
+.st-edit__wavebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.st-edit__wavebar small { font-size: var(--mp-text-xs); }
+.st-edit__times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Share Slices explainer</title>
+<link rel="stylesheet" href="../prop-shop/kit.css" />
+<style>
+  .hero { top: 130px; }
+  .hero h1 span { color: #7cc4ff; }
+  .fly { left: 0; right: 0; top: 380px; height: 150px; }
+  .fly .who { position: absolute; top: 20px; width: 150px; text-align: center; font-size: 22px; color: #c9c2e0; }
+  .fly .who i { display: grid; place-items: center; width: 92px; height: 92px; margin: 0 auto 8px; border-radius: 50%; font-style: normal; font-size: 44px; background: rgba(26, 23, 64, 0.9); border: 2px solid rgba(190, 180, 255, 0.3); }
+  .fly .link { position: absolute; top: 44px; left: 0; padding: 10px 20px; border-radius: 99px; font: 600 22px ui-monospace, monospace; color: #120f2c; background: linear-gradient(90deg, #7cc4ff, #9d8cff); box-shadow: 0 0 30px rgba(124, 196, 255, 0.6); white-space: nowrap; }
+  .hash { left: 170px; right: 170px; top: 470px; display: flex; align-items: center; justify-content: center; gap: 22px; font: 600 23px ui-monospace, monospace; }
+  .hash span { padding: 12px 18px; border-radius: 14px; background: rgba(6, 5, 22, 0.8); border: 1px solid rgba(190, 180, 255, 0.28); }
+  .hash .t { color: #7cc4ff; }
+  .hash .h { color: #948eb8; }
+  .hash b { font-family: 'Figtree'; font-size: 20px; color: #c9c2e0; font-weight: 500; }
+  .guard { left: 120px; right: 120px; top: 110px; display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: center; }
+  .guard svg { width: 280px; height: 300px; }
+  .guard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .guard li { display: flex; align-items: center; gap: 16px; font-size: 27px; padding: 13px 20px; border-radius: 16px; background: rgba(26, 23, 64, 0.86); border: 1px solid rgba(190, 180, 255, 0.25); }
+  .guard li i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #6ee7c8; color: #120f2c; font-style: normal; font-weight: 800; }
+  .guard li small { color: #948eb8; font-size: 19px; margin-left: auto; }
+  .off { left: 0; right: 0; top: 250px; text-align: center; }
+  .off .sw { display: inline-flex; align-items: center; gap: 22px; padding: 22px 36px; border-radius: 24px; font-size: 34px; background: rgba(26, 23, 64, 0.9); border: 1px solid rgba(190, 180, 255, 0.3); }
+  .off .tog { width: 92px; height: 50px; border-radius: 99px; background: #3a3566; position: relative; }
+  .off .tog i { position: absolute; top: 5px; left: 5px; width: 40px; height: 40px; border-radius: 50%; background: #fff3dc; }
+  .off p { font-size: 25px; color: #c9c2e0; margin: 26px 0 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="top"><span class="moon"></span><b>Share Slices</b><span class="step" id="step">Workflows · Share</span></div>
+
+  <div class="card center hero" data-in="0.3" data-out="4.3">
+    <h1>Send a link,<br /><span>not a file.</span></h1>
+  </div>
+  <div class="card fly" data-in="0.9" data-out="4.3">
+    <div class="who" style="left: 250px"><i>🙂</i>You</div>
+    <div class="who" style="left: 880px"><i>🎧</i>A friend</div>
+    <div class="link" id="flying">moonpie.example/s/9fK2…tQ</div>
+  </div>
+
+  <div class="card hash" data-in="18.6" data-out="22.2">
+    <span class="t">/s/Fj_2GAUCBhk…Hh5h</span><b>the server keeps only</b><span class="h">sha256 → 8c1e…a07d</span>
+  </div>
+
+  <div class="card guard" data-in="35.2" data-out="40.8">
+    <svg viewBox="0 0 280 300" fill="none"><path d="M140 14l104 38v82c0 70-44 124-104 152C80 258 36 204 36 134V52z" fill="rgba(26,23,64,0.9)" stroke="#7cc4ff" stroke-width="6" stroke-linejoin="round"/><path id="tick" d="M92 150l34 36 66-76" stroke="#6ee7c8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
+    <ul>
+      <li class="g"><i>✓</i>Read-only<small>nothing can be made or changed</small></li>
+      <li class="g"><i>✓</i>Only what the link names<small>no listing</small></li>
+      <li class="g"><i>✓</i>256-bit secret link<small>cannot be guessed</small></li>
+      <li class="g"><i>✓</i>Rate-limited<small>per address</small></li>
+      <li class="g"><i>✓</i>Every open in the audit log</li>
+    </ul>
+  </div>
+
+  <div class="card off" data-in="46.4" data-out="48.6">
+    <div class="sw"><span class="tog"><i></i></span>Share links: off by default</div>
+    <p>Settings → Security → Share links. No new port, address or tunnel is opened.</p>
+  </div>
+
+  <div id="caption"></div>
+  <div id="bar"></div>
+</div>
+<script src="shots/marks.js"></script>
+<script src="../prop-shop/kit.js"></script>
+<script>
+  const captions = [
+    { at: 0.6, text: 'Share Slices sends a friend a link, not a file.', until: 4.1 },
+    { at: 4.6, text: 'On any result or collection in the Library, press Share.', until: 8.5 },
+    { at: 9.4, text: 'Choose when the link ends. Add a passcode if you like, and decide whether the file may be downloaded.', until: 15.8 },
+    { at: 17.0, text: 'The link is shown once. The server keeps only a fingerprint of it.', until: 21.7 },
+    { at: 22.6, text: 'Your friend opens a small page. A song comes with its cover and lyrics. No account is needed.', until: 29.3 },
+    { at: 30.0, text: 'A whole collection works too, and 3D models can be turned around.', until: 34.7 },
+    { at: 35.4, text: 'It is read only. Visitors see what the link names, and nothing else.', until: 40.2 },
+    { at: 41.0, text: 'You see how often it was opened, and one click switches it off.', until: 45.2 },
+    { at: 46.6, text: 'Sharing stays off until the owner turns it on in Settings.', until: 50.9 },
+  ];
+  const steps = [[0, 'Workflows · Share'], [4.4, '1 · Press Share'], [9.2, '2 · Expiry, passcode, download'], [16.8, '3 · Copy the link'], [22.4, '4 · What your friend sees'], [35.2, 'Security'], [40.8, '5 · Views and Switch off'], [46.4, 'Off by default']];
+  const text = window.MARKS.enabledText ?? { x: 700, y: 350, w: 300, h: 20 };
+  const enabled = { x: text.x - 60, y: text.y - 26, w: 520, h: 62 };
+  Kit.init({
+    duration: 52.5,
+    captions,
+    marks: window.MARKS,
+    shots: [
+      { img: 'shots/03-details.png', from: 4.3, to: 9.4, cams: [{ t: 4.3, zoom: 1.05 }, { t: 6.6, on: 'share', zoom: 1.5 }], rings: [{ on: 'share', from: 6.0, to: 9.0 }], cursor: [{ t: 4.8, on: { x: 900, y: 300, w: 10, h: 10 } }, { t: 7.0, on: 'share', click: true }] },
+      { img: 'shots/04-dialog.png', from: 9.2, to: 16.9, cams: [{ t: 9.2, zoom: 1.2, on: 'passcode' }, { t: 11.0, on: 'expires', zoom: 1.6 }, { t: 13.2, on: 'passcode', zoom: 1.6 }, { t: 15.6, on: 'create', zoom: 1.6 }], rings: [{ on: 'expires', from: 10.0, to: 12.2, label: '1 day · 7 days · 30 days · never' }, { on: 'passcode', from: 12.6, to: 14.6, label: 'optional' }, { on: 'create', from: 15.2, to: 16.7 }], cursor: [{ t: 10.0, on: 'expires' }, { t: 13.2, on: 'passcode' }, { t: 15.8, on: 'create', click: true }] },
+      { img: 'shots/05-link.png', from: 16.7, to: 22.6, cams: [{ t: 16.7, zoom: 1.25, on: 'link' }, { t: 18.6, on: 'link', zoom: 1.55 }], rings: [{ on: 'link', from: 17.6, to: 20.4, label: 'shown once' }] },
+      { img: 'shots/06-song.png', from: 22.4, to: 30.0, cams: [{ t: 22.4, zoom: 1 }, { t: 25.4, zoom: 1.3, on: { x: 360, y: 200, w: 560, h: 320 } }, { t: 28.2, zoom: 1.45, on: { x: 620, y: 300, w: 560, h: 300 } }] },
+      { img: 'shots/07-collection.png', from: 29.8, to: 32.4, cams: [{ t: 29.8, zoom: 1 }, { t: 31.8, zoom: 1.25, on: { x: 80, y: 60, w: 560, h: 420 } }] },
+      { img: 'shots/08-model.png', from: 32.2, to: 35.4, cams: [{ t: 32.2, zoom: 1 }, { t: 34.6, zoom: 1.2 }] },
+      { img: 'shots/01-links.png', from: 40.6, to: 44.4, cams: [{ t: 40.6, zoom: 1.05 }, { t: 42.2, on: 'row', zoom: 1.3 }, { t: 43.6, on: 'off', zoom: 1.6 }], rings: [{ on: { x: 286, y: 628, w: 240, h: 26 }, from: 41.4, to: 43.0, label: 'opened 12 times' }, { on: 'off', from: 43.2, to: 44.2 }], cursor: [{ t: 41.6, on: 'row' }, { t: 43.8, on: 'off', click: true }] },
+      { img: 'shots/09-ended.png', from: 44.2, to: 46.6, cams: [{ t: 44.2, zoom: 1.2 }] },
+      { img: 'shots/10-setting.png', from: 48.4, to: 52.5, cams: [{ t: 48.4, zoom: 1.15, on: enabled }, { t: 50.2, on: enabled, zoom: 1.5 }], rings: [{ on: enabled, from: 49.4, to: 52.3, label: 'the owner decides' }] },
+    ],
+    onSeek(t, { clamp, ease }) {
+      let label = steps[0][1];
+      for (const [at, text] of steps) if (t >= at) label = text;
+      document.getElementById('step').textContent = label;
+      // The link flies from you to the friend.
+      const p = ease((t - 1.4) / 2.0);
+      document.getElementById('flying').style.transform = `translateX(${(410 + (870 - 410 - 150) * p).toFixed(1)}px) translateY(${(-26 * Math.sin(p * Math.PI)).toFixed(1)}px)`;
+      // The shield's tick is drawn, then the list fills in.
+      document.getElementById('tick').setAttribute('stroke-dashoffset', (1 - ease((t - 35.8) / 0.7)).toFixed(3));
+      document.querySelectorAll('.guard .g').forEach((li, i) => {
+        const on = ease((t - (36.2 + i * 0.6)) / 0.4);
+        li.style.opacity = on.toFixed(3);
+        li.style.transform = `translateX(${((1 - on) * 30).toFixed(1)}px)`;
+      });
+    },
+  });
+</script>
+</body>
+</html>

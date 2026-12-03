@@ -1,0 +1,289 @@
+{
+  "id": "sound-post",
+  "kind": "sound",
+  "title": "Audio export, clips and waveforms (CPU)",
+  "description": "CPU-only audio ops of the sound studios: downloads in MP3, FLAC or OGG with export options, clips and waveform peaks, for sound effects, songs and speech. No model, no GPU: they run at once instead of waiting for a GPU model to load.",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "model_id": "none",
+  "python_env": "${MOONPIE_RUNTIME}/envs/sfx",
+  "python_version": "3.12.15",
+  "entry": "workers/sound/post_worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1"
+    },
+    "args": []
+  },
+  "vram_mb": 0,
+  "host_ram_mb": 1000,
+  "gpus_per_replica": 0,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [],
+  "idle_ttl_s": null,
+  "priority": 0,
+  "capacity": 4,
+  "cpu_capacity": 4,
+  "max_replicas": 1,
+  "startup_timeout_s": 60,
+  "shutdown_grace_s": 20,
+  "supports_park": false,
+  "unload_exits": false,
+  "default_op": "export",
+  "job_schema": {
+    "$ref": "#/ops/export/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "audio.<format>",
+      "kind": "audio",
+      "mime": "audio/wav | audio/flac | audio/mpeg | audio/ogg",
+      "optional": false
+    }
+  ],
+  "self_check": {
+    "imports": [
+      "numpy",
+      "soundfile"
+    ],
+    "binaries": [
+      "ffmpeg"
+    ]
+  },
+  "installer_notes": [
+    "Same Python environment as the sound worker (numpy, soundfile) plus ffmpeg on PATH. No GPU (gpus_per_replica 0): keep one replica running with pool.models[\"sound-post\"].min_replicas = 1."
+  ],
+  "model_paths": [],
+  "downloads": [],
+  "companions": [],
+  "ops": {
+    "export": {
+      "description": "Transcode / trim / fade a master WAV with ffmpeg (legacy GET /v1/jobs/{id}/audio). Works for MOSS and Stable Audio 3 masters. Filter order: atrim+asetpts, volume, afade in, afade out, dynaudnorm. Codecs: wav pcm_s24le, flac flac, mp3 libmp3lame -q:a 0, ogg libvorbis -q:a 8.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "format": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "wav",
+            "description": "wav, flac, mp3 or ogg (anything else: 422 \"Format must be wav, flac, mp3 or ogg\")"
+          },
+          "sample_rate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "description": "Output sample rate; null or 0: keep the source rate"
+          },
+          "stereo": {
+            "type": "boolean",
+            "default": false,
+            "description": "true forces 2 channels (overrides channels)"
+          },
+          "channels": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "auto",
+            "description": "auto, mono or stereo (any other text behaves as auto, as in the legacy API)"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": false,
+            "description": "ffmpeg dynaudnorm=f=150:g=3:p=0.95"
+          },
+          "gain_db": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": 30,
+            "default": 0.0
+          },
+          "fade_in": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "fade_out": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "trim_start": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0.0
+          },
+          "trim_end": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null,
+            "description": "null or 0: end of the sound"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Optional download name; sanitised like the legacy API and returned as metadata.filename with the extension"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.<format>",
+          "kind": "audio",
+          "mime": "audio/wav | audio/flac | audio/mpeg | audio/ogg",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "format",
+        "mime",
+        "filename",
+        "sample_rate",
+        "channels",
+        "duration",
+        "source_sample_rate",
+        "source_channels",
+        "source_duration",
+        "ffmpeg_args"
+      ]
+    },
+    "clip": {
+      "description": "Save a cut of a master as a new 24-bit PCM WAV (legacy POST /v1/jobs/{id}/clip). keep: only start..end. remove: cut start..end out and join the rest with a 10 ms crossfade. Minimum selection / remainder: 20 ms.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "maxLength": 16,
+            "default": "keep",
+            "description": "keep or remove (anything else: 422 \"mode must be keep or remove\")"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "fade_in": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.0
+          },
+          "fade_out": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0.01
+          },
+          "gain_db": {
+            "type": "number",
+            "minimum": -30,
+            "maximum": 30,
+            "default": 0.0,
+            "description": "Volume change in dB, applied before the fades (Moon-Pie addition for the Studio trim editor)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "sample_rate",
+        "channels",
+        "duration",
+        "seconds",
+        "clip"
+      ]
+    },
+    "peaks": {
+      "description": "Waveform overview of a master (legacy GET /v1/jobs/{id}/peaks): per-chunk absolute peaks across all channels, rounded to 4 decimals. No output file; the result is in metadata.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "description": "Blob reference of the master WAV; {\"path\": ...} preferred",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "default": 600,
+            "description": "Number of peaks; clamped to 50..2000 as the legacy API did (not rejected)"
+          }
+        }
+      },
+      "outputs": [],
+      "result_metadata": [
+        "duration",
+        "peaks",
+        "points",
+        "sample_rate"
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Models: explainer</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<script src="img/rects.js"></script>
+<script src="engine.js"></script>
+<script>
+const { around, rect } = window.kit;
+const TABS = [414, 300, 1464, 640]; // the tab strip and the top of what is under it
+const DOWN = [414, 380, 1464, 600];
+window.series({
+  duration: 57,
+  tag: 'Manage · Models',
+  intro: {
+    to: 5,
+    title: 'Models',
+    sub: 'Find, download and look after the language models this server runs.',
+    chips: [['Discover', 'what fits'], ['Download', 'onto the server'], ['Add', 'as a model'], ['Test', 'that it loads'], ['Use', 'in Chat and the API']],
+  },
+  shots: [
+    { from: 5, to: 12.6, step: '1 · Discover', src: 'img/discover.jpg', focus: around([rect('discover.rec'), rect('discover.hardware')], 30), ring: rect('discover.card'), ringAt: 0.42,
+      caption: 'Every model is judged against <em>your graphics cards</em>.' },
+    { from: 12.6, to: 22.2, step: '2 · Pick a version', src: 'img/repo.jpg', start: [414, 60, 1464, 960], focus: around([rect('repo.first'), rect('repo.last'), [414, 700, 100, 100]], 34), ring: rect('repo.download'), ringAt: 0.56,
+      caption: 'Each version says whether it fits. <em>Download</em> fetches it onto the server.' },
+    { from: 22.2, to: 24.6, step: '3 · Download and add', src: 'img/downloading-1.jpg', start: TABS, focus: DOWN, caption: 'Downloads shows the <em>progress</em>.' },
+    { from: 24.6, to: 27, step: '3 · Download and add', src: 'img/downloading-2.jpg', start: DOWN, focus: DOWN, caption: 'Downloads shows the <em>progress</em>.' },
+    { from: 27, to: 30.8, step: '3 · Download and add', src: 'img/downloaded.jpg', start: DOWN, focus: DOWN, ring: rect('ready.add'), ringAt: 0.18,
+      caption: 'When it lands: <em>Add as a model</em>. Its settings are read from the file.' },
+    { from: 30.8, to: 37.8, step: 'Or add a file you already have', src: 'img/file.jpg', focus: around([rect('file.server'), rect('file.upload')], 30), ring: rect('file.upload'), ringAt: 0.6,
+      caption: 'From a <em>folder on the server</em>, or uploaded from <em>your computer</em>.' },
+    { from: 37.8, to: 40.4, step: 'Installed', src: 'img/installed.jpg', focus: [414, 380, 1464, 654], caption: 'Installed lists <em>what you have</em>.' },
+    { from: 40.4, to: 42.8, step: 'Installed', src: 'img/actions.jpg', start: [414, 100, 1464, 654], focus: [414, 200, 1100, 492], ring: around([rect('actions.edit'), rect('actions.test')], 6), ringAt: 0.3,
+      caption: '<em>Edit</em> it, <em>test</em> that it loads, or make it the default.' },
+    { from: 42.8, to: 44.8, step: 'Installed', src: 'img/edit.jpg', start: [300, 0, 1320, 590], focus: [300, 0, 1320, 590], caption: '<em>Edit</em> it, <em>test</em> that it loads, or make it the default.' },
+    { from: 44.8, to: 50.8, step: 'Health', src: 'img/health.jpg', focus: [414, 380, 1464, 654], caption: 'Health checks every generator\'s files, <em>without using a graphics card</em>.' },
+  ],
+  outro: {
+    from: 50.8,
+    title: 'Where next',
+    cards: [
+      ['✦', 'Chat', 'Pick the new model in the model menu and talk to it.', '/chat'],
+      ['✱', 'API keys', 'Call it from your own tools, by its name.', '/keys'],
+      ['▦', 'GPU pool', 'Decide which card each model lives on.', 'Settings → GPU pool'],
+    ],
+    foot: 'Find it under <em>Manage → Models</em>',
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+/* The "Trim & fade" call to action in the job drawer (TrimPanel.tsx). Tokens only. */
+.st-trim__cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--mp-r-lg);
+  border: 1px dashed color-mix(in srgb, var(--mp-violet) 40%, var(--mp-line-2));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mp-violet) 10%, transparent), color-mix(in srgb, var(--mp-gold) 8%, transparent));
+}
+.st-trim__cta b { display: block; font-size: var(--mp-text-sm); color: var(--mp-ink-1); }
+.st-trim__cta small { display: block; font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
+.st-trim__cta > .mp-tile { flex: none; }

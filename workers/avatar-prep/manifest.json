@@ -1,0 +1,214 @@
+{
+  "id": "avatar-prep",
+  "kind": "avatar",
+  "title": "Avatar studio: footage checks and profile preparation (CPU)",
+  "description": "The CPU half of the Avatar studio worker (workers/avatar-video): quality checks of uploaded footage and the preparation of a profile's clips (25 fps, scored segments, idle loop, portrait). Same code and environment, no GPU.",
+  "license": "Apache-2.0 (own code); OpenCV (Apache-2.0), MediaPipe (Apache-2.0), ffmpeg (LGPL/GPL, an external program)",
+  "commercial_use": true,
+  "version": "1.0.0",
+  "model_id": "none (MediaPipe Face Mesh, bundled)",
+  "python_env": "${MOONPIE_AVATAR_ENVS}/avatar-studio",
+  "python_version": "3.10.22",
+  "entry": "workers/avatar-video/prep_worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "CUDA_VISIBLE_DEVICES": "",
+      "OMP_NUM_THREADS": "8",
+      "MOONPIE_AVATAR_MODELS": "${MOONPIE_AVATAR_MODELS}",
+      "MOONPIE_AVATAR_SRC": "${MOONPIE_AVATAR_SRC}"
+    },
+    "args": []
+  },
+  "model_paths": [],
+  "downloads": [],
+  "vram_mb": 0,
+  "host_ram_mb": 6000,
+  "host_ram_note": "Frames are read one at a time; a 1080p clip being normalised holds a few hundred MB in ffmpeg.",
+  "gpus_per_replica": 0,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [],
+  "idle_ttl_s": null,
+  "priority": 0,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 120,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": false,
+  "companions": [],
+  "default_op": "analyze",
+  "job_schema": {
+    "$ref": "#/ops/analyze/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "report.json",
+      "kind": "json",
+      "mime": "application/json",
+      "optional": true
+    }
+  ],
+  "self_check": {
+    "imports": [
+      "cv2",
+      "mediapipe",
+      "numpy",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "installer_notes": [
+    "No GPU: gpus_per_replica 0; every op has requires_model false. Shares the avatar-studio environment with avatar-video."
+  ],
+  "ops": {
+    "analyze": {
+      "description": "Quality checks of one upload (clip or picture): resolution, frame rate, one face, face size and detail, lighting, contrast, motion blur, sound, talking, head turns, gestures, calm. CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "description": "Blob reference of the clip or picture ({\"path\"} in the profile's folder)",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "still": {
+            "type": "boolean",
+            "default": false
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "talk",
+              "gestures",
+              "turns",
+              "expressions",
+              "idle",
+              null
+            ],
+            "default": null
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "head",
+              "half_body"
+            ],
+            "default": "half_body"
+          },
+          "max_seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 3600,
+            "default": 1200
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "report.json",
+          "kind": "json",
+          "mime": "application/json",
+          "optional": false
+        }
+      ],
+      "result_metadata": [
+        "verdict",
+        "checks",
+        "stats",
+        "step"
+      ]
+    },
+    "prepare_profile": {
+      "description": "Make a profile's footage ready: normalise every clip to 25 fps, score 3 s segments, make the idle loop, poster and portrait. Writes <profile_dir>/prepared/. CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile_dir",
+          "clips"
+        ],
+        "properties": {
+          "profile_dir": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "clips": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "path"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]{4,32}$"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "still": {
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            }
+          },
+          "max_side": {
+            "type": "integer",
+            "minimum": 480,
+            "maximum": 3840,
+            "default": 1920
+          },
+          "force": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": [],
+      "result_metadata": [
+        "segments",
+        "clips",
+        "kinds",
+        "readiness",
+        "prepared_dir"
+      ]
+    }
+  }
+}

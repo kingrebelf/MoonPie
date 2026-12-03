@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+import { runCli } from '../dist/cli/main.js';
+
+runCli(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+    // Open handles (keep-alive sockets, child pipes) must not keep the CLI alive.
+    setTimeout(() => process.exit(code), 250).unref();
+  },
+  (err) => {
+    console.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+    process.exit(1);
+  },
+);
