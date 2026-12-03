@@ -69,9 +69,10 @@ describe('every route of every profile enforces its credential', () => {
     expect(routes.length).toBeGreaterThan(300);
     expect(on('full')).toEqual(expect.arrayContaining(['GET /api/keys', 'GET /api/pool', 'GET /api/monitor/snapshot', 'GET /metrics', 'POST /v1/chat/completions', 'POST /v1/images/generations', 'GET /api/projects', 'GET /api/auth/whoami', 'POST /api/models/downloads']));
     // ARCHITECTURE section 4: a public-api listener has `/v1/*`, `/health`, whoami, the swarm sizing routes
-    // (`/api/llm/capacity`, `/api/llm/swarms`, scope `llm`), and the agent routes when exposed.
+    // (`/api/llm/capacity`, `/api/llm/swarms`, scope `llm`), the agent routes when exposed, and the MCP endpoint (which
+    // answers 404 there until `settings.mcp.remote` is on; docs/MCP.md).
     const publicApi = on('public-api');
-    expect(publicApi.filter((route) => !/^[A-Z]+ \/(v1\/|health$|api\/auth\/whoami$|api\/llm\/(capacity|swarms)$|hooks\/in\/|api\/(projects|sessions|fleets|agents)\b)/.test(route))).toEqual([]);
+    expect(publicApi.filter((route) => !/^[A-Z]+ \/(v1\/|health$|api\/auth\/whoami$|api\/llm\/(capacity|swarms)$|hooks\/in\/|mcp$|api\/(projects|sessions|fleets|agents)\b)/.test(route))).toEqual([]);
     for (const profile of PROFILES.filter((candidate) => candidate.startsWith('studio:'))) {
       expect(on(profile).filter((route) => /\/api\/(keys|settings|system|auth|pool|monitor|models|audit|tunnel|services|setup|llm)\b/.test(route)), profile).toEqual([]);
     }

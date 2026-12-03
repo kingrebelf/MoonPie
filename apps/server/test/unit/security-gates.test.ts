@@ -70,6 +70,7 @@ describe('security gates (SEC-F11)', () => {
     'generators/training/library/images.ts': 2, // syntax check only (runs in the regex worker); escaped literal
     'generators/training/library/library.ts': 1, // syntax check only (runs in the regex worker)
     'llm/dialects.ts': 1, // escaped model name
+    'mcp/caller.ts': 1, // registered route paths (cached), not request data
     'models/hardware.ts': 1, // constant /proc/meminfo field names
     'models/library.ts': 1, // a quantisation name from the model file, [-] widened
     'monitor/collectors/host.ts': 1, // constant /proc/meminfo field names

@@ -30,6 +30,7 @@ import { ConfigStore } from './config/store.js';
 import type { AppContext, ServerExtension, SetupState } from './context.js';
 import { Database } from './db/database.js';
 import { openapiRoutes } from './http/openapi.js';
+import { mcpRoutes } from './mcp/index.js';
 import { RouteRegistry } from './http/registry.js';
 import { HttpServer } from './http/server.js';
 import { BatchRunner } from './llm/batches.js';
@@ -248,6 +249,8 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   ctx.routes.addAll(incognitoRoutes(ctx.incognito));
   // Built per request from the registry, so the routes extensions add when they register are in it too.
   ctx.routes.addAll(openapiRoutes(ctx, extensions));
+  // The MCP server (src/mcp/, docs/MCP.md): coding agents use the same routes through tools.
+  ctx.routes.addAll(mcpRoutes(ctx, extensions));
   ctx.routes.addAll(chatHistoryRoutes(ctx));
 
   // Queue, replicas and scheduler only talk through these events, so any of the three can be replaced.
