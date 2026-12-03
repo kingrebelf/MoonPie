@@ -24,11 +24,11 @@ Contents: [Requirements](#requirements) · [1. install.sh](#1-installsh-checks-a
 | | Least | Comfortable |
 |---|---|---|
 | System | Linux x86_64 with systemd: Ubuntu 22.04 / 24.04, Debian 12. Others: [Other Linux](#other-linux) | Ubuntu 24.04 |
-| Node.js | 22.5 | current 22.x |
+| Node.js | 22.5 (`install.sh` installs 22.23.5 when it is missing) | current 22.x |
 | GPU | none: a model server you already have, or a slow CPU-only LLM | an NVIDIA card with 24 GB per kind of model loaded at once |
 | RAM | 8 GB without a local LLM; 16 GB with one | 64 GB; video needs about 62 GB free while loaded |
 | Disk | 5 GB without models; 20 GB with one LLM | 150 GB and more for every model |
-| Tools | `git` | `gcc`, `cmake`, the CUDA toolkit (to build llama.cpp), `bubblewrap` (agent sandbox), `ffmpeg`, `uv` or `micromamba` (model workers) |
+| Tools | `git`, `curl` or `wget` | `gcc`, `cmake`, the CUDA toolkit (to build llama.cpp with CUDA), `bubblewrap` (agent sandbox), `ffmpeg`, `uv` or `micromamba` (model workers). On Ubuntu and Debian `install.sh` offers to install the missing ones |
 
 No domain, no DNS and no open port are needed to install. `moonpie-setup catalog` shows which models fit your
 machine before you install anything ([MODELS.md](MODELS.md) has the list with licences).
@@ -36,30 +36,43 @@ machine before you install anything ([MODELS.md](MODELS.md) has the list with li
 ## 1. install.sh: checks and builds
 
 ```sh
-./install.sh --dry-run      # optional: only look and report
-./install.sh                # checks, build, then the wizard
+./install.sh --dry-run      # optional: only look, and say what it would install
+./install.sh                # installs what is missing, builds, then the wizard
 ```
 
-It checks, reports, builds and starts the wizard. It never installs system packages, never runs `sudo` and never
-pipes a download into a shell; where something is missing it prints the command for you to run.
+It checks the machine, installs what is missing (it asks first), builds and starts the wizard. You do not need to
+install Node.js or llama.cpp beforehand. What it installs for your user goes into `~/.local/share/moonpie` and
+needs no root; every download is pinned to a version and checked against its sha256 before it is unpacked, and
+nothing is ever piped into a shell. It runs `sudo` only for system packages, only on Ubuntu and Debian, and only
+after you say yes.
 
 | Check | If it is missing |
 |---|---|
-| Linux, Ubuntu or Debian | A warning on other distributions, with what to translate |
+| Linux, Ubuntu or Debian | A warning on other distributions, with what to translate. Not Linux: stops (Windows: use WSL 2) |
 | CPU (AVX2), RAM, free disk | Warnings with the sizes that matter |
-| NVIDIA driver, CUDA runtime, CUDA toolkit | A warning: without a GPU only external model servers or a CPU LLM work |
-| Node.js 22.5 or newer | **Stops**, and prints the nvm and NodeSource instructions |
-| git, python3, gcc, cmake | The `apt install` line |
-| bubblewrap, and whether it can create a user namespace | A warning: server-side agents will not run commands |
-| cloudflared, ffmpeg, uv, micromamba | Notes: each is needed for one feature only |
-| llama-server | The exact clone and build commands (pinned revision); asks before running them |
+| NVIDIA driver, CUDA runtime | A warning: without a GPU only external model servers or a CPU LLM work. The driver is never installed for you |
+| git, curl, python3, build tools, cmake, bubblewrap, ffmpeg | Ubuntu/Debian: offers `sudo apt-get install` of the missing ones. Elsewhere: a warning with the names |
+| CUDA toolkit (with an NVIDIA GPU and no llama-server yet) | Ubuntu 24.04: offers `sudo apt-get install nvidia-cuda-toolkit` (about 3 GB). Elsewhere: a note pointing at NVIDIA's repository; the Vulkan build is used meanwhile |
+| Node.js 22.5 or newer | Offers the official Node.js 22.23.5 from nodejs.org, unpacked into `~/.local/share/moonpie/node-v22.23.5-linux-<arch>` and linked from `~/.local/bin` |
+| cloudflared, uv, micromamba | Notes: each is needed for one feature only |
+| llama-server | Installs it (see below) |
+
+**llama.cpp.** With an NVIDIA GPU and the CUDA toolkit it is built from source with CUDA (5 to 20 minutes): from
+`https://github.com/ggml-org/llama.cpp` at `LLAMA_CPP_REF` (default: the commit of tag `b10488`, `9d77fa17`) into
+`~/llama.cpp`; `LLAMA_CPP_REPO`, `LLAMA_CPP_REF` and `LLAMA_CPP_DIR` change that. Otherwise, or when that build
+fails, it downloads the official prebuilt binary of the same release (`b10488`) into
+`~/.local/share/moonpie/llama.cpp`: the Vulkan build with an NVIDIA GPU (upstream publishes no Linux CUDA build;
+Vulkan runs on the GPU, somewhat slower than CUDA), the CPU build without one. The wizard finds either. `--llama=build`,
+`--llama=download` and `--llama=skip` choose for you.
 
 Then `npm ci` (without the Electron and browser binaries the server does not need) and a build of what is
-missing or out of date. Flags: `--dry-run`, `--yes`, `--no-wizard`, `--build-llama`, `--log FILE`,
-`-- <arguments for moonpie-setup>`. The log is `install.log`.
+missing or out of date. Flags: `--dry-run`, `--yes` (installs Node.js and llama.cpp without asking; runs sudo only
+with `--sudo`), `--sudo`, `--no-node`, `--llama=auto|build|download|skip` (`--build-llama` is `--llama=build`),
+`--no-wizard`, `--log FILE`, `-- <arguments for moonpie-setup>`. The log is `install.log`.
 
-llama.cpp is built from `https://github.com/ggml-org/llama.cpp` at `LLAMA_CPP_REF` (default: the commit of tag `b10488`, `9d77fa17`) into
-`~/llama.cpp`; `LLAMA_CPP_REPO`, `LLAMA_CPP_REF` and `LLAMA_CPP_DIR` change that.
+If `~/.local/bin` was not on your `PATH` yet, open a new login shell (Ubuntu adds it when the directory exists) so
+that `node` and `npm` are found outside `install.sh`. The service the wizard installs records the full path of the
+Node.js it ran with, so it does not depend on `PATH`.
 
 The start of a real `./install.sh --dry-run` in a fresh clone (versions and sizes from that machine):
 
@@ -118,9 +131,15 @@ Summary
 `installer/bin/moonpie-setup` (also started by `install.sh`). Enter accepts a suggestion; Ctrl+C leaves without
 changing anything; nothing is written until you approve the review at the end.
 
-1. **Data directory and service user.** Where everything lives (default `~/moonpie-data`, with the free space
-   shown). Who runs the server: you (a systemd user service), a dedicated `moonpie` user (a system service with a
-   stricter sandbox), or no service.
+1. **Data directory, model files and service user.** Where everything lives (default `~/moonpie-data`, with the
+   free space shown). **Where the model files go**: the wizard lists the drives of the machine (mount point, NVMe /
+   SSD / spinning disk / network, free space), suggests a fast one with room, and lets you pick one, keep them with
+   the data directory, or type any folder. It offers a read-speed test of the drive you pick (a 256 MB test file,
+   deleted afterwards) and warns when the drive is slow (under 150 MB/s, or a spinning or network disk: a 17 GB LLM
+   then takes minutes to load) or too small. After you choose the models (step 3) it checks again that their
+   downloads fit there, and offers another drive when they do not. A folder you cannot create is shown with the
+   `sudo mkdir` / `chown` line to run. Who runs the server: you (a systemd user service), a dedicated `moonpie` user
+   (a system service with a stricter sandbox), or no service.
 2. **Hardware.** GPUs with VRAM, power cap and temperature; RAM; CPU threads.
 3. **Models.** For each model: what it does, its licence and whether commercial use is allowed, the download size,
    what it needs, whether it fits here. *Install now*, *use files already on this machine* (linked, not copied) or
@@ -161,6 +180,7 @@ The review and the end of a real unattended run (no model chosen; test port 7720
 
 ```
 Data directory   /home/you/moonpie-data
+Model files      /home/you/moonpie-data/models (NVMe SSD /, 223 GB free; the downloads need 0 B)
 Service          no systemd unit
 Listeners        127.0.0.1:7720 full
 Public access    none
@@ -338,12 +358,12 @@ scopes (Keys → Create, or "Create a key for the app" on the Downloads page). [
 ## Ubuntu 22.04 and 24.04
 
 ```sh
-sudo apt update && sudo apt install -y git build-essential cmake python3 bubblewrap ffmpeg curl
-# Node.js 22 (Ubuntu's own package is older): nvm, per user, no root. Read the script before you run it.
-curl -fsSL -o /tmp/nvm-install.sh https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh
-bash /tmp/nvm-install.sh && . ~/.nvm/nvm.sh && nvm install 22
+sudo apt update && sudo apt install -y git
 git clone https://github.com/kingrebelf/MoonPie.git && cd MoonPie && ./install.sh
 ```
+
+`install.sh` offers the rest (build tools, bubblewrap, ffmpeg, Node.js 22, llama.cpp). To install the system
+packages yourself first: `sudo apt install -y git build-essential cmake python3 bubblewrap ffmpeg curl`.
 
 - NVIDIA: `sudo ubuntu-drivers install`, reboot, then `nvidia-smi` must list the GPUs. The CUDA toolkit
   (`nvidia-cuda-toolkit`, or NVIDIA's repository for a newer one) is needed only to build llama.cpp.
@@ -359,13 +379,14 @@ As Ubuntu, with these differences:
 - NVIDIA drivers come from `contrib non-free non-free-firmware`: add them to `/etc/apt/sources.list`, then
   `sudo apt install nvidia-driver firmware-misc-nonfree` and reboot.
 - Debian 12 allows unprivileged user namespaces, so bubblewrap works as installed.
-- Node.js 22 through nvm as above (Debian's package is older).
+- Node.js 22: `install.sh` installs it as on Ubuntu (Debian's package is older).
 
 ## Other Linux
 
 Nothing in Moon-Pie is tied to apt. On Fedora, Arch or openSUSE install the same tools under their own names
 (`bubblewrap`, `cmake`, `gcc-c++`, `ffmpeg`, `git`), the NVIDIA driver and CUDA toolkit of your distribution, and
-Node.js 22.5 or newer. `install.sh` warns and carries on. Without systemd choose "No service" and run
+Node.js 22.5 or newer (`install.sh` installs it for your user on any x64 or arm64 Linux). `install.sh` warns and
+carries on. Without systemd choose "No service" and run
 `apps/server/bin/moonpie-server start` yourself. The local desktop build makes an AppImage and a .deb; an `.rpm`
 comes from `npm run dist:linux:rpm -w @moonpie/desktop` (needs `rpmbuild`). Not tested outside Ubuntu.
 
@@ -398,13 +419,14 @@ two sound engines and voice, and `GET /v1/capabilities` (what agent sessions off
 | Key | Values | Default |
 |---|---|---|
 | `home` | data directory | `~/moonpie-data` |
+| `storage.models_dir` | a folder on another (fast, roomy) drive for model files and worker environments: `<home>/models` becomes a link to `<models_dir>/models`, and the runtime defaults to `<models_dir>/runtime`. The review shows the drive, its free space and what the downloads need | none: all in `<home>` |
 | `service.mode`, `.user` | `user` \| `system` \| `none`; the account | `user`, you |
 | `service.install`, `.start` | install and enable the units; start now | `false`, `false` |
 | `service.units_out` | where rendered units go | `<home>/install/units` |
 | `hardware.homes` | `{ "<model id>": [gpu, ...] }` to override the proposal | `{}` |
 | `hardware.externals` | `[{ id, gpu, vram_mb }]`: VRAM used by programs Moon-Pie does not manage | `[]` |
 | `hardware.simulate`, `.gpus` | development: pretend this is the machine | `false` |
-| `runtime.root`, `.hf_home` | worker environments and sources; Hugging Face cache | `<home>/runtime`, `<home>/models/hf` |
+| `runtime.root`, `.hf_home` | worker environments and sources; Hugging Face cache | `<home>/runtime` (`<storage.models_dir>/runtime` when that is set), `<home>/models/hf` |
 | `runtime.hf_token_file`, `.download_concurrency` | token file for gated repositories; parallel downloads | none, `2` |
 | `llm.binary` | `llama-server` path | found on `PATH` and in the usual build directories |
 | `llm.models[]` | `id`, `choice` (`install` \| `existing` \| `skip`), `variant`, `path`, `link`, `mmproj` / `mtp` (`{ choice, path }`), `ctx_per_slot`, `parallel`, `max_replicas`, `enabled` | |
@@ -529,7 +551,9 @@ the internet.
 
 | Symptom | Cause and fix |
 |---|---|
-| `install.sh` stops at Node.js | Node is missing or older than 22.5. Install it (nvm or NodeSource; the script prints both) and run again |
+| `install.sh` stops at Node.js | You answered no, or ran with `--no-node`, or the download failed. Run it again and answer yes, or install Node.js 22.5+ yourself (nvm or NodeSource; the script prints both) |
+| `node: command not found` after `install.sh` | `~/.local/bin` is not on `PATH` in this shell yet: open a new login shell, or `export PATH="$HOME/.local/bin:$PATH"` |
+| "sha256 is …, not the pinned …" | The download was damaged or changed; nothing was installed. Run again; if it persists, report it |
 | `moonpie-setup is not built yet` | `npm install && npm run build -w @moonpie/shared -w @moonpie/installer` |
 | "no terminal to ask questions in" | The wizard needs a TTY. Use `--config answers.json --yes` |
 | Desktop app: "No release v… was found … private" | The repository is private: give a token (`MOONPIE_GITHUB_TOKEN`, or answer the prompt), or let it build the Linux packages here |
@@ -538,8 +562,10 @@ the internet.
 | Other devices cannot open the LAN address | The listener is on 127.0.0.1 (`moonpie-setup network` → local network), or the firewall drops the port (`sudo ufw allow from 192.168.0.0/16 to any port 7700 proto tcp`) |
 | A public address does not work | `moonpie-setup network --check` says which part fails (DNS, tunnel, certificate, forwarding) and what to do |
 | A download fails with "access denied ... gated" | Accept the licence on the model's Hugging Face page, set `HF_TOKEN`, run again. Finished files are skipped; partial files resume |
+| The install finished without models, or models load very slowly | The drive of the data directory is too small or slow. Run `installer/bin/moonpie-setup` again and, in step 1, put the model files on another drive (it lists them and tests their speed). If `<data>/models` already holds files, move them to `<new folder>/models` first: the installer never moves or deletes them |
 | "sha256 mismatch" (models) | The file was corrupted or changed upstream; it was removed. Run again |
-| `llama-server was not found` | `./install.sh --build-llama`, or set `llm.binary` (wizard step 3) |
+| `llama-server was not found` | `./install.sh` (it builds or downloads one), or set `llm.binary` (wizard step 3) |
+| The LLM runs on the CPU with an NVIDIA GPU | The prebuilt CPU build was used (no CUDA toolkit and no Vulkan loader). Install the CUDA toolkit, then `./install.sh --llama=build`, and set `llm.binary` to `~/llama.cpp/build/bin/llama-server` |
 | The LLM does not load, the log shows out of memory | Lower `parallel` or `ctx_per_slot` (Settings → Models) |
 | A worker's environment is "missing" in `doctor` | `doctor` prints the build commands; they need `uv` or `micromamba` |
 | Agents say commands are refused | bubblewrap is missing or cannot create a user namespace: `sudo apt install bubblewrap` |

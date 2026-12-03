@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Answers, Layout } from './answers.js';
 import { ownerMustChange, readSecretInput, saveAnswers } from './answers.js';
@@ -59,6 +59,27 @@ export interface ApplyResult {
 function ensureDir(path: string, mode?: number): void {
   mkdirSync(path, { recursive: true, ...(mode === undefined ? {} : { mode }) });
   if (mode !== undefined) chmodSync(path, mode);
+}
+
+/**
+ * With `storage.models_dir`, `<home>/models` is a link to `<models_dir>/models`, so the server and every tool keep
+ * using `<home>/models` while the files live on the chosen drive. An empty `<home>/models` is replaced by the link;
+ * one with files in it is never moved or deleted: that is a problem for the owner to resolve.
+ */
+export function modelsLinkState(layout: Layout): { state: 'none' | 'ok' | 'make' | 'replace-empty' | 'clash'; target: string | null; detail?: string } {
+  if (!layout.storage) return { state: 'none', target: null };
+  const target = join(layout.storage, 'models');
+  try {
+    const stat = lstatSync(layout.models);
+    if (stat.isSymbolicLink()) {
+      const current = readlinkSync(layout.models);
+      return current === target ? { state: 'ok', target } : { state: 'clash', target, detail: `${layout.models} is a link to ${current}` };
+    }
+    if (stat.isDirectory() && readdirSync(layout.models).every((name) => name === 'llm' && readdirSync(join(layout.models, 'llm')).length === 0)) return { state: 'replace-empty', target };
+    return { state: 'clash', target, detail: `${layout.models} already holds files` };
+  } catch {
+    return { state: 'make', target };
+  }
 }
 
 function writeSecret(layout: Layout, name: string, value: string): void {
@@ -182,8 +203,23 @@ export async function applyInstall(answers: Answers, layout: Layout, resolved: R
   // 1. Directories.
   ui.step('Data directory');
   would(`create ${layout.home} (config, secrets, database, models, outputs, logs)`);
+  const link = modelsLinkState(layout);
+  if (link.state === 'clash') {
+    problems.push(`model files should go to ${link.target}, but ${link.detail}. Move what is in ${layout.models} to ${link.target} (or remove storage.models_dir from the answers) and run again`);
+    return result;
+  }
+  if (link.target && link.state !== 'ok') would(`put model files on ${link.target}: link ${layout.models} -> ${link.target}`);
   if (!dry) {
-    for (const dir of [layout.home, layout.models, layout.llm_dir, layout.install, join(layout.home, 'logs'), join(layout.home, 'state'), join(layout.home, 'outputs')]) ensureDir(dir);
+    for (const dir of [layout.home, layout.install, join(layout.home, 'logs'), join(layout.home, 'state'), join(layout.home, 'outputs')]) ensureDir(dir);
+    if (link.target) {
+      ensureDir(link.target);
+      if (link.state === 'replace-empty') {
+        if (existsSync(layout.llm_dir)) rmdirSync(layout.llm_dir);
+        rmdirSync(layout.models);
+      }
+      if (link.state !== 'ok') symlinkSync(link.target, layout.models);
+    }
+    for (const dir of [layout.models, layout.llm_dir]) ensureDir(dir);
     ensureDir(layout.secrets, 0o700);
   }
 
@@ -215,7 +251,7 @@ export async function applyInstall(answers: Answers, layout: Layout, resolved: R
   if (resolved.downloads.length > 0) {
     ui.step('Downloads');
     const known = resolved.downloads.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
-    const space = diskSpace(layout.models);
+    const space = diskSpace(layout.storage ? join(layout.storage, 'models') : layout.models);
     ui.info(`${resolved.downloads.length} file(s), at least ${formatBytes(known)}; ${space ? `${formatBytes(space.free_mb * 1048576)} free under ${space.measured}` : 'free space unknown'}`);
     const token = readSecretInput('HF_TOKEN', answers.runtime.hf_token_file) ?? (existsSync(join(layout.secrets, 'hf-token')) ? readFileSync(join(layout.secrets, 'hf-token'), 'utf8').trim() : null);
     const gated = resolved.downloads.filter((item) => item.gated);

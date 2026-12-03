@@ -48,6 +48,16 @@ describe('catalog lint', () => {
     expect(script).not.toMatch(/\bnpm install\b/);
     expect(script).toMatch(/\bnpm ci\b/);
   });
+
+  it('install.sh pins every download it installs by version and sha256, and pipes nothing into a shell', () => {
+    const script = readFileSync(join(REPO, 'install.sh'), 'utf8');
+    expect(/^NODE_VERSION=(\S+)$/m.exec(script)?.[1]).toMatch(/^22\.\d+\.\d+$/);
+    for (const arch of ['x64', 'arm64']) expect(new RegExp(`^NODE_SHA256_${arch}=(\\S+)$`, 'm').exec(script)?.[1], arch).toMatch(HEX64);
+    // The prebuilt llama.cpp is the release of the same tag as the source build's pinned commit.
+    expect(/^LLAMA_BIN_TAG=(b\d+)$/m.exec(script)?.[1]).toBe(/LLAMA_CPP_REF="[^"]*" # tag (b\d+)/.exec(script)?.[1]);
+    for (const variant of ['ubuntu_x64', 'ubuntu_vulkan_x64', 'ubuntu_arm64']) expect(new RegExp(`^LLAMA_BIN_SHA256_${variant}=(\\S+)$`, 'm').exec(script)?.[1], variant).toMatch(HEX64);
+    expect(script).not.toMatch(/\|\s*(ba|z)?sh\b/);
+  });
 });
 
 /**

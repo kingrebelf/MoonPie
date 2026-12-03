@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
 # Moon-Pie bootstrap.
 #
-# Checks this machine, tells you plainly what is missing and how to get it, builds the workspace, then starts the
-# guided wizard (moonpie-setup). It is safe to run again: every step looks first and only does what is left.
+# Checks this machine, installs what Moon-Pie needs, builds the workspace, then starts the guided wizard
+# (moonpie-setup). It is safe to run again: every step looks first and only does what is left.
 #
-#   ./install.sh               look, ask, build, start the wizard
-#   ./install.sh --dry-run     look and report; change nothing
-#   ./install.sh --yes         do not ask (takes the safe default for every question; never runs sudo)
-#   ./install.sh --no-wizard   stop after the build
-#   ./install.sh --build-llama build llama.cpp with CUDA without asking (pinned ref, see below)
-#   ./install.sh --log FILE    where the log goes (default: ./install.log)
-#   ./install.sh -- <args>     pass the rest to moonpie-setup (for example: -- --config answers.json --yes)
+#   ./install.sh                  look, install what is missing (asking first), build, start the wizard
+#   ./install.sh --dry-run        look and report what it would install; change nothing
+#   ./install.sh --yes            do not ask: installs Node.js and llama.cpp for this user; runs sudo only with --sudo
+#   ./install.sh --sudo           with --yes: also install missing system packages with sudo apt-get
+#   ./install.sh --no-wizard      stop after the build
+#   ./install.sh --llama=MODE     auto (default), build (from source; CUDA when there is an NVIDIA GPU),
+#                                 download (an official prebuilt binary) or skip
+#   ./install.sh --build-llama    the same as --llama=build
+#   ./install.sh --no-node        do not install Node.js (stop if it is missing)
+#   ./install.sh --log FILE       where the log goes (default: ./install.log)
+#   ./install.sh -- <args>        pass the rest to moonpie-setup (for example: -- --config answers.json --yes)
 #
-# What it never does: install system packages, run sudo, pipe a download into a shell, touch systemd, the firewall
-# or SSH, or delete anything. Where a system package is missing it prints the command for you to run.
+# What it installs, for this user and without root: Node.js (the official build from nodejs.org) into
+# ~/.local/share/moonpie, linked from ~/.local/bin; llama-server, built from source (CUDA when the GPU and the CUDA
+# toolkit are there) or the official prebuilt binary of the same release. Every download is pinned to a version and
+# checked against its sha256 before it is unpacked.
+# With your yes (or --sudo), on Ubuntu and Debian: the missing system packages through sudo apt-get.
+# What it never does: pipe a download into a shell, touch systemd, the firewall or SSH, or delete anything of yours.
 
 set -u
 set -o pipefail
@@ -22,9 +30,29 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG="$REPO/install.log"
 DRY_RUN=0
 ASSUME_YES=0
+ALLOW_SUDO=0
 RUN_WIZARD=1
-BUILD_LLAMA=ask
+LLAMA_MODE=auto
+INSTALL_NODE=1
 WIZARD_ARGS=()
+ORIGINAL_PATH="$PATH"
+
+# Where the tools this script installs go (per user, no root).
+TOOLS_DIR="${MOONPIE_TOOLS_DIR:-$HOME/.local/share/moonpie}"
+USER_BIN="$HOME/.local/bin"
+
+# Node.js: the official Linux build from nodejs.org, pinned by version and by the sha256 of its SHASUMS256.txt.
+NODE_VERSION=22.23.5
+NODE_SHA256_x64=c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1
+NODE_SHA256_arm64=8bd3dc69eee8f3f226315a80d7d1d4faccf217a4c8fae500168ac2e38f3bdba3
+
+# llama.cpp prebuilt binaries: the official release assets of the same tag as LLAMA_CPP_REF below. Upstream
+# publishes no Linux CUDA build: with an NVIDIA GPU the script builds from source, and downloads the Vulkan build
+# (which also runs on NVIDIA cards, a little slower) only when it cannot.
+LLAMA_BIN_TAG=b10488
+LLAMA_BIN_SHA256_ubuntu_x64=5a7073371d5a9b8e39978b35f49b2ff244f7a064edb92f0326d94e12b52261dd
+LLAMA_BIN_SHA256_ubuntu_vulkan_x64=f180b1e34714a978b57af5ba0badffaec442a187bf9ebf224045e3df24aa0684
+LLAMA_BIN_SHA256_ubuntu_arm64=e977e13e9d72b8ee0068336bb9196f4f8158e8b53b8d502dc8bdb55eaea1222f
 
 # llama.cpp: where the source comes from and which revision is built. The default is the commit of upstream tag
 # b10488, the tag the server was verified against (the verified binary was build 10507, 19 commits later, from a
@@ -40,16 +68,21 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
     --yes|-y) ASSUME_YES=1 ;;
+    --sudo) ALLOW_SUDO=1 ;;
     --no-wizard) RUN_WIZARD=0 ;;
-    --build-llama) BUILD_LLAMA=yes ;;
-    --no-build-llama) BUILD_LLAMA=no ;;
+    --build-llama) LLAMA_MODE=build ;;
+    --no-build-llama) LLAMA_MODE=skip ;;
+    --llama=*) LLAMA_MODE="${1#--llama=}" ;;
+    --llama) shift; LLAMA_MODE="${1:?--llama needs auto, build, download or skip}" ;;
+    --no-node) INSTALL_NODE=0 ;;
     --log) shift; LOG="${1:?--log needs a file}" ;;
-    --help|-h) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --help|-h) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --) shift; WIZARD_ARGS=("$@"); break ;;
     *) echo "install.sh: unknown option $1 (try --help)" >&2; exit 2 ;;
   esac
   shift
 done
+case "$LLAMA_MODE" in auto|build|download|skip) ;; *) echo "install.sh: --llama must be auto, build, download or skip" >&2; exit 2 ;; esac
 
 if [ "$DRY_RUN" -eq 1 ]; then LOG=/dev/null; fi
 if [ "$LOG" != /dev/null ]; then : >>"$LOG" 2>/dev/null || { echo "install.sh: cannot write the log $LOG" >&2; exit 2; }; fi
@@ -94,6 +127,70 @@ run() {
   return 1
 }
 
+# fetch <url> <file>: HTTPS only, follows redirects, retries.
+fetch() {
+  if have curl; then curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$2" "$1"
+  elif have wget; then wget -q --https-only -t 3 -O "$2" "$1"
+  else echo "neither curl nor wget is installed" >&2; return 127; fi
+}
+
+# install_tarball <what> <url> <sha256> <dest dir>: download into a temporary directory, check the sha256, unpack
+# (the archive must hold one top directory) and move that directory to <dest dir>. Nothing is unpacked or moved
+# when the sum does not match. <dest dir> is named after the version, so one that exists is already installed.
+install_tarball() {
+  local what="$1" url="$2" sum="$3" dest="$4" tmp top got
+  if [ -d "$dest" ]; then ok "$what is already unpacked in $dest"; return 0; fi
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '  %swould download%s  %s\n' "$D" "$N" "$url"
+    printf '  %swould check%s     sha256 %s, then unpack into %s\n' "$D" "$N" "$sum" "$dest"
+    return 0
+  fi
+  have tar || { bad "tar is missing: cannot unpack $what."; return 1; }
+  have sha256sum || { bad "sha256sum is missing: cannot check $what."; return 1; }
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/moonpie-download.XXXXXX")" || { bad "cannot make a temporary directory"; return 1; }
+  if ! run "download $what" fetch "$url" "$tmp/archive.tar.gz"; then rm -rf "$tmp"; return 1; fi
+  got="$(sha256sum "$tmp/archive.tar.gz" | awk '{print $1}')"
+  if [ "$got" != "$sum" ]; then
+    bad "$what: the download's sha256 is $got, not the pinned $sum. Nothing was installed."
+    hint "A proxy or a damaged download can cause this; run again. If it persists, report it."
+    rm -rf "$tmp"; return 1
+  fi
+  ok "$what: sha256 matches"
+  mkdir -p "$tmp/unpacked"
+  if ! run "unpack $what" tar -xzf "$tmp/archive.tar.gz" -C "$tmp/unpacked"; then rm -rf "$tmp"; return 1; fi
+  if [ "$(find "$tmp/unpacked" -mindepth 1 -maxdepth 1 | wc -l)" -ne 1 ]; then bad "$what: the archive does not hold one top directory"; rm -rf "$tmp"; return 1; fi
+  top="$(find "$tmp/unpacked" -mindepth 1 -maxdepth 1)"
+  mkdir -p "$(dirname "$dest")" && mv "$top" "$dest" || { bad "cannot move $what to $dest"; rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp"
+  ok "installed $what in $dest"
+}
+
+# link_into <target> <link>: a symlink, but never over a real file (only over a symlink this script could have made).
+link_into() {
+  [ "$DRY_RUN" -eq 1 ] && return 0
+  if [ -e "$2" ] && [ ! -L "$2" ]; then warn "$2 exists and is not a link; left as it is."; return 1; fi
+  mkdir -p "$(dirname "$2")" && ln -sfn "$1" "$2"
+}
+
+# sudo_ready: 0 when package installs can run (as root, or sudo works; it asks for the password here).
+sudo_ready() {
+  if [ "$(id -u)" -eq 0 ]; then return 0; fi
+  have sudo || { hint "sudo is not installed: run the command above as root."; return 1; }
+  [ "$DRY_RUN" -eq 1 ] && return 0
+  # Ask for the password here, on the terminal: the install itself writes to the log, where a prompt would be hidden.
+  if [ -t 0 ]; then sudo -v || return 1; else sudo -n true 2>/dev/null || { hint "sudo needs a password and there is no terminal to ask in."; return 1; }; fi
+}
+
+# ask_install "question": interactive runs ask (default yes); --yes says yes only for what needs no root.
+ask_install() { # ask_install "question" needs_root(0|1)
+  if [ "$DRY_RUN" -eq 1 ]; then return 0; fi
+  if [ "$ASSUME_YES" -eq 1 ] || [ ! -t 0 ]; then
+    if [ "${2:-0}" -eq 1 ] && [ "$ALLOW_SUDO" -eq 0 ]; then log "not asked (needs root, no --sudo): $1"; return 1; fi
+    log "not asked (yes): $1"; return 0
+  fi
+  ask "$1" y
+}
+
 say "${B}Moon-Pie bootstrap${N}  (repository: $REPO)"
 [ "$DRY_RUN" -eq 1 ] && say "${Y}Dry run: nothing will be changed.${N}"
 [ "$LOG" != /dev/null ] && say "${D}Log: $LOG${N}"
@@ -104,17 +201,20 @@ fi
 
 # ---- operating system ---------------------------------------------------------------------------------------------
 head_ "Operating system"
-OS_ID=unknown; OS_LIKE=; OS_NAME=unknown
+OS_ID=unknown; OS_LIKE=; OS_NAME=unknown; OS_VERSION=
 if [ -r /etc/os-release ]; then
   # shellcheck disable=SC1091
   OS_ID="$(. /etc/os-release; printf '%s' "${ID:-unknown}")"
   OS_LIKE="$(. /etc/os-release; printf '%s' "${ID_LIKE:-}")"
   OS_NAME="$(. /etc/os-release; printf '%s' "${PRETTY_NAME:-$OS_ID}")"
+  OS_VERSION="$(. /etc/os-release; printf '%s' "${VERSION_ID:-}")"
 fi
 APT=0
 case " $OS_ID $OS_LIKE " in *" ubuntu "*|*" debian "*) APT=1 ;; esac
 if [ "$(uname -s)" != Linux ]; then
   bad "this is $(uname -s). The Moon-Pie server needs Linux (the desktop app runs on Windows, macOS and Linux: get it from your server's /downloads page)."
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) hint "On Windows, run the server in WSL 2: 'wsl --install -d Ubuntu-24.04', then clone and run ./install.sh inside Ubuntu (not tested yet).";; esac
+  exit 1
 elif [ "$APT" -eq 1 ]; then
   ok "$OS_NAME ($(uname -m), kernel $(uname -r))"
 else
@@ -123,6 +223,7 @@ else
   hint "use your distribution's names (dnf, pacman, zypper) for git, gcc, cmake, python3 and bubblewrap."
 fi
 [ "$(uname -m)" = x86_64 ] || warn "architecture $(uname -m): only x86_64 has been tested (CUDA wheels of the workers are x86_64)."
+case "$(uname -m)" in x86_64|amd64) ARCH=x64 ;; aarch64|arm64) ARCH=arm64 ;; *) ARCH=other ;; esac
 pkg_hint() { if [ "$APT" -eq 1 ]; then hint "sudo apt install $*"; else hint "install: $*"; fi; }
 
 # ---- CPU, memory, disk --------------------------------------------------------------------------------------------
@@ -141,6 +242,15 @@ while [ ! -d "$DATA_PARENT" ] && [ "$DATA_PARENT" != / ]; do DATA_PARENT="$(dirn
 FREE_GB=$(( $(df -Pk "$DATA_PARENT" | awk 'NR==2 {print $4}') / 1048576 ))
 if [ "$FREE_GB" -lt 30 ]; then warn "$FREE_GB GB free where the data directory would go ($DATA_PARENT). One LLM needs 17 GB; a full set of models about 150 GB."
 else ok "$FREE_GB GB free under $DATA_PARENT (the default place for the data directory; the wizard lets you choose another)"; fi
+# Other drives: the wizard can put the model files on one of them (step 1), so say which have room.
+if have df; then
+  OTHER_DRIVES="$(df -P -k -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x vfat 2>/dev/null \
+    | awk -v here="$(df -P -k "$DATA_PARENT" | awk 'NR==2 {print $6}')" 'NR>1 && $6 != here && $6 !~ /^\/(boot|snap|var\/lib\/docker)/ && $4 > 31457280 {printf "%s (%d GB free)  ", $6, $4/1048576}')"
+  if [ -n "$OTHER_DRIVES" ]; then
+    hint "Other drives with room: ${OTHER_DRIVES%  }"
+    hint "The wizard asks where model files go (step 1), lists the drives, and tests the read speed of the one you pick."
+  fi
+fi
 
 # ---- NVIDIA -------------------------------------------------------------------------------------------------------
 head_ "GPU"
@@ -159,32 +269,138 @@ else
   warn "no NVIDIA driver found (nvidia-smi is missing). Without a GPU only a slow CPU-bound LLM, or external model servers, can be used."
   [ "$APT" -eq 1 ] && hint "Ubuntu: sudo ubuntu-drivers install   (then reboot)"
 fi
-NVCC="$(command -v nvcc 2>/dev/null || true)"
-[ -z "$NVCC" ] && [ -x /usr/local/cuda/bin/nvcc ] && NVCC=/usr/local/cuda/bin/nvcc
+find_nvcc() {
+  NVCC="$(command -v nvcc 2>/dev/null || true)"
+  if [ -z "$NVCC" ] && [ -x /usr/local/cuda/bin/nvcc ]; then NVCC=/usr/local/cuda/bin/nvcc; fi
+  return 0
+}
+find_nvcc
 if [ -n "$NVCC" ]; then ok "CUDA toolkit: $("$NVCC" --version 2>/dev/null | sed -n 's/.*release \([0-9.]*\).*/\1/p' | head -n1) ($NVCC)"
 elif [ "$GPU_COUNT" -gt 0 ]; then
   warn "the CUDA toolkit (nvcc) was not found. It is only needed to BUILD things: llama.cpp with CUDA, and the 3D worker's extensions."
-  [ "$APT" -eq 1 ] && hint "sudo apt install nvidia-cuda-toolkit      (or NVIDIA's own repository for a newer version)"
 fi
+have_vulkan() { { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libvulkan\.so\.1'; }
+
+# Where a llama-server may already be: PATH, a source build, the prebuilt this script installs, the usual places.
+find_llama() {
+  LLAMA=""
+  local candidate
+  for candidate in "$(command -v llama-server 2>/dev/null || true)" "$LLAMA_CPP_DIR/build/bin/llama-server" "$TOOLS_DIR/llama.cpp/llama-server" "$HOME/llama.cpp-qwen38/build/bin/llama-server" /opt/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then LLAMA="$candidate"; return 0; fi
+  done
+  return 1
+}
+find_llama
+
+# ---- system packages ----------------------------------------------------------------------------------------------
+head_ "System packages"
+APT_WANT=()
+have git || APT_WANT+=(git)
+have curl || have wget || APT_WANT+=(curl)
+have python3 || APT_WANT+=(python3)
+{ have gcc && have g++ && have make; } || APT_WANT+=(build-essential)
+have cmake || APT_WANT+=(cmake)
+have bwrap || APT_WANT+=(bubblewrap)
+have ffmpeg || APT_WANT+=(ffmpeg)
+# The Vulkan loader lets the prebuilt llama.cpp use an NVIDIA GPU when no CUDA build can be made.
+if [ -z "$LLAMA" ] && [ "$GPU_COUNT" -gt 0 ] && ! have_vulkan; then APT_WANT+=(libvulkan1); fi
+# The CUDA toolkit, to build llama.cpp for the GPU. Ubuntu 24.04's package (CUDA 12.0) builds it; 22.04's (CUDA 11.5)
+# fails with its own gcc 11, and Debian's needs the non-free section: there NVIDIA's repository is the way.
+WANT_CUDA=0
+if [ -z "$LLAMA" ] && [ "$GPU_COUNT" -gt 0 ] && [ -z "$NVCC" ] && { [ "$LLAMA_MODE" = auto ] || [ "$LLAMA_MODE" = build ]; }; then
+  if [ "$OS_ID" = ubuntu ] && [ "${OS_VERSION%%.*}" -ge 24 ] 2>/dev/null; then WANT_CUDA=1
+  else
+    say "  ${D}note${N}  the CUDA toolkit is missing; this system's own package is too old or not enabled for a llama.cpp build."
+    hint "For a CUDA build, install it from NVIDIA (https://developer.nvidia.com/cuda-downloads) and run ./install.sh again."
+    hint "Until then llama.cpp is downloaded as the official Vulkan build, which also runs on the GPU."
+  fi
+fi
+SUDO=""
+APT_UPDATED=0
+PLANNED=" "   # dry run: what a real run would install here, so the llama.cpp plan below matches a real run
+apt_install() { # apt_install <package>...
+  if [ "$APT_UPDATED" -eq 0 ]; then run "update the package lists" $SUDO apt-get update || return 1; APT_UPDATED=1; fi
+  run "install $*" $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+}
+if [ ${#APT_WANT[@]} -eq 0 ] && [ "$WANT_CUDA" -eq 0 ]; then ok "the system packages Moon-Pie uses are installed"
+elif [ "$APT" -eq 1 ]; then
+  SUDO_OK=0
+  if [ "$(id -u)" -ne 0 ]; then SUDO=sudo; fi
+  if [ ${#APT_WANT[@]} -gt 0 ]; then
+    say "  ${Y}missing${N}  ${APT_WANT[*]}"
+    if ask_install "Install them now with sudo apt-get install?" 1 && sudo_ready; then
+      SUDO_OK=1
+      apt_install "${APT_WANT[@]}" || true
+      [ "$DRY_RUN" -eq 1 ] && PLANNED="$PLANNED${APT_WANT[*]} "
+    else
+      hint "Not installed. To install them yourself: sudo apt-get install ${APT_WANT[*]}"
+      [ "$ASSUME_YES" -eq 1 ] && hint "(--yes runs sudo only with --sudo)"
+    fi
+  fi
+  if [ "$WANT_CUDA" -eq 1 ]; then
+    say "  ${Y}missing${N}  the CUDA toolkit (nvidia-cuda-toolkit, about 3 GB), to build llama.cpp for your NVIDIA GPU."
+    hint "Without it, llama.cpp is downloaded as the official Vulkan build: it also runs on the GPU, a little slower."
+    if ask_install "Install the CUDA toolkit with sudo apt-get?" 1 && { [ "$SUDO_OK" -eq 1 ] || sudo_ready; }; then
+      apt_install nvidia-cuda-toolkit && find_nvcc
+      [ "$DRY_RUN" -eq 1 ] && PLANNED="${PLANNED}nvidia-cuda-toolkit "
+      [ -n "$NVCC" ] && ok "CUDA toolkit: $NVCC"
+    else hint "To install it yourself: sudo apt-get install nvidia-cuda-toolkit"; fi
+  fi
+else
+  warn "missing: ${APT_WANT[*]}${APT_WANT[*]:+ }(apt's names: install your distribution's equivalents and run ./install.sh again)."
+fi
+hash -r
 
 # ---- Node.js ------------------------------------------------------------------------------------------------------
 head_ "Node.js"
-NODE_OK=0
-if have node; then
+NODE_DIR="$TOOLS_DIR/node-v$NODE_VERSION-linux-$ARCH"
+# A Node.js this script installed before comes first, for this run and the wizard it starts.
+if [ -x "$NODE_DIR/bin/node" ]; then PATH="$NODE_DIR/bin:$PATH"; export PATH; fi
+node_ok() {
+  have node || { NODE_V=""; return 1; }
   NODE_V="$(node -v 2>/dev/null | sed 's/^v//')"
-  NODE_MAJOR="${NODE_V%%.*}"; NODE_REST="${NODE_V#*.}"; NODE_MINOR="${NODE_REST%%.*}"
-  if [ "${NODE_MAJOR:-0}" -gt "$NODE_MIN_MAJOR" ] || { [ "${NODE_MAJOR:-0}" -eq "$NODE_MIN_MAJOR" ] && [ "${NODE_MINOR:-0}" -ge "$NODE_MIN_MINOR" ]; }; then
-    ok "node $NODE_V ($(command -v node)), npm $(npm -v 2>/dev/null || echo '?')"; NODE_OK=1
-  else bad "node $NODE_V is too old: Moon-Pie needs $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer (it uses the built-in SQLite)."; fi
-else bad "Node.js is not installed. Moon-Pie needs $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer."; fi
-if [ "$NODE_OK" -eq 0 ]; then
-  hint "This script does not install Node for you. Two usual ways; read each script before you run it:"
-  hint "  nvm (per user, no root):   https://github.com/nvm-sh/nvm#installing-and-updating"
-  hint "                             then: nvm install 22 && nvm alias default 22"
-  hint "  NodeSource (system wide):  https://github.com/nodesource/distributions#installation-instructions"
-  hint "                             (adds an apt repository; then: sudo apt install nodejs)"
-  hint "Or unpack the official tarball from https://nodejs.org/en/download into ~/.local/node and add its bin to PATH."
-  todo "install Node.js $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer, then run ./install.sh again"
+  local major="${NODE_V%%.*}" rest="${NODE_V#*.}" minor
+  minor="${rest%%.*}"
+  case "$major$minor" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$major" -gt "$NODE_MIN_MAJOR" ] || { [ "$major" -eq "$NODE_MIN_MAJOR" ] && [ "$minor" -ge "$NODE_MIN_MINOR" ]; }
+}
+NODE_OK=0
+if node_ok; then ok "node $NODE_V ($(command -v node)), npm $(npm -v 2>/dev/null || echo '?')"; NODE_OK=1
+else
+  if [ -n "$NODE_V" ]; then NODE_WHY="node $NODE_V is too old"; else NODE_WHY="Node.js is not installed"; fi
+  NODE_SUM=""
+  case "$ARCH" in x64) NODE_SUM="$NODE_SHA256_x64" ;; arm64) NODE_SUM="$NODE_SHA256_arm64" ;; esac
+  NODE_INSTALLED=0
+  if [ "$INSTALL_NODE" -eq 1 ] && [ -n "$NODE_SUM" ]; then
+    say "  ${Y}missing${N}  $NODE_WHY: Moon-Pie needs $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer (it uses the built-in SQLite)."
+    hint "It can be installed now, for this user and without root: the official Node.js $NODE_VERSION from nodejs.org"
+    hint "(about 30 MB, checked against its pinned sha256) into $NODE_DIR, with node, npm and npx linked from $USER_BIN."
+    if ask_install "Install Node.js $NODE_VERSION now?" 0; then
+      if install_tarball "Node.js $NODE_VERSION" "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-$ARCH.tar.gz" "$NODE_SUM" "$NODE_DIR"; then
+        NODE_INSTALLED=1
+        if [ "$DRY_RUN" -eq 1 ]; then printf '  %swould link%s     node, npm, npx into %s\n' "$D" "$N" "$USER_BIN"
+        else
+          for bin in node npm npx; do link_into "$NODE_DIR/bin/$bin" "$USER_BIN/$bin"; done
+          PATH="$NODE_DIR/bin:$PATH"; export PATH; hash -r
+          if node_ok; then ok "node $NODE_V ($(command -v node)), npm $(npm -v 2>/dev/null || echo '?')"; NODE_OK=1
+          else bad "the Node.js just installed in $NODE_DIR does not run."; fi
+          case ":$ORIGINAL_PATH:" in
+            *":$USER_BIN:"*) ;;
+            *) hint "$USER_BIN is not on your PATH yet. It is from your next login on Ubuntu; or add to ~/.bashrc:"
+               hint "  export PATH=\"$USER_BIN:\$PATH\"" ;;
+          esac
+        fi
+      fi
+    fi
+  fi
+  if [ "$NODE_INSTALLED" -eq 0 ]; then
+    bad "$NODE_WHY. Moon-Pie needs $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer."
+    if [ "$INSTALL_NODE" -eq 1 ] && [ -n "$NODE_SUM" ]; then hint "Run ./install.sh again and answer yes, or install it yourself:"
+    else hint "Install it yourself:"; fi
+    hint "  nvm (per user, no root):   https://github.com/nvm-sh/nvm#installing-and-updating, then: nvm install 22"
+    hint "  NodeSource (system wide):  https://github.com/nodesource/distributions#installation-instructions"
+    todo "install Node.js $NODE_MIN_MAJOR.$NODE_MIN_MINOR or newer, then run ./install.sh again"
+  fi
 fi
 have npm || { [ "$NODE_OK" -eq 1 ] && bad "npm is missing (it normally comes with Node.js)."; }
 
@@ -226,46 +442,104 @@ fi
 
 # ---- llama-server -------------------------------------------------------------------------------------------------
 head_ "llama-server (runs the LLM)"
-LLAMA=""
-for candidate in "$(command -v llama-server 2>/dev/null || true)" "$LLAMA_CPP_DIR/build/bin/llama-server" "$HOME/llama.cpp-qwen38/build/bin/llama-server" /opt/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server; do
-  if [ -n "$candidate" ] && [ -x "$candidate" ]; then LLAMA="$candidate"; break; fi
-done
+find_llama
 if [ -n "$LLAMA" ]; then
   ok "found $LLAMA ($("$LLAMA" --version 2>&1 | sed -n 's/^version: *//p' | head -n1))"
-  if have ldd && [ "$GPU_COUNT" -gt 0 ] && ! ldd "$LLAMA" 2>/dev/null | grep -qi 'cuda\|cublas'; then
-    if ! ls "$(dirname "$LLAMA")"/libggml-cuda* >/dev/null 2>&1; then warn "this llama-server does not look like a CUDA build: the LLM would run on the CPU."; fi
+  if [ "$GPU_COUNT" -gt 0 ] && ! ls "$(dirname "$(readlink -f "$LLAMA")")"/libggml-cuda* "$(dirname "$(readlink -f "$LLAMA")")"/libggml-vulkan* >/dev/null 2>&1 \
+    && ! { have ldd && ldd "$LLAMA" 2>/dev/null | grep -qi 'cuda\|cublas\|vulkan'; }; then
+    warn "this llama-server does not look like a CUDA or Vulkan build: the LLM would run on the CPU."
   fi
+elif [ "$LLAMA_MODE" = skip ]; then
+  say "  ${Y}none${N}  no llama-server was found, and --llama=skip leaves it so."
+  todo "install llama.cpp (./install.sh --llama=auto), or point the wizard at a llama-server you already have"
 else
-  say "  ${Y}none${N}  no llama-server was found (PATH, $LLAMA_CPP_DIR, /opt/llama.cpp, /usr/local/bin)."
-  LLAMA_CMDS=(
-    "git clone $LLAMA_CPP_REPO $LLAMA_CPP_DIR"
-    "git -C $LLAMA_CPP_DIR checkout $LLAMA_CPP_REF"
-    "cmake -S $LLAMA_CPP_DIR -B $LLAMA_CPP_DIR/build -DGGML_CUDA=$([ "$GPU_COUNT" -gt 0 ] && echo ON || echo OFF) -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF"
-    "cmake --build $LLAMA_CPP_DIR/build --config Release -j $THREADS --target llama-server"
-  )
-  hint "It can be built here from source ($LLAMA_CPP_REPO, pinned to $LLAMA_CPP_REF). This is what would run:"
-  for line in "${LLAMA_CMDS[@]}"; do hint "  $line"; done
-  hint "It takes 5 to 20 minutes and about 2 GB of disk. No root is needed."
-  CAN_BUILD=1
-  [ ${#MISSING_BUILD[@]} -eq 0 ] || CAN_BUILD=0
-  have git || CAN_BUILD=0
-  if [ "$GPU_COUNT" -gt 0 ] && [ -z "$NVCC" ]; then CAN_BUILD=0; hint "A CUDA build needs the CUDA toolkit (nvcc), which is missing (see above)."; fi
-  DO_BUILD=0
-  if [ "$CAN_BUILD" -eq 0 ]; then warn "llama.cpp cannot be built until the tools above are installed."
-  elif [ "$BUILD_LLAMA" = yes ]; then DO_BUILD=1
-  elif [ "$BUILD_LLAMA" = ask ] && ask "Build llama.cpp now?" n; then DO_BUILD=1; fi
-  if [ "$DO_BUILD" -eq 1 ]; then
+  say "  ${Y}none${N}  no llama-server was found (PATH, $LLAMA_CPP_DIR, $TOOLS_DIR/llama.cpp, /opt/llama.cpp, /usr/local/bin)."
+  # Can it be built here? A CUDA build when there is an NVIDIA GPU, so the toolkit is needed then.
+  CAN_BUILD=1; WHY_NO_BUILD=""
+  planned() { case "$PLANNED" in *" $1 "*) return 0 ;; esac; return 1; }
+  for tool in git gcc g++ make cmake; do
+    package=$tool; case "$tool" in gcc|g++|make) package=build-essential ;; esac
+    have "$tool" || planned "$package" || { CAN_BUILD=0; WHY_NO_BUILD="$WHY_NO_BUILD $tool"; }
+  done
+  if [ "$GPU_COUNT" -gt 0 ] && [ -z "$NVCC" ] && ! planned nvidia-cuda-toolkit; then CAN_BUILD=0; WHY_NO_BUILD="$WHY_NO_BUILD nvcc(CUDA toolkit)"; fi
+  CUDA_FLAG=OFF; [ "$GPU_COUNT" -gt 0 ] && CUDA_FLAG=ON
+  # Which official prebuilt fits: Vulkan with an NVIDIA GPU (when the Vulkan loader is there), else the CPU build.
+  VARIANT=""
+  case "$ARCH" in
+    x64) if [ "$GPU_COUNT" -gt 0 ] && { have_vulkan || [ "$DRY_RUN" -eq 1 ]; }; then VARIANT=ubuntu-vulkan-x64; else VARIANT=ubuntu-x64; fi ;;
+    arm64) VARIANT=ubuntu-arm64 ;;
+  esac
+  case "$LLAMA_MODE" in
+    build) PLAN=build ;;
+    download) PLAN=download ;;
+    *) if [ "$GPU_COUNT" -gt 0 ] && [ "$CAN_BUILD" -eq 1 ]; then PLAN=build
+       elif [ -n "$VARIANT" ]; then PLAN=download
+       else PLAN=build; fi ;;
+  esac
+  if [ "$PLAN" = build ] && [ "$CAN_BUILD" -eq 0 ]; then
+    if [ "$LLAMA_MODE" = build ] || [ -z "$VARIANT" ]; then PLAN=none; bad "llama.cpp cannot be built here: missing$WHY_NO_BUILD (see above)."
+    else PLAN=download; fi
+  fi
+  if [ "$PLAN" = download ] && [ -z "$VARIANT" ]; then PLAN=none; bad "there is no prebuilt llama.cpp for $(uname -m); it has to be built (./install.sh --llama=build)."; fi
+
+  download_llama() {
+    local sum dest="$TOOLS_DIR/llama.cpp-$LLAMA_BIN_TAG-$VARIANT"
+    case "$VARIANT" in
+      ubuntu-x64) sum="$LLAMA_BIN_SHA256_ubuntu_x64" ;;
+      ubuntu-vulkan-x64) sum="$LLAMA_BIN_SHA256_ubuntu_vulkan_x64" ;;
+      ubuntu-arm64) sum="$LLAMA_BIN_SHA256_ubuntu_arm64" ;;
+    esac
+    install_tarball "llama.cpp $LLAMA_BIN_TAG ($VARIANT)" "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_BIN_TAG/llama-$LLAMA_BIN_TAG-bin-$VARIANT.tar.gz" "$sum" "$dest" || return 1
+    if [ "$DRY_RUN" -eq 1 ]; then printf '  %swould link%s     %s -> %s\n' "$D" "$N" "$TOOLS_DIR/llama.cpp" "$dest"; return 0; fi
+    link_into "$dest" "$TOOLS_DIR/llama.cpp" || return 1
+    if "$TOOLS_DIR/llama.cpp/llama-server" --version >>"$LOG" 2>&1; then ok "llama-server is ready: $TOOLS_DIR/llama.cpp/llama-server"
+    else bad "the downloaded llama-server does not run here (see $LOG)."; return 1; fi
+  }
+  build_llama() {
     if [ -d "$LLAMA_CPP_DIR/.git" ]; then say "  ${D}$LLAMA_CPP_DIR exists already; using it as it is (no clone, no checkout)${N}"
     else
-      run "clone llama.cpp" git clone "$LLAMA_CPP_REPO" "$LLAMA_CPP_DIR" && run "check out $LLAMA_CPP_REF" git -C "$LLAMA_CPP_DIR" checkout "$LLAMA_CPP_REF"
+      run "clone llama.cpp" git clone "$LLAMA_CPP_REPO" "$LLAMA_CPP_DIR" && run "check out $LLAMA_CPP_REF" git -C "$LLAMA_CPP_DIR" checkout "$LLAMA_CPP_REF" || return 1
     fi
-    CUDA_FLAG=OFF; [ "$GPU_COUNT" -gt 0 ] && CUDA_FLAG=ON
-    run "configure" cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" "-DGGML_CUDA=$CUDA_FLAG" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
+    local cuda_args=()
+    [ "$CUDA_FLAG" = ON ] && [ -n "$NVCC" ] && cuda_args=("-DCMAKE_CUDA_COMPILER=$NVCC")
+    run "configure" cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" "-DGGML_CUDA=$CUDA_FLAG" ${cuda_args[@]+"${cuda_args[@]}"} -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
       && run "build llama-server (this is the long part)" cmake --build "$LLAMA_CPP_DIR/build" --config Release -j "$THREADS" --target llama-server \
-      && { [ "$DRY_RUN" -eq 1 ] || ok "built $LLAMA_CPP_DIR/build/bin/llama-server"; }
-  else
-    todo "build llama.cpp (./install.sh --build-llama), or point the wizard at a llama-server you already have"
-  fi
+      || return 1
+    [ "$DRY_RUN" -eq 1 ] || ok "built $LLAMA_CPP_DIR/build/bin/llama-server"
+  }
+
+  case "$PLAN" in
+    build)
+      hint "It will be built from source ($LLAMA_CPP_REPO, pinned to $LLAMA_CPP_REF), $([ "$CUDA_FLAG" = ON ] && echo 'with CUDA for your GPU' || echo 'for the CPU'):"
+      hint "  git clone $LLAMA_CPP_REPO $LLAMA_CPP_DIR && git -C $LLAMA_CPP_DIR checkout $LLAMA_CPP_REF"
+      hint "  cmake -S $LLAMA_CPP_DIR -B $LLAMA_CPP_DIR/build -DGGML_CUDA=$CUDA_FLAG -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF"
+      hint "  cmake --build $LLAMA_CPP_DIR/build --config Release -j $THREADS --target llama-server"
+      hint "It takes 5 to 20 minutes and about 2 GB of disk. No root is needed."
+      if [ "$LLAMA_MODE" = build ] || ask_install "Build llama.cpp now?" 0; then
+        PROBLEMS_BEFORE=$PROBLEMS
+        if ! build_llama; then
+          if [ -n "$VARIANT" ] && [ "$LLAMA_MODE" = auto ]; then
+            PROBLEMS=$PROBLEMS_BEFORE
+            warn "the build failed (the log has why); downloading the official prebuilt instead."
+            download_llama || true
+          fi
+        fi
+      else todo "install llama.cpp (./install.sh --llama=build or --llama=download), or point the wizard at a llama-server you already have"; fi
+      ;;
+    download)
+      hint "The official prebuilt llama.cpp $LLAMA_BIN_TAG ($VARIANT, the same release as the pinned source) will be downloaded"
+      hint "from github.com/ggml-org/llama.cpp, checked against its pinned sha256, into $TOOLS_DIR. No root is needed."
+      if [ "$GPU_COUNT" -gt 0 ] && [ "$VARIANT" = ubuntu-vulkan-x64 ]; then
+        hint "Upstream publishes no Linux CUDA build: the Vulkan build runs on the NVIDIA GPU, somewhat slower than CUDA."
+        hint "For CUDA later: install the CUDA toolkit, then ./install.sh --llama=build (set llm.binary to the new one)."
+      elif [ "$GPU_COUNT" -gt 0 ]; then
+        warn "this is the CPU build (no Vulkan loader was found): the LLM would run on the CPU. Install libvulkan1, or the CUDA toolkit and use --llama=build."
+      fi
+      if [ "$LLAMA_MODE" = download ] || ask_install "Download llama.cpp now?" 0; then download_llama || true
+      else todo "install llama.cpp (./install.sh --llama=download or --llama=build), or point the wizard at a llama-server you already have"; fi
+      ;;
+    *) todo "install llama.cpp, or point the wizard at a llama-server you already have" ;;
+  esac
 fi
 
 # ---- build the workspace ------------------------------------------------------------------------------------------

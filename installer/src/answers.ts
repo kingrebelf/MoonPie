@@ -55,6 +55,16 @@ export const AnswersSchema = z.object({
   version: z.literal(1).default(1),
   home: z.string().default('~/moonpie-data').describe('Data directory (MOONPIE_HOME).'),
   repo: z.string().optional().describe('The Moon-Pie checkout. Default: the one this installer runs from.'),
+  storage: z
+    .object({
+      models_dir: z
+        .string()
+        .optional()
+        .describe(
+          'Where model files and worker environments live, when not in the data directory: a folder on a fast drive with room for them. `<home>/models` becomes a link to `<models_dir>/models`, and the worker runtime goes to `<models_dir>/runtime` (unless `runtime.root` says otherwise).',
+        ),
+    })
+    .prefault({}),
   service: z
     .object({
       /** `user` = a systemd user unit of `user` (with linger); `system` = a system unit running as `user`; `none` = no unit. */
@@ -211,7 +221,10 @@ export function saveAnswers(file: string, answers: Answers): void {
 export interface Layout {
   home: string;
   repo: string;
+  /** `<home>/models`: where everything refers to model files (a link to `storage` + `/models` when that is set). */
   models: string;
+  /** The folder on another drive that holds `models/` (and by default `runtime/`); null = all in the data directory. */
+  storage: string | null;
   llm_dir: string;
   runtime: string;
   hf_home: string;
@@ -226,12 +239,14 @@ export interface Layout {
 export function layoutOf(answers: Answers, repo: string): Layout {
   const home = resolve(expandHome(answers.home));
   const install = join(home, 'install');
+  const storage = answers.storage.models_dir ? resolve(expandHome(answers.storage.models_dir)) : null;
   return {
     home,
     repo: resolve(expandHome(answers.repo ?? repo)),
     models: join(home, 'models'),
+    storage: storage && storage !== home ? storage : null,
     llm_dir: join(home, 'models', 'llm'),
-    runtime: resolve(expandHome(answers.runtime.root ?? join(home, 'runtime'))),
+    runtime: resolve(expandHome(answers.runtime.root ?? join(storage && storage !== home ? storage : home, 'runtime'))),
     hf_home: resolve(expandHome(answers.runtime.hf_home ?? join(home, 'models', 'hf'))),
     secrets: join(home, 'secrets'),
     install,

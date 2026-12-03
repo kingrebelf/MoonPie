@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
-import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { homedir, userInfo } from 'node:os';
+import { join, resolve } from 'node:path';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { AnswersSchema, generateOwnerPassword, layoutOf, ownerMustChange, type Answers, type AnswersInput, type GeneratorAnswer, type LlmAnswer } from './answers.js';
@@ -15,6 +15,7 @@ import { checkoutVersion, detectGithubRepo } from './steps/desktop.js';
 import { passwordStrength, strengthMeter } from './security.js';
 import { renderUnits, unitChange } from './units.js';
 import { diskSpace, expandHome, formatBytes, formatMb, run, table, which } from './util.js';
+import { creatable, driveOf, KIND_LABEL, listDrives, measureSpeed, speedVerdict, storageCheck, suggestDrive, type Drive } from './drives.js';
 
 export class Cancelled extends Error {
   constructor() {
@@ -80,6 +81,8 @@ export function reviewText(answers: Answers, resolved: Resolved): string {
   const layout = layoutOf(answers, answers.repo ?? '.');
   const lines: string[] = [];
   lines.push(`Data directory   ${layout.home}`);
+  const storage = storageCheck(layout, resolved.downloads);
+  lines.push(`Model files      ${storage.path}${storage.drive ? ` (${KIND_LABEL[storage.drive.kind]} ${storage.drive.mount}` : ' ('}${storage.free_mb !== null ? `${storage.drive ? ', ' : ''}${formatMb(storage.free_mb)} free` : ''}; the downloads need ${formatBytes(storage.need_bytes)})`);
   lines.push(`Service          ${answers.service.mode === 'none' ? 'no systemd unit' : `${answers.service.mode} unit, user ${answers.service.user}${answers.service.install ? ' (install and enable)' : ' (rendered only)'}`}`);
   lines.push(`Listeners        ${resolved.config.listeners.map((listener) => `${listener.host}:${listener.port} ${listener.profile}`).join(', ')}`);
   lines.push(`Public access    ${answers.network.public.mode}${answers.network.public.hostname ? ` (${answers.network.public.hostname})` : ''}`);
@@ -104,7 +107,8 @@ export function reviewText(answers: Answers, resolved: Resolved): string {
   lines.push(`Agents           max permission mode ${answers.security.agents_max_mode}; body logging ${answers.security.store_bodies ? 'ON' : 'off'}`);
   lines.push(`Monitoring       ${answers.monitor.price_per_kwh} ${answers.monitor.currency}/kWh; sensors helper ${answers.monitor.sensors ? 'yes' : 'no'}; webhook ${answers.monitor.webhook_url ? 'set' : 'none'}`);
   lines.push(`First API key    ${answers.first_key.create ? answers.first_key.name : 'none'}; smoke test ${answers.smoke_test ? 'yes' : 'no'}`);
-  if (resolved.warnings.length > 0) lines.push('', 'Warnings:', ...resolved.warnings.map((warning) => `  - ${warning}`));
+  const warnings = [...resolved.warnings, ...storage.warnings];
+  if (warnings.length > 0) lines.push('', 'Warnings:', ...warnings.map((warning) => `  - ${warning}`));
   if (resolved.errors.length > 0) lines.push('', 'Problems:', ...resolved.errors.map((error) => `  - ${error}`));
   return lines.join('\n');
 }
@@ -116,6 +120,68 @@ const fileSize = (path: string): number | null => {
     return null;
   }
 };
+
+const driveHint = (drive: Drive): string => `${KIND_LABEL[drive.kind]}, ${formatMb(drive.free_mb)} free of ${formatMb(drive.total_mb)}${drive.writable ? '' : ', needs sudo to create a folder'}`;
+
+export function drivesTable(drives: Drive[], dataDrive: Drive | null): string {
+  return table(
+    ['Drive', 'Type', 'Free', 'Size', 'Device', ''],
+    drives.map((drive) => [drive.mount, KIND_LABEL[drive.kind], formatMb(drive.free_mb), formatMb(drive.total_mb), drive.device, drive === dataDrive ? '← data directory' : '']),
+  );
+}
+
+/** The folder a drive would hold model files in. */
+const folderOn = (drive: Drive): string => (drive.mount === '/' ? join(homedir(), 'moonpie-models') : join(drive.mount, 'moonpie-models'));
+
+/**
+ * Where model files go: the data directory or a folder on another drive. Lists the drives with their free space and
+ * type, tests the read speed of the one chosen (a 256 MB test file), and says when it is too small or too slow.
+ * Returns undefined for "in the data directory".
+ */
+export async function askModelsDir(home: string, initial: string | undefined, needMb: number, needKnown = false): Promise<string | undefined> {
+  const drives = listDrives();
+  const dataDrive = driveOf(home, drives);
+  if (drives.length > 0) p.note(drivesTable(drives, dataDrive), 'Drives on this machine');
+  const suggested = suggestDrive(drives, needMb, dataDrive);
+  const others = drives.filter((drive) => drive !== dataDrive);
+  type Where = 'home' | 'other' | `drive:${string}`;
+  const options: { value: Where; label: string; hint?: string }[] = [
+    { value: 'home', label: `With the data directory (${join(home, 'models')})`, ...(dataDrive ? { hint: driveHint(dataDrive) } : {}) },
+    ...others.map((drive) => ({ value: `drive:${drive.mount}` as Where, label: `On ${drive.mount}: ${folderOn(drive)}`, hint: driveHint(drive) })),
+    { value: 'other', label: 'Another folder (type its path)' },
+  ];
+  let start: Where = initial ? 'other' : suggested && suggested !== dataDrive ? `drive:${suggested.mount}` : 'home';
+  for (;;) {
+    const where = await select<Where>('Where should model files live? They need room (60 GB and more) and a fast drive: every load reads them whole.', options, start);
+    start = where;
+    let path: string;
+    if (where === 'home') path = join(home, 'models');
+    else if (where === 'other') path = await text('Folder for model files (and the workers\' Python environments)', initial ?? '/mnt/models/moonpie', (value) => (!value.startsWith('/') && !value.startsWith('~') ? 'an absolute path, or one starting with ~' : /\s/.test(value) ? 'a path without spaces (systemd units cannot carry them)' : undefined));
+    else path = folderOn(drives.find((drive) => `drive:${drive.mount}` === where)!);
+    const place = creatable(path);
+    if (!place.ok) {
+      const me = userInfo().username;
+      p.log.warn(`You (${me}) cannot create ${path}: ${place.existing} belongs to someone else. In another terminal run:\n  sudo mkdir -p ${path} && sudo chown ${me}: ${path}`);
+      if (!(await confirm('Done? (No: choose another place)', true)) || !creatable(path).ok) continue;
+    }
+    const drive = driveOf(path, listDrives());
+    const free = drive?.free_mb ?? diskSpace(path)?.free_mb ?? null;
+    const short = needKnown && free !== null && free < needMb;
+    if (short) p.log.warn(`Only ${formatMb(free)} free there; the models you chose need ${formatMb(needMb)}.`);
+    else if (!needKnown && free !== null && free < needMb) p.log.warn(`${formatMb(free)} free there: room for the LLM (17 GB) and a few more, not for every studio (about 150 GB). The wizard checks again once you have chosen the models.`);
+    let verdict = speedVerdict(drive?.kind ?? 'unknown', null);
+    if (await confirm(`Test how fast that drive reads? (writes a 256 MB test file in ${creatable(path).existing} and deletes it; a few seconds, up to half a minute on a slow disk)`, true)) {
+      const spin = p.spinner();
+      spin.start('Measuring');
+      const speed = measureSpeed(creatable(path).existing);
+      spin.stop(speed.error ? `The test did not run: ${speed.error}` : `Write ${speed.write_mbps ?? '?'} MB/s, read ${speed.read_mbps ?? '?'} MB/s${speed.cached ? ' (through the cache: the real figure is lower)' : ''}`);
+      if (!speed.error) verdict = speedVerdict(drive?.kind ?? 'unknown', speed.cached ? null : speed.read_mbps);
+    }
+    (verdict.slow ? p.log.warn : p.log.info)(`${path}: ${verdict.text}.`);
+    if ((verdict.slow || short) && !(await confirm('Use it anyway?', false))) continue;
+    return where === 'home' ? undefined : resolve(expandHome(path));
+  }
+}
 
 /** The interactive wizard. It only asks and plans; `applyInstall` does the work afterwards. */
 export async function runWizard(catalog: Catalog, machine: Machine, options: WizardOptions): Promise<WizardResult> {
@@ -131,7 +197,9 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
   p.log.message('Moon-Pie keeps everything in one directory: settings, the database, API key hashes, model files,\ngenerated images and sounds, agent workspaces and logs. Put it on a disk with room for models.');
   const home = await text('Data directory', options.home ?? base.home, (value) => (value.startsWith('/') || value.startsWith('~') ? undefined : 'an absolute path, or one starting with ~'));
   const space = diskSpace(home);
-  if (space) (space.free_mb < 60_000 ? p.log.warn : p.log.info)(`${formatMb(space.free_mb)} free of ${formatMb(space.total_mb)} on the disk that holds ${space.measured}${space.free_mb < 60_000 ? '. A full install needs 60 GB or more; choose models with care.' : '.'}`);
+  if (space) (space.free_mb < 60_000 ? p.log.warn : p.log.info)(`${formatMb(space.free_mb)} free of ${formatMb(space.total_mb)} on the disk that holds ${space.measured}${space.free_mb < 60_000 ? '. A full install needs 60 GB or more: put the model files on another drive below.' : '.'}`);
+  p.log.message('Model files can live on another drive than the data directory: a fast one (SSD or NVMe) with room for them.');
+  let modelsDir: string | undefined = await askModelsDir(home, base.storage.models_dir, 60_000);
   const me = userInfo().username;
   const serviceMode = await select<'user' | 'system' | 'none'>(
     'Who runs the server?',
@@ -290,6 +358,7 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
       ...base,
       home,
       repo: options.repo,
+      storage: { ...base.storage, models_dir: modelsDir },
       service: { ...base.service, mode: serviceMode, user: serviceUser },
       hardware: { ...base.hardware, simulate: options.rehearsal || base.hardware.simulate, ...(options.rehearsal ? { gpus: machine.gpus.map((gpu) => ({ index: gpu.index, vram_mb: gpu.vram_mb, name: gpu.name })) } : {}) },
       runtime: { ...base.runtime, ...(runtimeRoot ? { root: runtimeRoot } : {}), ...(hfHome ? { hf_home: hfHome } : {}) },
@@ -299,6 +368,21 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
     });
   let draft = assemble();
   let resolved = resolveInstall(draft, catalog, machine, layoutOf(draft, options.repo));
+  // Room for the chosen models where their files go; another drive can be chosen until they fit.
+  for (;;) {
+    const check = storageCheck(layoutOf(draft, options.repo), resolved.downloads);
+    if (check.need_bytes === 0) break;
+    const line = `The chosen models download at least ${formatBytes(check.need_bytes)} into ${check.path}${check.free_mb !== null ? ` (${formatMb(check.free_mb)} free there)` : ''}.`;
+    if (check.enough) {
+      p.log.info(line);
+      break;
+    }
+    p.log.warn(`${line} That does not fit.`);
+    if (!(await confirm('Choose another drive for the model files? (No: keep it, and untick models later)', true))) break;
+    modelsDir = await askModelsDir(home, modelsDir, Math.ceil(check.need_bytes / 1048576) + 2048, true);
+    draft = assemble();
+    resolved = resolveInstall(draft, catalog, machine, layoutOf(draft, options.repo));
+  }
   p.note(`${planTable(resolved)}\n\nA home is where a model normally lives. Idle GPUs are lent to whoever has work,\nand a home model gets its card back as soon as it has a job waiting.`, 'Proposed GPU homes');
   const homes: Record<string, number[]> = { ...base.hardware.homes };
   if (machine.gpus.length > 1 && (await confirm('Change any home GPU?', false))) {

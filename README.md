@@ -67,9 +67,19 @@ Videos for every other page (Monitor, Chat, each studio, Library, Agents, Models
 
 ```sh
 git clone https://github.com/kingrebelf/MoonPie.git && cd MoonPie
-./install.sh --dry-run        # look at the machine; change nothing
-./install.sh                  # checks, build, then the guided wizard
+./install.sh --dry-run        # look at the machine and say what it would install; change nothing
+./install.sh                  # installs what is missing, builds, then the guided wizard
 ```
+
+You do not need to install Node.js or llama.cpp first. `install.sh` asks, then installs them for your user without
+root: the official Node.js 22 from nodejs.org, and llama.cpp built with CUDA when there is an NVIDIA GPU and the CUDA
+toolkit (the official prebuilt binary otherwise). Each download is pinned and checked against its sha256. On Ubuntu
+and Debian it also offers to install the missing system packages (git, build tools, bubblewrap, ffmpeg and, on
+Ubuntu 24.04 with a GPU, the CUDA toolkit) with `sudo apt-get`; it asks before it runs sudo.
+
+Models are big and are read whole on every load, so the wizard asks which drive they go on: it lists the
+drives with their type and free space, tests the read speed of the one you pick, and warns when the models you
+choose will not fit or the drive is slow.
 
 Then open `http://<this machine>:7700` in a browser. The wizard ends with your owner account, a first API key and a
 smoke test. Any OpenAI or Anthropic SDK works with `base_url = http://<this machine>:7700/v1` and that key:
@@ -89,8 +99,9 @@ A copy you clone has no one else's settings, keys, host names or tunnels: the wi
 
 ## Requirements
 
-- **Server:** Linux x86_64 with systemd (Ubuntu 22.04 / 24.04, Debian 12 tested), Node.js 22.5 or newer, Python
-  3.12 for the model workers (the installer builds their environments).
+- **Server:** Linux x86_64 with systemd (Ubuntu 22.04 / 24.04, Debian 12 tested). Node.js 22.5 or newer and
+  llama.cpp are installed by `install.sh` when missing; Python 3.12 for the model workers comes with the
+  environments the installer builds.
 - **GPU:** an NVIDIA card for anything but a slow CPU-only LLM. 24 GB runs the default language model comfortably.
   The full set of studios was built on four 32 GB Tesla V100s; each model's needs are in
   [docs/MODELS.md](docs/MODELS.md), and `installer/bin/moonpie-setup catalog --gpus 24,24` tells you what fits a
