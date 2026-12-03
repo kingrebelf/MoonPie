@@ -153,7 +153,7 @@ context parallelism the pair uses. The pool offers four GPUs only when `pool.mod
 `quad_when` allows it: by default when all four have the room right now. Otherwise the video worker gets, or waits
 for, a pair exactly as before. See [GPU-POOL.md](GPU-POOL.md), "Two-GPU models".
 
-## Wan 2.2 Animate (a second engine, prepared, not yet tried)
+## Wan 2.2 Animate (a second engine, tried once)
 
 `generators.recast.engine: animate` sends the whole clip as one job to the worker `video-animate`
 (`workers/video-animate/`): Wan 2.2 Animate 14B in replacement mode (scene *keep*) or animation mode (scene *new*).
@@ -161,8 +161,10 @@ It reads the expression from a clip of the face itself (`video_prep` with `face_
 takes one reference picture (the first). It runs on one GPU with 12 (*fast*) or 20 (*quality*) steps per 77-frame
 segment: expect several times VACE's time.
 
-It was written against diffusers 0.42's `WanAnimatePipeline` and its inputs are tested on a CPU, but **it has never
-been loaded on a GPU here**. Before switching the engine:
+**Tried on 3 December 2026** (V100S, GPU 2): the first load took 872 s including the fp8 cache; a 5 s clip at
+*fast* took 3424 s (two segments, about 85 to 112 s per step), against about 6 minutes on VACE. It looks right
+(movement, background and the reference character kept). At that speed it is only worth it for short clips at
+night; `engine` stays `vace` by default. Setting it up on another machine:
 
 1. Weights: `Wan-AI/Wan2.2-Animate-14B-Diffusers` (`transformer/`, `image_encoder/`, `image_processor/`,
    `scheduler/`, `model_index.json`; 73 GB; revision and hashes in the manifest). Text encoder and VAE are shared

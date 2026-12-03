@@ -1,14 +1,15 @@
-# video-animate worker: Wan 2.2 Animate 14B (prepared, not yet run on a GPU)
+# video-animate worker: Wan 2.2 Animate 14B
 
 A second engine for Recast (docs/RECAST.md): the person in a video is replaced by the character of one picture
 (`mode: replace`), or the character is animated alone (`mode: animate`). Used only when `generators.recast.engine`
 is `animate` and `pool.models.video-animate` exists.
 
-**Status, 2 December 2026:** written against diffusers 0.42.1's `WanAnimatePipeline` as read from its source, with
-the recipe of the VACE worker next door (weights stored fp8 and computed fp16, one big model on the card at a time
-through `video_engine.Resident`). Its inputs are tested on a CPU (`tests/`); the config of the downloaded weights
-builds the 17.3 B parameter transformer on a CPU. **It has never been loaded or run on a GPU.** Do the three steps of
-docs/RECAST.md, "Wan 2.2 Animate", before offering it.
+**Status, 3 December 2026: works on a V100S, slowly.** First load on GPU 2 took 872 s (it built the 17.6 GB fp8
+cache; later loads read the cache). Pinned on the card: text encoder 21.7 GB, transformer 16.8 GB (page-locked host
+RAM, moved in turn). One recast of a 5 s, 81-frame 832x480 clip, *fast* (12 steps), scene *keep*: two segments at about
+85 to 112 s per step, 3424 s in all against about 6 minutes on VACE. The result followed the movement and kept the
+background; the character matched the two reference pictures. Like VACE, it repainted a second person standing
+next to the followed one (the person mask from `video_prep` covers both).
 
 ```
 MOONPIE_WORKER_TOKEN=... CUDA_VISIBLE_DEVICES=2 $MOONPIE_RUNTIME/envs/video/bin/python workers/video-animate/worker.py --port <p> [--load]
