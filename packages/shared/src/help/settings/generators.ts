@@ -368,6 +368,7 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Lower it to keep a card free for other models while a long animation renders.',
     risk: 'caution',
     risks: ['Every card a render uses draws full power for as long as it renders. Four V100s at full load once tripped this server\'s power supply; keep it at 3 or less unless the power supply has been checked.'],
+    examples: ['`3`: an animation runs on GPUs 1, 2 and 3 while the chat model keeps GPU 0.', '`1`: every render runs on one card, and two cards stay free for the other models.'],
     recommended: '3.',
     range: { unit: 'GPUs', typical: '1 to 3', low: '1: renders never split; other models keep the most room.', high: '4 or more: needs GPU 0 too (`allow_gpu0`) and a power supply that takes every card at full load.' },
   },
@@ -377,6 +378,7 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Raise it when most renders are long animations and the cards are usually free.',
     risk: 'safe',
     recommended: '2.',
+    range: { unit: 'GPUs', typical: '1 to 3', low: '1: an animation uses one card unless the request asks for more.', high: '`max_gpus`: every animation spreads over as many cards as it may use.' },
   },
   'generators.render.allow_gpu0': {
     summary: 'Let render pieces run on GPU 0, the chat model\'s card.',
@@ -384,6 +386,7 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Only on a machine without a resident chat model, or at night when nobody chats.',
     risk: 'caution',
     risks: ['A render on GPU 0 can unload the chat model (unless it is pinned), and with 4 cards busy the power draw is at its highest.'],
+    examples: ['On, with the chat model not pinned: a 3-GPU render lands on GPU 0, the chat model is unloaded, and the next chat message waits for it to load again.'],
     recommended: 'Off.',
   },
   'generators.render.queue_class': {
@@ -399,6 +402,8 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Leave `required`. `off` only on a machine where everyone who can render could also log in to the server.',
     risk: 'danger',
     risks: ['`off` lets anyone with the `render` scope run Python as the server user: read keys, the database and every user\'s files.'],
+    examples: ['With `off`, a scene script that opens the data folder and posts the keys to another server runs without any error.'],
+    riskyWhen: { equals: ['off'] },
     recommended: '`required`.',
   },
   'generators.render.allow_scripts': {
@@ -407,6 +412,7 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Off when only finished `.blend` files should be rendered.',
     risk: 'caution',
     risks: ['On without the sandbox, a script can do anything the server user can.'],
+    examples: ['An agent with the `render` scope writes a bpy script that builds a turntable scene; with scripts off it could only send a finished `.blend`.'],
     recommended: 'On (with the sandbox required).',
   },
   'generators.render.piece_timeout_s': {
@@ -423,6 +429,7 @@ export const GENERATORS_HELP: HelpTable = {
     when: 'Lower it to keep single renders short.',
     risk: 'safe',
     recommended: '2400 (100 s at 24 fps).',
+    range: { unit: 'frames', typical: '240 to 2400', low: '24: one second of animation at most.', high: '14400: a ten-minute film can hold the GPUs for days.' },
   },
   'generators.render.device': {
     summary: 'The Cycles GPU backend: `CUDA` (every NVIDIA card) or `OPTIX` (faster on RTX cards).',
