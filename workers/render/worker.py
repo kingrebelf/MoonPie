@@ -61,6 +61,25 @@ def find_blender() -> Path | None:
     return hits[-1] if hits else None
 
 
+_IDENTITY_DIR: Path | None = None
+
+
+def sandbox_identity() -> tuple[Path, Path]:
+    """A one-line /etc/passwd and /etc/group for the sandbox: the worker's own uid and gid, none of the host's users.
+
+    With no passwd entry for its uid, Blender 4.2 crashes at random on start-up (exit 139 with no output, about one
+    start in four); with this entry it starts every time."""
+    global _IDENTITY_DIR
+    if _IDENTITY_DIR is None or not (_IDENTITY_DIR / "passwd").is_file():
+        import tempfile
+        folder = Path(tempfile.mkdtemp(prefix="moonpie-render-id-"))
+        uid, gid = os.getuid(), os.getgid()
+        (folder / "passwd").write_text(f"moonpie:x:{uid}:{gid}:Moon-Pie render:/tmp:/usr/sbin/nologin\n", encoding="utf-8")
+        (folder / "group").write_text(f"moonpie:x:{gid}:\n", encoding="utf-8")
+        _IDENTITY_DIR = folder
+    return _IDENTITY_DIR / "passwd", _IDENTITY_DIR / "group"
+
+
 def sandbox_command(blender: Path, args: list[str], read_only: list[Path], writable: list[Path], env: dict[str, str]) -> list[str]:
     """bwrap around Blender: no network, a private /tmp and /proc, the GPU device files, only the named folders.
 
@@ -81,6 +100,9 @@ def sandbox_command(blender: Path, args: list[str], read_only: list[Path], writa
     for path in ETC_RO:
         if os.path.exists(path):
             cmd += ["--ro-bind", path, path]
+    # Blender needs a passwd entry for its uid (see sandbox_identity); the host's user list stays hidden.
+    passwd, group = sandbox_identity()
+    cmd += ["--ro-bind", str(passwd), "/etc/passwd", "--ro-bind", str(group), "/etc/group"]
     # CUDA reads the driver's view of the cards from /sys and /proc/driver/nvidia.
     if os.path.isdir("/sys"):
         cmd += ["--ro-bind", "/sys", "/sys"]
