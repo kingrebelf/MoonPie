@@ -265,7 +265,7 @@ The section is an open object: unknown keys are kept, not rejected.
 |---|---|---|---|---|
 | `pool.models.<id>.enabled` | boolean | `true` |  | A disabled model is not registered; its routes answer that the model is not available. |
 | `pool.models.<id>.manifest` | string | unset |  | `manifest.json` of the worker (absolute, or relative to `workers_dir`). Default `<workers_dir>/<id>/manifest.json`. |
-| `pool.models.<id>.kind` | `"llm"` \| `"image"` \| `"cutout"` \| `"3d"` \| `"sound"` \| `"music"` \| `"video"` \| `"avatar"` \| `"voice"` \| `"train"` \| `"decisions"` \| `"external"` | unset |  | Model kind. Default: the manifest's. |
+| `pool.models.<id>.kind` | `"llm"` \| `"image"` \| `"cutout"` \| `"3d"` \| `"sound"` \| `"music"` \| `"video"` \| `"avatar"` \| `"voice"` \| `"train"` \| `"render"` \| `"decisions"` \| `"external"` | unset |  | Model kind. Default: the manifest's. |
 | `pool.models.<id>.home` | array of integer | unset |  | Home GPUs, in order. Default: the manifest's `home_gpu_default`. `[]` = no home (loaded on demand, always borrowed). |
 | `pool.models.<id>.eligible` | array of integer | unset |  | Every GPU the model may use, in order of preference. Default: home, then the manifest's `eligible_gpus_default`. |
 | `pool.models.<id>.vram_mb` | integer | unset | min 0 | VRAM one replica needs. |
@@ -366,6 +366,17 @@ The job system behind the image, 3D, sound, video, avatar and voice APIs: retrie
 | `generators.recast.engine` | `"vace"` \| `"animate"` | `"vace"` |  | The video model: `vace` (Wan 2.2 VACE-Fun, installed) or `animate` (Wan 2.2 Animate; needs the `video-animate` worker). |
 | `generators.recast.queue_class` | `"interactive"` \| `"standard"` \| `"batch"` | `"batch"` |  | Queue class of a recast's steps. `batch`: they run when nobody is waiting for anything else. |
 | `generators.recast.mask_grow` | number | `0.04` | min 0, max 0.25 | How far the person's mask is grown before the new character is painted, as a share of the longer side. |
+| `generators.render` | object |  |  | Render ([RENDER.md](RENDER.md)): Blender scenes rendered by Cycles, a still in strips and an animation in runs of frames, on several GPUs at once. |
+| `generators.render.enabled` | boolean | `true` |  | Offer rendering (`POST /v1/renders`, the Render workflow, the agents' `render_scene` tool). |
+| `generators.render.max_gpus` | integer | `3` | min 1, max 8 | Most GPUs one render may use at once. Also capped by `pool.models.render.max_replicas` and the GPUs the model may use. |
+| `generators.render.default_gpus` | integer | `2` | min 1, max 8 | GPUs an animation uses when the request does not say (a still uses 1 unless asked). |
+| `generators.render.allow_gpu0` | boolean | `false` |  | Let render pieces run on GPU 0. Off: every piece carries `exclude_gpus: [0]`, so the language model pinned there is never disturbed. |
+| `generators.render.queue_class` | `"interactive"` \| `"standard"` \| `"batch"` | `"batch"` |  | Queue class of the pieces (`batch`: anyone waiting goes first between two pieces). |
+| `generators.render.sandbox` | `"required"` \| `"off"` | `"required"` |  | `required`: Blender runs in bubblewrap with no network and only the job's folders. `off`: no sandbox (only where bwrap cannot run, with trusted users). |
+| `generators.render.allow_scripts` | boolean | `true` |  | Accept a Python scene script. Off: only `.blend` files (their own scripts never run). |
+| `generators.render.piece_timeout_s` | integer | `14400` | min 60, max 86400 | Longest one piece (a strip or a run of frames) may take before it is stopped. |
+| `generators.render.max_frames` | integer | `2400` | min 1, max 2400 | Most frames in one animation. |
+| `generators.render.device` | `"CUDA"` \| `"OPTIX"` | `"CUDA"` |  | Cycles GPU backend: `CUDA` or `OPTIX` (RTX cards). |
 | `generators.voice_engines.cosyvoice` | string | unset |  | Pool model that runs the CosyVoice engine (default `voice-cosyvoice`). |
 | `generators.voice_engines.indextts` | string | unset |  | Pool model that runs the IndexTTS engine (default `voice-indextts`). |
 | `generators.voices.max_per_owner` | integer | `30` | min 1, max 1000 | Most cloned voices and blends one key or user may keep. |

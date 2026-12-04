@@ -30,6 +30,7 @@ const SEEDS: Seed[] = [
   { id: 'sound-sa3', title: 'Stable Audio 3 Small SFX', kind: 'sound', configured: false, installed: false, gb: 3, missing: [`Python environment: ${RUNTIME}/envs/sa3/bin/python was not found (create the worker's environment; see its README)`, 'Weight file: model.safetensors at …/stable-audio-3-small-sfx/model.safetensors'] },
   { id: 'music-levo', title: 'LeVo 2 (SongGeneration v2)', kind: 'music', configured: false, installed: false, gb: 28, missing: [`Python environment: ${RUNTIME}/envs/music-levo/bin/python was not found (create the worker's environment; see its README)`] },
   { id: 'music-voice', title: 'Seed-VC voice swap', kind: 'music', configured: false, installed: false, gb: 2.5, missing: [`Weight file: DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth at ${RUNTIME}/models/music/seed-vc/seed-vc`] },
+  { id: 'render', title: 'Render: Blender + Cycles', kind: 'render', configured: false, installed: false, gb: 1, missing: [`Optional file: Blender at ${RUNTIME}/tools/blender-4.2.23-linux-x64/blender (unpack the Blender 4.2 Linux tarball under $STUDIO_TOOLS_DIR)`] },
 ];
 
 const last = new Map<string, InstallHealthRun>();

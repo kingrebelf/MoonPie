@@ -27,6 +27,7 @@ import { training } from './endpoints/training';
 import { watchdog } from './endpoints/watchdog';
 import { avatarStudio } from './endpoints/avatar-studio';
 import { recast } from './endpoints/recast';
+import { render } from './endpoints/render';
 
 export type { CallOptions } from './endpoints/core';
 export type { AuditPage, AuditQuery, ModelCheck, ModelDownloadEvent, RestoreStatus } from './endpoints/admin';
@@ -60,5 +61,7 @@ export const api = {
   oven,
   /** Recast (`/v1/videos/recast`): a video made again with another character (docs/RECAST.md). */
   recast,
+  /** Render (`/v1/renders`): Blender + Cycles on one or more GPUs (docs/RENDER.md). */
+  render,
 };
 export type Api = typeof api;

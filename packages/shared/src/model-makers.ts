@@ -126,6 +126,7 @@ export const GENERATOR_WORKER_MAKERS: Readonly<Record<string, string | null>> = 
   cutout: 'ZhengPeng7', // BiRefNet
   '3d': 'microsoft', // TRELLIS.2
   '3d-post': null, // Blender, open3d, xatlas: no model, no hub organisation
+  render: null, // Blender + Cycles: no model, no hub organisation
   sound: 'OpenMOSS-Team', // MOSS-SoundEffect
   'sound-sa3': 'stabilityai', // Stable Audio 3 Small
   'sound-post': null, // ffmpeg and numpy: no model, no hub organisation

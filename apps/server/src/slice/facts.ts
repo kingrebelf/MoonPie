@@ -14,7 +14,7 @@ import { mineSql, type MineScope } from '../generators/jobs.js';
 /** Not a helper job, and not the briefing's own video. */
 const JOB_NOT_HIDDEN = `${NOT_HIDDEN} AND json_extract(params, '$.meta.slice') IS NULL`;
 
-const GENERATOR_SCOPES = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'training'] as const;
+const GENERATOR_SCOPES = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'training', 'render'] as const;
 
 /** The sections a credential may have in its briefing. */
 export function allowedSections(principal: Principal): Record<SliceSection, boolean> {

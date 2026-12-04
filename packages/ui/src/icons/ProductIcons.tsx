@@ -208,6 +208,19 @@ export const IconTrain = /*#__PURE__*/ make(
   </>,
 );
 
+/** Render: a cube lit by a lamp, its rays falling on the lit face (Blender + Cycles on the GPUs). */
+export const IconRender = /*#__PURE__*/ make(
+  'IconRender',
+  <>
+    <path {...wash} d="M10 9.2l6-3 6 3-6 3z" />
+    <path d="M10 9.2l6-3 6 3v6.6l-6 3-6-3z" />
+    <path d="M10 9.2l6 3 6-3M16 12.2v6.6" />
+    <circle cx="5" cy="5" r="1.9" stroke={A} />
+    <path d="M6.9 6.6l2.4 2M5.4 7.6l.9 3.3M7.6 4.7l3.2.3" stroke={A} strokeWidth={1.4} />
+    <path d="M3 20.6h7.4" />
+  </>,
+);
+
 /** External provider: a link leaving the house toward a ringed planet. */
 export const IconExternal = /*#__PURE__*/ make(
   'IconExternal',
@@ -453,6 +466,7 @@ export const productIcons = {
   voice: IconVoice,
   decisions: IconDecisions,
   train: IconTrain,
+  render: IconRender,
   external: IconExternal,
   gpu: IconGpu,
   queue: IconQueue,

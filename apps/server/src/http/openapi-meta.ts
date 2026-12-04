@@ -203,6 +203,7 @@ export const KIND_CREATE_ROUTES: Partial<Record<CapabilityKind, string>> = {
   music: 'POST /v1/music',
   video: 'POST /v1/videos',
   voice: 'POST /v1/audio/speech',
+  render: 'POST /v1/renders',
 };
 
 /** Tag of a route (the sections of the explorer), by path prefix; the first match wins. */

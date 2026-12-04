@@ -14,9 +14,9 @@ import type { ChatTool, LlmModelInfo } from '../../api';
 import type { InfoPanelControl } from '../../app/infoPanel';
 import type { Conversation } from './lib/model';
 
-const MEDIA_TAB: Record<MediaResultMeta['kind'], string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', speech: 'voice', video: 'video' };
+const MEDIA_TAB: Record<MediaResultMeta['kind'], string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', speech: 'voice', video: 'video', render: '3d' };
 const MEDIA_ICON: Record<MediaResultMeta['kind'], ReactNode> = {
-  image: <ImageIcon size={13} />, cutout: <ImageIcon size={13} />, '3d': <Box size={13} />, sound: <Music size={13} />, music: <Music size={13} />, speech: <Music size={13} />, video: <Film size={13} />,
+  image: <ImageIcon size={13} />, cutout: <ImageIcon size={13} />, '3d': <Box size={13} />, sound: <Music size={13} />, music: <Music size={13} />, speech: <Music size={13} />, video: <Film size={13} />, render: <Box size={13} />,
 };
 const on = (v: boolean): string => (v ? 'On' : 'Off');
 

@@ -556,6 +556,18 @@ export const SECURITY_UI_HELP: HelpTable = {
     related: [{ label: 'Scope: Language models', setting: 'ui.keys.scopes.llm' }],
   },
 
+  'ui.keys.scopes.render': {
+    title: 'Scope: Render',
+    summary: 'Render Blender scenes with Cycles on the GPUs (`/v1/renders`), and read their pictures, videos and frames.',
+    details: 'Opens `/v1/renders` and the shared job routes for its own render jobs. A render runs a scene script in Blender inside the bubblewrap sandbox and can use up to `generators.render.max_gpus` cards at once. Agents use it through the `render_scene` tool.',
+    when: 'For people and agents who make 3D pictures and animations.',
+    risk: 'caution',
+    risks: ['A long animation holds up to three GPUs for hours; a leaked key can keep the cards busy and the power draw high.'],
+    examples: ['A leaked render key queues a 2400-frame animation on 3 GPUs; the other models get those cards back only when it is cancelled or done.'],
+    recommended: 'Set a daily job quota, and give it to agents only when they should render.',
+    related: [{ label: 'Generator jobs per day', setting: 'ui.keys.limits.daily_job_quota' }],
+  },
+
   'ui.keys.scopes.images': {
     title: 'Scope: Images',
     summary: 'Generate images, cut out backgrounds, derive and send images to 3D, and manage its own image library.',

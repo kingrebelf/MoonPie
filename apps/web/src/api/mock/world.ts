@@ -176,13 +176,13 @@ export const SEED_KEYS: KeyRef[] = [
 export const SESSION_KEY: Pick<KeyRef, 'id' | 'name'> = { id: 'session', name: 'Web UI session' };
 
 const KIND_SCOPE: Record<SimKind, Scope | null> = {
-  llm: 'llm', image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training', decisions: 'decisions', external: null,
+  llm: 'llm', image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training', render: 'render', decisions: 'decisions', external: null,
 };
 const KIND_ROLE: Record<SimKind, string> = {
-  llm: 'LLM', image: 'Image gen', cutout: 'Cutout', '3d': '3D gen', sound: 'Sound', music: 'Music', video: 'Video', avatar: 'Avatar', voice: 'Voice', train: 'Training', decisions: 'Decisions', external: 'Encoder',
+  llm: 'LLM', image: 'Image gen', cutout: 'Cutout', '3d': '3D gen', sound: 'Sound', music: 'Music', video: 'Video', avatar: 'Avatar', voice: 'Voice', train: 'Training', render: 'Render', decisions: 'Decisions', external: 'Encoder',
 };
 const LOAD_S: Record<SimKind, [number, number]> = {
-  llm: [16, 26], image: [9, 14], cutout: [3, 5], '3d': [20, 30], sound: [7, 11], music: [60, 90], video: [45, 70], avatar: [14, 20], voice: [4, 7], train: [20, 40], decisions: [8, 14], external: [0, 0],
+  llm: [16, 26], image: [9, 14], cutout: [3, 5], '3d': [20, 30], sound: [7, 11], music: [60, 90], video: [45, 70], avatar: [14, 20], voice: [4, 7], train: [20, 40], render: [2, 4], decisions: [8, 14], external: [0, 0],
 };
 
 interface Traffic {

@@ -62,6 +62,7 @@ const KIND_TOOL: Partial<Record<CapabilityKind, string>> = {
   music: 'generate_music',
   video: 'generate_video',
   voice: 'generate_speech',
+  render: 'render_scene',
 };
 
 function text(value: string): Content {

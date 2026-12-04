@@ -291,6 +291,31 @@ export const GeneratorsConfigSchema = z.looseObject({
       mask_grow: z.number().min(0).max(0.25).default(0.04),
     })
     .prefault({}),
+  /** Render (docs/RENDER.md): Blender + Cycles scenes rendered on up to `max_gpus` GPUs (`POST /v1/renders`). */
+  render: z
+    .object({
+      /** Offer rendering (`POST /v1/renders`, the Render workflow, the agents' `render_scene` tool). */
+      enabled: z.boolean().default(true),
+      /** Most GPUs one render may use at once. The pool model `render` also needs that many eligible GPUs. */
+      max_gpus: z.number().int().min(1).max(8).default(3),
+      /** GPUs a render asks for when the request does not say (a still uses 1 unless it asks for more). */
+      default_gpus: z.number().int().min(1).max(8).default(2),
+      /** Let renders use GPU 0, where the chat model lives. Off: a render never runs there, whatever the pool allows. */
+      allow_gpu0: z.boolean().default(false),
+      /** Queue class of the render pieces: `batch` (default) yields to pictures, clips and answers people wait for. */
+      queue_class: z.enum(['interactive', 'standard', 'batch']).default('batch'),
+      /** Run Blender in the bubblewrap sandbox (no network, only the job's folders). `off` only on a trusted single-user machine. */
+      sandbox: z.enum(['required', 'off']).default('required'),
+      /** Accept Python scripts (`script`). Off: only `.blend` files, whose own scripts never run. */
+      allow_scripts: z.boolean().default(true),
+      /** Longest one piece (or the scene step) may run, in seconds, before it is stopped. */
+      piece_timeout_s: z.number().int().min(60).max(86400).default(14400),
+      /** Most frames one animation may have. */
+      max_frames: z.number().int().min(1).max(2400).default(2400),
+      /** Cycles device: `CUDA` (every NVIDIA card) or `OPTIX` (RTX cards; V100s have no RT cores). */
+      device: z.enum(['CUDA', 'OPTIX']).default('CUDA'),
+    })
+    .prefault({}),
   /** Pool models of the speech engines that are workers of their own (default: `voice-cosyvoice`, `voice-indextts`). */
   voice_engines: z.object({ cosyvoice: z.string().optional(), indextts: z.string().optional() }).prefault({}),
   /** The voice library (`/v1/audio/voices`, shared with the avatar): abuse limits and clone sample lengths. */

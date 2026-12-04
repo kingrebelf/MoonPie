@@ -23,7 +23,7 @@ const media = {
 const progress = { type: 'media_progress', tool: 'generate_image', job_id: 'img_1', stage: 'queued', queue_position: 2, message: 'Waiting for the image model, 2nd in line' };
 
 function entry(kind: CapabilityEntry['kind'], patch: Partial<CapabilityEntry> = {}): CapabilityEntry {
-  const scope = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' }[kind];
+  const scope = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice', avatar: 'avatar', render: 'render', decisions: 'decisions' }[kind];
   return { kind, title: `${kind} model`, scope, allowed: true, model: kind, state: 'ready', wait_s: 0, detail: 'Ready.', gpus: 1, run_s: 5, job_schema: {}, defaults: {}, limits: {}, ...patch };
 }
 const caps = (generators: CapabilityEntry[]): CapabilitiesResponse => ({ object: 'capabilities', scopes: [], generators, version: 't' });

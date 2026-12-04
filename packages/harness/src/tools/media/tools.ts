@@ -26,7 +26,7 @@ export interface MediaToolsOptions {
   pollMs?: number;
 }
 
-const JOB_ID = /^(img|a3d|snd|mus|vid|tts|avt)_[A-Za-z0-9]{8,40}$/;
+const JOB_ID = /^(img|a3d|snd|mus|vid|tts|avt|rnd)_[A-Za-z0-9]{8,40}$/;
 const MAX_INPUT_BYTES = 16 * 1024 * 1024;
 
 const EXT: Record<string, string> = {
@@ -48,7 +48,7 @@ const EXT: Record<string, string> = {
 };
 const MIME_OF_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' };
 const SPEECH_MIME: Record<string, string> = { mp3: 'audio/mpeg', opus: 'audio/opus', aac: 'audio/aac', flac: 'audio/flac', wav: 'audio/wav', pcm: 'audio/pcm' };
-const KIND_LABEL: Record<CapabilityKind, string> = { image: 'image', cutout: 'background-removal', '3d': '3D', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
+const KIND_LABEL: Record<CapabilityKind, string> = { image: 'image', cutout: 'background-removal', '3d': '3D', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', render: 'render', decisions: 'decisions' };
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -1070,6 +1070,119 @@ export function createMediaTools(options: MediaToolsOptions): Tool[] {
     );
   }
 
+  /* render_scene: Blender + Cycles on the GPUs, split over up to `max_gpus` cards */
+  if (usable('render')) {
+    const e = entry('render')!;
+    const maxGpus = Math.max(1, Number(e.limits.max_gpus ?? e.gpus ?? 1));
+    const maxFrames = Number(e.limits.max_frames ?? 2400);
+    const scripts = e.limits.scripts !== false;
+    const defaultGpus = Math.max(1, Math.min(maxGpus, Number(e.defaults.gpus ?? 1)));
+    tools.push(
+      defineTool({
+        name: 'render_scene',
+        description: `Render a 3D scene with Blender + Cycles on the server's GPUs (${e.title}; up to ${maxGpus} GPU${maxGpus === 1 ? '' : 's'} at once). Give the scene as ${scripts ? 'a Python (bpy) script that builds it (script, or script_file in the workspace) and/or ' : ''}a .blend file in the workspace (blend_file; pack textures into it). The script runs headless in a sandbox with no network: build objects, materials, lights and a camera (set scene.camera), keyframe for animation; do not render or save in it. mode "still" renders one picture, "animation" renders frame_start..frame_end into an MP4 plus a zip of PNG frames. More gpus = faster (animations split by frames, stills by strips). Check a scene first with preview: true (16 samples, half size, seconds), look at the picture, fix the script, then render for real.${stateNote('render')}`,
+        schema: z.object({
+          ...(scripts ? { script: z.string().max(200000).optional().describe('Python (bpy) that builds the scene; runs in Blender 4.2 after the .blend (if any) is opened'), script_file: z.string().optional().describe('Workspace path of a .py file to use as the script') } : {}),
+          blend_file: z.string().optional().describe('Workspace path of a .blend file (uncompressed, textures packed)'),
+          mode: z.enum(['still', 'animation']).optional().describe('still (default): one picture; animation: frames to an MP4'),
+          format: z.enum(['png', 'jpg', 'exr', 'mp4']).optional().describe('still: png (default), jpg, exr; animation: mp4 (default), png, exr (frames in a zip)'),
+          frame: z.number().int().min(0).optional().describe('Frame of a still (default: the scene\'s current frame)'),
+          frame_start: z.number().int().min(0).optional(),
+          frame_end: z.number().int().min(0).optional().describe(`Animation: at most ${maxFrames} frames (default: the scene's range)`),
+          frame_step: z.number().int().min(1).max(1000).optional(),
+          width: z.number().int().min(16).max(8192).optional().describe('Pixels (default: the scene\'s, else 1920)'),
+          height: z.number().int().min(16).max(8192).optional().describe('Pixels (default: the scene\'s, else 1080)'),
+          samples: z.number().int().min(1).max(8192).optional().describe('Cycles samples (default: the scene\'s, else 128; denoised, so 64-256 is usually enough)'),
+          fps: z.number().int().min(1).max(120).optional().describe('MP4 frame rate (default: the scene\'s)'),
+          gpus: z.number().int().min(1).max(maxGpus).optional().describe(`GPUs to split over, 1-${maxGpus} (default ${defaultGpus} for an animation, 1 for a still)`),
+          transparent: z.boolean().optional().describe('Transparent background (png/exr)'),
+          denoise: z.boolean().optional(),
+          preview: z.boolean().optional().describe('Quick check: 16 samples, half size, one frame, one GPU'),
+          seed: z.number().int().min(0).optional(),
+          name: z.string().max(60).optional(),
+        }),
+        risk: 'write',
+        concurrencySafe: false,
+        aliases: { python: 'script', code: 'script', blend: 'blend_file', start: 'frame_start', end: 'frame_end', resolution_x: 'width', resolution_y: 'height' },
+        summarize: (a) => `Render ${a.preview ? 'a preview of ' : ''}${a.mode === 'animation' ? `an animation${a.frame_start !== undefined && a.frame_end !== undefined ? ` (frames ${a.frame_start}-${a.frame_end})` : ''}` : 'a still'} with Blender Cycles on ${a.preview ? 1 : (a.gpus ?? (a.mode === 'animation' ? defaultGpus : 1))} GPU${(a.gpus ?? 1) > 1 ? 's' : ''}${a.blend_file ? ` from ${a.blend_file}` : ''}`,
+        permission: permission('render_scene'),
+        async execute(a, ctx) {
+          const state: RunState = { tool: 'render_scene', entry: entry('render'), ctx };
+          try {
+            const started = Date.now();
+            const args = a as typeof a & { script?: string; script_file?: string };
+            let script = args.script;
+            if (!script && args.script_file) {
+              try {
+                script = new TextDecoder().decode(await ctx.env.readFile(ctx.env.resolve(args.script_file)));
+              } catch {
+                throw new MediaError(`Cannot read the script ${args.script_file}: no such file in the workspace`);
+              }
+            }
+            const body: Record<string, unknown> = {};
+            if (script) body.script = script;
+            if (a.blend_file) {
+              let bytes: Uint8Array;
+              try {
+                bytes = await ctx.env.readFile(ctx.env.resolve(a.blend_file));
+              } catch {
+                throw new MediaError(`Cannot read ${a.blend_file}: no such file in the workspace`);
+              }
+              if (bytes.length > 256 * 1024 * 1024) throw new MediaError(`${a.blend_file} is larger than 256 MiB`);
+              body.blend = toBase64(bytes);
+            }
+            if (!body.script && !body.blend) throw new MediaError('Give the scene: a script (Python that builds it), script_file, or blend_file');
+            for (const key of ['mode', 'format', 'frame', 'frame_start', 'frame_end', 'frame_step', 'width', 'height', 'samples', 'fps', 'gpus', 'transparent', 'denoise', 'preview', 'seed', 'name'] as const) {
+              if (a[key] !== undefined) body[key] = a[key];
+            }
+            const [job] = await runJobs(provider, state, 'render', body, pollMs);
+            emit(state, { job_id: job!.id, stage: 'downloading', message: 'Saving the render' });
+            const meta = job!.metadata ?? {};
+            const stem = slug(a.name ?? (a.mode === 'animation' ? 'render-animation' : 'render'), 'render');
+            const files: MediaFile[] = [];
+            const fetch = async (name: string, role: MediaFile['role'], ext: string, suffix = ''): Promise<void> => {
+              try {
+                files.push(await save(ctx, outputDir, 'render', `${stem}${suffix}`, await provider.file(job!.id, { name }, ctx.signal), role, { job_id: job!.id }, ext));
+              } catch (error) {
+                if (isAbortError(error)) throw error;
+              }
+            };
+            const outputs = job!.outputs ?? job!.files?.map((f) => f.name) ?? [];
+            const has = (name: string): boolean => !outputs.length || outputs.includes(name);
+            const images: { mimeType: string; data: string }[] = [];
+            if (meta.mode === 'animation' || a.mode === 'animation') {
+              if (has('video.mp4') && (a.format ?? 'mp4') === 'mp4') await fetch('video.mp4', 'main', 'mp4');
+              await fetch('frames.zip', files.length ? 'extra' : 'main', 'zip', '-frames');
+              await fetch('poster.jpg', 'poster', 'jpg', '-poster');
+            } else {
+              const ext = a.format === 'jpg' || a.format === 'exr' ? a.format : 'png';
+              await fetch(`image.${ext}`, 'main', ext);
+              const main = files[0];
+              if (attach && main && ext !== 'exr') {
+                const bytes = await ctx.env.readFile(main.abs_path ?? ctx.env.resolve(main.path)).catch(() => null);
+                if (bytes && bytes.length < 8 * 1024 * 1024) images.push({ mimeType: ext === 'jpg' ? 'image/jpeg' : 'image/png', data: toBase64(bytes) });
+              }
+            }
+            if (!files.length) throw new MediaError(`The render ${job!.id} finished but none of its files could be fetched`);
+            const used = Array.isArray(meta.gpus_used) ? (meta.gpus_used as number[]) : [];
+            const result_meta: MediaResultMeta = {
+              kind: 'render', tool: 'render_scene', prompt: a.name ?? (a.blend_file ?? 'Blender scene'),
+              settings: { mode: meta.mode ?? a.mode ?? 'still', width: meta.width, height: meta.height, samples: meta.samples, frames: meta.frames, gpus: meta.gpus ?? a.gpus, preview: a.preview ?? false },
+              job_ids: [job!.id], files, metadata: mergeMetadata([job!]), elapsed_s: Math.round((Date.now() - started) / 100) / 10,
+            };
+            const lines = [
+              `Rendered ${meta.mode === 'animation' ? `${meta.frames ?? '?'} frames` : 'the picture'} at ${meta.width ?? '?'}x${meta.height ?? '?'}, ${meta.samples ?? '?'} samples, in ${meta.elapsed_seconds ?? result_meta.elapsed_s} s on ${used.length ? `GPU${used.length > 1 ? 's' : ''} ${used.join(', ')}` : `${meta.gpus ?? 1} GPU(s)`}. Saved:`,
+              ...files.map(fileLine),
+            ];
+            return result(result_meta, lines, images);
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+    );
+  }
+
   /* decide: OpenJev, a small encoder, not a generator; no files, so no result card */
   if (usable('decisions') && provider.decide) {
     const decide = provider.decide.bind(provider);
@@ -1143,6 +1256,7 @@ export const MEDIA_RESULT_KIND: Record<Exclude<MediaToolName, 'list_media_capabi
   generate_video: 'video',
   voice_swap: 'music',
   add_sound_to_video: 'video',
+  render_scene: 'render',
 };
 
 /**

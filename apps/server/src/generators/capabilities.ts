@@ -18,7 +18,7 @@ import { ENGINES_3D, KOKORO_FALLBACK, MUSIC_ENGINES, VOICE_SWAP_MODEL, MUSIC_QUA
  * `allowed: false` so a client can say which scope is missing.
  */
 
-const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'voice', 'avatar', 'decisions'];
+const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'voice', 'avatar', 'render', 'decisions'];
 
 /** Rough seconds to load a model from cold, and to run one default job once loaded. Overridable by the manifest. */
 const ESTIMATES: Record<string, { load: number; run: number }> = {
@@ -32,6 +32,7 @@ const ESTIMATES: Record<string, { load: number; run: number }> = {
   video: { load: 240, run: 240 },
   voice: { load: 25, run: 5 },
   avatar: { load: 60, run: 10 },
+  render: { load: 5, run: 60 },
 };
 
 interface ManifestLike {
@@ -48,6 +49,9 @@ function fmtWait(seconds: number): string {
 }
 
 export class Capabilities {
+  /** `GET /v1/renders` of the render service (generators/render.ts), set once it exists: the render entry's limits. */
+  renderInfo: (() => Record<string, unknown>) | null = null;
+
   constructor(
     private readonly pool: PoolScheduler,
     private readonly version: string,
@@ -269,6 +273,43 @@ export class Capabilities {
           limits: { seconds: [1, 5], fps: 16, resolutions: Object.keys(VIDEO_SIZES), aspects: ['auto', '16:9', '9:16', '1:1', '4:3', '3:4'], max_keyframes: 5, max_references: 3 },
         }),
       );
+    }
+    const render = this.renderInfo?.();
+    if (has('render') && render && render.enabled === true && Number(render.max_gpus) > 0) {
+      const maxGpus = Number(render.max_gpus);
+      const limits = (render.limits ?? {}) as Record<string, unknown>;
+      out.push(
+        this.entry('render', 'render', 'render', principal, 'Blender + Cycles', {
+          job_schema: {
+            type: 'object',
+            properties: {
+              script: { type: 'string', maxLength: Number(limits.script_chars ?? 200000), description: 'Python (bpy) that builds the scene; runs in Blender, in a sandbox' },
+              blend: { type: 'string', description: '.blend file, base64 or data: URL (pack external textures into it)' },
+              mode: { type: 'string', enum: ['still', 'animation'], default: 'still' },
+              format: { type: 'string', enum: ['png', 'jpg', 'exr', 'mp4'], description: 'still: png, jpg, exr; animation: mp4, png, exr' },
+              frame: { type: 'integer', minimum: 0 },
+              frame_start: { type: 'integer', minimum: 0 },
+              frame_end: { type: 'integer', minimum: 0 },
+              frame_step: { type: 'integer', minimum: 1, maximum: 1000 },
+              width: { type: 'integer', minimum: 16, maximum: 8192 },
+              height: { type: 'integer', minimum: 16, maximum: 8192 },
+              samples: { type: 'integer', minimum: 1, maximum: 8192 },
+              fps: { type: 'integer', minimum: 1, maximum: 120 },
+              gpus: { type: 'integer', minimum: 1, maximum: maxGpus, default: Number(render.default_gpus ?? 1) },
+              denoise: { type: 'boolean', default: true },
+              transparent: { type: 'boolean', default: false },
+              preview: { type: 'boolean', default: false, description: 'quick check: 16 samples, half size, one GPU' },
+              seed: { type: ['integer', 'null'], minimum: 0 },
+              name: { type: 'string', maxLength: 80 },
+            },
+          },
+          defaults: { mode: 'still', format: 'png', gpus: Number(render.default_gpus ?? 1), denoise: true },
+          limits: { max_gpus: maxGpus, max_frames: limits.max_frames ?? 2400, max_side: 8192, samples: [1, 8192], scripts: render.scripts === true, device: render.device ?? 'CUDA', formats: render.formats ?? {} },
+        }),
+      );
+      // A render's pieces each hold one GPU: the entry says how many a render may use.
+      const last = out[out.length - 1] as CapabilityEntry;
+      last.gpus = maxGpus;
     }
     const voice = this.voiceModel();
     if (has(voice)) {
