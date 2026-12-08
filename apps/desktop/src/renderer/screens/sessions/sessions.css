@@ -297,3 +297,9 @@ button.toolcard__head:hover { background: var(--mp-surface-2); }
 
 /* Find in this session (UI-F06): above the transcript. */
 .chat__find { padding-top: 8px; flex: none; }
+
+/* Usage section charts (UsageCharts.tsx) */
+.usage-charts { display: grid; gap: 12px; margin-top: 12px; }
+.usage-charts__fig { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.usage-charts__fig > figcaption { font-size: 11.5px; color: var(--mp-ink-3); }
+.usage-charts__note { margin: 0; font-size: 11px; color: var(--mp-ink-3); }
