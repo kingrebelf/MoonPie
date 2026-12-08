@@ -125,6 +125,8 @@ export type HarnessEventPayload =
       feedback?: string;
       /** Nobody answered in time (see `AgentConfig.interactionTimeoutMs`). */
       timedOut?: boolean;
+      /** The run stopped while the request was open; nobody answered it. */
+      cancelled?: boolean;
     }
   | ({ type: 'ask_user' } & AskUserRequest)
   | { type: 'ask_user_resolved'; requestId: string; toolCallId: string; answer: string | string[]; cancelled: boolean; timedOut?: boolean }
