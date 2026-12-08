@@ -628,8 +628,8 @@ export const AGENTS_HELP: HelpTable = {
       'A turn is one model response, usually followed by tool calls. A run that reaches the limit stops as `interrupted` with a note; sending a message continues it. Fleets and sessions use the same rule.',
     when: 'Raise it for long autonomous tasks; lower it to keep runs short and cheap.',
     risk: 'safe',
-    recommended: 'The default of 50 turns finishes most coding tasks.',
-    range: { unit: 'model turns per run', typical: '30 to 150', low: 'Below about 10: agents stop before finishing anything non-trivial.', high: 'Hundreds: a confused agent loops that long, using GPU time.' },
+    recommended: 'The default of 2000 turns lets large tasks finish in one run; loop detection stops an agent that keeps repeating the same failing call.',
+    range: { unit: 'model turns per run', typical: '200 to 2000', low: 'Below about 50: large tasks stop part way and need a message to continue.', high: 'Many thousands: a confused agent can wander that long, using GPU time.' },
     related: [{ label: 'Maximum turns', setting: 'agents.sessions.max_turns' }],
   },
 
@@ -639,8 +639,8 @@ export const AGENTS_HELP: HelpTable = {
     details: 'A larger request is silently lowered to this value. It bounds how much GPU time one run can use before a person has to send another message.',
     when: 'Raise it for very long unattended tasks; lower it to bound the cost of one run.',
     risk: 'safe',
-    recommended: 'The default of 200 is generous for coding work.',
-    range: { unit: 'model turns per run', typical: '100 to 500', low: 'Below the default turns, that default is lowered too.', high: 'Thousands: a stuck agent can run for hours.' },
+    recommended: 'The default of 5000 leaves room above the 2000-turn default for very long unattended tasks.',
+    range: { unit: 'model turns per run', typical: '2000 to 5000', low: 'Below the default turns, that default is lowered too.', high: 'Tens of thousands: a stuck agent can run for many hours.' },
   },
 
   'agents.sessions.max_concurrent': {

@@ -36,7 +36,7 @@ export function NewSessionDialog({ project, open, onClose }: { project: Pick<Pro
   const fallback = policy && modes.includes(policy.default_mode) ? policy.default_mode : modes[0] ?? 'ask';
   const chosenMode = mode && modes.includes(mode) ? mode : fallback;
   const turnsNumber = turns.trim() === '' ? null : Number(turns);
-  const turnsError = turnsNumber !== null && (!Number.isInteger(turnsNumber) || turnsNumber < 1 || (policy ? turnsNumber > policy.max_turns : false)) ? `A whole number from 1 to ${policy?.max_turns ?? 200}.` : null;
+  const turnsError = turnsNumber !== null && (!Number.isInteger(turnsNumber) || turnsNumber < 1 || (policy ? turnsNumber > policy.max_turns : false)) ? `A whole number from 1 to ${policy?.max_turns ?? 5000}.` : null;
 
   useEffect(() => {
     if (!open) return;

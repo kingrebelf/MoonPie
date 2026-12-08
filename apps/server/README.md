@@ -968,7 +968,7 @@ owned by the core, so it lives in this section as `agents.allow_unsandboxed`.)
                 "max_inline_bytes": 2097152, "trash_retention_days": 7, "quota_check_interval_s": 10,
                 "git": { "enabled": true, "timeout_s": 180, "allowed_hosts": [] } },
   "sessions": { "max_mode": "auto", "key_max_mode": { "<key id>": "bypass" }, "default_mode": "ask",
-                "default_max_turns": 50, "max_turns": 200, "max_concurrent": 16, "max_concurrent_per_key": 4,
+                "default_max_turns": 2000, "max_turns": 5000, "max_concurrent": 16, "max_concurrent_per_key": 4,
                 "max_per_project": 500, "idle_unload_s": 600, "awaiting_timeout_s": 3600, "event_buffer": 4000,
                 "event_log": { "segment_bytes": 1048576, "max_segments": 32 },   // per session: about 33 MiB at most
                 "default_context_window": 32768, "context_windows": { "<model id>": 16384 },

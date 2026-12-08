@@ -191,7 +191,7 @@ export function registerAuth(router: Router, world: unknown, flags: MockFlags): 
       kind: 'session', id: user.id, name: user.username, role: user.role, scopes: [...userScopes(user)], priority: access.priority, models: [...access.models],
       limits: { ...access.limits }, usage: { month_tokens: usageOf(user.id).month_tokens, day_jobs: usageOf(user.id).day_jobs }, ip_allow: [], expires_at: expiresAt, legacy: false,
       account: { id: user.id, username: user.username, role: user.role, priority: access.priority, rank: access.rank, limits: { ...access.limits }, models: [...access.models], usage: usageOf(user.id) },
-      policy: user.role === 'viewer' ? {} : { agents: { max_mode: 'auto', default_mode: 'ask', max_turns: 200, max_concurrent: 4, max_projects: 20, fleet_max_tasks: 200, fleet_max_concurrency: 8 } },
+      policy: user.role === 'viewer' ? {} : { agents: { max_mode: 'auto', default_mode: 'ask', max_turns: 5000, max_concurrent: 4, max_projects: 20, fleet_max_tasks: 200, fleet_max_concurrency: 8 } },
       server: { version: '0.2.0', profile: 'full' },
     };
     return json(body);

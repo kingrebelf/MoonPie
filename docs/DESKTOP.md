@@ -648,7 +648,7 @@ Onboarding offers the two presets from the code:
 Later you can pick any model id the server lists. Per session: the model button under the message
 box, or `/model <name>`. Default for new sessions and fleets: Settings, "Models and sampling".
 Context size and image support reported by the server are remembered per model; values you set by
-hand win. The default context window is 32768 tokens and the default limit is 50 turns per run.
+hand win. The default context window is 32768 tokens and the default limit is 2000 turns per run.
 
 The last onboarding step before "Ready" chooses the default permission mode
 ([section 5](#5-permission-modes)).
@@ -1664,7 +1664,7 @@ The Server screen's **Manage models** opens this screen; the icon next to it ope
 | Section | What it holds | Defaults |
 | --- | --- | --- |
 | Servers and keys | Server profiles, the active server, how keys are stored | none |
-| Models and sampling | Default model; context size, image input and sampling ("Tune") per model; default context window; turns per run; thinking, temperature, top-p, top-k, min-p, max output tokens, repeat, presence and frequency penalty, seed | `qwen3.8-27b`, 32768 tokens, 50 turns, sampling left to the server |
+| Models and sampling | Default model; context size, image input and sampling ("Tune") per model; default context window; turns per run; thinking, temperature, top-p, top-k, min-p, max output tokens, repeat, presence and frequency penalty, seed | `qwen3.8-27b`, 32768 tokens, 2000 turns, sampling left to the server |
 | Agent tuning | Limits of the agent loop: compaction, loop detection, tool limits, sub-agents, `web_fetch`, ask-mode shortcuts, model retries. See [Agent tuning](#agent-tuning) | the harness defaults |
 | Custom instructions | Text added to every agent's system prompt: one for every session, and one per workspace | none |
 | Appearance | Mode (dark, light, follow the system), palette (14 built in, or one you build), background effects, motion, density, corner radius, text size; import and export of theme files. See [THEMES.md](THEMES.md) | dark, the `moonpie` palette, full background, motion follows the system, comfortable, soft corners, 100 % |
@@ -1760,7 +1760,7 @@ schedules and swarm workers); a running agent keeps the values it started with.
 | | Tool output cap | auto | 2,000 to 200,000 characters | Longest result of one tool call; auto scales with the context window (at most 24,000) |
 | Sub-agents | Nesting depth | 2 | 0 to 5 | Levels of helpers; 0 switches sub-agents off |
 | | Sub-agents at once | 4 | 1 to 16 | Helpers one batch runs side by side |
-| | Turns per sub-agent | auto | 5 to 500 | Auto is half of the parent's turns, at least 10 |
+| | Turns per sub-agent | auto | 5 to 5000 | Auto is half of the parent's turns, at least 10 |
 | Web fetch | Always allowed hosts | none | up to 100 | Hosts (`wiki.lan`, `*.corp.example`) `web_fetch` may reach even on a private address |
 | | Blocked hosts | none | up to 100 | Hosts `web_fetch` always refuses |
 | | Largest page | 5 MB | 1 to 50 MB | Bigger pages are cut off |

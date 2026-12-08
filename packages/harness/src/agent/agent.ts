@@ -148,7 +148,7 @@ export interface AgentConfig {
   /** Replaces the identity paragraph of the system prompt. */
   systemPrompt?: string;
   appendSystemPrompt?: string;
-  /** Max assistant turns per `run`. Default 50. */
+  /** Max assistant turns per `run`. Default 2000. */
   maxTurns?: number;
   /** Context window of the model in tokens. Default 32768. */
   contextWindow?: number;
@@ -887,7 +887,7 @@ export class Agent {
       this.checkpointRecorder = this.checkpointStore?.recorder(this.env, { prompt: userInput.text }) ?? null;
       await this.addUserInput(userInput, false, revertNote);
 
-      const maxTurns = this.config.maxTurns ?? 50;
+      const maxTurns = this.config.maxTurns ?? 2000;
       let emptyResponses = 0;
       let overflowRetries = 0;
       let hookContinuations = 0;
@@ -1764,7 +1764,7 @@ export class Agent {
         for (const t of tools.list()) if (t.risk === 'write' || t.risk === 'computer') tools.disable(t.name);
       }
     }
-    const parentMaxTurns = this.config.maxTurns ?? 50;
+    const parentMaxTurns = this.config.maxTurns ?? 2000;
     const defaultMaxTurns = this.config.subagents?.maxTurns ?? Math.max(10, Math.floor(parentMaxTurns / 2));
     const model = profile?.model?.trim() || undefined;
     const llm = model && model !== this.llm.model ? new LlmClient({ ...this.llm.config, model }) : this.llm;

@@ -99,7 +99,7 @@ export const TUNING_RANGES: Record<AgentTuningNumberKey, NumberRange> = {
   maxToolOutputChars: { min: 2000, max: 200_000, step: 1000, nullable: true },
   subagentMaxDepth: { min: 0, max: 5, step: 1 },
   subagentConcurrency: { min: 1, max: 16, step: 1 },
-  subagentMaxTurns: { min: 5, max: 500, step: 1, nullable: true },
+  subagentMaxTurns: { min: 5, max: 5000, step: 1, nullable: true },
   webFetchMaxMb: { min: 1, max: 50, step: 1 },
   webFetchTimeoutSec: { min: 5, max: 300, step: 5 },
   llmMaxRetries: { min: 0, max: 10, step: 1 },

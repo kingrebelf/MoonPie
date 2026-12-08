@@ -20,7 +20,7 @@ export const AGENT_PROFILE_PERMISSION_MODES = ['inherit', 'read-only', 'ask', 'a
 export type AgentProfilePermissionMode = (typeof AGENT_PROFILE_PERMISSION_MODES)[number];
 
 export const AGENT_PROFILE_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
-export const AGENT_PROFILE_LIMITS = { maxProfiles: 32, maxTools: 64, maxPromptChars: 8000, maxDescriptionChars: 300, maxTurns: 500 } as const;
+export const AGENT_PROFILE_LIMITS = { maxProfiles: 32, maxTools: 64, maxPromptChars: 8000, maxDescriptionChars: 300, maxTurns: 5000 } as const;
 
 export const AgentProfileSchema = z.object({
   /** Lower case letters, digits, `-` and `_`; what the model passes as `profile`. */
