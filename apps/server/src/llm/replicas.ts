@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { Logger } from 'pino';
 import { existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
@@ -11,7 +12,9 @@ import type { SupervisedChild } from '../supervisor/child.js';
 import type { Supervisor } from '../supervisor/supervisor.js';
 import { randomToken } from '../util/crypto.js';
 import { errorMessage, nowS } from '../util/misc.js';
+import { backupInBackground, restoreFromBackup } from './backup.js';
 import { buildLlamaCommand } from './command.js';
+import { offloadPlanFor } from './offload.js';
 import type { ModelRegistry } from './models.js';
 
 /** A slot on a replica, bound to one request until `release()`. */
@@ -85,6 +88,8 @@ interface Replica {
   child: SupervisedChild | null;
   /** LoRA adapter files loaded at start (`--lora`, in id order). */
   loras: string[];
+  /** The split-mode plan of this load (docs/OFFLOAD.md), or null. */
+  offload?: ReplicaSnapshot['offload'] | null;
   ready: Promise<void>;
   idleWaiters: (() => void)[];
   healthy: boolean;
@@ -141,6 +146,7 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
     private readonly supervisor: Supervisor,
     private readonly secrets: Secrets,
     private readonly db: Database,
+    private readonly log?: Logger,
   ) {
     super();
   }
@@ -221,6 +227,7 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       restarts: replica.child?.status().restarts ?? 0,
       last_error: replica.lastError,
       ...(replica.loras.length ? { loras: [...replica.loras] } : {}),
+      ...(replica.offload ? { offload: replica.offload } : {}),
     };
   }
 
@@ -305,7 +312,18 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
     // Every adapter registered on this model now (a later one waits for the next start: "restart to apply"). A file
     // that went missing is left out, so one lost adapter never keeps the base model from loading.
     const loras = adapterFilesFor(this.models.all(), model.id).filter((file) => existsSync(file));
-    const command = buildLlamaCommand(model, { port, gpu: gpus.length ? gpus : null, defaultBinary: this.config.settings.llm.binary, loras });
+    // A file missing on the model's own drive comes back from its backup copy first (docs/OFFLOAD.md).
+    const restored = await restoreFromBackup(model).catch((error: unknown) => {
+      this.log?.warn({ model: model.id, backup_dir: model.backup_dir, err: errorMessage(error) }, 'restoring model files from the backup copy failed');
+      return [] as string[];
+    });
+    if (restored.length) this.log?.info({ model: model.id, files: restored, backup_dir: model.backup_dir }, 'model files restored from the backup copy');
+    // Split mode: where the experts go for this load, from the file and the RAM free right now.
+    const split = gpus.length ? await offloadPlanFor(model) : { plan: null, warnings: [] as string[] };
+    if (split.error) this.log?.warn({ model: model.id }, split.error);
+    for (const warning of split.warnings) this.log?.warn({ model: model.id }, warning);
+    if (split.plan) this.log?.info({ model: model.id, cpu_moe_layers: split.plan.cpu_moe_layers, expert_cache_mb: split.plan.expert_cache_mb, placement: split.plan.placement, notes: split.plan.notes }, 'split mode plan');
+    const command = buildLlamaCommand(model, { port, gpu: gpus.length ? gpus : null, defaultBinary: this.config.settings.llm.binary, loras, offload: split.plan });
     // Every replica has a key of its own: llama-server on loopback is otherwise open to any local user (inference
     // without a key, quota or record; `/slots`, `/metrics`; prompt-cache probing). It goes in the environment, never
     // argv, and only the gateway, the monitor and the model test send it. `/health` stays open in llama-server.
@@ -349,6 +367,7 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       lastError: null,
       child,
       loras,
+      offload: split.plan ? { ...split.plan, warnings: split.warnings } : null,
       ready: Promise.resolve(),
       idleWaiters: [],
       healthy: false,
@@ -366,6 +385,11 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       this.logSwitch(replica, 'load', cause, Date.now() - startedAt, true);
       this.emit('state', this.snapshot(replica));
       this.emit('capacity', replica.model);
+      // Keep the backup copy current once the model is up (the load reads the SSD first).
+      void backupInBackground(model, (copied, error) => {
+        if (error) this.log?.warn({ model: model.id, backup_dir: model.backup_dir, err: error.message }, 'backup copy of the model failed');
+        else if (copied.length) this.log?.info({ model: model.id, files: copied }, 'model files copied to the backup drive');
+      });
     });
     child.on('state', (state) => {
       if (replica.state === 'stopping' || replica.state === 'stopped') return;

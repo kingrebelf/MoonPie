@@ -1,4 +1,4 @@
-import { activeDraft, type ManagedLlmModel } from '@moonpie/shared';
+import { activeDraft, offloadArgs, type ManagedLlmModel, type OffloadPlan } from '@moonpie/shared';
 // A pinned RAM copy of the weights when there is a current one (src/preload/), else the disk path unchanged.
 import { preloadedPath } from '../preload/pins.js';
 
@@ -114,7 +114,7 @@ export function loraArgs(files: readonly string[]): string[] {
   return [...files.flatMap((file) => ['--lora-scaled', `${file}:0`]), '--lora-init-without-apply'];
 }
 
-export function buildLlamaCommand(model: ManagedLlmModel, options: { port: number; gpu: number | number[] | null; defaultBinary: string; loras?: readonly string[] }): LlamaCommand {
+export function buildLlamaCommand(model: ManagedLlmModel, options: { port: number; gpu: number | number[] | null; defaultBinary: string; loras?: readonly string[]; offload?: OffloadPlan | null }): LlamaCommand {
   const visible = options.gpu === null ? '' : Array.isArray(options.gpu) ? options.gpu.join(',') : String(options.gpu);
   const args = [
     '-m', preloadedPath(model.gguf),
@@ -140,6 +140,8 @@ export function buildLlamaCommand(model: ManagedLlmModel, options: { port: numbe
   if (model.embeddings) args.push('--embeddings');
   args.push(...loraArgs(options.loras ?? []));
   args.push(...contextArgs(model));
+  // Split mode (docs/OFFLOAD.md): only with a GPU; a CPU replica has everything in RAM already.
+  if (options.offload && options.gpu !== null) args.push(...offloadArgs(options.offload, model.extra_args));
   args.push(...safeExtraArgs(model.extra_args));
   return {
     cmd: model.binary ?? options.defaultBinary,

@@ -5,12 +5,12 @@
     {
       "id": "qwen3.8-27b",
       "title": "Qwen3.8-27B (Standard)",
-      "summary": "The default chat and agent model: text, tool calling, reasoning, and vision when the optional projector is installed. This is the model the API serves as `default`.",
+      "summary": "The previous default chat and agent model (a dense 27B: every layer on the GPU): text, tool calling, reasoning, and vision when the optional projector is installed.",
       "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth." },
-      "default_choice": "install",
+      "default_choice": "skip",
       "llm": {
         "aliases": ["qwen3.8-27b-standard", "qwen3.8-flash-next-iq3_s", "qwen3.8-flash-next"],
-        "default": true,
+        "default": false,
         "ctx_train": 262144,
         "vram_per_1k_ctx_mb": 80,
         "vram_overhead_mb": 1200,
@@ -71,6 +71,41 @@
       "detect": [
         { "variant": "Q4_K_M", "paths": ["{models}/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf", "~/moonpie-data/models/llm/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf", "~/models/Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"] },
         { "extra": "mmproj", "paths": ["{models}/llm/mmproj-model-bf16.gguf", "~/moonpie-data/models/llm/mmproj-model-bf16.gguf"] }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "title": "Qwen4-35B-A3B (Default, split mode)",
+      "summary": "The default chat and agent model: a mixture of experts with 35B parameters of which about 3B run per token, so it answers fast even when most of it is off the GPU. Runs in split mode: the parts every token uses go on the GPU, the other experts go to RAM when it has room or are read from the SSD, and the n-gram table stays on the SSD. Text, tool calling, reasoning, and vision with the projector. This is the model the API serves as `default`.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth." },
+      "default_choice": "install",
+      "llm": {
+        "aliases": ["qwen4-35b", "qwen4", "qwen4-35b-a3b-ud-q4_k_xl"],
+        "default": true,
+        "ctx_train": 1048576,
+        "vram_per_1k_ctx_mb": 25,
+        "vram_overhead_mb": 1200,
+        "extra_args": [],
+        "offload": { "enabled": true, "cpu_moe_layers": "auto", "expert_cache_mb": "auto", "placement": "auto", "lazy_tables": true },
+        "split_vram_mb": 10240
+      },
+      "variants": [
+        { "id": "UD-Q4_K_XL", "label": "UD-Q4_K_XL (recommended; 8 GB cards and up in split mode, 36 GB on disk)", "recommended": true, "min_gpu_vram_mb": 7800,
+          "file": { "repo": "unsloth/Qwen4-35B-A3B-GGUF", "revision": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c", "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", "size_bytes": 24719106144, "sha256": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6" },
+          "parts": [
+            { "repo": "unsloth/Qwen4-35B-A3B-GGUF", "revision": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c", "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf", "size_bytes": 11520258240, "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4" }
+          ] }
+      ],
+      "extras": [
+        { "id": "mmproj", "title": "Vision projector", "summary": "Lets the model read images (`image_url` parts in chat). About 1 GB more VRAM.", "default_choice": "install", "vram_mb": 1000,
+          "file": { "repo": "unsloth/Qwen4-35B-A3B-GGUF", "revision": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c", "path": "mmproj-BF16.gguf", "size_bytes": 902822144, "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e" } },
+        { "id": "mtp", "title": "MTP draft head (speculative decoding)", "summary": "Predicts several tokens ahead; llama-server runs it with `--spec-type draft-mtp`. Reported 1.2 to 1.35 times faster output for about 2.2 GB of VRAM. Needs a llama.cpp build with MTP support.", "default_choice": "install", "vram_mb": 2200,
+          "file": { "repo": "unsloth/Qwen4-35B-A3B-GGUF", "revision": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c", "path": "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf", "size_bytes": 2006805984, "sha256": "09ee7bbed8eb6e8108c4d5eadbfb34f24e899a74ebae65a6675e7b0d660d7cf6" } }
+      ],
+      "detect": [
+        { "variant": "UD-Q4_K_XL", "paths": ["{models}/llm/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", "~/models/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", "~/models/Qwen4-35B-A3B-GGUF/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"] },
+        { "extra": "mtp", "paths": ["{models}/llm/mtp-Qwen4-35B-A3B-Q8_0.gguf", "~/models/Qwen4-35B-A3B-GGUF/mtp-Qwen4-35B-A3B-Q8_0.gguf", "~/models/Qwen4-35B-A3B-GGUF/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf"] },
+        { "extra": "mmproj", "paths": ["~/models/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf"] }
       ]
     }
   ]

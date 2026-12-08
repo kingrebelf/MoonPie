@@ -87,7 +87,8 @@ export function planLlmFrom(entry: LlmEntry, variantId: string, extras: string[]
   return {
     id: entry.id,
     min_gpu_vram_mb: variant.min_gpu_vram_mb,
-    weights_mb: Math.ceil((variant.file.size_bytes / 1048576) * 1.03),
+    // Split mode: only the always-used parts and some experts go to the GPU; the rest stays in RAM or on the disk.
+    weights_mb: entry.llm.split_vram_mb ?? Math.ceil((variant.file.size_bytes / 1048576) * 1.03),
     extras_mb: extrasMb,
     overhead_mb: entry.llm.vram_overhead_mb,
     vram_per_1k_ctx_mb: entry.llm.vram_per_1k_ctx_mb,

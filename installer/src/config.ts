@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { ConfigSchema, type Config, type ConfigInput, type LlmModelInput } from '@moonpie/shared';
 import type { Answers, Layout } from './answers.js';
 import { detectLlmFiles, fitGenerator, isOptionalDownload, pickVariant, type Catalog, type GeneratorModel, type HfFile, type LlmEntry, type WorkerManifestLite } from './catalog.js';
@@ -291,6 +291,12 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     if (answer.variant && variant.id !== answer.variant) warnings.push(`${entry.id}: variant "${answer.variant}" is not in the catalogue; using ${variant.id}`);
     const gguf = placeFile(entry.id, answer.choice, variant.file, answer.path ?? detected.variants[variant.id]?.path, answer.link);
     if (!gguf) continue;
+    // The other parts of a split GGUF: llama.cpp finds them beside the first by name.
+    if (answer.choice === 'install') for (const part of variant.parts) placeFile(entry.id, 'install', part, undefined, false);
+    else if (answer.link && variant.parts.length > 0) {
+      const first = expandHome(answer.path ?? detected.variants[variant.id]?.path ?? '');
+      for (const part of variant.parts) placeFile(entry.id, 'existing', part, join(dirname(first), basename(part.path)), true);
+    }
     const record: { entry: LlmEntry; gguf: string; mmproj?: string; mtp?: string; answer: typeof answer } = { entry, gguf, answer };
     const extras: string[] = [];
     for (const extraId of ['mmproj', 'mtp'] as const) {
@@ -380,6 +386,7 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
       min_replicas: isDefault ? 1 : 0,
       max_replicas: isDefault ? (record.answer.max_replicas ?? tuning.max_replicas) : 1,
       extra_args: record.entry.llm.extra_args,
+      ...(record.entry.llm.offload ? { offload: record.entry.llm.offload as Extract<LlmModelInput, { type: 'llama-server' }>['offload'] } : {}),
     });
     if (placement.eligible.length > 0) poolLlm[id] = { eligible: placement.eligible };
     if (isDefault) defaultLlm = id;

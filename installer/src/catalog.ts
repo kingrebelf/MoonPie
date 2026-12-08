@@ -43,8 +43,18 @@ const LlmEntrySchema = z.object({
     vram_per_1k_ctx_mb: z.number().default(80),
     vram_overhead_mb: z.number().default(1200),
     extra_args: z.array(z.string()).default([]),
+    /**
+     * Split mode for a mixture-of-experts model (docs/OFFLOAD.md): copied to the model's `offload` setting. The wizard
+     * then plans `split_vram_mb` of VRAM for the weights instead of the whole file; the rest goes to RAM or the disk.
+     */
+    offload: z.record(z.string(), z.unknown()).optional(),
+    split_vram_mb: z.number().int().positive().optional(),
   }),
-  variants: z.array(z.object({ id: z.string(), label: z.string(), recommended: z.boolean().default(false), min_gpu_vram_mb: z.number().int(), file: HfFileSchema })).min(1),
+  variants: z.array(z.object({
+    id: z.string(), label: z.string(), recommended: z.boolean().default(false), min_gpu_vram_mb: z.number().int(), file: HfFileSchema,
+    /** The other parts of a split GGUF (`-00002-of-00002.gguf`, ...), downloaded beside `file`. */
+    parts: z.array(HfFileSchema).default([]),
+  })).min(1),
   extras: z.array(z.object({ id: z.enum(['mmproj', 'mtp']), title: z.string(), summary: z.string(), default_choice: ChoiceSchema, vram_mb: z.number().int().default(0), file: HfFileSchema })).default([]),
   detect: z.array(z.object({ variant: z.string().optional(), extra: z.string().optional(), paths: z.array(z.string()) })).default([]),
 });

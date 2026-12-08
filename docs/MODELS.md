@@ -391,3 +391,9 @@ an `external` entry. Moon-Pie queues, limits and accounts requests to it and nev
 
 When you choose "use existing files", nothing is copied or moved: the installer makes symbolic links, and
 `moonpie-setup uninstall` never follows them.
+
+## Mixture-of-experts models in split mode
+
+Qwen4-35B-A3B, the default chat model of a new install, runs in **split mode**: the parts every token uses go on the
+GPU within the model's `vram_mb`, and the other experts go to RAM or are read from the SSD. Set `offload` on any MoE
+model entry to do the same, and `backup_dir` to keep a copy of its files on a second drive. See [OFFLOAD.md](OFFLOAD.md).

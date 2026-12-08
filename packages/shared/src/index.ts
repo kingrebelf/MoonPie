@@ -17,6 +17,7 @@ export * from './models.js';
 export * from './library.js';
 export * from './model-makers.js';
 export * from './fit.js';
+export * from './offload.js';
 export * from './quant.js';
 export * from './network.js';
 export * from './setup-brief.js';
