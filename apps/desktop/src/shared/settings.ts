@@ -72,7 +72,7 @@ export function defaultSettings(): Settings {
     onboarded: false,
     activeServerId: null,
     servers: [],
-    defaults: { model: 'qwen3.8-27b', permissionMode: 'ask', contextWindow: 32768, maxTurns: 2000 },
+    defaults: { model: 'qwen4-35b-a3b', permissionMode: 'ask', contextWindow: 32768, maxTurns: 2000 },
     sampling: { ...DEFAULT_SAMPLING },
     models: {},
     instructions: { global: '', workspaces: {} },
@@ -158,6 +158,8 @@ export const SettingsSchema = z.object({
       z.string(),
       z.object({
         contextWindow: z.number().int().optional(),
+        /** What the server last said about this model's context; `contextWindow` (set by hand) wins over it. */
+        serverContextWindow: z.number().int().optional(),
         vision: z.boolean().nullable().optional(),
         // A bad value drops only that value; an empty layer is not kept.
         sampling: z.unknown().transform((v) => cleanSamplingOverride(v)).transform((v) => (Object.keys(v).length ? v : undefined)).optional(),

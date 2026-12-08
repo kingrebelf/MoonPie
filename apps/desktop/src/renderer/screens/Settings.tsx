@@ -429,7 +429,7 @@ function ModelsSection() {
             return (
               <div key={m.id} className="settable__row" data-testid="model-row" data-model={m.id}>
                 <span className="mono truncate">{m.id}</span>
-                <NumberBox value={prefs.contextWindow ?? null} nullable min={2048} max={2_000_000} placeholder={`default (${settings.defaults.contextWindow})`} width={190} suffix="tokens" onCommit={(v) => setModelPref(m.id, { contextWindow: v ?? undefined })} testId="model-context" />
+                <NumberBox value={prefs.contextWindow ?? null} nullable min={2048} max={2_000_000} placeholder={prefs.serverContextWindow ? `server (${prefs.serverContextWindow})` : `default (${settings.defaults.contextWindow})`} width={190} suffix="tokens" onCommit={(v) => setModelPref(m.id, { contextWindow: v ?? undefined })} testId="model-context" />
                 <Segmented
                   size="sm"
                   aria-label={`Does ${m.id} see images`}
