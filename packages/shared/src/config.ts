@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SharesSettingsSchema } from './shares.js';
+import { OffloadSchema } from './offload.js';
 
 /** Listener profile (ARCHITECTURE section 4). */
 export const STUDIO_KINDS = ['images', '3d', 'sound', 'video'] as const;
@@ -137,6 +138,16 @@ export const ManagedLlmModelSchema = z.object({
    * example a long-context entry of the same weights with one slot. Unset: such requests get 400 `context_length_exceeded`.
    */
   long_context_model: z.string().optional().describe('Model id that takes requests longer than this model allows per request. Unset: they get 400 `context_length_exceeded`.'),
+  /**
+   * Split mode for mixture-of-experts models (docs/OFFLOAD.md): the always-used parts on the GPU within `vram_mb`, the
+   * experts that do not fit in host RAM or read off the disk. Unset = the usual load (everything on the GPU).
+   */
+  offload: OffloadSchema.optional().describe('Split mode for mixture-of-experts models: the parts every token uses on the GPU within `vram_mb`, the rest of the experts in RAM or read from the disk (docs/OFFLOAD.md). Unset = everything on the GPU.'),
+  /**
+   * A folder on a second drive (a big HDD) that keeps a copy of this model's files. Moon-Pie fills it in the background
+   * after a load, and copies a missing file back from it before a load. Unset = no backup copy.
+   */
+  backup_dir: z.string().regex(/^\//, 'an absolute path').optional().describe("A folder on a second drive (a big HDD) that keeps a copy of this model's files: filled in the background after a load, and used to restore a missing file before a load. Unset = no backup copy."),
   /** The model's native context (GGUF `context_length`); requests above it are refused instead of being cut. Unset = no check. */
   native_ctx: z.number().int().min(256).optional().describe("The model's native context (GGUF `context_length`). Unset = no check."),
 });

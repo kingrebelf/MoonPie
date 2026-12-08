@@ -46,9 +46,14 @@ describe('config generation', () => {
       { name: 'main', host: '127.0.0.1', port: 7790, profile: 'full' },
       { name: 'public-api', host: '127.0.0.1', port: 7791, profile: 'public-api' },
     ]);
-    expect(config.models.default_llm).toBe('qwen3.8-27b');
+    expect(config.models.default_llm).toBe('qwen4-35b-a3b');
+    const qwen4 = config.models.llm.find((model) => model.id === 'qwen4-35b-a3b')!;
+    // The default is the split-mode MoE: both parts of its split GGUF are fetched, and its VRAM is the split budget, not the file.
+    expect(qwen4).toMatchObject({ home: [0], min_replicas: 1, gguf: join(home, 'models/llm/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf'), offload: { enabled: true, cpu_moe_layers: 'auto', placement: 'auto' } });
+    expect(qwen4.type === 'llama-server' && qwen4.vram_mb).toBeLessThan(20000);
+    expect(resolved.downloads.filter((item) => item.dest.includes('Qwen4-35B-A3B-UD-Q4_K_XL')).map((item) => item.size_bytes)).toEqual([24719106144, 11520258240]);
     const standard = config.models.llm.find((model) => model.id === 'qwen3.8-27b')!;
-    expect(standard).toMatchObject({ type: 'llama-server', home: [0], parallel: 4, ctx_per_slot: 32768, min_replicas: 1, max_replicas: 3, gguf: join(home, 'models/llm/Qwen3.8-27B-UD-Q4_K_M.gguf'), mmproj: join(home, 'models/llm/mmproj-BF16.gguf') });
+    expect(standard).toMatchObject({ type: 'llama-server', home: [0], parallel: 4, ctx_per_slot: 32768, min_replicas: 0, max_replicas: 1, gguf: join(home, 'models/llm/Qwen3.8-27B-UD-Q4_K_M.gguf'), mmproj: join(home, 'models/llm/mmproj-BF16.gguf') });
     expect(standard.aliases).toContain('qwen3.8-flash-next');
     const uncensored = config.models.llm.find((model) => model.id === 'qwen3.8-27b-uncensored')!;
     expect(uncensored).toMatchObject({ min_replicas: 0, max_replicas: 1, mmproj: join(home, 'models/llm/mmproj-model-bf16.gguf') });

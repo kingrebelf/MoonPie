@@ -30,6 +30,22 @@ export const ReplicaSnapshotSchema = z.object({
   last_error: z.string().nullable(),
   /** LoRA adapter files the replica loaded (`--lora`, in id order); absent or empty when none. */
   loras: z.array(z.string()).optional(),
+  /** Split mode (docs/OFFLOAD.md): where this load put the experts. Absent when the model loads the usual way. */
+  offload: z
+    .object({
+      all_on_gpu: z.boolean(),
+      cpu_moe_layers: z.number(),
+      moe_layers: z.number(),
+      expert_cache_mb: z.number(),
+      placement: z.enum(['ram', 'disk']),
+      lazy_tables: z.boolean(),
+      vram_mb: z.number(),
+      off_gpu_mb: z.number(),
+      host_ram_mb: z.number(),
+      notes: z.array(z.string()),
+      warnings: z.array(z.string()),
+    })
+    .optional(),
 });
 export type ReplicaSnapshot = z.infer<typeof ReplicaSnapshotSchema>;
 

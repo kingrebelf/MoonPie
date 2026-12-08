@@ -163,6 +163,14 @@ An entry has `type: "llama-server"` (the server starts and stops `llama-server` 
 | `models.llm[].ctx_checkpoints` | integer | unset | min 0 | Context checkpoints per slot (`--ctx-checkpoints`). Unset = the llama-server default. |
 | `models.llm[].cache_reuse` | integer | unset | min 0 | `--cache-reuse N`: reuse cached chunks of at least N tokens by KV shifting. Unset = off. |
 | `models.llm[].long_context_model` | string | unset |  | Model id that takes requests longer than this model allows per request. Unset: they get 400 `context_length_exceeded`. |
+| `models.llm[].offload` | object |  |  | Split mode for mixture-of-experts models: the parts every token uses on the GPU within `vram_mb`, the rest of the experts in RAM or read from the disk (docs/OFFLOAD.md). Unset = everything on the GPU. |
+| `models.llm[].offload.enabled` | boolean | `true` |  | Use split mode. Off: the model loads the usual way, every layer on the GPU. |
+| `models.llm[].offload.cpu_moe_layers` | `"auto"` \| integer | `"auto"` | min 0 | Layers whose experts stay off the GPU (`--n-cpu-moe`). `auto`: as few as fit in the model's `vram_mb`. |
+| `models.llm[].offload.expert_cache_mb` | `"auto"` \| integer | `"auto"` | min 0 | VRAM for the cache of experts in use (`--moe-cache-mib`). `auto`: half the VRAM left after the always-on parts, at most 8192. 0 = no cache. |
+| `models.llm[].offload.placement` | `"auto"` \| `"ram"` \| `"disk"` | `"auto"` |  | Where the experts that are off the GPU live: `ram` (read into memory, fastest), `disk` (memory-mapped from the SSD; for when RAM is short), or `auto` (RAM when it fits, else disk). |
+| `models.llm[].offload.ram_floor_mb` | integer | `8192` | min 0 | RAM to leave free for everything else when choosing `ram` under `auto`. |
+| `models.llm[].offload.lazy_tables` | boolean | `true` |  | Keep per-layer embedding tables (Qwen 4's n-gram "engram") on the disk and read only the rows each token needs (`--lazy-mode on`). |
+| `models.llm[].backup_dir` | string | unset | pattern `^\/` | A folder on a second drive (a big HDD) that keeps a copy of this model's files: filled in the background after a load, and used to restore a missing file before a load. Unset = no backup copy. |
 | `models.llm[].native_ctx` | integer | unset | min 256 | The model's native context (GGUF `context_length`). Unset = no check. |
 
 ### `models.llm[]` with `type: "external"`
