@@ -1,0 +1,705 @@
+{
+  "id": "music-ace",
+  "kind": "music",
+  "title": "ACE-Step 1.5 turbo (acestep.cpp)",
+  "description": "Full songs with sung lyrics from a style prompt and lyrics, through acestep.cpp's ace-server (GGUF: 5Hz LM 1.7B Q8 planner + turbo DiT Q8, 8 steps + VAE, stereo 48 kHz) on one 8 GB GPU (Tesla M10). Drop-in for the PyTorch XL worker: same id, ops, schemas and outputs. Master: 24-bit PCM WAV. No lyrics.lrc; quality high runs turbo too; songs at most 240 s (longer requests are clamped).",
+  "license": "MIT",
+  "commercial_use": true,
+  "license_note": "MIT. Songs you make may be used commercially.",
+  "version": "1.0.0",
+  "model_id": "Serveurperso/ACE-Step-1.5-GGUF",
+  "engine": {
+    "id": "ace",
+    "label": "ACE-Step 1.5 turbo (acestep.cpp)",
+    "license": "MIT",
+    "max_seconds": 240,
+    "sample_rate": 48000,
+    "channels": 2
+  },
+  "python_env": "${MOONPIE_RUNTIME}/envs/acecpp-adapter",
+  "python_version": "3.13.5",
+  "entry": "workers/music-acecpp/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "ACECPP_SERVER": "/data/acestep.cpp/build/ace-server",
+      "ACECPP_MODELS": "/data/bench-m10/models/music-server",
+      "ACECPP_SOURCE": "/data/acestep.cpp",
+      "ACECPP_MAX_SECONDS": "240",
+      "MUSIC_ACE_LYRICS_LANGUAGE": "en"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "/data/acestep.cpp/build/ace-server",
+      "required": true,
+      "note": "acestep.cpp 973517b, CUDA sm_50 build with the ggml conv2d Maxwell patch (README)"
+    },
+    {
+      "path": "/data/bench-m10/models/music-server/acestep-5Hz-lm-1.7B-Q8_0.gguf",
+      "required": true,
+      "note": "5Hz LM planner, 1.98 GB"
+    },
+    {
+      "path": "/data/bench-m10/models/music-server/acestep-v15-turbo-Q8_0.gguf",
+      "required": true,
+      "note": "turbo DiT (8 steps), 2.55 GB"
+    },
+    {
+      "path": "/data/bench-m10/models/music-server/Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "required": true,
+      "note": "caption / lyric text encoder"
+    },
+    {
+      "path": "/data/bench-m10/models/music-server/vae-BF16.gguf",
+      "required": true,
+      "note": "music VAE (48 kHz stereo)"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "files": [
+        "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+        "acestep-v15-turbo-Q8_0.gguf",
+        "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "vae-BF16.gguf"
+      ],
+      "revision": null,
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "/data/bench-m10/models/music",
+      "note": "The models dir holds symlinks to these four files (ace-server scans every GGUF in --models)."
+    },
+    {
+      "repo": "git:https://github.com/ServeurpersoCom/acestep.cpp",
+      "files": "*",
+      "revision": "973517b",
+      "size_bytes": null,
+      "sha256": null,
+      "dest": "/data/acestep.cpp",
+      "note": "Source, built with -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=50; apply /data/bench-m10/music/ggml-conv2d-maxwell.patch to the ggml submodule first."
+    }
+  ],
+  "vram_mb": 7900,
+  "vram_peak_mb": 7951,
+  "vram_note": "nvidia-smi on Tesla M10 GPU 1 (8192 MiB), 2026-12-08, ace-server --keep-loaded --max-seq 4096 --vae-chunk 320 --vae-overlap 64, LM 1.7B Q8 + turbo Q8. After /load (incl. the 10 s warm-up) the ace-server process holds 7373 MiB; after the first song 7737 MiB; card peak 7741 MiB for a 30 s song and 7951 MiB for 240 s. The card cannot hold anything else while this worker is loaded. The VAE encoder (edit source, reference_audio) does not fit beside it and runs on the CPU (neural-codec).",
+  "host_ram_mb": 4000,
+  "host_ram_note": "Adapter RSS ~40 MB. ace-server keeps GGUF weights on the GPU; its host RSS was not measured, 4000 is an estimate with headroom for the CPU VAE encode (neural-codec) of edit sources and reference audio.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 1,
+  "eligible_gpus_default": [
+    1
+  ],
+  "idle_ttl_s": 300,
+  "priority": 2,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "max_replicas": 1,
+  "startup_timeout_s": 300,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": false,
+  "companions": [],
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "audio.wav",
+      "kind": "audio",
+      "mime": "audio/wav",
+      "optional": false
+    },
+    {
+      "name": "lyrics.lrc",
+      "kind": "lyrics",
+      "mime": "text/plain",
+      "optional": true
+    }
+  ],
+  "ops": {
+    "generate": {
+      "description": "Style prompt + lyrics to a full song, via ace-server (/lm then /synth). Master: 24-bit PCM WAV, stereo, 48 kHz (peak -1 dBFS when normalize). Stages: planning (5Hz LM), composing (8 turbo DiT steps), rendering (VAE decode, file). seconds above 240 (or above what the LM context fits with long lyrics) are clamped and reported in metadata.notes.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "Style description: genre, mood, instruments, vocal type (stored stripped)"
+          },
+          "lyrics": {
+            "type": "string",
+            "maxLength": 8000,
+            "default": "",
+            "description": "Lyrics with section tags ([Verse], [Chorus], [Bridge], [Intro], [Outro]). Empty and not instrumental: the LM writes lyrics"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "ar",
+                  "az",
+                  "bg",
+                  "bn",
+                  "ca",
+                  "cs",
+                  "da",
+                  "de",
+                  "el",
+                  "en",
+                  "es",
+                  "fa",
+                  "fi",
+                  "fr",
+                  "he",
+                  "hi",
+                  "hr",
+                  "ht",
+                  "hu",
+                  "id",
+                  "is",
+                  "it",
+                  "ja",
+                  "ko",
+                  "la",
+                  "lt",
+                  "ms",
+                  "ne",
+                  "nl",
+                  "no",
+                  "pa",
+                  "pl",
+                  "pt",
+                  "ro",
+                  "ru",
+                  "sa",
+                  "sk",
+                  "sr",
+                  "sv",
+                  "sw",
+                  "ta",
+                  "te",
+                  "th",
+                  "tl",
+                  "tr",
+                  "uk",
+                  "ur",
+                  "vi",
+                  "yue",
+                  "zh"
+                ]
+              }
+            ],
+            "default": null,
+            "description": "Language of the lyrics (ACE VALID_LANGUAGES). Set: the DiT is told it and the LM does not guess it (translations). Null: the LM detects it (generate) or unknown (edit)"
+          },
+          "instrumental": {
+            "type": "boolean",
+            "default": false,
+            "description": "true: no vocals, lyrics are ignored"
+          },
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "",
+            "description": "Styles to exclude: the unconditional caption of the LM planner's classifier-free guidance"
+          },
+          "singer": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "",
+            "description": "The singer controls as words (also in prompt). Added back to the LM planner's rewritten caption when it dropped them"
+          },
+          "vocal": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "female",
+              "male"
+            ],
+            "default": "auto",
+            "description": "Folded into the caption"
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 10,
+            "maximum": 600,
+            "default": null,
+            "description": "Song length. null: the LM chooses from the lyrics. This engine makes at most 240 s: longer values are clamped (metadata.seconds_requested / notes)"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "null: a random seed is drawn and reported"
+          },
+          "bpm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 40,
+            "maximum": 220,
+            "default": null,
+            "description": "null: the LM chooses"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24,
+            "default": null,
+            "description": "e.g. \"C major\", \"F# minor\", \"Bb\", \"Am\". null: the LM chooses; unparseable: ignored"
+          },
+          "time_signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8,
+            "default": null,
+            "description": "2/4, 3/4, 4/4 or 6/8. null: the LM chooses; others: ignored"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "high"
+            ],
+            "default": "high",
+            "description": "Accepted for compatibility; both run the turbo DiT, 8 steps (high is listed in metadata.ignored)"
+          },
+          "style_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "Prompt adherence. DiT CFG (high only) = 3 + 8*s; LM CFG (both) = 1.5 + s"
+          },
+          "weirdness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "LM sampling: temperature = 0.6 + 0.5*w, top_p = 0.8 + 0.2*w"
+          },
+          "reference_audio": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "default": null,
+            "description": "Blob reference (WAV/FLAC/MP3/OGG, at most 64 MB): style / timbre reference; three 10 s slices are used"
+          },
+          "stems": {
+            "type": "boolean",
+            "default": false,
+            "description": "Accepted; not available with this engine (listed in metadata.ignored; the server splits stems itself)"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": true,
+            "description": "Peak-normalise to -1 dBFS"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": false
+        },
+        {
+          "name": "lyrics.lrc",
+          "kind": "lyrics",
+          "mime": "text/plain",
+          "optional": true
+        }
+      ],
+      "result_metadata": [
+        "engine",
+        "model",
+        "lm",
+        "quality",
+        "prompt",
+        "caption",
+        "lyrics",
+        "lyrics_generated",
+        "instrumental",
+        "vocal",
+        "negative_prompt",
+        "seed",
+        "seconds",
+        "seconds_requested",
+        "duration",
+        "bpm",
+        "key",
+        "time_signature",
+        "language",
+        "style_strength",
+        "weirdness",
+        "guidance_scale",
+        "lm_cfg_scale",
+        "steps",
+        "shift",
+        "temperature",
+        "top_p",
+        "reference_audio",
+        "normalize",
+        "sample_rate",
+        "channels",
+        "peak",
+        "rms_dbfs",
+        "has_lrc",
+        "license",
+        "commercial_use",
+        "license_note",
+        "ignored",
+        "peak_vram_mb",
+        "timings",
+        "seconds_limit",
+        "seconds_lm_chose",
+        "notes",
+        "lrc_note",
+        "backend"
+      ]
+    },
+    "edit": {
+      "description": "Edit a finished song with ace-server's audio-to-audio tasks (no LM). mode repaint = make start..end again, cover = same structure in a new style and/or with new lyrics, extend = add new music after the end (or before the start). Songs (and extended results) of at most 240 s. strength applies to cover only. Same outputs and stages as generate. The song is VAE-encoded on the CPU first (neural-codec under SCHED_IDLE, ~20 s per 30 s of audio).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "source_audio"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "repaint",
+              "cover",
+              "extend"
+            ],
+            "description": "repaint: make start..end again; cover: new style / lyrics over the same structure; extend: add extend_seconds of new music at extend_side"
+          },
+          "source_audio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "description": "Blob reference to the song to edit (WAV/FLAC/MP3/OGG, at most 256 MB). A {\"path\"} reference is read in place, not copied"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "Style of the result (cover: the new style; repaint / extend: the style of the new part, usually the song's own)"
+          },
+          "lyrics": {
+            "type": "string",
+            "maxLength": 8000,
+            "default": "",
+            "description": "Lyrics of the whole result with section tags (repaint / extend: the whole song's lyrics, changed where the new part sings something else)"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "ar",
+                  "az",
+                  "bg",
+                  "bn",
+                  "ca",
+                  "cs",
+                  "da",
+                  "de",
+                  "el",
+                  "en",
+                  "es",
+                  "fa",
+                  "fi",
+                  "fr",
+                  "he",
+                  "hi",
+                  "hr",
+                  "ht",
+                  "hu",
+                  "id",
+                  "is",
+                  "it",
+                  "ja",
+                  "ko",
+                  "la",
+                  "lt",
+                  "ms",
+                  "ne",
+                  "nl",
+                  "no",
+                  "pa",
+                  "pl",
+                  "pt",
+                  "ro",
+                  "ru",
+                  "sa",
+                  "sk",
+                  "sr",
+                  "sv",
+                  "sw",
+                  "ta",
+                  "te",
+                  "th",
+                  "tl",
+                  "tr",
+                  "uk",
+                  "ur",
+                  "vi",
+                  "yue",
+                  "zh"
+                ]
+              }
+            ],
+            "default": null,
+            "description": "Language of the lyrics (ACE VALID_LANGUAGES). Set: the DiT is told it and the LM does not guess it (translations). Null: the LM detects it (generate) or unknown (edit)"
+          },
+          "instrumental": {
+            "type": "boolean",
+            "default": false,
+            "description": "true: no vocals, lyrics are ignored"
+          },
+          "vocal": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "female",
+              "male"
+            ],
+            "default": "auto",
+            "description": "Folded into the caption"
+          },
+          "start": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 600,
+            "default": null,
+            "description": "repaint: start of the stretch to make again, seconds (null: 0)"
+          },
+          "end": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 600,
+            "default": null,
+            "description": "repaint: end of the stretch, seconds (null: the end of the song)"
+          },
+          "extend_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 5,
+            "maximum": 240,
+            "default": null,
+            "description": "extend: seconds of new music (null: 30). The whole result stays at most 600 s"
+          },
+          "extend_side": {
+            "type": "string",
+            "enum": [
+              "end",
+              "start"
+            ],
+            "default": "end",
+            "description": "extend: add the new music after the end (default) or before the start"
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "How far the result may move from the source. repaint / extend: ACE repaint_strength (balanced mode); cover: codes strength = 1 - 0.6 s, melody noise = 0.3 (1 - s)"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "null: a random seed is drawn and reported"
+          },
+          "bpm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 40,
+            "maximum": 220,
+            "default": null,
+            "description": "Tempo the DiT is told (normally the source song's own)"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24,
+            "default": null,
+            "description": "Key the DiT is told; unparseable: ignored"
+          },
+          "time_signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8,
+            "default": null,
+            "description": "2/4, 3/4, 4/4 or 6/8; others ignored"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "high"
+            ],
+            "default": "high",
+            "description": "fast: XL turbo, 8 steps; high: XL SFT, 50 steps with CFG"
+          },
+          "style_strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "Prompt adherence: DiT CFG (high only) = 3 + 8*s"
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": true,
+            "description": "Peak-normalise to -1 dBFS"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "audio.wav",
+          "kind": "audio",
+          "mime": "audio/wav",
+          "optional": false
+        },
+        {
+          "name": "lyrics.lrc",
+          "kind": "lyrics",
+          "mime": "text/plain",
+          "optional": true
+        }
+      ],
+      "result_metadata": [
+        "engine",
+        "model",
+        "quality",
+        "mode",
+        "task_type",
+        "prompt",
+        "caption",
+        "lyrics",
+        "instrumental",
+        "vocal",
+        "seed",
+        "source_seconds",
+        "start",
+        "end",
+        "extend_seconds",
+        "extend_side",
+        "strength",
+        "audio_cover_strength",
+        "cover_noise_strength",
+        "seconds",
+        "duration",
+        "bpm",
+        "key",
+        "time_signature",
+        "language",
+        "style_strength",
+        "guidance_scale",
+        "steps",
+        "shift",
+        "normalize",
+        "sample_rate",
+        "channels",
+        "peak",
+        "rms_dbfs",
+        "has_lrc",
+        "license",
+        "commercial_use",
+        "license_note",
+        "ignored",
+        "peak_vram_mb",
+        "timings",
+        "notes",
+        "lrc_note",
+        "backend"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg",
+      "ffprobe",
+      "nvidia-smi"
+    ]
+  },
+  "installer_notes": [
+    "Adapter env: `uv venv --python /usr/bin/python3.13 ${MOONPIE_RUNTIME}/envs/acecpp-adapter` then `uv pip install starlette==1.10.0 uvicorn==0.56.0`. The worker itself uses only the standard library plus moonpie_worker.",
+    "ace-server must be built for sm_50 with the ggml conv2d patch (VAE decode 132 s -> 10 s for 30 s of audio); `git submodule update` undoes the patch. The self-check reports it (ggml-maxwell-patch) when ACECPP_SOURCE points at the checkout.",
+    "ffmpeg / ffprobe write and measure audio.wav; nvidia-smi gives the VRAM figures.",
+    "Paths are absolute for the Edge server (spawn.env ACECPP_*); override them under pool.models.music-ace.spawn.env on another machine."
+  ]
+}

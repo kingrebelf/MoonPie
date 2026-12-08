@@ -1,0 +1,298 @@
+{
+  "id": "video",
+  "kind": "video",
+  "title": "Wan 2.1 T2V 1.3B (stable-diffusion.cpp, Tesla M10)",
+  "description": "Text to video only, 16 fps, Wan2.1-T2V-1.3B Q8_0 run by stable-diffusion.cpp's sd-cli (one process per job) on one Tesla M10 (Maxwell, 8 GB). Renders at ~130k pixels (480x272 for 16:9), at most 33 frames (2 s), ~17 min per clip at quality; ffmpeg upscales to the requested 480p/720p size. Stand-in for the Wan 2.2 VACE worker (workers/video) on hosts without V100s: same job spec and result shape for text to video; image/keyframes/references/recast are refused.",
+  "license": "Apache-2.0 (Wan 2.1 weights, umt5-xxl); MIT (stable-diffusion.cpp)",
+  "version": "1.0.0",
+  "model_id": "wan2.1-t2v-1.3b-q8_0-sdcpp",
+  "python_env": "${MOONPIE_RUNTIME}/envs/sdcpp-video-adapter",
+  "python_version": "3.13.5",
+  "entry": "workers/video-sdcpp/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "SDCPP_BIN": "/data/stable-diffusion.cpp/build/bin/sd-cli",
+      "SDCPP_VIDEO_MODEL_DIR": "/data/bench-m10/models/video",
+      "SDCPP_VIDEO_DIFFUSION": "Wan2.1-T2V-1.3B-Q8_0.gguf",
+      "SDCPP_VIDEO_VAE": "wan_2.1_vae.safetensors",
+      "SDCPP_VIDEO_T5": "umt5-xxl-encoder-Q8_0.gguf",
+      "SDCPP_VIDEO_MAX_FRAMES": "33",
+      "SDCPP_VIDEO_UPSCALE": "1"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "/data/stable-diffusion.cpp/build/bin/sd-cli",
+      "required": true,
+      "note": "stable-diffusion.cpp sd-cli, commit 682da3a, CUDA build for sm_50 (SDCPP_BIN)"
+    },
+    {
+      "path": "/data/bench-m10/models/video/Wan2.1-T2V-1.3B-Q8_0.gguf",
+      "required": true,
+      "note": "diffusion model, 1.54 GB (samuelchristlie/Wan2.1-T2V-1.3B-GGUF)"
+    },
+    {
+      "path": "/data/bench-m10/models/video/wan_2.1_vae.safetensors",
+      "required": true,
+      "note": "Wan 2.1 VAE, 0.25 GB (Comfy-Org/Wan_2.1_ComfyUI_repackaged)"
+    },
+    {
+      "path": "/data/bench-m10/models/video/umt5-xxl-encoder-Q8_0.gguf",
+      "required": true,
+      "note": "umt5-xxl text encoder, 6.04 GB, run on the CPU (city96/umt5-xxl-encoder-gguf)"
+    }
+  ],
+  "downloads": [],
+  "vram_mb": 7000,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Measured peak 6507 MiB (nvidia-smi) for 480x272 x 33 frames: DiT 1464 MiB + its 435 MiB compute buffer, then the full VAE decode (4332 MiB compute buffer). 1:1 368x368 and 4:3 416x320 have 2-4% more pixels. Nothing stays on the GPU between jobs: sd-cli is started per job and exits.",
+  "host_ram_mb": 8000,
+  "host_ram_note": "umt5-xxl Q8_0 (5757 MiB) is loaded into host RAM by every sd-cli run (--backend te=cpu) plus ~1 GB of buffers.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": null,
+  "eligible_gpus_default": [
+    3
+  ],
+  "idle_ttl_s": 600,
+  "priority": 5,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "max_replicas": 1,
+  "startup_timeout_s": 60,
+  "shutdown_grace_s": 15,
+  "supports_park": false,
+  "unload_exits": false,
+  "companions": [],
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "video.mp4",
+      "kind": "video",
+      "mime": "video/mp4",
+      "optional": false
+    },
+    {
+      "name": "poster.jpg",
+      "kind": "poster",
+      "mime": "image/jpeg",
+      "optional": false
+    },
+    {
+      "name": "last.png",
+      "kind": "last_frame",
+      "mime": "image/png",
+      "optional": false
+    }
+  ],
+  "ops": {
+    "generate": {
+      "description": "Text to video: prompt only. Same spec as workers/video `generate`; image, keyframes and references must be empty (refused with invalid_spec).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2000,
+            "description": "What happens in the clip (umt5-xxl tokens; long prompts are fine)"
+          },
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 600,
+            "default": "",
+            "description": "Empty = the standard Wan 2.1 negative prompt. Always used (classifier-free guidance is always on for this model)"
+          },
+          "image": {
+            "type": "null",
+            "default": null,
+            "description": "NOT SUPPORTED here (image to video): stable-diffusion.cpp Wan2.1-T2V-1.3B on a Tesla M10 is text to video only. Must be null or absent."
+          },
+          "keyframes": {
+            "type": "array",
+            "maxItems": 0,
+            "default": [],
+            "description": "NOT SUPPORTED here (keyframes, Extend this clip): text to video only. Must be empty."
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 0,
+            "default": [],
+            "description": "NOT SUPPORTED here (reference pictures): text to video only. Must be empty."
+          },
+          "aspect": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4"
+            ],
+            "default": "auto",
+            "description": "auto = 16:9 (no pictures are accepted). Rendered at the M10 size of that aspect (see README), then upscaled to the requested size"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "480p",
+              "720p"
+            ],
+            "default": "480p",
+            "description": "Requested output size (480p 832x480 ...). The M10 renders at ~130k pixels (480x272 for 16:9) and ffmpeg upscales to this size; metadata.render_width/height say what was rendered"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 5.0,
+            "default": 5.0,
+            "description": "Requested length at 16 fps. Rendered frames are capped (default 33 = 2.06 s, SDCPP_VIDEO_MAX_FRAMES); metadata.requested_num_frames keeps the request"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "quality"
+            ],
+            "default": "quality",
+            "description": "fast = 10 steps (~8 min), quality = 20 steps (~17 min) at 480x272 x 33 frames"
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2,
+            "maximum": 30,
+            "default": null,
+            "description": "Override the step count. 4 with fast / 8 with quality are the Studio's Lightning defaults and are treated as 'not set'"
+          },
+          "guidance": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 8.0,
+            "default": 1.0,
+            "description": "<= 1.0 (the Studio default, meant for a distilled model) = CFG 6.0; > 1 = that CFG scale"
+          },
+          "conditioning_scale": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 2.0,
+            "default": 1.0,
+            "description": "Ignored (no keyframes or references); echoed in metadata"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": null,
+            "description": "null = random 0..2^31-1 (reported in metadata.seed)"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "video.mp4",
+          "kind": "video",
+          "mime": "video/mp4",
+          "optional": false
+        },
+        {
+          "name": "poster.jpg",
+          "kind": "poster",
+          "mime": "image/jpeg",
+          "optional": false
+        },
+        {
+          "name": "last.png",
+          "kind": "last_frame",
+          "mime": "image/png",
+          "optional": false
+        }
+      ],
+      "result_metadata": {
+        "mode": "text",
+        "width": "int, output file width (the requested size when upscaled)",
+        "height": "int",
+        "aspect": "resolved aspect (auto = 16:9)",
+        "resolution": "480p | 720p (requested)",
+        "num_frames": "int, frames rendered (<= SDCPP_VIDEO_MAX_FRAMES, 4k+1)",
+        "fps": 16,
+        "seconds": "num_frames / 16",
+        "quality": "fast | quality",
+        "steps": "int actually used",
+        "guidance": "float, CFG scale actually used",
+        "conditioning_scale": "float, echoed (unused)",
+        "seed": "int actually used",
+        "prompt": "stripped",
+        "negative_prompt": "stripped, as received",
+        "frames": "int, frames in the file",
+        "duration": "seconds of the file",
+        "elapsed_seconds": "worker time for this job",
+        "peak_vram_mib": "peak of sd-cli on the GPU (nvidia-smi samples)",
+        "model": "Wan 2.1 T2V 1.3B (stable-diffusion.cpp)",
+        "gpus": "physical GPU ids",
+        "world": 1,
+        "inputs": "[]",
+        "engine": "stable-diffusion.cpp",
+        "render_width": "int",
+        "render_height": "int",
+        "upscaled": "bool",
+        "requested_width": "int",
+        "requested_height": "int",
+        "requested_num_frames": "int",
+        "requested_seconds": "float",
+        "requested_steps": "int or null",
+        "requested_guidance": "float",
+        "frames_capped": "bool",
+        "negative_prompt_used": "the negative prompt actually given to the model",
+        "sampler": "euler",
+        "flow_shift": 3.0
+      }
+    },
+    "recast": {
+      "description": "NOT SUPPORTED on this engine (needs Wan 2.2 VACE). Listed only so the server routes recast pieces here and gets a clear invalid_spec refusal instead of a schema error.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "outputs": [],
+      "result_metadata": {}
+    }
+  },
+  "self_check": {
+    "imports": [
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [
+      "ffmpeg",
+      "ffprobe",
+      "setpriv",
+      "nvidia-smi"
+    ]
+  },
+  "installer_notes": [
+    "Adapter env: a plain venv with starlette + uvicorn only (`uv venv --python /usr/bin/python3 $MOONPIE_RUNTIME/envs/sdcpp-video-adapter && uv pip install --python .../bin/python starlette==1.10.0 uvicorn==0.54.0`). No torch.",
+    "stable-diffusion.cpp: build sd-cli with CUDA for the card (Maxwell sm_50 here, commit 682da3a), path in SDCPP_BIN. Models in SDCPP_VIDEO_MODEL_DIR (see model_paths).",
+    "System tools on PATH: ffmpeg + ffprobe (upscale, poster, last frame), setpriv (util-linux; gives sd-cli PR_SET_PDEATHSIG so it dies with the worker), nvidia-smi (VRAM figures).",
+    "Never use Wan2.2-TI2V-5B with this build: its output was blown out in every benchmark run (/data/bench-m10/video/REPORT.md).",
+    "832x480 native takes 80-90 min per 2 s clip on an M10 and the full VAE decode does not fit; that is why requests are rendered at ~130k pixels and upscaled."
+  ]
+}

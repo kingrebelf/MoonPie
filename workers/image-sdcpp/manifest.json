@@ -1,0 +1,452 @@
+{
+  "id": "image",
+  "kind": "image",
+  "title": "Image (stable-diffusion.cpp: SDXL-Turbo fast / FLUX.3 klein quality)",
+  "description": "Drop-in replacement for the FLUX.2 diffusers image worker on GPUs without a modern torch (Tesla M10, sm_50). Starts stable-diffusion.cpp sd-server child processes pinned to the worker's GPU and maps the same job spec onto their native async API. Same ops, schema, outputs and result shapes as workers/image.",
+  "license": "MIT (stable-diffusion.cpp); SDXL-Turbo: Stability AI non-commercial research licence; FLUX.3 klein / Qwen3-VL: see their model cards",
+  "version": "1.0.0",
+  "model_id": "stabilityai/sdxl-turbo + flux-3-image-klein (GGUF, stable-diffusion.cpp 682da3a)",
+  "python_env": "${MOONPIE_RUNTIME}/envs/sdcpp-adapter",
+  "python_version": "3.13",
+  "entry": "workers/image-sdcpp/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "SDCPP_SERVER_BIN": "/data/stable-diffusion.cpp/build/bin/sd-server",
+      "SDCPP_MODEL_DIR": "/data/bench-m10/models/image",
+      "SDCPP_THREADS": "16"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "/data/stable-diffusion.cpp/build/bin/sd-server",
+      "required": true,
+      "note": "stable-diffusion.cpp 682da3a built with -DSD_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=50 (SDCPP_SERVER_BIN)"
+    },
+    {
+      "path": "/data/bench-m10/models/image/sd_xl_turbo_1.0.q8_0.gguf",
+      "required": true,
+      "note": "fast engine (SDCPP_FAST_MODEL)"
+    },
+    {
+      "path": "/data/bench-m10/models/image/taesdxl.safetensors",
+      "required": true,
+      "note": "fast engine tiny decoder"
+    },
+    {
+      "path": "/data/bench-m10/models/image/flux-3-image-klein-UD-Q4_K_XL.gguf",
+      "required": false,
+      "note": "quality engine; without it quality/edit jobs fail with a clear error"
+    },
+    {
+      "path": "/data/bench-m10/models/image/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+      "required": false,
+      "note": "quality engine text encoder"
+    },
+    {
+      "path": "/data/bench-m10/models/image/taef2.safetensors",
+      "required": false,
+      "note": "quality engine tiny decoder"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "OlegSkutte/sdxl-turbo-GGUF",
+      "files": [
+        "sd_xl_turbo_1.0.q8_0.gguf"
+      ],
+      "dest": "SDCPP_MODEL_DIR",
+      "sha256": null,
+      "size_bytes": 4098988672
+    },
+    {
+      "repo": "madebyollin/taesdxl",
+      "files": [
+        "taesdxl.safetensors"
+      ],
+      "dest": "SDCPP_MODEL_DIR",
+      "sha256": null
+    },
+    {
+      "repo": "unsloth (FLUX.3 klein GGUF)",
+      "files": [
+        "flux-3-image-klein-UD-Q4_K_XL.gguf"
+      ],
+      "dest": "SDCPP_MODEL_DIR",
+      "sha256": null,
+      "size_bytes": 3929944992
+    },
+    {
+      "repo": "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+      "files": [
+        "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
+      ],
+      "dest": "SDCPP_MODEL_DIR",
+      "sha256": null,
+      "size_bytes": 2497281664
+    },
+    {
+      "repo": "madebyollin/taef2",
+      "files": [
+        "taef2.safetensors"
+      ],
+      "dest": "SDCPP_MODEL_DIR",
+      "sha256": null
+    }
+  ],
+  "vram_mb": 5600,
+  "vram_note": "nvidia-smi on GPU 0 (Tesla M10), 2026-12-08: idle after /load 572 MiB (fast engine, weights offloaded); fast job at 768x768 peaks ~3.8 GB; quality 512/8 steps 3.9 GB, 768 4.5 GB; edit with one reference 4.7 GB; whole GPU peak with both engines running during an edit 5276 MiB. 0 MiB after /unload.",
+  "host_ram_mb": 16000,
+  "host_ram_note": "Both engines run with --offload-to-cpu: weights live in host RAM (SDXL-Turbo ~4 GB, klein + Qwen3-VL ~7 GB) and move to the GPU per job.",
+  "gpus_per_replica": 1,
+  "home_gpu_default": 0,
+  "eligible_gpus_default": [
+    0
+  ],
+  "idle_ttl_s": null,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "startup_timeout_s": 600,
+  "shutdown_grace_s": 30,
+  "supports_park": false,
+  "unload_exits": false,
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "image.png",
+      "kind": "image",
+      "mime": "image/png"
+    }
+  ],
+  "limits": {
+    "max_size": 1536,
+    "max_references": 4,
+    "max_reference_bytes": 16777216,
+    "legacy_max_queue": 12,
+    "legacy_max_variations": 4
+  },
+  "ops": {
+    "generate": {
+      "description": "Text-to-image with stable-diffusion.cpp on a Maxwell card. 'fast' = SDXL-Turbo (steps 1..4), 'quality' = FLUX.3 klein 4B UD-Q4_K_XL (Qwen3-VL-4B text encoder, taef2 decoder). model 'auto' (the default) picks quality when steps > 4 or reference_images are given, else fast. With reference_images it is an edit on klein (kind 'edit'). Large sizes are rendered smaller and resized to the requested size (README, 'Sizes').",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Must not be blank"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9223372036854775807,
+            "default": 42,
+            "description": "Legacy default is 42, not random. null draws randrange(2**31). The parent sends seed+n for variation n."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 4,
+            "description": "The distilled model is tuned for 4"
+          },
+          "batch_seeds": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9223372036854775807
+            },
+            "description": "Variations in one pass (server setting generators.batch_variations.image): extra seeds made in the same pipeline call; variation n is written to batch/<n>/image.png. Text-to-image only. Default: none (one image, as before)."
+          },
+          "reference_images": {
+            "type": "array",
+            "maxItems": 4,
+            "default": [],
+            "description": "Blob references (PROTOCOL.md section 6). Covers the legacy reference_images_base64 and, resolved by the parent into paths, reference_image_ids; together at most 4. Each 1 byte..16 MiB; alpha is flattened onto white.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "base64": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fast",
+              "quality"
+            ],
+            "default": "auto",
+            "description": "Extension of this worker (the server does not send it): auto = quality when steps > 4 or reference_images are given, else fast."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "model",
+        "prompt",
+        "width",
+        "height",
+        "seed",
+        "steps",
+        "guidance_scale",
+        "kind",
+        "references",
+        "peak_allocated_gib",
+        "elapsed_seconds",
+        "image_pixels",
+        "engine",
+        "render_width",
+        "render_height",
+        "resized",
+        "vram_used_mb"
+      ]
+    },
+    "convert": {
+      "description": "Legacy GET /v1/images/{id}/file: re-encode as png/jpg/webp with optional proportional resize (LANCZOS). CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "description": "Blob reference of the image"
+          },
+          "format": {
+            "type": "string",
+            "default": "png",
+            "description": "png, jpg or webp (422 'format must be png, jpg or webp')"
+          },
+          "quality": {
+            "type": "integer",
+            "default": 92,
+            "description": "Clamped to 40..100; ignored for png"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "description": "Either side given -> proportional; result must be 16..8192"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Returned sanitised (<=80 chars) in metadata.filename for the Content-Disposition stem"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.<format>",
+          "kind": "image"
+        }
+      ],
+      "result_metadata": [
+        "format",
+        "width",
+        "height",
+        "filename"
+      ]
+    },
+    "derive": {
+      "description": "Legacy POST /v1/images/{id}/derive: crop -> rotate clockwise -> flip_x -> flip_y -> resize. CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "crop": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "integer"
+            },
+            "default": null,
+            "description": "x, y, width, height in pixels"
+          },
+          "rotate": {
+            "type": "integer",
+            "default": 0,
+            "description": "Degrees clockwise, multiple of 90"
+          },
+          "flip_x": {
+            "type": "boolean",
+            "default": false
+          },
+          "flip_y": {
+            "type": "boolean",
+            "default": false
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 16,
+            "maximum": 8192,
+            "default": null
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 16,
+            "maximum": 8192,
+            "default": null
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "kind",
+        "width",
+        "height",
+        "has_alpha"
+      ]
+    },
+    "thumb": {
+      "description": "Legacy GET /v1/images/{id}/thumb: 512-px JPEG (quality 84), alpha composited on (46,51,60). CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "thumb.jpg",
+          "kind": "thumbnail",
+          "mime": "image/jpeg"
+        }
+      ],
+      "result_metadata": [
+        "width",
+        "height"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "PIL",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "The adapter needs only Python 3.10+ with starlette, uvicorn and Pillow (no torch): uv venv $MOONPIE_RUNTIME/envs/sdcpp-adapter && uv pip install starlette uvicorn pillow.",
+    "Build stable-diffusion.cpp with CUDA for the card's architecture (sm_50 for the Tesla M10) and point SDCPP_SERVER_BIN at build/bin/sd-server.",
+    "The CPU ops (convert, derive, thumb) are the FLUX worker's own code, imported from workers/image/worker.py: keep that file in the checkout."
+  ]
+}
