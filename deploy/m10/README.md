@@ -18,8 +18,8 @@ The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `work
 | 2 | Voice (`voice`) | Kokoro and Chatterbox (`workers/voice`, unchanged); Whisper on the CPU | ~7× faster than real time |
 | 3 | Video (`video`) | stable-diffusion.cpp sd-cli, Wan2.1-T2V-1.3B | ~17 min per 2 s clip (480x272, upscaled) |
 | 4 | P400 | reserved for OpenJev | — |
-| 5, 7, 8 | Agent fleet | Gemma-4 E2B, 3 slots per replica | ~15 tok/s each |
-| 6 | Chat (default LLM) | Qwen4-35B-A3B UD-IQ3_XXS, experts in RAM (`--cpu-moe`) | ~9.5 tok/s |
+| 5, 7, 8 | Agent fleet and second chat model | Gemma-4 E2B, 3 slots per replica; pinned (`pool.pinned`) so one replica stays loaded on GPU 5 | ~26 tok/s per chat |
+| 6 | Chat (default LLM) | Qwen4-35B-A3B UD-IQ3_XXS, experts in RAM (`--cpu-moe`), threads on CPU socket 0 | ~5.5–6.5 tok/s in real chats |
 
 `config.m10.example.json` holds these settings as they run on Edge. Merge its keys into `<moonpie home>/config.json`, then restart Moon-Pie.
 
@@ -37,6 +37,14 @@ The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `work
 - `llama-server-m10` and `llama-server-master-m10` are small wrappers. They set `CUDA_DEVICE_ORDER=PCI_BUS_ID`, then start the matching binary.
   - Moon-Pie gives llama-server `CUDA_VISIBLE_DEVICES=<nvidia-smi index>`, but it doesn't pass `CUDA_DEVICE_ORDER`. Without that, CUDA numbers the cards fastest-first, and the P400 sits between the M10s, so the wrong card would be used.
   - Point `settings.llm.binary`, or a model's `binary`, at a wrapper.
+- `llama-server-master-m10` also pins llama-server to NUMA node 0 (`taskset`). With `--cpu-moe` every token reads the
+  experts from host RAM, and Edge has two sockets. Threads on both sockets read half the weights over QPI. Results:
+  - llama-bench (repeated tokens): 4.7 tok/s on both sockets, 9.7 tok/s on node 0 alone.
+  - Real chat requests: about 5–10% faster with the pin. Real chats run at about 5.5–6.5 tok/s; llama-bench overstates MoE
+    speed, because a repeated token keeps hitting the same experts.
+  - `-t 24` measured slightly faster than 28 in real chats.
+- Only the default LLM keeps `min_replicas`. Every other LLM loads on demand and leaves after `idle_ttl_s`. To keep Gemma
+  ready next to Qwen4, it is listed in `pool.pinned`.
 - MTP draft models crash on sm_50 with an illegal memory access, so leave `draft` unset.
 
 ## Music: ggml patch for acestep.cpp

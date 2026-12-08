@@ -67,7 +67,7 @@
           "-ot",
           "per_layer_token_embd=CPU",
           "-t",
-          "28"
+          "24"
         ],
         "load_timeout_s": 600,
         "kv_cache_type": "f16",
@@ -174,7 +174,10 @@
         "warm_start": true,
         "idle_ttl_s": 0
       }
-    }
+    },
+    "pinned": [
+      "gemma-4-e2b-it-qat-ud-q4_k_xl"
+    ]
   },
   "agents": {
     "sessions": {

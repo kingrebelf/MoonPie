@@ -1,4 +1,11 @@
 #!/bin/sh
 # llama.cpp master (aa16847, Qwen4 support) for the M10s; same GPU-order fix as llama-server-m10.
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
+# Keep every thread on CPU socket 0 (NUMA node 0). With --cpu-moe the experts are read from host RAM each token;
+# threads on both sockets read half of them over QPI: 4.7 tok/s vs 9.7 tok/s on node 0 alone (llama-bench, Edge).
+# A cold load by node-0 threads also places the weights' page cache on node 0.
+NODE0=$(cat /sys/devices/system/node/node0/cpulist 2>/dev/null)
+if [ -n "$NODE0" ] && command -v taskset >/dev/null 2>&1; then
+  exec taskset -c "$NODE0" /data/llama.cpp-master/build/bin/llama-server "$@"
+fi
 exec /data/llama.cpp-master/build/bin/llama-server "$@"
