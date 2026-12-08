@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { modelContextWindow } from '../../../shared/model-context';
 import {
   Archive,
   ArchiveRestore,
@@ -368,7 +369,7 @@ export default function SessionsScreen() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const context = useDesktopContext(session, t, settings.models[session?.model ?? draftModel]?.contextWindow || settings.defaults.contextWindow);
+  const context = useDesktopContext(session, t, modelContextWindow(settings.models[session?.model ?? draftModel], settings.defaults.contextWindow));
   const env = session?.env ?? draftEnv;
   const envText = session ? session.envLabel : draftEnv ? envLabel(draftEnv, settings, app.homeDir) : '';
   const model = session?.model ?? draftModel;

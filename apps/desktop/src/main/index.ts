@@ -9,6 +9,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import type { AppEvent, AppInfo, Bootstrap, EnvSpec } from '../shared/types.js';
+import { noteServerContext, serverContextChanged } from '../shared/model-context.js';
 import { ApprovalsHub } from './approvals.js';
 import { ComputerService } from './computer/service.js';
 import { BrowserService } from './browser/service.js';
@@ -926,15 +927,19 @@ async function main(): Promise<void> {
     },
   };
 
-  /** Remember what the server said about its models (context size, vision) unless the user set it by hand. */
+  /**
+   * Remember what the server said about its models (context size, vision). The context size is kept up to date in
+   * `serverContextWindow` (the server's per-slot context changes when the owner reconfigures a model); a value set by
+   * hand (`contextWindow`) still wins. Vision is noted once, unless the user set it.
+   */
   function noteModels(models: { id: string; vision: boolean | null; contextWindow: number | null }[]): void {
     const cur = settings.value.models;
-    const changes = models.filter((m) => (m.contextWindow && cur[m.id]?.contextWindow === undefined) || (m.vision !== null && cur[m.id]?.vision === undefined));
+    const changes = models.filter((m) => serverContextChanged(cur[m.id], m.contextWindow) || (m.vision !== null && cur[m.id]?.vision === undefined));
     if (changes.length === 0) return;
     settings.update((s) => {
       for (const m of changes) {
         const prefs = (s.models[m.id] ??= {});
-        if (m.contextWindow && prefs.contextWindow === undefined) prefs.contextWindow = m.contextWindow;
+        if (serverContextChanged(prefs, m.contextWindow)) noteServerContext(prefs, m.contextWindow!);
         if (m.vision !== null && prefs.vision === undefined) prefs.vision = m.vision;
       }
     });

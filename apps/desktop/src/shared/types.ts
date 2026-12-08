@@ -94,7 +94,10 @@ export interface McpServerEntry {
 }
 
 export interface ModelPrefs {
+  /** Set by hand in Settings; wins over what the server says. */
   contextWindow?: number;
+  /** What the server last reported (`ctx_per_slot`), refreshed whenever it changes. */
+  serverContextWindow?: number;
   /** null = unknown, ask the server. */
   vision?: boolean | null;
   /** Sampling of this model: replaces the global values it sets (shared/agent-prefs.ts). */
@@ -852,7 +855,8 @@ export type AppEvent =
   | { type: 'schedules.stream'; serverId: string; state: 'open' | 'retrying' | 'closed' };
 
 export const MODEL_PRESETS: { id: string; label: string; blurb: string }[] = [
-  { id: 'qwen3.8-27b', label: 'Standard', blurb: 'Qwen3.8-27B. The default for everyday agent work.' },
+  { id: 'qwen4-35b-a3b', label: 'Qwen 4', blurb: 'Qwen4-35B-A3B. The default for everyday agent work: fast, long context.' },
+  { id: 'qwen3.8-27b', label: 'Standard', blurb: 'Qwen3.8-27B. The previous default.' },
   { id: 'qwen3.8-27b-uncensored', label: 'Uncensored', blurb: 'Qwen3.8-27B without refusals. For work the standard model declines.' },
 ];
 

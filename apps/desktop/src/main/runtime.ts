@@ -9,6 +9,7 @@ import { desktopNotifier, type ChatDeps, type SchedulerRequest } from './agent-n
 import { tuningAgentConfig, tuningLlmOptions } from '../shared/agent-tuning.js';
 import { composeInstructions, resolveSampling, samplingRequest, type SamplingOverride, type SamplingValues } from '../shared/agent-prefs.js';
 import { workspaceKey, type EnvSpec, type PermissionMode, type RuleSet } from '../shared/types.js';
+import { modelContextWindow } from '../shared/model-context.js';
 import { withComputerPolicy } from './computer/policy.js';
 import { BROWSER_TOOL_NAME } from './browser/tool.js';
 import { withBrowserPolicy } from './browser/policy.js';
@@ -81,7 +82,7 @@ export class Runtime {
 
   contextWindow(model: string): number {
     const s = this.ctx.settings.value;
-    return s.models[model]?.contextWindow ?? s.defaults.contextWindow;
+    return modelContextWindow(s.models[model], s.defaults.contextWindow);
   }
 
   supportsImages(model: string): boolean {
