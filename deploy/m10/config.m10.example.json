@@ -1,0 +1,188 @@
+{
+  "_comment": "Moon-Pie settings for a server of 2x Tesla M10 (8 GPUs, nvidia-smi 0-3 and 5-8) plus a Quadro P400 (GPU 4). Merge these keys into <home>/config.json; paths assume /data. See README.md.",
+  "settings": {
+    "llm": {
+      "binary": "/data/llama.cpp/llama-server-m10"
+    }
+  },
+  "models": {
+    "llm": [
+      {
+        "id": "gemma-4-e2b-it-qat-ud-q4_k_xl",
+        "label": "Gemma-4 E2B IT (smart Q4_0, QAT-lossless) UD-Q4_K_XL",
+        "aliases": [],
+        "enabled": true,
+        "embeddings": false,
+        "ctx_per_slot": 131072,
+        "priority": 0,
+        "type": "llama-server",
+        "gguf": "/data/moonpie-data/models/llm/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+        "parallel": 3,
+        "gpu_layers": 999,
+        "home": [
+          5
+        ],
+        "split_gpus": false,
+        "vram_mb": 5200,
+        "host_ram_mb": 0,
+        "min_replicas": 1,
+        "max_replicas": 6,
+        "idle_ttl_s": 900,
+        "extra_args": [],
+        "load_timeout_s": 600,
+        "kv_cache_type": "f16",
+        "kv_unified": false,
+        "flash_attn": "auto",
+        "cache_ram_mb": 16384,
+        "native_ctx": 131072
+      },
+      {
+        "id": "qwen4-35b-a3b",
+        "label": "Qwen4-35B-A3B UD-IQ3_XXS (experts in RAM)",
+        "aliases": [
+          "qwen4",
+          "qwen4-35b"
+        ],
+        "enabled": true,
+        "embeddings": false,
+        "ctx_per_slot": 32768,
+        "priority": 0,
+        "type": "llama-server",
+        "binary": "/data/llama.cpp/llama-server-master-m10",
+        "gguf": "/data/moonpie-data/models/llm/qwen4-35b-a3b/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+        "mmproj": "/data/moonpie-data/models/llm/qwen4-35b-a3b/mmproj-Qwen4-35B-A3B-F16.gguf",
+        "parallel": 4,
+        "gpu_layers": 999,
+        "home": [
+          6
+        ],
+        "split_gpus": false,
+        "vram_mb": 7400,
+        "host_ram_mb": 30000,
+        "min_replicas": 1,
+        "max_replicas": 1,
+        "idle_ttl_s": 900,
+        "extra_args": [
+          "--cpu-moe",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "-t",
+          "28"
+        ],
+        "load_timeout_s": 600,
+        "kv_cache_type": "f16",
+        "kv_unified": false,
+        "flash_attn": "auto",
+        "cache_ram_mb": 16384
+      }
+    ],
+    "default_llm": "qwen4-35b-a3b"
+  },
+  "pool": {
+    "gpus": [],
+    "llm": {
+      "gemma-4-e2b-it-qat-ud-q4_k_xl": {
+        "eligible": [
+          5,
+          7,
+          8
+        ]
+      },
+      "qwen4-35b-a3b": {
+        "eligible": [
+          6,
+          7,
+          8,
+          5
+        ]
+      }
+    },
+    "models": {
+      "image": {
+        "enabled": true,
+        "manifest": "image-sdcpp/manifest.json",
+        "home": [
+          0
+        ],
+        "eligible": [
+          0
+        ],
+        "vram_mb_by_gpu": {},
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/sdcpp-adapter/bin/python",
+          "env": {}
+        },
+        "min_replicas": 1,
+        "warm_start": true,
+        "idle_ttl_s": 0
+      },
+      "music-ace": {
+        "enabled": true,
+        "manifest": "music-acecpp/manifest.json",
+        "home": [
+          1
+        ],
+        "eligible": [
+          1
+        ],
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/acecpp-adapter/bin/python"
+        },
+        "min_replicas": 1,
+        "warm_start": true,
+        "idle_ttl_s": 0
+      },
+      "voice": {
+        "enabled": true,
+        "manifest": "voice-m10/manifest.json",
+        "home": [
+          2
+        ],
+        "eligible": [
+          2
+        ],
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/voice-m10/bin/python",
+          "env": {
+            "HF_HOME": "/data/moonpie-data/models/hf",
+            "LD_LIBRARY_PATH": "/data/moonpie-data/runtime/envs/voice-m10/lib/python3.11/site-packages/nvidia/cublas/lib:/data/moonpie-data/runtime/envs/voice-m10/lib/python3.11/site-packages/nvidia/cudnn/lib"
+          }
+        },
+        "load_options": {
+          "chatterbox_mtl": false
+        },
+        "min_replicas": 1,
+        "warm_start": true,
+        "idle_ttl_s": 0
+      },
+      "video": {
+        "enabled": true,
+        "manifest": "video-sdcpp/manifest.json",
+        "home": [
+          3
+        ],
+        "eligible": [
+          3
+        ],
+        "gpus_per_replica": 1,
+        "pairs": [],
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/sdcpp-video-adapter/bin/python",
+          "env": {}
+        },
+        "min_replicas": 1,
+        "warm_start": true,
+        "idle_ttl_s": 0
+      }
+    }
+  },
+  "agents": {
+    "sessions": {
+      "max_concurrent_per_key": 16,
+      "max_concurrent": 20
+    },
+    "fleets": {
+      "max_concurrency": 16
+    }
+  }
+}

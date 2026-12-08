@@ -1,0 +1,5 @@
+#!/bin/sh
+# Moon-Pie starts llama-server with CUDA_VISIBLE_DEVICES=<nvidia-smi index> but without CUDA_DEVICE_ORDER, so CUDA
+# would number the cards fastest-first (the P400 sits between the M10s). PCI order makes the index match nvidia-smi.
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+exec /data/llama.cpp/build-m10/bin/llama-server "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# llama.cpp master (aa16847, Qwen4 support) for the M10s; same GPU-order fix as llama-server-m10.
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+exec /data/llama.cpp-master/build/bin/llama-server "$@"

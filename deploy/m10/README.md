@@ -1,0 +1,67 @@
+# Moon-Pie on Tesla M10 servers
+
+This folder holds the server-specific setup for running Moon-Pie on Tesla M10 GPUs. The reference machine is a Dell R730 called "Edge", running Debian 13. It has:
+
+- 2× Tesla M10 boards, which show up as 8 GPUs (Maxwell sm_50, 8 GB each).
+- 1× Quadro P400.
+
+nvidia-smi numbers the M10s 0–3 and 5–8, and the P400 4.
+
+The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `workers/voice-m10` and `workers/video-sdcpp`. Each has a README with its own setup and measured speeds.
+
+## GPU map
+
+| GPU | Job | Engine | Speed |
+|---|---|---|---|
+| 0 | Images (`image`) | stable-diffusion.cpp: SDXL-Turbo, plus FLUX klein for steps > 4 and edits | ~26 s per 1024 image (rendered at 768) |
+| 1 | Music (`music-ace`) | acestep.cpp ace-server, kept loaded | ~43 s per 30 s song |
+| 2 | Voice (`voice`) | Kokoro and Chatterbox (`workers/voice`, unchanged); Whisper on the CPU | ~7× faster than real time |
+| 3 | Video (`video`) | stable-diffusion.cpp sd-cli, Wan2.1-T2V-1.3B | ~17 min per 2 s clip (480x272, upscaled) |
+| 4 | P400 | reserved for OpenJev | — |
+| 5, 7, 8 | Agent fleet | Gemma-4 E2B, 3 slots per replica | ~15 tok/s each |
+| 6 | Chat (default LLM) | Qwen4-35B-A3B UD-IQ3_XXS, experts in RAM (`--cpu-moe`) | ~9.5 tok/s |
+
+`config.m10.example.json` holds these settings as they run on Edge. Merge its keys into `<moonpie home>/config.json`, then restart Moon-Pie.
+
+## Driver and CUDA
+
+- **Driver.** Use NVIDIA's proprietary 580 driver. It's the last series that supports Maxwell. nvdriver (`nvidia_rs`) supports only V100s.
+- **CUDA.** Use CUDA 12.9, installed at `/data/cuda-12.9`. CUDA 13 dropped sm_50.
+- **PyTorch.** The last official wheels that support sm_50 are torch 2.14.x cu126.
+- **Triton.** Triton and `torch.compile` don't work on Maxwell.
+
+## llama-server
+
+- `build-llama-server-m10.sh` builds Moon-Pie's pinned llama.cpp commit into `/data/llama.cpp/build-m10`, for sm_50 and sm_70.
+- `build-llama-master-m10.sh` builds llama.cpp master, which supports Qwen4, into `/data/llama.cpp-master/build`.
+- `llama-server-m10` and `llama-server-master-m10` are small wrappers. They set `CUDA_DEVICE_ORDER=PCI_BUS_ID`, then start the matching binary.
+  - Moon-Pie gives llama-server `CUDA_VISIBLE_DEVICES=<nvidia-smi index>`, but it doesn't pass `CUDA_DEVICE_ORDER`. Without that, CUDA numbers the cards fastest-first, and the P400 sits between the M10s, so the wrong card would be used.
+  - Point `settings.llm.binary`, or a model's `binary`, at a wrapper.
+- MTP draft models crash on sm_50 with an illegal memory access, so leave `draft` unset.
+
+## Music: ggml patch for acestep.cpp
+
+Without `ggml-conv2d-maxwell.patch`, ggml picks a very slow conv2d path on pre-Turing NVIDIA cards. The audio decoder then takes 132 s instead of 10 s, and the output is identical either way.
+
+Apply the patch inside acestep.cpp's ggml before building:
+
+```bash
+cd /data/acestep.cpp/ggml && git apply /path/to/deploy/m10/ggml-conv2d-maxwell.patch
+```
+
+Updating the submodule removes the patch. `workers/music-acecpp --self-check` reports whether the binary is patched.
+
+## Engine builds and models on Edge
+
+- **stable-diffusion.cpp.** Built at `/data/stable-diffusion.cpp` (commit 682da3a, CUDA, sm_50). Image models are in `/data/bench-m10/models/image`; video models are in `/data/bench-m10/models/video`.
+- **acestep.cpp.** Built at `/data/acestep.cpp` (commit 973517b, with the patch above). Models are in `/data/bench-m10/models/music-server`.
+- **Adapter Python environments.** These live in `/data/moonpie-data/runtime/envs/`:
+  - `sdcpp-adapter`, `acecpp-adapter` and `sdcpp-video-adapter` contain only starlette, uvicorn and Pillow. They have no torch.
+  - `voice-m10` has torch 2.14.1+cu126.
+
+## Known limits
+
+- **Video.** Wan2.2-TI2V-5B (Q4_K_M) gives blown-out frames on the M10, so use Wan2.1-1.3B. Image-to-video, extend and recast aren't available.
+- **Music.** Songs are capped at 240 s, but the Studio still offers up to 600 s.
+- **Faster-whisper.** CTranslate2 has no sm_50 kernels, so speech-to-text runs on the CPU.
+- **Other workers.** On Edge, these workers still need environments built for Maxwell: 3d, cutout, sound, sound-sa3, avatar, voice-cosyvoice and voice-indextts.
