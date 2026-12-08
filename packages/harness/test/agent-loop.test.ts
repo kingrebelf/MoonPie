@@ -622,6 +622,9 @@ describe('agent loop: interruption and steering', () => {
     expect(result.status).toBe('aborted');
     assertWellFormed(r.agent.getMessages());
     expect(await exists(nodePath.join(r.dir, 'a.txt'))).toBe(false);
+    // Hosts learn the request is gone, so an approvals inbox does not keep a request nobody can answer.
+    expect(r.of('permission_resolved')).toHaveLength(1);
+    expect(r.of('permission_resolved')[0]).toMatchObject({ requestId: r.of('permission_requested')[0]!.requestId, decision: 'deny', cancelled: true });
   });
 
   it('accepts an external AbortSignal, including one that is already aborted', async () => {

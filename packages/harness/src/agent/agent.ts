@@ -1588,6 +1588,10 @@ export class Agent {
     let response: PermissionResponse;
     try {
       response = await this.broker.requestPermission({ ...request, agentId: this.id }, signal);
+    } catch (err) {
+      // The run stopped while the request was open: say so, or hosts keep showing a request nobody can answer.
+      if (signal.aborted) this.emit({ type: 'permission_resolved', requestId: request.requestId, toolCallId, decision: 'deny', cancelled: true, feedback: 'The run stopped before an answer.' });
+      throw err;
     } finally {
       if (this.status === 'waiting_permission') this.setStatus(before === 'waiting_permission' ? 'running_tools' : before);
     }

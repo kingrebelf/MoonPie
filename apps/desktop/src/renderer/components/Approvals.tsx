@@ -40,13 +40,22 @@ export function ApprovalsDrawer() {
   const setActiveFleet = useApp((s) => s.setActiveFleet);
   const go = useApp((s) => s.go);
   const fail = useApp((s) => s.fail);
+  const toast = useApp((s) => s.toast);
   const [busy, setBusy] = useState<string | null>(null);
   const groups = useMemo(() => groupApprovals(approvals), [approvals]);
 
   const resolve = async (keys: string[], response: PermissionAnswer, mark: string) => {
     setBusy(mark);
     try {
-      await call('approvals.resolve', { keys, response });
+      const answered = await call('approvals.resolve', { keys, response });
+      const gone = keys.length - answered;
+      if (gone > 0) {
+        toast(
+          'warn',
+          gone === 1 ? 'That request had already ended' : `${gone} requests had already ended`,
+          'The agent that asked was stopped before your answer arrived, so the request was removed. Send it a message if it should try again.',
+        );
+      }
     } catch (err) {
       fail(err, 'Could not answer the request');
     } finally {

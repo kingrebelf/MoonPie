@@ -56,7 +56,7 @@ export class ApprovalsHub {
   }
 
   /** The harness reported a decision (ours or a programmatic one): log it and drop the request. */
-  settled(key: string, decision: { decision: 'allow_once' | 'allow_always' | 'deny'; scope?: string; rule?: string; feedback?: string }): void {
+  settled(key: string, decision: { decision: 'allow_once' | 'allow_always' | 'deny'; scope?: string; rule?: string; feedback?: string; cancelled?: boolean }): void {
     const p = this.pending.get(key);
     if (!p) return;
     this.pending.delete(key);
@@ -77,6 +77,11 @@ export class ApprovalsHub {
       mode: p.mode,
     };
     this.chosenScope.delete(key);
+    // A request whose run stopped before anyone answered was never decided: nothing to log.
+    if (decision.cancelled) {
+      this.changed();
+      return;
+    }
     // An incognito session's decisions (its commands and paths) are not kept.
     if (!p.approval.incognito) this.log.append(entry);
     this.changed();
@@ -105,6 +110,14 @@ export class ApprovalsHub {
       try {
         this.noteScope(key, effective.scope);
         if (await p.resolve(effective)) n++;
+        else if (this.pending.get(key) === p) {
+          // Nobody is waiting for this answer any more (the agent or worker that asked was stopped or replaced, so the
+          // harness never reported a decision). Left in the inbox it could never be cleared: drop it.
+          this.pending.delete(key);
+          this.chosenScope.delete(key);
+          this.ctx.log('info', `approvals: ${key} had no agent waiting for it; removed from the inbox`);
+          this.changed();
+        }
       } catch (err) {
         this.ctx.log('warn', `approvals: could not resolve ${key}: ${(err as Error).message}`);
       }
