@@ -84,7 +84,7 @@ console.log(result.status, result.usage);
 | `permissions` | A shared `PermissionEngine`, or options for one (`rules`, `protectedPaths`, ...). |
 | `tools`, `extraTools`, `disabledTools` | Tool registry (the agent works on its own copy), extra tools, names to disable. |
 | `systemPrompt`, `appendSystemPrompt` | Replace the identity paragraph / append text. |
-| `maxTurns` | Assistant turns per `run`. Default 50. |
+| `maxTurns` | Assistant turns per `run`. Default 2000. |
 | `contextWindow` | Model context size in tokens. Default 32768. Set this correctly. |
 | `compaction` | `{ enabled, threshold (0.75), keepRecentFraction (0.3), keepRecentMessages (8), maxOldToolResultChars (1500) }`. |
 | `maxToolOutputChars` | Cap on any tool result. Default: about a fifth of the window, at most 24,000 characters. |

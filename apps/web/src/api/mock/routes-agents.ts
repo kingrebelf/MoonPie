@@ -1038,7 +1038,7 @@ export function registerAgents(router: Router, world: World, flags: MockFlags): 
     const info: AgentsInfo = {
       sandbox: { ...SANDBOX, network_modes: [...SANDBOX.network_modes] },
       policy: {
-        max_mode: MAX_MODE, default_mode: 'ask', max_turns: 200, max_concurrent: 4, max_projects: 20, project_max_bytes: 1024 * MB, project_max_files: 20_000, max_file_bytes: 50 * MB,
+        max_mode: MAX_MODE, default_mode: 'ask', max_turns: 5000, max_concurrent: 4, max_projects: 20, project_max_bytes: 1024 * MB, project_max_files: 20_000, max_file_bytes: 50 * MB,
         fleet_max_tasks: 200, fleet_max_concurrency: 8, git_clone: true, web_tools: true, // on in the mock so Chat's web tools can be tried (the mock tool routes answer canned results)
       },
       tools: ['bash', 'bash_output', 'kill_bash', 'read', 'write', 'edit', 'multi_edit', 'glob', 'grep', 'ls', 'todo_write', 'memory', 'skill', 'agent', 'batch', 'ask_user'],
@@ -1228,7 +1228,7 @@ export function registerAgents(router: Router, world: World, flags: MockFlags): 
     if (denied) return denied;
     const rec = createSession(project, {
       ...(input.title ? { title: input.title } : {}), ...(input.model ? { model: input.model } : {}), mode: input.permission_mode ?? 'ask',
-      options: { system_prompt: input.system_prompt ?? null, tools: input.tools ?? null, max_turns: Math.min(input.max_turns ?? 50, 200), max_tokens: input.max_tokens ?? null, token_budget: input.token_budget ?? null },
+      options: { system_prompt: input.system_prompt ?? null, tools: input.tools ?? null, max_turns: Math.min(input.max_turns ?? 2000, 5000), max_tokens: input.max_tokens ?? null, token_budget: input.token_budget ?? null },
     });
     world.addAudit(actor(), 'session.create', rec.row.id, true, `${project.row.name}, ${rec.row.model}, ${rec.row.permission_mode}`);
     if (input.prompt) startRun(rec, input.prompt, flavorFor(rec, input.prompt));

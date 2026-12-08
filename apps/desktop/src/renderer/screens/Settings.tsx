@@ -457,7 +457,7 @@ function ModelsSection() {
             <NumberBox value={settings.defaults.contextWindow} min={2048} max={2_000_000} suffix="tokens" width={170} onCommit={(v) => v !== null && void update({ defaults: { contextWindow: v } })} testId="settings-context" />
           </Row>
           <Row title="Turns per run" hint="How many times the model may answer (with or without tool calls) before a run stops by itself.">
-            <NumberBox value={settings.defaults.maxTurns} min={1} max={500} onCommit={(v) => v !== null && void update({ defaults: { maxTurns: v } })} testId="settings-max-turns" />
+            <NumberBox value={settings.defaults.maxTurns} min={1} max={5000} onCommit={(v) => v !== null && void update({ defaults: { maxTurns: v } })} testId="settings-max-turns" />
           </Row>
         </Card>
       </Section>

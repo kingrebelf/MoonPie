@@ -71,7 +71,7 @@ export const WebhookAgentActionSchema = z.object({
    */
   tools: z.array(z.string().max(100)).max(200).optional(),
   system_prompt: z.string().max(20_000).optional(),
-  max_turns: z.number().int().min(1).max(500).optional(),
+  max_turns: z.number().int().min(1).max(5000).optional(),
   token_budget: z.number().int().min(1).optional(),
   /** Queue class of the agent's model calls. */
   priority: z.enum(['batch', 'standard']).default('batch'),

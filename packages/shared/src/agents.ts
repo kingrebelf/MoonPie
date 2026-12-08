@@ -174,8 +174,8 @@ export const AgentsConfigSchema = z
          * runs later, outside the agent's turn) and from the harness's own `.moonpie` folder.
          */
         deny_rules: z.array(z.string().regex(/^[^()\s]+(\s*\([\s\S]*\))?$/, 'tool or tool(pattern)')).default(DEFAULT_SERVER_DENY_RULES).describe('Permission rules (`tool(pattern)`, paths relative to the project) refused in every mode, bypass included. Default: no writes to git hooks, git config or `.moonpie/`.'),
-        default_max_turns: z.number().int().min(1).default(50),
-        max_turns: z.number().int().min(1).default(200),
+        default_max_turns: z.number().int().min(1).default(2000),
+        max_turns: z.number().int().min(1).default(5000),
         /** Agents running at once on the whole server (sessions and fleet tasks together). */
         max_concurrent: z.number().int().min(1).default(16),
         /** Agents running at once for one key or user. */
