@@ -6,6 +6,7 @@ import { Page } from '../../components/Page';
 import { STUDIO_TAB_IDS, isStudioKindId } from './kinds';
 import type { StudioTabId } from './kinds';
 import { StudioView } from './StudioView';
+import { useHiddenStudioTabs } from '../../app/studioAvailability';
 import type { StudioHost } from './StudioView';
 
 /** The Studio inside the app shell: the tab is the route, the open job a query parameter, the scopes those of the role. */
@@ -29,7 +30,10 @@ function Routed({ tabId }: { tabId: StudioTabId }) {
     }, { replace: !id });
   }, [setSearch]);
   const goTab = useCallback((id: StudioTabId) => navigate(`/studio/${id}`), [navigate]);
-  const host = useMemo<StudioHost>(() => ({ tabs: STUDIO_TAB_IDS, has, who: 'your role', goTab, job, setJob, apiPrefix: '', avatarPage: true }), [has, goTab, job, setJob]);
+  // Tabs whose engine this server does not have are hidden (studioAvailability.ts); the open one always stays.
+  const hidden = useHiddenStudioTabs();
+  const tabs = useMemo(() => STUDIO_TAB_IDS.filter((id) => id === tabId || !hidden.has(id)), [hidden, tabId]);
+  const host = useMemo<StudioHost>(() => ({ tabs, has, who: 'your role', goTab, job, setJob, apiPrefix: '', avatarPage: true }), [tabs, has, goTab, job, setJob]);
   return (
     <StudioView
       tabId={tabId}

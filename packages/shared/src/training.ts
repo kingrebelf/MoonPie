@@ -581,6 +581,8 @@ export function estimateVramGb(input: { params_b: number; adapter: Adapter; meth
 
 export interface TrainingInfo {
   available: boolean;
+  /** The training worker (pool model `train`) is set up on this server; false hides the Train studio. */
+  installed?: boolean;
   /** Why not, when unavailable (worker not installed, no GPU). */
   detail: string | null;
   gpus: { index: number; name: string; vram_mb: number; free_mb: number; busy: boolean; bf16: boolean }[];

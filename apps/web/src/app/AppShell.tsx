@@ -9,7 +9,8 @@ import {
 } from '@moonpie/ui';
 import { isMock, useConnection, useMonitorKeepAlive, useMonitorValue } from '../api';
 import { useAuth } from './auth';
-import { navFor, settingsSectionsFor, type NavItem } from './nav';
+import { navFor, settingsSectionsFor, type NavItem, type StudioKindId } from './nav';
+import { useHiddenStudioTabs } from './studioAvailability';
 import { useThemeAccountSync } from './themeSync';
 import { ModelLoadingPill } from '../components/ModelLoading';
 import { isStaleBuildError, reloadForNewBuild } from './stale-build';
@@ -191,7 +192,12 @@ function UserMenu({ compact }: { compact?: boolean }) {
 export function AppShell() {
   const mac = useMemo(() => isMac(), []);
   const { role, has, logout, user, scopes } = useAuth();
-  const items = useMemo(() => navFor(role, scopes), [role, scopes]);
+  // Studio tabs whose engine this server does not have are left out of the nav (studioAvailability.ts).
+  const hiddenStudio = useHiddenStudioTabs(role !== null);
+  const items = useMemo(
+    () => navFor(role, scopes).map((n) => (n.to === '/studio' && n.children ? { ...n, children: n.children.filter((c) => !hiddenStudio.has(c.to.slice('/studio/'.length) as StudioKindId)) } : n)),
+    [role, scopes, hiddenStudio],
+  );
   // The theme follows the account: pull it on sign-in (newest wins), push changes back.
   useThemeAccountSync(user?.id);
   const { pathname } = useLocation();

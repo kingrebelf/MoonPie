@@ -777,6 +777,7 @@ export class TrainingRuns {
       .map((model) => ({ id: model.id, label: model.label || model.id }));
     return {
       available: detail === null,
+      installed,
       detail,
       gpus,
       base_models: BASE_MODELS,
