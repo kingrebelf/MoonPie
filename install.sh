@@ -252,9 +252,10 @@ if have df; then
   fi
 fi
 
-# ---- NVIDIA -------------------------------------------------------------------------------------------------------
+# ---- GPUs: NVIDIA (CUDA), AMD (ROCm or Vulkan), Intel Arc (Vulkan) -------------------------------------------------
 head_ "GPU"
-GPU_COUNT=0
+GPU_COUNT=0   # NVIDIA cards: CUDA
+AMD_COUNT=0; INTEL_COUNT=0; AMD_SLOTS=" "
 if have nvidia-smi; then
   if GPU_LIST="$(nvidia-smi --query-gpu=index,name,memory.total,driver_version --format=csv,noheader 2>/dev/null)" && [ -n "$GPU_LIST" ]; then
     GPU_COUNT="$(printf '%s\n' "$GPU_LIST" | wc -l)"
@@ -265,10 +266,59 @@ if have nvidia-smi; then
     bad "nvidia-smi is installed but cannot talk to the driver (a reboot after a driver update usually fixes it)."
     hint "check: nvidia-smi; sudo dmesg | grep -i nvidia"
   fi
-else
-  warn "no NVIDIA driver found (nvidia-smi is missing). Without a GPU only a slow CPU-bound LLM, or external model servers, can be used."
-  [ "$APT" -eq 1 ] && hint "Ubuntu: sudo ubuntu-drivers install   (then reboot)"
 fi
+# AMD and Intel cards, from sysfs (docs/GPU-SUPPORT.md). APUs (under 2 GB of their own VRAM) and Intel's built-in
+# graphics are left out: they share system RAM and would only slow the models down.
+for card in "${MOONPIE_DRM_DIR:-/sys/class/drm}"/card*; do   # MOONPIE_DRM_DIR: a made-up tree, for tests
+  case "${card##*/}" in card[0-9]|card[0-9][0-9]) ;; *) continue ;; esac
+  dev="$card/device"; [ -r "$dev/vendor" ] || continue
+  slot="$(basename "$(readlink -f "$dev")")"
+  label="$(have lspci && lspci -s "$slot" 2>/dev/null | sed 's/^[^:]*:[^:]*: //' | head -n1)"
+  case "$(cat "$dev/vendor" 2>/dev/null)" in
+    0x1002)
+      vram="$(cat "$dev/mem_info_vram_total" 2>/dev/null || echo 0)"
+      if [ "$vram" -gt 0 ] && [ "$vram" -lt 2147483648 ]; then say "  ${D}skip${N}  $label (built into the CPU)"; continue; fi
+      case "$AMD_SLOTS" in *" $slot "*) continue ;; esac
+      AMD_SLOTS="$AMD_SLOTS$slot "; AMD_COUNT=$((AMD_COUNT + 1))
+      ok "AMD GPU ${label:-$slot}$([ "$vram" -gt 0 ] && printf ', %s MiB' "$((vram / 1048576))")" ;;
+    0x8086)
+      if printf '%s' "$label" | grep -qiE 'arc|dg2|battlemage|alchemist'; then INTEL_COUNT=$((INTEL_COUNT + 1)); ok "Intel GPU $label"; fi ;;
+  esac
+done
+ANY_GPU=$((GPU_COUNT + AMD_COUNT + INTEL_COUNT))
+if [ "$ANY_GPU" -eq 0 ]; then
+  warn "no GPU found. Without one only a slow CPU-bound LLM, or external model servers, can be used."
+  [ "$APT" -eq 1 ] && hint "NVIDIA on Ubuntu: sudo ubuntu-drivers install   (then reboot). AMD and Intel cards need no extra driver on a recent kernel."
+fi
+# ROCm, for a faster llama.cpp on AMD cards it still supports (RX 6000 / 7000 / 9000, Instinct). Older cards such as
+# the RX 400 / 500 series (gfx803) and Vega run through Vulkan instead.
+ROCM_TARGETS=""; HSA_OVERRIDE=""; ROCM_WHY=""
+HIPCC="$(command -v hipcc 2>/dev/null || { [ -x /opt/rocm/bin/hipcc ] && echo /opt/rocm/bin/hipcc; } || true)"
+ROCMINFO="$(command -v rocminfo 2>/dev/null || { [ -x /opt/rocm/bin/rocminfo ] && echo /opt/rocm/bin/rocminfo; } || true)"
+if [ "$AMD_COUNT" -gt 0 ]; then
+  if [ -n "$HIPCC" ] && [ -n "$ROCMINFO" ]; then
+    for gfx in $("$ROCMINFO" 2>/dev/null | grep -o 'gfx[0-9a-f]\{3,4\}' | sort -u); do
+      case "$gfx" in
+        gfx908|gfx90a|gfx942|gfx950|gfx1030|gfx1100|gfx1101|gfx1102|gfx1151|gfx1200|gfx1201) ROCM_TARGETS="$ROCM_TARGETS $gfx" ;;
+        gfx1031|gfx1032|gfx1033|gfx1034|gfx1035|gfx1036) ROCM_TARGETS="$ROCM_TARGETS gfx1030"; HSA_OVERRIDE="${HSA_OVERRIDE:-10.3.0}" ;;
+        gfx1103|gfx1150) ROCM_TARGETS="$ROCM_TARGETS gfx1100"; HSA_OVERRIDE="${HSA_OVERRIDE:-11.0.0}" ;;
+        gfx000) ;;
+        *) ROCM_WHY="$gfx is not supported by ROCm"; ROCM_TARGETS=""; break ;;
+      esac
+    done
+    ROCM_TARGETS="$(printf '%s\n' $ROCM_TARGETS | sort -u | tr '\n' ';' | sed 's/;$//')"
+    [ -z "$ROCM_TARGETS" ] && [ -z "$ROCM_WHY" ] && ROCM_WHY="rocminfo lists no card"
+    if [ -n "$ROCM_TARGETS" ]; then ok "ROCm: $HIPCC, targets $ROCM_TARGETS${HSA_OVERRIDE:+ (HSA_OVERRIDE_GFX_VERSION=$HSA_OVERRIDE)}"
+    else say "  ${D}note${N}  ROCm is installed but $ROCM_WHY: llama.cpp uses Vulkan on the AMD card(s)."; fi
+  else say "  ${D}note${N}  ROCm is not installed: llama.cpp uses Vulkan on the AMD card(s), which works on every Radeon from the RX 400 series on."; fi
+fi
+# Which llama.cpp: CUDA for NVIDIA alone, ROCm for supported AMD cards alone, Vulkan for every other GPU and for a
+# mix of makers, the CPU build without a GPU. The wizard reads the same choice from packages/shared/src/gpu-support.ts.
+if [ "$ANY_GPU" -eq 0 ]; then LLAMA_BACKEND=cpu
+elif [ "$GPU_COUNT" -eq "$ANY_GPU" ]; then LLAMA_BACKEND=cuda
+elif [ "$AMD_COUNT" -eq "$ANY_GPU" ] && [ -n "$ROCM_TARGETS" ]; then LLAMA_BACKEND=rocm
+else LLAMA_BACKEND=vulkan; fi
+[ "$ANY_GPU" -gt 0 ] && ok "llama.cpp for these cards: $LLAMA_BACKEND"
 find_nvcc() {
   NVCC="$(command -v nvcc 2>/dev/null || true)"
   if [ -z "$NVCC" ] && [ -x /usr/local/cuda/bin/nvcc ]; then NVCC=/usr/local/cuda/bin/nvcc; fi
@@ -276,7 +326,7 @@ find_nvcc() {
 }
 find_nvcc
 if [ -n "$NVCC" ]; then ok "CUDA toolkit: $("$NVCC" --version 2>/dev/null | sed -n 's/.*release \([0-9.]*\).*/\1/p' | head -n1) ($NVCC)"
-elif [ "$GPU_COUNT" -gt 0 ]; then
+elif [ "$LLAMA_BACKEND" = cuda ]; then
   warn "the CUDA toolkit (nvcc) was not found. It is only needed to BUILD things: llama.cpp with CUDA, and the 3D worker's extensions."
 fi
 have_vulkan() { { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libvulkan\.so\.1'; }
@@ -303,11 +353,13 @@ have cmake || APT_WANT+=(cmake)
 have bwrap || APT_WANT+=(bubblewrap)
 have ffmpeg || APT_WANT+=(ffmpeg)
 # The Vulkan loader lets the prebuilt llama.cpp use an NVIDIA GPU when no CUDA build can be made.
-if [ -z "$LLAMA" ] && [ "$GPU_COUNT" -gt 0 ] && ! have_vulkan; then APT_WANT+=(libvulkan1); fi
+if [ -z "$LLAMA" ] && [ "$ANY_GPU" -gt 0 ] && ! have_vulkan; then APT_WANT+=(libvulkan1); fi
+# AMD and Intel cards need Mesa's Vulkan drivers (RADV, ANV) for that build.
+if [ "$LLAMA_BACKEND" = vulkan ] && [ $((AMD_COUNT + INTEL_COUNT)) -gt 0 ] && ! ls /usr/share/vulkan/icd.d/radeon_icd*.json /usr/share/vulkan/icd.d/intel_icd*.json >/dev/null 2>&1; then APT_WANT+=(mesa-vulkan-drivers); fi
 # The CUDA toolkit, to build llama.cpp for the GPU. Ubuntu 24.04's package (CUDA 12.0) builds it; 22.04's (CUDA 11.5)
 # fails with its own gcc 11, and Debian's needs the non-free section: there NVIDIA's repository is the way.
 WANT_CUDA=0
-if [ -z "$LLAMA" ] && [ "$GPU_COUNT" -gt 0 ] && [ -z "$NVCC" ] && { [ "$LLAMA_MODE" = auto ] || [ "$LLAMA_MODE" = build ]; }; then
+if [ -z "$LLAMA" ] && [ "$LLAMA_BACKEND" = cuda ] && [ -z "$NVCC" ] && { [ "$LLAMA_MODE" = auto ] || [ "$LLAMA_MODE" = build ]; }; then
   if [ "$OS_ID" = ubuntu ] && [ "${OS_VERSION%%.*}" -ge 24 ] 2>/dev/null; then WANT_CUDA=1
   else
     say "  ${D}note${N}  the CUDA toolkit is missing; this system's own package is too old or not enabled for a llama.cpp build."
@@ -445,9 +497,9 @@ head_ "llama-server (runs the LLM)"
 find_llama
 if [ -n "$LLAMA" ]; then
   ok "found $LLAMA ($("$LLAMA" --version 2>&1 | sed -n 's/^version: *//p' | head -n1))"
-  if [ "$GPU_COUNT" -gt 0 ] && ! ls "$(dirname "$(readlink -f "$LLAMA")")"/libggml-cuda* "$(dirname "$(readlink -f "$LLAMA")")"/libggml-vulkan* >/dev/null 2>&1 \
-    && ! { have ldd && ldd "$LLAMA" 2>/dev/null | grep -qi 'cuda\|cublas\|vulkan'; }; then
-    warn "this llama-server does not look like a CUDA or Vulkan build: the LLM would run on the CPU."
+  if [ "$ANY_GPU" -gt 0 ] && ! ls "$(dirname "$(readlink -f "$LLAMA")")"/libggml-cuda* "$(dirname "$(readlink -f "$LLAMA")")"/libggml-vulkan* "$(dirname "$(readlink -f "$LLAMA")")"/libggml-hip* >/dev/null 2>&1 \
+    && ! { have ldd && ldd "$LLAMA" 2>/dev/null | grep -qi 'cuda\|cublas\|vulkan\|hip'; }; then
+    warn "this llama-server does not look like a CUDA, ROCm or Vulkan build: the LLM would run on the CPU."
   fi
 elif [ "$LLAMA_MODE" = skip ]; then
   say "  ${Y}none${N}  no llama-server was found, and --llama=skip leaves it so."
@@ -461,18 +513,19 @@ else
     package=$tool; case "$tool" in gcc|g++|make) package=build-essential ;; esac
     have "$tool" || planned "$package" || { CAN_BUILD=0; WHY_NO_BUILD="$WHY_NO_BUILD $tool"; }
   done
-  if [ "$GPU_COUNT" -gt 0 ] && [ -z "$NVCC" ] && ! planned nvidia-cuda-toolkit; then CAN_BUILD=0; WHY_NO_BUILD="$WHY_NO_BUILD nvcc(CUDA toolkit)"; fi
-  CUDA_FLAG=OFF; [ "$GPU_COUNT" -gt 0 ] && CUDA_FLAG=ON
+  if [ "$LLAMA_BACKEND" = cuda ] && [ -z "$NVCC" ] && ! planned nvidia-cuda-toolkit; then CAN_BUILD=0; WHY_NO_BUILD="$WHY_NO_BUILD nvcc(CUDA toolkit)"; fi
+  CUDA_FLAG=OFF; [ "$LLAMA_BACKEND" = cuda ] && CUDA_FLAG=ON
+  HIP_FLAG=OFF; [ "$LLAMA_BACKEND" = rocm ] && HIP_FLAG=ON
   # Which official prebuilt fits: Vulkan with an NVIDIA GPU (when the Vulkan loader is there), else the CPU build.
   VARIANT=""
   case "$ARCH" in
-    x64) if [ "$GPU_COUNT" -gt 0 ] && { have_vulkan || [ "$DRY_RUN" -eq 1 ]; }; then VARIANT=ubuntu-vulkan-x64; else VARIANT=ubuntu-x64; fi ;;
+    x64) if [ "$ANY_GPU" -gt 0 ] && { have_vulkan || [ "$DRY_RUN" -eq 1 ]; }; then VARIANT=ubuntu-vulkan-x64; else VARIANT=ubuntu-x64; fi ;;
     arm64) VARIANT=ubuntu-arm64 ;;
   esac
   case "$LLAMA_MODE" in
     build) PLAN=build ;;
     download) PLAN=download ;;
-    *) if [ "$GPU_COUNT" -gt 0 ] && [ "$CAN_BUILD" -eq 1 ]; then PLAN=build
+    *) if { [ "$LLAMA_BACKEND" = cuda ] || [ "$LLAMA_BACKEND" = rocm ]; } && [ "$CAN_BUILD" -eq 1 ]; then PLAN=build
        elif [ -n "$VARIANT" ]; then PLAN=download
        else PLAN=build; fi ;;
   esac
@@ -502,6 +555,8 @@ else
     fi
     local cuda_args=()
     [ "$CUDA_FLAG" = ON ] && [ -n "$NVCC" ] && cuda_args=("-DCMAKE_CUDA_COMPILER=$NVCC")
+    # ROCm: hipcc's clang, for the targets rocminfo listed.
+    [ "$HIP_FLAG" = ON ] && cuda_args=("-DGGML_HIP=ON" "-DAMDGPU_TARGETS=$ROCM_TARGETS" "-DCMAKE_HIP_COMPILER=$(dirname "$HIPCC")/../llvm/bin/clang")
     run "configure" cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" "-DGGML_CUDA=$CUDA_FLAG" ${cuda_args[@]+"${cuda_args[@]}"} -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
       && run "build llama-server (this is the long part)" cmake --build "$LLAMA_CPP_DIR/build" --config Release -j "$THREADS" --target llama-server \
       || return 1
@@ -510,9 +565,9 @@ else
 
   case "$PLAN" in
     build)
-      hint "It will be built from source ($LLAMA_CPP_REPO, pinned to $LLAMA_CPP_REF), $([ "$CUDA_FLAG" = ON ] && echo 'with CUDA for your GPU' || echo 'for the CPU'):"
+      hint "It will be built from source ($LLAMA_CPP_REPO, pinned to $LLAMA_CPP_REF), $([ "$CUDA_FLAG" = ON ] && echo 'with CUDA for your GPU' || { [ "$HIP_FLAG" = ON ] && echo "with ROCm for your AMD GPU ($ROCM_TARGETS)"; } || echo 'for the CPU'):"
       hint "  git clone $LLAMA_CPP_REPO $LLAMA_CPP_DIR && git -C $LLAMA_CPP_DIR checkout $LLAMA_CPP_REF"
-      hint "  cmake -S $LLAMA_CPP_DIR -B $LLAMA_CPP_DIR/build -DGGML_CUDA=$CUDA_FLAG -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF"
+      hint "  cmake -S $LLAMA_CPP_DIR -B $LLAMA_CPP_DIR/build -DGGML_CUDA=$CUDA_FLAG$([ "$HIP_FLAG" = ON ] && printf ' -DGGML_HIP=ON -DAMDGPU_TARGETS=%s' "'$ROCM_TARGETS'") -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF"
       hint "  cmake --build $LLAMA_CPP_DIR/build --config Release -j $THREADS --target llama-server"
       hint "It takes 5 to 20 minutes and about 2 GB of disk. No root is needed."
       if [ "$LLAMA_MODE" = build ] || ask_install "Build llama.cpp now?" 0; then
@@ -529,10 +584,13 @@ else
     download)
       hint "The official prebuilt llama.cpp $LLAMA_BIN_TAG ($VARIANT, the same release as the pinned source) will be downloaded"
       hint "from github.com/ggml-org/llama.cpp, checked against its pinned sha256, into $TOOLS_DIR. No root is needed."
-      if [ "$GPU_COUNT" -gt 0 ] && [ "$VARIANT" = ubuntu-vulkan-x64 ]; then
+      if [ "$LLAMA_BACKEND" = cuda ] && [ "$VARIANT" = ubuntu-vulkan-x64 ]; then
         hint "Upstream publishes no Linux CUDA build: the Vulkan build runs on the NVIDIA GPU, somewhat slower than CUDA."
         hint "For CUDA later: install the CUDA toolkit, then ./install.sh --llama=build (set llm.binary to the new one)."
-      elif [ "$GPU_COUNT" -gt 0 ]; then
+      elif [ "$VARIANT" = ubuntu-vulkan-x64 ]; then
+        hint "The Vulkan build runs on every card found here (AMD, Intel and NVIDIA alike)."
+        [ -n "$HSA_OVERRIDE" ] && hint "(ROCm would also need HSA_OVERRIDE_GFX_VERSION=$HSA_OVERRIDE for these cards.)"
+      elif [ "$ANY_GPU" -gt 0 ]; then
         warn "this is the CPU build (no Vulkan loader was found): the LLM would run on the CPU. Install libvulkan1, or the CUDA toolkit and use --llama=build."
       fi
       if [ "$LLAMA_MODE" = download ] || ask_install "Download llama.cpp now?" 0; then download_llama || true
