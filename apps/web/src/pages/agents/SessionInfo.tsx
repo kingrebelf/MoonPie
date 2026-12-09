@@ -39,9 +39,9 @@ export function useSessionContext(t: Transcript, s: AgentSession | null): { data
   return { data, view };
 }
 
-const MEDIA_TAB: Record<MediaResultMeta['kind'], string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', speech: 'voice', video: 'video' };
+const MEDIA_TAB: Record<MediaResultMeta['kind'], string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', speech: 'voice', video: 'video', render: '3d' };
 const MEDIA_ICON: Record<MediaResultMeta['kind'], ReactNode> = {
-  image: <ImageIcon size={13} />, cutout: <ImageIcon size={13} />, '3d': <Box size={13} />, sound: <Music size={13} />, music: <Music size={13} />, speech: <Music size={13} />, video: <Video size={13} />,
+  image: <ImageIcon size={13} />, cutout: <ImageIcon size={13} />, '3d': <Box size={13} />, sound: <Music size={13} />, music: <Music size={13} />, speech: <Music size={13} />, video: <Video size={13} />, render: <Box size={13} />,
 };
 const STATE_DOT: Record<string, string> = { connected: 'ok', connecting: 'warn', reconnecting: 'warn', failed: 'bad' };
 const NETWORK = { none: 'No network', egress: 'Outbound web only', host: 'Host network' } as const;

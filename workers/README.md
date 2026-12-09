@@ -20,6 +20,7 @@ video-animate/         Wan 2.2 Animate 14B, a second Recast engine: prepared, no
 avatar/                MuseTalk face worker (prepare, speak) + LivePortrait motion subprocess
 voice/                 Kokoro / Chatterbox text-to-speech and faster-whisper speech-to-text
 music-voice/           Seed-VC singing voice swap: htdemucs_ft separation, Seed-VC 44.1 kHz conversion, remix (GPL-3.0 code)
+render/                Blender 4.2 + Cycles in a bubblewrap sandbox: op scene (open / build and pack a scene), op render (frames or a strip on one GPU) (docs/RENDER.md)
 train/                 Training studio: Unsloth fine-tuning (SFT, CPT, DPO, ORPO, SimPO, KTO, GRPO, distillation, pretraining), GGUF export, datasets
 ```
 

@@ -34,10 +34,10 @@ describe('share links', () => {
   /** A finished job written straight into the database with its file, as a generation leaves it. */
   const make = (owner: string, kind: JobKind, options: { state?: string; name?: string; hidden?: boolean; lyrics?: string; engine?: string; bytes?: number } = {}): string => {
     seq += 1;
-    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_' }[kind];
+    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_', render: 'rnd_' }[kind];
     const id = `${prefix}${String(seq).padStart(4, '0')}sharetst`;
     const state = options.state ?? 'succeeded';
-    const file = { image: 'image.png', cutout: 'image.png', '3d': 'mesh.npz', sound: 'audio.wav', music: 'audio.wav', video: 'video.mp4', avatar: 'speak.mp4', voice: 'speech.mp3', train: 'run.json' }[kind];
+    const file = { image: 'image.png', cutout: 'image.png', '3d': 'mesh.npz', sound: 'audio.wav', music: 'audio.wav', video: 'video.mp4', avatar: 'speak.mp4', voice: 'speech.mp3', train: 'run.json', render: 'image.png' }[kind];
     const bytes = options.bytes ?? 1000;
     const params = {
       op: 'generate', spec: {}, lease: true, attempts: 1, result: { duration: 12.5 },

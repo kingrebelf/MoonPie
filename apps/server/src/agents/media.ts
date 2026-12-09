@@ -21,8 +21,8 @@ import { toApiError } from '../http/errors.js';
  * into the project through the session's `SandboxedEnvironment`, i.e. through `SafeFs` and the project's quota.
  */
 
-const KIND_SCOPE: Record<MediaJobKind | 'voice', Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice' };
-const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.opus': 'audio/opus', '.aac': 'audio/aac', '.pcm': 'audio/pcm', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
+const KIND_SCOPE: Record<MediaJobKind | 'voice', Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', render: 'render', voice: 'voice' };
+const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.opus': 'audio/opus', '.aac': 'audio/aac', '.pcm': 'audio/pcm', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.zip': 'application/zip', '.exr': 'image/x-exr', '.json': 'application/json' };
 
 function mediaError(error: unknown): Error {
   if (error instanceof AbortError || error instanceof MediaError) return error;
@@ -97,6 +97,13 @@ export class InProcessMediaProvider implements MediaProvider {
         case 'video':
           records = api.gen.videos(caller, body);
           break;
+        case 'render': {
+          const render = this.generators.render;
+          if (!render) throw new MediaError('Rendering is not available on this server', 503, 'model_unavailable');
+          if (this.incognito) throw new MediaError('A render is not available in an incognito session', 409, 'conflict');
+          records = [render.submit(principal, caller, body)];
+          break;
+        }
       }
       return records.map((record) => api.view(record) as unknown as MediaJob);
     } catch (error) {

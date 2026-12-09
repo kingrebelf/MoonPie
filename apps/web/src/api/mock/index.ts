@@ -109,7 +109,7 @@ export function buildRouter(world: World, flags: MockFlags): Router {
 }
 
 const OPENAI = /^\/v1\/(chat|completions|embeddings|responses|models|batches|decide|systemone|decisions)/;
-const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice'];
+const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render'];
 const CAPABILITY_SCOPES: Scope[] = [...GENERATOR_SCOPES, 'decisions'];
 
 type Need = 'public' | 'session' | Scope | Scope[];

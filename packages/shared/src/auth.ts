@@ -12,6 +12,8 @@ export const SCOPES = [
   'decisions',
   /** The Training studio (`/v1/training/*`): datasets, fine-tuning runs, exports (docs/TRAINING.md). */
   'training',
+  /** Blender + Cycles renders on the GPUs (`/v1/renders`, docs/RENDER.md). Runs scene scripts in a sandbox. */
+  'render',
   'agents',
   'projects',
   'monitor:read',
@@ -45,7 +47,7 @@ export type Role = z.infer<typeof RoleSchema>;
 /** What a session of each role may do, expressed in key scopes so routes declare one requirement. */
 export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
   owner: SCOPES,
-  operator: ['llm', 'images', '3d', 'sound', 'video', 'avatar', 'voice', 'decisions', 'training', 'agents', 'projects', 'monitor:read', 'keys:manage'],
+  operator: ['llm', 'images', '3d', 'sound', 'video', 'avatar', 'voice', 'decisions', 'training', 'render', 'agents', 'projects', 'monitor:read', 'keys:manage'],
   viewer: ['monitor:read'],
 };
 

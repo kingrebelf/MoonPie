@@ -45,6 +45,7 @@ export const MEDIA_TOOL_KIND: Record<Exclude<MediaToolName, 'list_media_capabili
   voice_swap: 'music',
   // Foley needs the sound engines (and a finished video of the user's).
   add_sound_to_video: 'sound',
+  render_scene: 'render',
 };
 
 export const isMediaTool = (name: string): boolean => name === 'list_media_capabilities' || name in MEDIA_TOOL_KIND;
@@ -200,6 +201,29 @@ export function buildMediaTools(caps: CapabilitiesResponse | null | undefined): 
       cues: { type: 'array', maxItems: 12, description: 'Your own cue sheet instead of the proposed one.', items: { type: 'object', properties: { description: { type: 'string', description: 'The sound itself in plain words.' }, start: { type: 'number', description: 'Seconds from the start.' }, end: { type: 'number', description: 'Seconds.' }, engine: { type: 'string', enum: ['moss', 'sa3', 'ace'], description: 'moss long ambience, sa3 short sound, ace a score; default by length.' } }, required: ['description', 'start', 'end'] } },
     }, ['job_id']));
   }
+  const render = get('render');
+  if (render) {
+    const scripts = render.limits?.['scripts'] !== false;
+    const maxGpus = numOf(render.limits?.['max_gpus']) ?? numOf(render.gpus) ?? 1;
+    if (scripts) {
+      out.push(fn('render_scene', `Render a 3D scene with Blender and Cycles on the server's GPUs (up to ${maxGpus} at once). Write a Blender Python (bpy) script that builds the scene: objects, materials, lights and a camera (scene.camera must be set). A still is split into strips over the GPUs; an animation is split by frames. Try preview: true first for a quick look.`, {
+        script: { type: 'string', description: 'Blender Python that builds the scene, starting from the default scene (delete what you do not want). Set scene.camera.' },
+        mode: { type: 'string', enum: ['still', 'animation'], description: 'One picture (default) or the frames frame_start..frame_end as a video.' },
+        format: { type: 'string', enum: ['png', 'jpg', 'exr', 'mp4'], description: 'still: png, jpg or exr; animation: mp4 (default), png or exr frames in a zip.' },
+        frame: { type: 'integer', description: 'The frame of a still.' },
+        frame_start: { type: 'integer' },
+        frame_end: { type: 'integer' },
+        width: { type: 'integer', minimum: 16, maximum: 8192, description: 'Default the scene\'s, else 1920.' },
+        height: { type: 'integer', minimum: 16, maximum: 8192, description: 'Default the scene\'s, else 1080.' },
+        samples: { type: 'integer', minimum: 1, maximum: 8192, description: 'Cycles samples; 64 to 256 is usual (denoised).' },
+        fps: { type: 'integer', minimum: 1, maximum: 120 },
+        gpus: { type: 'integer', minimum: 1, maximum: maxGpus, description: `GPUs to use at once (1 to ${maxGpus}).` },
+        transparent: { type: 'boolean', description: 'Transparent background (png or exr).' },
+        preview: { type: 'boolean', description: 'Half size at 16 samples on one GPU: a quick check of the scene.' },
+        seed: { type: 'integer' },
+      }, ['script']));
+    }
+  }
   if (out.length > 0) out.unshift(fn('list_media_capabilities', 'List the media generators you can use now and how long they take to start.', {}, []));
   return out;
 }
@@ -292,7 +316,7 @@ export async function waitForJob(id: string, signal: AbortSignal, report: (job: 
 
 const KIND_OF_TOOL: Record<MediaToolName, MediaResultKind> = {
   list_media_capabilities: 'image', generate_image: 'image', edit_image: 'image', remove_background: 'cutout', image_to_3d: '3d', generate_sound: 'sound', generate_music: 'music', generate_speech: 'speech', generate_video: 'video',
-  list_voices: 'speech', voice_swap: 'music', add_sound_to_video: 'video',
+  list_voices: 'speech', voice_swap: 'music', add_sound_to_video: 'video', render_scene: 'render',
 };
 
 const mimeOf = (job: JobView, fallback: string, pick: (mime: string) => boolean = () => true): string => job.files?.find((f) => pick(f.mime))?.mime ?? fallback;
@@ -334,6 +358,15 @@ export function filesOfJob(kind: MediaResultKind, job: JobView, posterUrl?: stri
       out.push(file('main', job.video_url ?? api.jobs.urls.video(job.id), 'video/mp4', nameOf(job, 'mp4', (m) => m.startsWith('video/')), { ...dims, ...(duration ? { duration } : {}) }));
       out.push(file('poster', job.poster_url ?? api.jobs.urls.poster(job.id), 'image/jpeg', 'poster.jpg'));
       break;
+    case 'render': {
+      const pick = (name: string): boolean => job.files?.some((f) => f.name === name) ?? false;
+      const url = (name: string): string => api.jobs.urls.file(job.id, name);
+      if (pick('video.mp4')) out.push(file('main', job.video_url ?? api.jobs.urls.video(job.id), 'video/mp4', 'video.mp4', { ...dims, ...(duration ? { duration } : {}) }));
+      for (const [name, mime] of [['image.png', 'image/png'], ['image.jpg', 'image/jpeg']] as const) if (pick(name)) out.push(file('main', url(name), mime, name, dims));
+      if (pick('frames.zip')) out.push(file('extra', url('frames.zip'), 'application/zip', 'frames.zip'));
+      if (pick('poster.jpg')) out.push(file('poster', job.poster_url ?? url('poster.jpg'), 'image/jpeg', 'poster.jpg'));
+      break;
+    }
   }
   return out;
 }
@@ -545,6 +578,21 @@ export async function runMediaTool(call: { name: string; arguments: string }, ct
           poster = api.jobs.urls.result(from);
         }
         created = jobsOf(await api.studio.video(body as never, call$));
+        break;
+      }
+      case 'render_scene': {
+        const script = typeof args['script'] === 'string' ? args['script'] : '';
+        if (script.trim().length < 10) return failure('render_scene needs a Blender Python "script" that builds the scene.');
+        const body: Dict = { script: script.slice(0, 200_000) };
+        for (const key of ['mode', 'format'] as const) if (typeof args[key] === 'string') body[key] = args[key];
+        for (const key of ['frame', 'frame_start', 'frame_end', 'width', 'height', 'samples', 'fps', 'gpus', 'seed'] as const) {
+          const n = int(args[key]);
+          if (n !== undefined) body[key] = n;
+        }
+        for (const key of ['transparent', 'preview'] as const) if (typeof args[key] === 'boolean') body[key] = args[key];
+        const { script: _script, ...shown } = body;
+        Object.assign(settings, shown);
+        created = jobsOf(await api.render.create(body as never, call$));
         break;
       }
       case 'generate_speech': {

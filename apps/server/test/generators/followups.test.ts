@@ -33,7 +33,7 @@ describe('generators: registry auth, studio scoping, job view, speech disconnect
     // The legacy `/v1/active-model` of the LLM is the one open `/v1` route, by design.
     expect(open).toEqual(['GET /v1/active-model']);
     const shared = server.app.ctx.routes.forProfile('full').find((def) => def.method === 'GET' && def.path === '/v1/jobs');
-    expect(routeScopes(shared!.auth)).toEqual(['images', '3d', 'sound', 'video', 'avatar', 'voice', 'training']);
+    expect(routeScopes(shared!.auth)).toEqual(['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render', 'training']);
     for (const studio of ['images', '3d', 'sound', 'video'] as const) {
       const defs = server.app.ctx.routes.forProfile(`studio:${studio}`).filter((def) => def.path.startsWith('/v1/') || def.path.startsWith('/api/studio/v1/'));
       expect(defs.length).toBeGreaterThan(8);

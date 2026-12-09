@@ -9,7 +9,7 @@ import { json } from './router';
 import type { Router } from './router';
 import { mockState } from './state';
 
-const SCOPE: Record<CapabilityKind, Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
+const SCOPE: Record<CapabilityKind, Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice', avatar: 'avatar', render: 'render', decisions: 'decisions' };
 
 type Entry = Omit<CapabilityEntry, 'allowed' | 'scope'>;
 

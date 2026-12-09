@@ -60,7 +60,7 @@ export function defaultWorkersDir(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), '../../../../workers');
 }
 
-const KINDS: readonly PoolModelKind[] = ['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'decisions', 'external'];
+const KINDS: readonly PoolModelKind[] = ['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'render', 'decisions', 'external'];
 
 /** Read a manifest; with `roots`, its `${MOONPIE_RUNTIME}`-style placeholders are filled in (worker-paths.ts). */
 export function loadManifest(file: string, roots?: Record<string, string>): WorkerManifest {

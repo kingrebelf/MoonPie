@@ -23,6 +23,7 @@ export const OPTIONAL_WORKERS: Readonly<Record<string, { label: string; adds: st
   'sound-sa3': { label: 'Stable Audio 3 SFX', adds: 'A second sound-effects engine, up to 47 seconds of stereo audio.' },
   'music-levo': { label: 'LeVo 2', adds: 'Full songs with sung lyrics (research licence only).' },
   'music-voice': { label: 'Seed-VC', adds: 'Sing a finished song again in one of your saved voices.' },
+  render: { label: 'Blender + Cycles', adds: 'Render Blender scenes (stills and animations) on one or more GPUs at once.' },
 };
 
 /** One check of a worker's self-check report (`Check` in workers/common/moonpie_worker/worker.py). */

@@ -30,10 +30,10 @@ import type { SpeechPro } from './speech-pro.js';
 import type { MusicCovers } from './covers.js';
 
 export type Studio = 'images' | '3d' | 'sound' | 'video';
-export const KIND_SCOPE: Record<JobKind, Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training' };
+export const KIND_SCOPE: Record<JobKind, Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', avatar: 'avatar', voice: 'voice', train: 'training', render: 'render' };
 export const STUDIO_KINDS: Record<Studio, JobKind[]> = { images: ['image', 'cutout'], '3d': ['3d'], sound: ['sound'], video: ['video'] };
 export const STUDIO_SCOPE: Record<Studio, Scope> = { images: 'images', '3d': '3d', sound: 'sound', video: 'video' };
-const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice'];
+const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render'];
 const FORMATS_3D: readonly string[] = EXPORT_FORMATS_3D;
 /**
  * Face counts a PBR bake is made at: the workbench presets, the legacy Studio's 100k, and 500k for "Full" (the legacy
@@ -407,7 +407,7 @@ export class Api {
 
   /** Names of the primary output per kind, most specific first; a development stand-in may only have its own file. */
   private primary(record: JobRecord): string[] {
-    const fixed: Record<JobKind, string[]> = { image: ['image.png'], cutout: ['image.png'], '3d': ['mesh.npz'], sound: ['audio.wav'], music: ['audio.wav'], video: ['video.mp4'], avatar: ['speak.mp4'], voice: [], train: [] };
+    const fixed: Record<JobKind, string[]> = { image: ['image.png'], cutout: ['image.png'], '3d': ['mesh.npz'], sound: ['audio.wav'], music: ['audio.wav'], video: ['video.mp4'], avatar: ['speak.mp4'], voice: [], train: [], render: ['video.mp4', 'image.png', 'image.jpg', 'image.exr', 'frames.zip'] };
     return [...fixed[record.kind], ...record.outputs];
   }
 

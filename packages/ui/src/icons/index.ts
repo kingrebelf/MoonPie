@@ -9,6 +9,7 @@ export {
   IconVoice,
   IconDecisions,
   IconTrain,
+  IconRender,
   IconExternal,
   IconGpu,
   IconQueue,
