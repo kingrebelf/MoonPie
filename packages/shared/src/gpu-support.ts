@@ -99,7 +99,7 @@ export const GpuSupportSchema = z.object({
   vulkan: z.boolean().default(false),
   /** AMD ISAs it runs on with ROCm; empty = every ISA ROCm supports. */
   rocm_gfx: z.array(z.string()).default([]),
-  /** Least VRAM, when it differs from the manifest's sizing. */
+  /** Free text for the installer and Settings → Hardware (why a limit is there). */
   note: z.string().default(''),
 });
 export type GpuSupport = z.infer<typeof GpuSupportSchema>;

@@ -21,6 +21,54 @@ export interface PoolModelPatch {
 /** Body of `PATCH /api/pool`: any part of the tunables, in the names `GET /api/pool` reports. */
 export type PoolTunablesPatch = Partial<Omit<PoolTunables, 'load_retry'>> & { load_retry?: Partial<PoolTunables['load_retry']> };
 
+/** One card of `GET /api/hardware` (packages/shared/src/gpu-support.ts `DetectedGpu`, plus what it runs). */
+export interface HardwareGpu {
+  index: number;
+  vendor: 'nvidia' | 'amd' | 'intel' | 'other';
+  name: string;
+  vram_mb: number;
+  integrated: boolean;
+  compute_capability: string | null;
+  gfx: string | null;
+  family: string;
+  runs: string;
+}
+
+/** A model and whether the scan switched it off. */
+export interface HardwareModel {
+  id: string;
+  kind: string;
+  engine: string;
+  status: 'on' | 'off' | 'forced';
+  reason: string | null;
+  forced: boolean;
+}
+
+/** `GET /api/hardware`: Settings → Hardware. */
+export interface HardwareView {
+  scanned: boolean;
+  scanned_at: string | null;
+  auto_disable: boolean;
+  llm_backend: 'cuda' | 'rocm' | 'vulkan' | 'cpu' | null;
+  ninfer_flavor: string | null;
+  tools: { nvidia_smi: boolean; nvidia_driver: string | null; rocm: boolean; vulkan: boolean } | null;
+  gpus: HardwareGpu[];
+  models: HardwareModel[];
+  errors: string[];
+  rebuild: string | null;
+  /** Re-scan only: what changed. */
+  switched_off?: string[];
+  switched_on?: string[];
+}
+
+export const hardware = {
+  get: (o?: CallOptions) => get<HardwareView>(ROUTES.hardware, o),
+  /** Read the cards again and re-register the models. Owner only. */
+  rescan: () => post<HardwareView>(ROUTES.hardwareRescan, {}),
+  /** "Enable anyway" (true) or back to the scan's verdict (false). Owner only. */
+  force: (id: string, enabled: boolean) => post<HardwareView>(path(ROUTES.hardwareForce, { id }), { enabled }),
+};
+
 export type PoolEvent =
   | { event: 'snapshot'; data: PoolSnapshot }
   | { event: 'switch'; data: PoolSwitch }

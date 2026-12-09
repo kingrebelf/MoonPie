@@ -32,6 +32,8 @@ import { parsePoolConfig, type PoolConfig } from './config.js';
 import { constraintRefusal, decide, mergeConstraints, replicaId } from './decide.js';
 import { FakeGpuProbe, NvidiaSmiProbe, type GpuProbe, type GpuReading } from './probe.js';
 import { buildRegistry, type Registry, type WorkerDef } from './registry.js';
+import { MultiVendorProbe, needsMultiVendorProbe, readHardwareState } from './hardware.js';
+import { deviceEnv, type HardwareState } from '@moonpie/shared';
 import type { Action, Decision, GpuConstraint, GpuState, GpuThermal, ModelHealth, ModelSpec, PoolReplicaState, PoolState, ReplicaState, Tunables } from './types.js';
 import { slotHeat } from './thermal.js';
 import { WorkerClient } from './worker.js';
@@ -220,7 +222,9 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
   private probe: GpuProbe;
   private readonly injectedProbe: boolean;
   private cfg: PoolConfig = parsePoolConfig({});
-  private registry: Registry = { models: {}, workers: {}, llm: new Set(), problems: [] };
+  private registry: Registry = { models: {}, workers: {}, llm: new Set(), problems: [], autoDisabled: {} };
+  /** The GPU scan (`state/hardware.json`, pool/hardware.ts); null: NVIDIA only, every model on every card. */
+  private hardware: HardwareState | null = null;
   private readonly replicas = new Map<string, WorkerReplica>();
   private readonly parked = new Map<string, { procs: WorkerProc[]; timer: NodeJS.Timeout; since: number; gpus: number[] }>();
   /** LLM loads in flight (the replica manager does not list them until the evictions are done). */
@@ -268,6 +272,17 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
   }
 
   // ---- wiring ---------------------------------------------------------------------------------------------
+
+  /** The GPU scan in use, and the models it switched off (Settings → Hardware). */
+  hardwareView(): { state: HardwareState | null; autoDisabled: Record<string, string> } {
+    return { state: this.hardware, autoDisabled: { ...this.registry.autoDisabled } };
+  }
+
+  /** After Re-scan wrote a new `state/hardware.json`: read it, re-register the models and decide again. */
+  reloadHardware(): void {
+    this.reloadConfig();
+    this.schedule();
+  }
 
   /** The thermal module plugs in here (src/thermal/). Null removes it. */
   setThermalSource(source: PoolThermalSource | null): void {
@@ -359,6 +374,11 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
     if (!this.injectedProbe && this.cfg.simulate && !(this.probe instanceof FakeGpuProbe)) {
       this.probe = new FakeGpuProbe(this.cfg.gpus.map((gpu) => ({ index: gpu.index, totalMb: gpu.vram_mb, name: gpu.name })));
     }
+    this.hardware = this.cfg.simulate ? null : readHardwareState(ctx.paths.home);
+    // AMD and Intel cards are not in nvidia-smi: read them from sysfs too.
+    if (!this.injectedProbe && !this.cfg.simulate && needsMultiVendorProbe(this.hardware) && !(this.probe instanceof MultiVendorProbe)) {
+      this.probe = new MultiVendorProbe(() => this.hardware, () => this.cfg.nvidia_smi);
+    }
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = setInterval(() => void this.tick(), this.cfg.tick_ms);
@@ -378,13 +398,15 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
     const ctx = this.ctx;
     if (!ctx) return;
     const before = new Set(Object.keys(this.registry.models));
-    this.registry = buildRegistry(ctx.config.value, this.cfg, { gpus: this.gpuIndexes(), activated: this.activated, home: ctx.paths.home });
+    this.registry = buildRegistry(ctx.config.value, this.cfg, { gpus: this.gpuIndexes(), activated: this.activated, home: ctx.paths.home, hardware: this.hardware });
     for (const problem of this.registry.problems) {
       if (!before.has(`problem:${problem.model}`)) ctx.log.warn(problem, 'pool model could not be registered');
     }
     // A model that left the config cannot be served: its queue fails now, its replicas go when idle (decide).
     for (const id of before) {
-      if (!this.registry.models[id] && !id.startsWith('problem:')) this.queue.failModel(id, `${id} was removed from the configuration`);
+      if (this.registry.models[id] || id.startsWith('problem:')) continue;
+      const off = this.registry.autoDisabled[id];
+      this.queue.failModel(id, off ? `${id} is switched off: ${off}` : `${id} was removed from the configuration`);
     }
   }
 
@@ -870,7 +892,8 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
         ...hfDownloadEnv(ctx.config.settings.models),
         MOONPIE_WORKER_TOKEN: token,
         MOONPIE_HOME: ctx.paths.home,
-        CUDA_VISIBLE_DEVICES: label,
+        // CUDA_VISIBLE_DEVICES for NVIDIA; HIP_VISIBLE_DEVICES / GGML_VK_VISIBLE_DEVICES for AMD and Intel cards.
+        ...deviceEnv(replica.gpus, this.hardware?.gpus ?? [], this.hardware?.hsa_override ?? null),
         CUDA_DEVICE_ORDER: 'PCI_BUS_ID',
         ...mps.env,
       },
@@ -1258,6 +1281,14 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
       void this.unload(id, cause, false).catch((error: unknown) => this.ctx?.log.warn({ replica: id, error: errorMessage(error) }, 'unload failed'));
     }
     return ids;
+  }
+
+  /** "Enable anyway" (Settings → Hardware): register `model` on every card whatever the scan says, or stop doing so. */
+  setForceEnabled(model: string, on: boolean): void {
+    const set = new Set(this.cfg.hardware.force_enabled);
+    if (on) set.add(model);
+    else set.delete(model);
+    this.patchPool({ hardware: { ...this.cfg.hardware, force_enabled: [...set].sort() } });
   }
 
   setDrained(gpu: number, drained: boolean): void {

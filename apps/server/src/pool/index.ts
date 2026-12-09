@@ -5,7 +5,9 @@ import { ApiError } from '../http/errors.js';
 import { ADMIN_PROFILES, type RouteContext, type RouteDef } from '../http/registry.js';
 import { monitorHooks } from '../monitor/hooks.js';
 import { sseEvent } from '../util/sse.js';
-import { PoolConfigSchema, PoolModelConfigSchema } from './config.js';
+import { parsePoolConfig, PoolConfigSchema, PoolModelConfigSchema } from './config.js';
+import { rescanHardware, writeHardwareState } from './hardware.js';
+import { gpuPathSummary } from '@moonpie/shared';
 import { PoolScheduler, type PoolOptions } from './scheduler.js';
 
 export { PoolScheduler } from './scheduler.js';
@@ -54,6 +56,36 @@ const TunablesPatchSchema = PoolConfigSchema.pick({
   .partial()
   .strict();
 
+/** `GET /api/hardware`: the cards, what each runs, and which models the scan switched off (Settings → Hardware). */
+function hardwareBody(ctx: AppContext, pool: PoolScheduler, wanted?: { backend: string; reason: string } | null) {
+  const { state, autoDisabled } = pool.hardwareView();
+  const cfg = parsePoolConfig(ctx.config.value.pool);
+  const forced = new Set(cfg.hardware.force_enabled);
+  const llm = state?.llm_backend ?? null;
+  const models = [
+    ...ctx.config.value.models.llm.filter((model) => model.enabled).map((model) => ({ id: model.id, kind: 'llm', engine: model.type === 'llama-server' ? (model.engine ?? 'llama.cpp') : model.type })),
+    ...Object.entries(cfg.models).filter(([, entry]) => entry.enabled).map(([id, entry]) => ({ id, kind: entry.kind ?? 'worker', engine: 'worker' })),
+  ].map((model) => ({
+    ...model,
+    status: autoDisabled[model.id] ? 'off' : forced.has(model.id) ? 'forced' : 'on',
+    reason: autoDisabled[model.id] ?? null,
+    forced: forced.has(model.id),
+  }));
+  return {
+    scanned: state !== null,
+    scanned_at: state?.scanned_at ?? null,
+    auto_disable: cfg.hardware.auto_disable,
+    llm_backend: llm,
+    ninfer_flavor: state?.ninfer_flavor ?? null,
+    tools: state?.tools ?? null,
+    gpus: (state?.gpus ?? []).map((gpu) => ({ ...gpu, runs: gpuPathSummary(gpu, llm) })),
+    models,
+    errors: state?.errors ?? [],
+    /** Set when the cards found need another llama.cpp build than the one installed: run the installer again. */
+    rebuild: wanted && llm && wanted.backend !== 'cpu' && wanted.backend !== llm && !(llm === 'vulkan') ? `these cards want llama.cpp built for ${wanted.backend}, the installed one is ${llm}: ${wanted.reason}. Run ./install.sh again.` : null,
+  };
+}
+
 function poolRoutes(ctx: AppContext, pool: PoolScheduler): RouteDef[] {
   const admin = { scope: 'admin' } as const;
   const knownModel = (rc: RouteContext): string => {
@@ -69,6 +101,43 @@ function poolRoutes(ctx: AppContext, pool: PoolScheduler): RouteDef[] {
   };
   return [
     { method: 'GET', path: '/api/pool', profiles: ADMIN_PROFILES, auth: { scope: 'monitor:read' }, handler: () => pool.snapshot() },
+    { method: 'GET', path: '/api/hardware', profiles: ADMIN_PROFILES, auth: { scope: 'monitor:read' }, handler: () => hardwareBody(ctx, pool) },
+    {
+      // Settings → Hardware → Re-scan: read the cards again (read-only probes), save state/hardware.json, re-register
+      // the models. A model whose card is gone is switched off; one a new card can run comes back by itself.
+      method: 'POST',
+      path: '/api/hardware/rescan',
+      profiles: ADMIN_PROFILES,
+      auth: admin,
+      handler: async (rc) => {
+        const before = pool.hardwareView();
+        const cfg = parsePoolConfig(ctx.config.value.pool);
+        const { state, wanted } = await rescanHardware(before.state, { nvidiaSmi: cfg.nvidia_smi, llamaBinary: ctx.config.value.settings.llm.binary });
+        writeHardwareState(ctx.paths.home, state);
+        pool.reloadHardware();
+        const after = pool.hardwareView().autoDisabled;
+        const switchedOff = Object.keys(after).filter((id) => !(id in before.autoDisabled));
+        const switchedOn = Object.keys(before.autoDisabled).filter((id) => !(id in after));
+        audit(ctx, rc, 'hardware.rescan', `${state.gpus.length} GPU(s)`, { off: switchedOff, on: switchedOn });
+        return { ...hardwareBody(ctx, pool, wanted), switched_off: switchedOff, switched_on: switchedOn };
+      },
+    },
+    {
+      // "Enable anyway": register a switched-off model on every card (a card the rules do not know), or undo that.
+      method: 'POST',
+      path: '/api/hardware/models/:id/force',
+      profiles: ADMIN_PROFILES,
+      auth: admin,
+      handler: (rc) => {
+        const id = param(rc, 'id');
+        const body = parseBody(z.object({ enabled: z.boolean() }).strict(), rc.req.body);
+        const known = ctx.config.value.models.llm.some((model) => model.id === id) || id in parsePoolConfig(ctx.config.value.pool).models;
+        if (!known) throw new ApiError(404, 'model_not_found', `there is no model named ${id}`);
+        pool.setForceEnabled(id, body.enabled);
+        audit(ctx, rc, body.enabled ? 'hardware.force_enable' : 'hardware.force_clear', id);
+        return hardwareBody(ctx, pool);
+      },
+    },
     {
       method: 'GET',
       path: '/api/pool/switches',

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adapterFilesFor, ninferProblems, type Config, type PoolModelKind } from '@moonpie/shared';
+import { adapterFilesFor, GpuSupportSchema, llmCanUse, ninferProblems, workerVerdict, type Config, type HardwareState, type PoolModelKind } from '@moonpie/shared';
+import { ninferGpus } from './hardware.js';
 import { OpGpuSchema, type OpGpu, type PoolConfig, type PoolModelConfig, type WorkerManifest } from './config.js';
 import type { ModelSpec } from './types.js';
 import { expandWorkerPaths, readWorkerPathsOverlay, resolveWorkerPaths } from './worker-paths.js';
@@ -53,6 +54,8 @@ export interface Registry {
   llm: Set<string>;
   /** Models that could not be registered, with the reason (shown in the snapshot). */
   problems: { model: string; reason: string }[];
+  /** Models left out because no card here can run them (`state/hardware.json`), with the reason. */
+  autoDisabled: Record<string, string>;
 }
 
 /** `<repo>/workers`, from this file's place in `apps/server/{src,dist}/pool/`. */
@@ -124,6 +127,8 @@ export interface RegistryOptions {
   home?: string;
   /** Environment the path roots may come from. Default: process.env. */
   env?: NodeJS.ProcessEnv;
+  /** The GPU scan (`state/hardware.json`); null or absent: every card can run everything (the old behaviour). */
+  hardware?: HardwareState | null;
 }
 
 /** The manifest path roots of this install: config, environment, `paths.local.json`, defaults (worker-paths.ts). */
@@ -138,7 +143,7 @@ export function workerPathRoots(pool: PoolConfig, workersDir: string, options: P
  * `config.pool.externals`. Rebuilt on every config change; a model that cannot be described is skipped and reported.
  */
 export function buildRegistry(config: Config, pool: PoolConfig, options: RegistryOptions): Registry {
-  const registry: Registry = { models: {}, workers: {}, llm: new Set(), problems: [] };
+  const registry: Registry = { models: {}, workers: {}, llm: new Set(), problems: [], autoDisabled: {} };
   const workersDir = pool.workers_dir ?? defaultWorkersDir();
   let roots: Record<string, string>;
   try {
@@ -148,6 +153,15 @@ export function buildRegistry(config: Config, pool: PoolConfig, options: Registr
     roots = workerPathRoots(pool, join(workersDir, '.no-overlay'), options);
   }
   const known = (gpu: number): boolean => options.gpus.includes(gpu);
+  // Which cards each model may use, from the scan. Without one (or with auto_disable off) every card, as before.
+  const scan = options.hardware && options.hardware.gpus.length > 0 && pool.hardware.auto_disable ? options.hardware : null;
+  const forced = new Set(pool.hardware.force_enabled);
+  const scanned = (gpu: number): boolean => !scan || scan.gpus.some((card) => card.index === gpu);
+  const llmCards = (engine: string | undefined): number[] | null => {
+    if (!scan) return null;
+    if (engine === 'ninfer') return ninferGpus(scan);
+    return scan.gpus.filter((card) => llmCanUse(scan.llm_backend, card)).map((card) => card.index);
+  };
   const enabledLlm = config.models.llm.filter((model) => model.enabled);
   const defaultId = config.models.default_llm ?? enabledLlm[0]?.id ?? null;
 
@@ -160,15 +174,25 @@ export function buildRegistry(config: Config, pool: PoolConfig, options: Registr
       continue;
     }
     const extra = pool.llm[model.id];
-    const home = model.home.filter(known);
+    const cards = forced.has(model.id) ? null : llmCards(model.engine);
+    const usable = (gpu: number): boolean => known(gpu) && (cards === null || cards.includes(gpu) || !scanned(gpu));
+    const home = model.home.filter(usable);
     const cpuOnly = model.home.length === 0;
     if (!cpuOnly && home.length === 0) {
+      if (cards !== null && model.home.some(known)) {
+        const reason = model.engine === 'ninfer'
+          ? 'NInfer has no build for the cards here'
+          : `the installed llama.cpp (${scan?.llm_backend ?? 'unknown'}) cannot use GPU ${model.home.join(', ')}`;
+        registry.autoDisabled[model.id] = reason;
+        registry.problems.push({ model: model.id, reason: `switched off: ${reason} (Settings → Hardware)` });
+        continue;
+      }
       registry.problems.push({ model: model.id, reason: `home GPU ${model.home.join(', ')} does not exist on this machine` });
       continue;
     }
     // A split model is one replica over all of its home GPUs (a group, like a worker's GPU pair, never solo).
     const split = !cpuOnly && model.split_gpus && home.length > 1;
-    const eligible = cpuOnly ? [] : split ? home : uniq([...home, ...(extra?.eligible ?? options.gpus)]).filter(known);
+    const eligible = cpuOnly ? [] : split ? home : uniq([...home, ...(extra?.eligible ?? options.gpus)]).filter(usable);
     const isDefault = model.id === defaultId;
     registry.llm.add(model.id);
     registry.models[model.id] = {
@@ -212,13 +236,25 @@ export function buildRegistry(config: Config, pool: PoolConfig, options: Registr
         continue;
       }
       const manifest = def.manifest;
+      // What the worker needs from its card (`gpu_support` in its manifest) against the scan.
+      let cardOk = (_gpu: number): boolean => true;
+      if (scan && !forced.has(id) && (entry.gpus_per_replica ?? manifest.gpus_per_replica ?? 1) > 0) {
+        const support = GpuSupportSchema.safeParse(manifest.gpu_support ?? {});
+        const verdict = workerVerdict(support.success ? support.data : GpuSupportSchema.parse({}), scan.gpus);
+        if (!verdict.ok) {
+          registry.autoDisabled[id] = verdict.reason;
+          registry.problems.push({ model: id, reason: `switched off: ${verdict.reason} (Settings → Hardware)` });
+          continue;
+        }
+        cardOk = (gpu) => verdict.gpus.includes(gpu) || !scanned(gpu);
+      }
       const perReplica = (entry.gpus_per_replica ?? Math.min(2, Math.max(0, manifest.gpus_per_replica ?? 1))) as 0 | 1 | 2;
       // A manifest's home GPU is a real home only for a model that stays loaded (no idle TTL). On-demand models
       // (video, avatar, voice) have none, as in the legacy pool: they borrow, and their "home" is the first choice.
       const resident = perReplica === 1 && typeof manifest.home_gpu_default === 'number' && (manifest.idle_ttl_s ?? null) === null;
-      const home = (entry.home ?? (resident ? [manifest.home_gpu_default as number] : [])).filter(known);
+      const home = (entry.home ?? (resident ? [manifest.home_gpu_default as number] : [])).filter((gpu) => known(gpu) && cardOk(gpu));
       const firstChoice = !resident && perReplica === 1 && typeof manifest.home_gpu_default === 'number' ? [manifest.home_gpu_default] : [];
-      const eligible = perReplica === 0 ? [] : uniq([...home, ...(entry.eligible ?? [...firstChoice, ...(manifest.eligible_gpus_default ?? options.gpus)])]).filter(known);
+      const eligible = perReplica === 0 ? [] : uniq([...home, ...(entry.eligible ?? [...firstChoice, ...(manifest.eligible_gpus_default ?? options.gpus)])]).filter((gpu) => known(gpu) && cardOk(gpu));
       if (perReplica > 0 && eligible.length === 0) {
         registry.problems.push({ model: id, reason: 'none of its eligible GPUs exists on this machine' });
         continue;

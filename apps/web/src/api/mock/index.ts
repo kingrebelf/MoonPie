@@ -137,6 +137,8 @@ const RULES: [method: string, path: RegExp, need: Need][] = [
   ['GET', /^\/api\/(system|services|llm)$/, 'monitor:read'],
   ['*', /^\/api\/(services|llm)\//, 'admin'],
   ['GET', /^\/api\/pool(\/(switches|events))?$/, 'monitor:read'],
+  ['GET', /^\/api\/hardware$/, 'monitor:read'],
+  ['*', /^\/api\/hardware(\/|$)/, 'admin'],
   ['GET', /^\/api\/oven(\/events)?$/, 'monitor:read'],
   ['*', /^\/api\/pool(\/|$)/, 'admin'],
   ['GET', /^\/api\/preload$/, 'monitor:read'],

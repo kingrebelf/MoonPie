@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Bot, RotateCcw, MessageCircle, Boxes, Globe, FileClock, Info, ListOrdered, Mail, MemoryStick, Palette, Radio, ScrollText, ServerCog, Settings as SettingsIcon, Siren, Sparkles, Thermometer, UserRound, Users } from 'lucide-react';
+import { Archive, Bot, Cpu, RotateCcw, MessageCircle, Boxes, Globe, FileClock, Info, ListOrdered, Mail, MemoryStick, Palette, Radio, ScrollText, ServerCog, Settings as SettingsIcon, Siren, Sparkles, Thermometer, UserRound, Users } from 'lucide-react';
 import { HelpIntro, IconGpu, IconShield, IconTile, IconTunnel, SectionHeader, type AccentTone } from '@moonpie/ui';
 import { SECTION_HELP } from '@moonpie/shared/help';
 import { SettingsSearch, useScrollToSetting } from './HelpSearch';
@@ -29,6 +29,7 @@ const VIEWS: Partial<Record<SectionId, SectionView>> = {
   appearance: { icon: <Palette size={17} />, tone: 'rose', view: lazy(() => import('./sections/AppearanceSection')) },
   models: { icon: <Boxes size={17} />, tone: 'orchid', view: lazy(() => import('./sections/ModelsSection')) },
   pool: { icon: <IconGpu size={18} />, tone: 'mint', view: lazy(() => import('./sections/PoolSection')) },
+  hardware: { icon: <Cpu size={17} />, tone: 'ice', view: lazy(() => import('./sections/HardwareSection')) },
   memory: { icon: <MemoryStick size={17} />, tone: 'ice', view: lazy(() => import('./sections/MemorySection')) },
   thermal: { icon: <Thermometer size={17} />, tone: 'gold', view: lazy(() => import('./sections/ThermalSection')) },
   generators: { icon: <Sparkles size={17} />, tone: 'rose', view: lazy(() => import('./sections/GeneratorsSection')) },

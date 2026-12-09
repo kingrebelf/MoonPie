@@ -1,4 +1,4 @@
-# NInfer: a faster engine for a few models on V100
+# NInfer: a faster engine for a few models on V100, RTX 3090 / 4090 and RTX 5090
 
 Moon-Pie runs language models with llama.cpp by default. For a handful of model families it can run them with
 **NInfer** instead: native C++/CUDA with hand-written kernels for the Tesla V100 (`sm_70`), from the
@@ -33,13 +33,27 @@ A model entry with `engine: "ninfer"` cannot use LoRA adapters, split mode (`off
 `/v1/embeddings`, `split_gpus` or a CPU-only home. Such an entry is listed under problems on the GPU pool page and
 not loaded, with the reason.
 
+## Cards
+
+NInfer is CUDA only, one build per card family. The installer offers the one that fits the cards it finds
+([GPU-SUPPORT.md](GPU-SUPPORT.md#ninfer-flavours)) and builds it with `scripts/install-ninfer.sh --flavor`:
+
+| `--flavor` | Cards | Source |
+|---|---|---|
+| `volta` (default) | V100 / V100S 32 GB | [drcain1/ninfer-volta](https://github.com/drcain1/ninfer-volta), tested here |
+| `ampere` (`--arch 80`, `86` or `89`) | RTX 3090 / 4090, A-series | [Don-Chad/ninfer-3090](https://github.com/Don-Chad/ninfer-3090), not tested here |
+| `blackwell` | RTX 5090 | [Neroued/ninfer](https://github.com/Neroued/ninfer), not tested here |
+
+Every model family and artifact named below is for the V100 build; the other flavours list their own in their
+repositories.
+
 ## Install
 
 1. Build ninfer-serve (needs CUDA 12.8 or 12.9 next to any newer CUDA, CMake 3.28+, Ninja and a few `-dev`
    packages; the script lists what is missing and never uses sudo):
 
    ```bash
-   scripts/install-ninfer.sh --dest ~/ninfer-volta
+   scripts/install-ninfer.sh --flavor volta --dest ~/ninfer-volta    # or: --flavor ampere --arch 86 / --flavor blackwell
    ```
 
 2. Set `settings.llm.ninfer_binary` to the path it prints, for example

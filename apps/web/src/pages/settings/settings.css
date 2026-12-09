@@ -721,3 +721,10 @@
 .set-restarting__box { max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .set-restarting__box h2 { margin: 6px 0 0; font-size: var(--mp-text-xl, 1.4rem); }
 .set-restarting__box p { margin: 0; }
+
+/* Settings → Hardware */
+.set-hw__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.set-hw__gpu, .set-hw__model { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--mp-surface-2, transparent); }
+.set-hw__model { align-items: center; }
+.set-hw__on { margin-top: 12px; }
+.set-hw__on > summary { cursor: pointer; color: var(--mp-text-muted, inherit); margin-bottom: 8px; }

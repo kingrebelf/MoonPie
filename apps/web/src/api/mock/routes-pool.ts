@@ -3,7 +3,7 @@
  * switch log, the live event feed, and the admin actions (which move the simulation). Who may call what is decided in
  * `index.ts` (`monitor:read` to look, `admin` to act), exactly as on the real server.
  */
-import type { PoolModelPatch } from '../endpoints/pool';
+import type { HardwareView, PoolModelPatch } from '../endpoints/pool';
 import { A, N, err, json, notFound, sse } from './router';
 import type { Ctx, Router } from './router';
 import { recordAudit } from './state';
@@ -91,6 +91,38 @@ export function registerPool(router: Router, world: World): void {
       return json({ ok: true, gpu: n, draining: action === 'drain' });
     });
   }
+
+  // Settings → Hardware: the demo machine's cards are NVIDIA V100s, everything runs; "Enable anyway" is remembered.
+  const forced = new Set<string>();
+  const hardwareView = (): HardwareView => ({
+    scanned: true,
+    scanned_at: new Date().toISOString(),
+    auto_disable: true,
+    llm_backend: 'cuda',
+    ninfer_flavor: null,
+    tools: { nvidia_smi: true, nvidia_driver: '580.95.05', rocm: false, vulkan: true },
+    gpus: world.gpus.map((gpu) => ({
+      index: gpu.index, vendor: 'nvidia', name: gpu.spec.name, vram_mb: gpu.spec.vram_mb, integrated: false, compute_capability: '7.0', gfx: null, family: 'Volta',
+      runs: 'chat models: llama.cpp (CUDA); image / video / 3D / voice workers: yes; NInfer: NInfer for V100 (ninfer-volta)',
+    })),
+    models: world.models.filter((m) => !m.external).map((m) => ({ id: m.id, kind: m.kind, engine: m.kind === 'llm' ? 'llama.cpp' : 'worker', status: forced.has(m.id) ? 'forced' : 'on', reason: null, forced: forced.has(m.id) })),
+    errors: [],
+    rebuild: null,
+  });
+  router.get('/api/hardware', () => json(hardwareView()));
+  router.post('/api/hardware/rescan', () => {
+    recordAudit('hardware.rescan', `${world.gpus.length} GPU(s)`);
+    return json({ ...hardwareView(), switched_off: [], switched_on: [] });
+  });
+  router.post('/api/hardware/models/:id/force', (ctx) => {
+    const id = knownModel(ctx);
+    if (typeof id !== 'string') return id;
+    if (typeof ctx.body.enabled !== 'boolean') return err(400, 'invalid_request', 'enabled must be true or false', undefined, 'enabled');
+    if (ctx.body.enabled) forced.add(id);
+    else forced.delete(id);
+    recordAudit(ctx.body.enabled ? 'hardware.force_enable' : 'hardware.force_clear', id);
+    return json(hardwareView());
+  });
 
   router.patch('/api/pool/models/:id', (ctx) => {
     const id = knownModel(ctx);

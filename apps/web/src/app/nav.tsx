@@ -117,6 +117,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'appearance', label: 'Appearance', scope: null, blurb: 'Theme, colours and motion on this device and account.' },
   { id: 'models', label: 'Model library', scope: 'admin', blurb: 'Find models that fit this server, download, add from a file, and manage the ones installed.' },
   { id: 'pool', label: 'GPU pool', scope: 'monitor:read', blurb: 'Where each model lives and how the GPUs are shared.' },
+  { id: 'hardware', label: 'Hardware', scope: 'monitor:read', blurb: 'The GPUs found (NVIDIA, AMD, Intel), what each can run, Re-scan after a card swap, and models switched off for them.' },
   { id: 'memory', label: 'Memory', scope: 'monitor:read', blurb: 'Preload models into RAM: keep their files warm in the page cache or pin a copy, so a model swap reads memory instead of the disk.' },
   { id: 'thermal', label: 'Thermals and fans', scope: 'monitor:read', blurb: 'GPU temperatures and power limits, profiles, quiet hours and the BIOS fan profile.' },
   { id: 'generators', label: 'Generators', scope: 'admin', blurb: 'Image, 3D, sound, video and voice jobs: retries, limits and retention.' },
