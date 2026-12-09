@@ -93,3 +93,17 @@ process answering knows the key and refuses a wrong one.
 - NInfer refuses some llama.cpp-only sampling options with 400: `repetition_penalty` other than 1, `n` other than 1,
   and `logit_bias`. llama.cpp extensions it does not know (`repeat_penalty`, `lora`, ...) are ignored.
 - The prompt-cache counts NInfer reports are hidden from clients, as with llama.cpp.
+
+## Checking an install
+
+`scripts/ninfer-check.mjs` runs the checks used to qualify the engine against a running Moon-Pie: the model loads,
+one chat, 2 and 4 chats at once, tool calls (OpenAI, streamed, parallel, Anthropic, and while 3 other chats generate),
+a needle in 32k, 128k and 240k tokens with a second turn on the 128k one, two 100k chats beside two short ones, and
+thinking on and off.
+
+```bash
+MOONPIE_URL=http://127.0.0.1:7700 MOONPIE_KEY=mp_... MOONPIE_MODEL=qwen4-35b-a3b-ninfer node scripts/ninfer-check.mjs
+```
+
+Give a check name (`concurrent`, `tools`, `long`, ...) to run only that one. The full run takes about half an hour on a
+V100, most of it reading the long prompts.
