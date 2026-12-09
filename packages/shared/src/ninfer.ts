@@ -75,3 +75,19 @@ export function ninferProblems(model: {
   if (adapters > 0) problems.push('LoRA adapters are llama.cpp only');
   return problems;
 }
+
+/**
+ * Whether a language model reads pictures: a llama.cpp model with a vision projector (`mmproj`), an NInfer model with its
+ * vision encoder loaded (`ninfer.vision`), or an external upstream marked `vision`.
+ */
+export function llmSeesPictures(model: {
+  type: string;
+  engine?: LlmEngine;
+  mmproj?: string | null | undefined;
+  ninfer?: { vision?: boolean } | undefined;
+  vision?: boolean | undefined;
+}): boolean {
+  if (model.type === 'external') return model.vision === true;
+  if (model.type !== 'llama-server') return false;
+  return (model.engine ?? 'llama.cpp') === 'ninfer' ? model.ninfer?.vision === true : Boolean(model.mmproj);
+}

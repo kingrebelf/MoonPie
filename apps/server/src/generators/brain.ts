@@ -6,6 +6,7 @@ import {
   queryWords, stemWord, foldWords,
   type BrainCollectionSuggestion, type BrainDuplicateGroup, type BrainItem, type BrainReel, type BrainResult, type BrainSearchResponse, type BrainSource, type BrainStatus,
   type BrainSuggestions, type BrainWhy, type JobKind, type LlmModel,
+  llmSeesPictures,
 } from '@moonpie/shared';
 import { principalActor, type Principal } from '../auth/principal.js';
 import { JOB_NOT_HIDDEN } from '../db/job-sql.js';
@@ -337,7 +338,7 @@ export class LibraryBrain {
   // ---- looking ---------------------------------------------------------------------------------------------------
 
   private canSee(model: LlmModel): boolean {
-    return (model.type === 'llama-server' && Boolean((model as { mmproj?: string | null }).mmproj)) || (model.type === 'external' && (model as { vision?: boolean }).vision === true);
+    return llmSeesPictures(model as Parameters<typeof llmSeesPictures>[0]);
   }
 
   private isLoaded(model: LlmModel): boolean {

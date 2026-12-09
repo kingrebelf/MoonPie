@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import {
   FOLEY_ENGINES, FOLEY_ENGINE_IDS, FOLEY_LIMITS, FoleyError, cleanFoleyCues, foleyInfoOf, foleySoundSeconds, parseCueSheet,
   type FoleyCue, type FoleyEngine, type FoleyInfo, type FoleyOptions, type FoleyProposal, type FoleyTakeCue, type LlmModel,
+  llmSeesPictures,
 } from '@moonpie/shared';
 import { principalAllows, type Principal } from '../auth/principal.js';
 import { ApiError } from '../http/errors.js';
@@ -185,7 +186,7 @@ export class FoleyService {
   /** The chat model that reads the frames for this caller: the configured one, else the default when it sees, else the first that does. */
   visionModel(principal: Principal): LlmModel | null {
     const models = this.api.ctx.models;
-    const sees = (model: LlmModel | undefined): model is LlmModel => !!model && model.type === 'llama-server' && Boolean(model.mmproj) && !model.embeddings;
+    const sees = (model: LlmModel | undefined): model is LlmModel => !!model && model.type === 'llama-server' && llmSeesPictures(model) && !model.embeddings;
     const allowed = (model: LlmModel): boolean => {
       try {
         this.api.ctx.llm.admit(principal, model.id, 'interactive');
