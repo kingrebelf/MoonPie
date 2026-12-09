@@ -90,6 +90,7 @@ process answering knows the key and refuses a wrong one.
 
 - Token counting for the Decisions API uses Moon-Pie's estimate (NInfer has no `/tokenize`).
   `/v1/messages/count_tokens` is answered by NInfer itself.
+- `top_k` above 20 is lowered to 20 (NInfer's widest; llama.cpp clients often send 40), and 0 or less means 20.
 - NInfer refuses some llama.cpp-only sampling options with 400: `repetition_penalty` other than 1, `n` other than 1,
   and `logit_bias`. llama.cpp extensions it does not know (`repeat_penalty`, `lora`, ...) are ignored.
 - The prompt-cache counts NInfer reports are hidden from clients, as with llama.cpp.

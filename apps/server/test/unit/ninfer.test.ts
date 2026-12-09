@@ -95,3 +95,13 @@ describe('NInfer engine', () => {
     expect(ManagedLlmModelSchema.parse({ id: 'm', type: 'llama-server', gguf: '/m.gguf' }).engine).toBe('llama.cpp');
   });
 });
+
+describe('requests to an NInfer model', () => {
+  it('bring top_k within NInfer\'s limit, and leave llama.cpp requests alone', async () => {
+    const { prepareBody } = await import('../../src/llm/dialects.js');
+    expect(prepareBody('chat', { top_k: 40 }, 'm', undefined, 'ninfer').body.top_k).toBe(20);
+    expect(prepareBody('chat', { top_k: -1 }, 'm', undefined, 'ninfer').body.top_k).toBe(0);
+    expect(prepareBody('chat', { top_k: 7 }, 'm', undefined, 'ninfer').body.top_k).toBe(7);
+    expect(prepareBody('chat', { top_k: 40 }, 'm').body.top_k).toBe(40);
+  });
+});
