@@ -1,4 +1,4 @@
-import { ROUTES, type ActiveModel, type Health, type LlmCapacity, type LlmModel, type ModelCapacity } from '@moonpie/shared';
+import { ROUTES, llmSeesPictures, type ActiveModel, type Health, type LlmCapacity, type LlmModel, type ModelCapacity } from '@moonpie/shared';
 import { refuseInIncognito } from '../incognito.js';
 import type { AppContext } from '../context.js';
 import { ApiError } from '../http/errors.js';
@@ -28,7 +28,7 @@ function modelObject(model: LlmModel): Record<string, unknown> {
     capabilities: {
       chat: !model.embeddings,
       embeddings: model.embeddings,
-      vision: model.type === 'llama-server' && Boolean(model.mmproj),
+      vision: llmSeesPictures(model),
     },
   };
 }
@@ -81,7 +81,7 @@ export function llmRoutes(ctx: AppContext, webTools: WebTools): RouteDef[] {
       model: model?.id ?? null,
       loaded: healthy,
       max_context: model?.ctx_per_slot ?? null,
-      images: model?.type === 'llama-server' && Boolean(model.mmproj),
+      images: model ? llmSeesPictures(model) : false,
       api_key: true,
     };
   };

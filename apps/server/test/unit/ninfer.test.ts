@@ -105,3 +105,14 @@ describe('requests to an NInfer model', () => {
     expect(prepareBody('chat', { top_k: 40 }, 'm').body.top_k).toBe(40);
   });
 });
+
+describe('pictures', () => {
+  it('count an NInfer model with its vision encoder as able to see, like a llama.cpp model with mmproj', async () => {
+    const { llmSeesPictures } = await import('@moonpie/shared');
+    expect(llmSeesPictures(model({ ninfer: { vision: true } }))).toBe(true);
+    expect(llmSeesPictures(model())).toBe(false);
+    expect(llmSeesPictures(ManagedLlmModelSchema.parse({ id: 'g', type: 'llama-server', gguf: '/g.gguf', mmproj: '/p.gguf' }))).toBe(true);
+    expect(llmSeesPictures(ManagedLlmModelSchema.parse({ id: 'g', type: 'llama-server', gguf: '/g.gguf' }))).toBe(false);
+    expect(llmSeesPictures({ type: 'external', vision: true })).toBe(true);
+  });
+});

@@ -5,6 +5,7 @@ import {
   CropSchema, DatasetBucketRequestSchema, DatasetCaptionRequestSchema, DatasetCheckRequestSchema, DatasetImagePatchSchema, DatasetImagesBulkSchema,
   IMAGE_FLAGS, aspectBuckets, cropFor, fillCaptionTemplate, nearestBucket, stripTrigger, tagsToPhrase,
   type CaptionModel, type Crop, type DatasetExportRequest, type DatasetImage, type DatasetImagesPage, type ImageFlag,
+  llmSeesPictures,
 } from '@moonpie/shared';
 import { principalAllows, type Principal } from '../../../auth/principal.js';
 import type { AppContext } from '../../../context.js';
@@ -728,7 +729,7 @@ export class DatasetImages {
     const ready = new Set(this.ctx.replicas.listReplicas().filter((replica) => replica.state === 'ready').map((replica) => replica.model));
     const models = this.ctx.models
       .list()
-      .filter((model) => ((model.type === 'llama-server' && Boolean((model as { mmproj?: string | null }).mmproj)) || (model.type === 'external' && (model as { vision?: boolean }).vision === true)) && this.ctx.models.allowedFor(allowed, model))
+      .filter((model) => llmSeesPictures(model as Parameters<typeof llmSeesPictures>[0]) && this.ctx.models.allowedFor(allowed, model))
       .map((model) => ({ id: model.id, label: model.label || model.id, loaded: ready.has(model.id) }));
     return { models: models.sort((a, b) => Number(b.loaded) - Number(a.loaded)) };
   }
