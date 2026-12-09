@@ -52,6 +52,11 @@ export function modelLabel(models: readonly LlmModelInfo[], id: string): string 
   return models.find((m) => m.id === id || m.aliases?.includes(id))?.label || id;
 }
 
+/** The engine that runs a model (`llama.cpp`, `ninfer`, ...), or null when the server does not say. */
+export function modelEngine(models: readonly LlmModelInfo[], id: string): string | null {
+  return models.find((m) => m.id === id || m.aliases?.includes(id))?.engine ?? null;
+}
+
 export const useAgentsInfo = () => useQuery('agents:info', (signal) => api.agents.info({ signal }), { refreshMs: 30_000 });
 export const useProjects = () => useQuery('agents:projects', (signal) => api.projects.list(undefined, { signal }), { refreshMs: 15_000 });
 export const useFleets = (refreshMs = 4000) => useQuery('agents:fleets', (signal) => api.fleets.list({ signal }), { refreshMs });

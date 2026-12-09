@@ -21,7 +21,7 @@ import { useAuth } from '../../app/auth';
 import { Page } from '../../components/Page';
 import { PermissionCard, QuestionCard, type PermissionChoice } from './ToolCard';
 import {
-  AgentsGate, PERMISSION_META, allowedModes, modelLabel, ownerLabel, useAgentsInfo, useCanControl, useLlmModels,
+  AgentsGate, PERMISSION_META, allowedModes, modelEngine, modelLabel, ownerLabel, useAgentsInfo, useCanControl, useLlmModels,
 } from './shared';
 import { groupItems, isBusy, type Block, type UserItem } from './lib/reduce';
 import { hasTeam, workerName } from './lib/team';
@@ -293,7 +293,7 @@ function SessionView() {
 
   const busy = isBusy(s?.state);
   const modes = allowedModes(info.data?.policy.max_mode);
-  const rail = s ? <SessionInfo transcript={t} session={s} context={context} modelName={modelLabel(models, s.model)} panel={panel} plan={t.todos.length > 0 ? <TodoPanel todos={t.todos} /> : null} /> : null;
+  const rail = s ? <SessionInfo transcript={t} session={s} context={context} modelName={modelLabel(models, s.model)} engine={modelEngine(models, s.model)} panel={panel} plan={t.todos.length > 0 ? <TodoPanel todos={t.todos} /> : null} /> : null;
   const doneTodos = t.todos.filter((x) => x.status === 'completed').length;
   const menu: MenuEntry[] = s && canControl ? [
     { id: 'rename', label: 'Rename', icon: <Pencil size={15} />, onSelect: () => setRenaming(true) },

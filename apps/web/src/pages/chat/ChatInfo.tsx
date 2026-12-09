@@ -1,5 +1,5 @@
 /**
- * The chat's session info panel: Environment (model, replicas, switches), Context (the meter's breakdown),
+ * The chat's session info panel: Environment (model, engine, replicas, switches), Context (the meter's breakdown),
  * Connectors (tool groups and memory) and Outputs (what the media tools made in this chat). Each section folds on
  * its own; the panel's state is remembered per user (app/infoPanel.ts).
  */
@@ -9,7 +9,7 @@ import { Activity, Box, Brain, EyeOff, Film, Globe, Image as ImageIcon, Music, P
 import {
   ContextBreakdown, InfoDisclosure, InfoEmpty, InfoFacts, InfoPanel, InfoRow, InfoSection, formatContextShare, type ContextView,
 } from '@moonpie/ui/context-meter';
-import type { LlmStatus, MediaResultMeta } from '@moonpie/shared';
+import { llmEngineLabel, type LlmStatus, type MediaResultMeta } from '@moonpie/shared';
 import type { ChatTool, LlmModelInfo } from '../../api';
 import type { InfoPanelControl } from '../../app/infoPanel';
 import type { Conversation } from './lib/model';
@@ -57,6 +57,7 @@ export function ChatInfo({ conv, model, status, view, panel, thinking, incognito
         <InfoFacts
           items={[
             ['Model', model ? (model.label || model.id) : 'None chosen'],
+            ['Engine', model?.engine ? llmEngineLabel(model.engine) : null],
             ['Context', limit ? `${limit.toLocaleString('en-US')} tokens per request` : null],
             ['Replicas', replicas.length
               ? <span key="r">{replicas.map((r) => `${r.state === 'ready' ? 'Ready' : r.state}${(r.gpus?.length ? r.gpus : r.gpu !== null ? [r.gpu] : []).length ? ` on GPU ${(r.gpus?.length ? r.gpus : [r.gpu]).join('+')}` : ''} (${r.busy}/${r.capacity} busy)`).join(', ')}</span>

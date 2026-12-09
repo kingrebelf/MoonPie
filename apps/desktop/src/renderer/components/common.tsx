@@ -77,7 +77,7 @@ export function useNow(ms = 1000, active = true): number {
 const modelCache = new Map<string, { at: number; models: ModelInfo[] }>();
 
 /** Models offered by a server (cached for a minute), with the two presets always present. */
-export function useModels(serverId: string | null | undefined): { id: string; label: string; blurb: string; vision: boolean | null }[] {
+export function useModels(serverId: string | null | undefined): { id: string; label: string; blurb: string; vision: boolean | null; engine: string | null }[] {
   const [models, setModels] = useState<ModelInfo[]>(() => (serverId ? (modelCache.get(serverId)?.models ?? []) : []));
   useEffect(() => {
     if (!serverId) return;
@@ -98,8 +98,11 @@ export function useModels(serverId: string | null | undefined): { id: string; la
       live = false;
     };
   }, [serverId]);
-  const out = MODEL_PRESETS.map((p) => ({ ...p, vision: models.find((m) => m.id === p.id)?.vision ?? null }));
-  for (const m of models) if (!out.some((o) => o.id === m.id)) out.push({ id: m.id, label: m.id, blurb: 'Offered by this server.', vision: m.vision });
+  const out = MODEL_PRESETS.map((p) => {
+    const m = models.find((x) => x.id === p.id);
+    return { ...p, vision: m?.vision ?? null, engine: m?.engine ?? null };
+  });
+  for (const m of models) if (!out.some((o) => o.id === m.id)) out.push({ id: m.id, label: m.id, blurb: 'Offered by this server.', vision: m.vision, engine: m.engine ?? null });
   return out;
 }
 
@@ -328,7 +331,7 @@ export function modeMenuItems(value: PermissionMode, onPick: (mode: PermissionMo
 
 /** The server's models (and the current one) as menu items. */
 export function modelMenuItems(models: ReturnType<typeof useModels>, value: string, onPick: (model: string) => void): MenuEntry[] {
-  const list = models.some((m) => m.id === value) ? models : [...models, { id: value, label: value, blurb: 'Current model.', vision: null }];
+  const list = models.some((m) => m.id === value) ? models : [...models, { id: value, label: value, blurb: 'Current model.', vision: null, engine: null }];
   return [
     { heading: 'Model' },
     ...list.map((m) => ({

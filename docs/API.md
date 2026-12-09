@@ -1577,7 +1577,8 @@ Request headers on generation routes: `X-MoonPie-Swarm: <id>` (1-64 of `A-Za-z0-
 sessions ahead of the queue ([SWARM.md](SWARM.md)). A malformed value answers 400. A request whose input is clearly
 longer than the model takes per request answers 400 `context_length_exceeded` (or goes to the model's
 `long_context_model`, with `X-MoonPie-Routed-Model` naming it); llama-server's own context refusal is mapped to the
-same code. `/v1/models` entries have `max_context_length` beside `context_length`.
+same code. `/v1/models` entries have `max_context_length` beside `context_length`, and `engine`: what runs the model
+(`llama.cpp`, `ninfer` or `external`; a LoRA model reports `llama.cpp`, its base model's engine).
 
 Agents: `POST /api/projects/{id}/sessions` takes `type`, `swarm`, `orchestrator_model`, `worker_model`;
 `POST /api/sessions/{id}/workers/{worker}/messages` (scope `agents`) writes to one worker of an orchestrator or
