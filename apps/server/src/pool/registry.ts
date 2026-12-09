@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Config, PoolModelKind } from '@moonpie/shared';
+import { adapterFilesFor, ninferProblems, type Config, type PoolModelKind } from '@moonpie/shared';
 import { OpGpuSchema, type OpGpu, type PoolConfig, type PoolModelConfig, type WorkerManifest } from './config.js';
 import type { ModelSpec } from './types.js';
 import { expandWorkerPaths, readWorkerPathsOverlay, resolveWorkerPaths } from './worker-paths.js';
@@ -153,6 +153,12 @@ export function buildRegistry(config: Config, pool: PoolConfig, options: Registr
 
   for (const model of enabledLlm) {
     if (model.type !== 'llama-server') continue;
+    // A model entry NInfer cannot run (a GGUF path, no GPU, split mode, ...) is reported, not scheduled (docs/NINFER.md).
+    const ninferIssues = ninferProblems(model, adapterFilesFor(config.models.llm, model.id).length);
+    if (ninferIssues.length) {
+      registry.problems.push({ model: model.id, reason: `cannot run on NInfer: ${ninferIssues.join('; ')}` });
+      continue;
+    }
     const extra = pool.llm[model.id];
     const home = model.home.filter(known);
     const cpuOnly = model.home.length === 0;
@@ -173,7 +179,8 @@ export function buildRegistry(config: Config, pool: PoolConfig, options: Registr
       vramMb: model.vram_mb,
       vramByGpu: {},
       hostRamMb: model.host_ram_mb,
-      hostRamGrowMb: model.cache_ram_mb ?? 0,
+      // llama.cpp's host prompt cache, or NInfer's pinned host context cache (docs/NINFER.md).
+      hostRamGrowMb: model.engine === 'ninfer' ? (model.ninfer?.host_cache_mb ?? 0) : (model.cache_ram_mb ?? 0),
       gpusPerReplica: cpuOnly ? 0 : split ? 2 : 1,
       pairs: split ? [home] : [],
       soloAfterS: -1,

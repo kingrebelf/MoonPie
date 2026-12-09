@@ -50,6 +50,8 @@ export async function startFakeLlama(options = {}) {
     startupDelayMs: options.startupDelayMs ?? 0,
     /** Like llama-server's `--api-key` / `LLAMA_API_KEY`: every endpoint but /health and the model list needs it. */
     apiKey: options.apiKey ?? null,
+    /** Like ninfer-serve (`--config` mode below): only /health is open, and there is no /props, /slots or /tokenize. */
+    ninfer: options.ninfer ?? false,
   };
   const state = {
     active: 0,
@@ -236,8 +238,13 @@ export async function startFakeLlama(options = {}) {
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     state.seenAuthorization.push({ path, authorization: req.headers.authorization ?? null });
-    if (config.apiKey && !['/health', '/v1/health', '/models', '/v1/models'].includes(path) && req.headers.authorization !== `Bearer ${config.apiKey}`) {
+    const open = config.ninfer ? ['/health'] : ['/health', '/v1/health', '/models', '/v1/models'];
+    if (config.apiKey && !open.includes(path) && req.headers.authorization !== `Bearer ${config.apiKey}`) {
       res.writeHead(401, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { code: 401, message: 'Invalid API Key', type: 'authentication_error' } }));
+      return;
+    }
+    if (config.ninfer && ['/props', '/slots', '/tokenize'].includes(path)) {
+      res.writeHead(404, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'not found', type: 'not_found_error' } }));
       return;
     }
     if (req.method === 'GET' && path === '/props') {
@@ -315,6 +322,26 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const index = args.findIndex((arg) => names.includes(arg));
     return index >= 0 ? args[index + 1] : undefined;
   };
+  // ninfer-serve mode: everything comes from the TOML file Moon-Pie writes (a flat reader is enough for it).
+  const configFile = flag('--config');
+  if (configFile) {
+    const { readFileSync } = await import('node:fs');
+    const toml = {};
+    let section = '';
+    for (const line of readFileSync(configFile, 'utf8').split('\n')) {
+      const header = /^\[(.+)\]$/.exec(line.trim());
+      if (header) section = header[1];
+      const pair = /^([a-z_]+) = (.+)$/.exec(line.trim());
+      if (pair) toml[`${section}.${pair[1]}`] = JSON.parse(pair[2]);
+    }
+    if (toml['model.path'] === '/nonexistent.ninfer') {
+      console.error('error: failed to open artifact');
+      process.exit(1);
+    }
+    const fake = await startFakeLlama({ port: toml['server.port'], slots: toml['engine.max_concurrency'], model: toml['server.model_id'], apiKey: toml['server.api_key'] || null, ninfer: true });
+    console.log(`fake ninfer-serve listening on ${fake.url} args=${JSON.stringify(args)} max_context=${toml['engine.max_context']} kv=${toml['engine.kv_dtype']} spec=${toml['speculative.backend'] ?? 'none'} CUDA_VISIBLE_DEVICES=${JSON.stringify(process.env.CUDA_VISIBLE_DEVICES)} env_keys=${Object.keys(process.env).sort().join(',')}`);
+    process.on('SIGTERM', () => fake.close().then(() => process.exit(0)));
+  } else {
   if (flag('-m') === '/nonexistent.gguf') {
     console.error('error: failed to load model');
     process.exit(1);
@@ -328,4 +355,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   });
   console.log(`fake llama-server listening on ${fake.url} args=${JSON.stringify(args)} CUDA_VISIBLE_DEVICES=${JSON.stringify(process.env.CUDA_VISIBLE_DEVICES)} env_keys=${Object.keys(process.env).sort().join(',')}`);
   process.on('SIGTERM', () => fake.close().then(() => process.exit(0)));
+  }
 }

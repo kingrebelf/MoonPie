@@ -184,7 +184,7 @@ export function llmRoutes(ctx: AppContext, webTools: WebTools): RouteDef[] {
         max_request_ctx: model.type === 'llama-server' ? maxRequestCtx(model) : model.ctx_per_slot,
         kv_cache_type: model.type === 'llama-server' ? model.kv_cache_type : 'unknown',
         kv_unified: model.type === 'llama-server' ? model.kv_unified : false,
-        cache_ram_mb: model.type === 'llama-server' ? model.cache_ram_mb : 0,
+        cache_ram_mb: model.type === 'llama-server' ? (model.engine === 'ninfer' ? (model.ninfer?.host_cache_mb ?? 0) : model.cache_ram_mb) : 0,
         gpus: view?.gpus ?? [],
       };
     });

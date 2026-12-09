@@ -1,9 +1,11 @@
 import { EventEmitter } from 'node:events';
 import type { Logger } from 'pino';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { adapterFilesFor, isUpstreamTokenSecretName, type LlmModel, type ManagedLlmModel, type ReplicaSnapshot, type ReplicaState } from '@moonpie/shared';
+import { adapterFilesFor, isUpstreamTokenSecretName, ninferProblems, type LlmModel, type ManagedLlmModel, type ReplicaSnapshot, type ReplicaState } from '@moonpie/shared';
 import type { Secrets } from '../config/secrets.js';
 import type { ConfigStore } from '../config/store.js';
 import type { Database } from '../db/database.js';
@@ -14,6 +16,7 @@ import { randomToken } from '../util/crypto.js';
 import { errorMessage, nowS } from '../util/misc.js';
 import { backupInBackground, restoreFromBackup } from './backup.js';
 import { buildLlamaCommand } from './command.js';
+import { buildNinferCommand } from './ninfer.js';
 import { offloadPlanFor } from './offload.js';
 import type { ModelRegistry } from './models.js';
 
@@ -90,6 +93,8 @@ interface Replica {
   loras: string[];
   /** The split-mode plan of this load (docs/OFFLOAD.md), or null. */
   offload?: ReplicaSnapshot['offload'] | null;
+  /** NInfer replicas: the config file holding the replica's key, removed when the replica goes. */
+  configFile?: string | null;
   ready: Promise<void>;
   idleWaiters: (() => void)[];
   healthy: boolean;
@@ -115,14 +120,15 @@ function portFree(port: number): Promise<boolean> {
 }
 
 /**
- * Whether the llama-server on `port` is the one started with `key`: `GET /props` with a wrong key must be refused
+ * Whether the server on `port` is the one started with `key`: `GET /props` (llama-server; `/v1/models` for
+ * ninfer-serve, which has no `/props`) with a wrong key must be refused
  * (401) and with the right one answered (200). A process that took the port first knows no key: it either refuses
  * both or answers both.
  */
-export async function proveReplica(port: number, key: string, timeoutMs = 5000): Promise<boolean> {
+export async function proveReplica(port: number, key: string, timeoutMs = 5000, path = '/props'): Promise<boolean> {
   const status = (authorization: string): Promise<number> =>
     new Promise((resolve) => {
-      const req = request({ host: '127.0.0.1', port, path: '/props', method: 'GET', agent: false, timeout: timeoutMs, headers: { authorization, connection: 'close' } }, (res) => {
+      const req = request({ host: '127.0.0.1', port, path, method: 'GET', agent: false, timeout: timeoutMs, headers: { authorization, connection: 'close' } }, (res) => {
         res.resume();
         resolve(res.statusCode ?? 0);
       });
@@ -147,6 +153,8 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
     private readonly secrets: Secrets,
     private readonly db: Database,
     private readonly log?: Logger,
+    /** The data directory's `state/`: NInfer replicas' config files go in `state/ninfer/`. */
+    private readonly stateDir: string = join(tmpdir(), `moonpie-state-${process.pid}`),
   ) {
     super();
   }
@@ -308,10 +316,17 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
   }
 
   private async spawnReplica(id: string, model: ManagedLlmModel, gpus: number[], cause: string): Promise<Replica> {
-    const port = await this.allocatePort();
+    const ninfer = model.engine === 'ninfer';
     // Every adapter registered on this model now (a later one waits for the next start: "restart to apply"). A file
     // that went missing is left out, so one lost adapter never keeps the base model from loading.
     const loras = adapterFilesFor(this.models.all(), model.id).filter((file) => existsSync(file));
+    if (ninfer) {
+      // What NInfer cannot do is refused before anything starts, with the reason (docs/NINFER.md).
+      const problems = ninferProblems({ ...model, home: gpus.length ? gpus : [] }, loras.length);
+      if (gpus.length > 1) problems.push('NInfer runs one replica on one GPU');
+      if (problems.length) throw new ApiError(400, 'invalid_request', `${model.id} cannot run on NInfer: ${problems.join('; ')}`);
+    }
+    const port = await this.allocatePort();
     // A file missing on the model's own drive comes back from its backup copy first (docs/OFFLOAD.md).
     const restored = await restoreFromBackup(model).catch((error: unknown) => {
       this.log?.warn({ model: model.id, backup_dir: model.backup_dir, err: errorMessage(error) }, 'restoring model files from the backup copy failed');
@@ -319,16 +334,19 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
     });
     if (restored.length) this.log?.info({ model: model.id, files: restored, backup_dir: model.backup_dir }, 'model files restored from the backup copy');
     // Split mode: where the experts go for this load, from the file and the RAM free right now.
-    const split = gpus.length ? await offloadPlanFor(model) : { plan: null, warnings: [] as string[] };
+    const split = gpus.length && !ninfer ? await offloadPlanFor(model) : { plan: null, warnings: [] as string[] };
     if (split.error) this.log?.warn({ model: model.id }, split.error);
     for (const warning of split.warnings) this.log?.warn({ model: model.id }, warning);
     if (split.plan) this.log?.info({ model: model.id, cpu_moe_layers: split.plan.cpu_moe_layers, expert_cache_mb: split.plan.expert_cache_mb, placement: split.plan.placement, notes: split.plan.notes }, 'split mode plan');
-    const command = buildLlamaCommand(model, { port, gpu: gpus.length ? gpus : null, defaultBinary: this.config.settings.llm.binary, loras, offload: split.plan });
     // Every replica has a key of its own: llama-server on loopback is otherwise open to any local user (inference
-    // without a key, quota or record; `/slots`, `/metrics`; prompt-cache probing). It goes in the environment, never
-    // argv, and only the gateway, the monitor and the model test send it. `/health` stays open in llama-server.
+    // without a key, quota or record; `/slots`, `/metrics`; prompt-cache probing). It goes in the environment (llama.cpp)
+    // or a 0600 config file (NInfer), never argv, and only the gateway, the monitor and the model test send it.
+    // `/health` stays open in both servers.
     const apiKey = randomToken(24);
     const authorization = `Bearer ${apiKey}`;
+    const command = ninfer
+      ? buildNinferCommand(model, { port, gpu: gpus[0] as number, apiKey, defaultBinary: this.config.settings.llm.ninfer_binary, configDir: join(this.stateDir, 'ninfer'), replicaId: id })
+      : { ...buildLlamaCommand(model, { port, gpu: gpus.length ? gpus : null, defaultBinary: this.config.settings.llm.binary, loras, offload: split.plan }), configFile: null };
     const childId = `llm-${id.replace(/[^A-Za-z0-9._-]/g, '-')}`;
     await this.supervisor.remove(childId);
     const child = this.supervisor.add({
@@ -336,14 +354,14 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       kind: 'llm',
       cmd: command.cmd,
       args: command.args,
-      env: { ...command.env, LLAMA_API_KEY: apiKey },
+      env: ninfer ? command.env : { ...command.env, LLAMA_API_KEY: apiKey },
       redact: [apiKey],
       health: {
         url: `http://127.0.0.1:${port}/health`,
         intervalMs: 5000,
         startTimeoutMs: model.load_timeout_s * 1000,
         // What answered /health must be this replica: it knows the key (and refuses a wrong one).
-        verify: () => proveReplica(port, apiKey),
+        verify: () => proveReplica(port, apiKey, 5000, ninfer ? '/v1/models' : '/props'),
       },
       restart: { enabled: true, minDelayMs: 2000, maxDelayMs: 60_000, maxRestarts: 3, onlyAfterHealthy: true },
       stopTimeoutMs: 15_000,
@@ -366,8 +384,9 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       lastUsedAt: null,
       lastError: null,
       child,
-      loras,
+      loras: ninfer ? [] : loras,
       offload: split.plan ? { ...split.plan, warnings: split.warnings } : null,
+      configFile: command.configFile,
       ready: Promise.resolve(),
       idleWaiters: [],
       healthy: false,
@@ -408,7 +427,7 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       } else if (state === 'failed') {
         replica.state = 'failed';
         replica.healthy = false;
-        replica.lastError = `llama-server did not stay up; see ${child.status().log_file ?? 'its log'}`;
+        replica.lastError = `${ninfer ? 'ninfer-serve' : 'llama-server'} did not stay up; see ${child.status().log_file ?? 'its log'}`;
         this.logSwitch(replica, 'load', cause, Date.now() - startedAt, false);
         this.reservedPorts.delete(port);
         this.emit('state', this.snapshot(replica));
@@ -466,6 +485,8 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
   private async dropReplica(replica: Replica): Promise<void> {
     if (replica.child) await this.supervisor.remove(replica.child.id);
     if (replica.port !== null) this.reservedPorts.delete(replica.port);
+    // An NInfer replica's config file holds its key: gone with the process.
+    if (replica.configFile) rmSync(replica.configFile, { force: true });
     replica.state = 'stopped';
     replica.healthy = false;
     this.replicas.delete(replica.id);

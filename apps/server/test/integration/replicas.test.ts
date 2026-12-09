@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -531,6 +531,38 @@ describe('managed llama-server replicas', () => {
     await server.call('/v1/chat/completions', { key, body: { ...CHAT, model: 'small-a' } });
     await server.call('/v1/chat/completions', { key, body: { ...CHAT, model: 'small-b' } });
     expect(server.app.ctx.replicas.listReplicas().map((replica) => `${replica.id}:${replica.state}`).sort()).toEqual(['small-a@gpu1:ready', 'small-b@gpu1:ready']);
+  });
+
+  it('runs an NInfer model from a private config file, through the same gateway', async () => {
+    server = await startTestServer({
+      config: {
+        models: { llm: [managed('qwen4-ni', { engine: 'ninfer', gguf: '/models/qwen4.ninfer', home: [1], parallel: 4, ctx_per_slot: 65536, ninfer: { spec: 'dflash2', draft_tokens: 7 } })] },
+        settings: { llm: { autostart: false, port_base: 7800, ninfer_binary: '/does/not/matter' } },
+      },
+    });
+    const key = server.createKey({ name: 'k' }).key;
+    const answer = await server.call('/v1/chat/completions', { key, body: { ...CHAT, model: 'qwen4-ni' } });
+    expect(answer.status, answer.text).toBe(200);
+    expect(answer.json.model).toBe('qwen4-ni');
+    const [replica] = server.app.ctx.replicas.listReplicas();
+    expect(replica).toMatchObject({ id: 'qwen4-ni@gpu1', state: 'ready', capacity: 4 });
+    const log = readFileSync(join(server.home, 'logs', 'llm-qwen4-ni-gpu1.log'), 'utf8');
+    expect(log).toContain('fake ninfer-serve listening');
+    expect(log).toContain('max_context=65536 kv=fp8 spec=dflash2 CUDA_VISIBLE_DEVICES="1"');
+    // The key is in the 0600 file, not in argv or the environment.
+    expect(log).not.toMatch(/env_keys=[^\n]*LLAMA_API_KEY/);
+    const configFile = join(server.home, 'state', 'ninfer', 'qwen4-ni-gpu1.toml');
+    expect(log).toContain(`args=${JSON.stringify(['--config', configFile])}`);
+    expect(statSync(configFile).mode & 0o777).toBe(0o600);
+    await server.app.ctx.replicas.stopReplica('qwen4-ni@gpu1');
+    expect(existsSync(configFile)).toBe(false);
+  });
+
+  it('does not load an NInfer entry that names a GGUF, and says why', async () => {
+    server = await startTestServer({
+      config: { models: { llm: [managed('wrong', { engine: 'ninfer', home: [1] })] }, settings: { llm: { autostart: false, port_base: 7810 } } },
+    });
+    await expect(server.app.ctx.replicas.ensureReplica('wrong', 1)).rejects.toMatchObject({ code: 'invalid_request', message: expect.stringContaining('.ninfer') });
   });
 
   it('exposes the narrow replica interface the pool scheduler drives', async () => {

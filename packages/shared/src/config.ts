@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SharesSettingsSchema } from './shares.js';
 import { OffloadSchema } from './offload.js';
+import { LLM_ENGINES, NinferSchema } from './ninfer.js';
 
 /** Listener profile (ARCHITECTURE section 4). */
 export const STUDIO_KINDS = ['images', '3d', 'sound', 'video'] as const;
@@ -62,9 +63,17 @@ const modelBase = {
 export const ManagedLlmModelSchema = z.object({
   ...modelBase,
   type: z.literal('llama-server'),
-  /** llama-server binary; falls back to `settings.llm.binary`. */
-  binary: z.string().optional().describe('llama-server binary; falls back to `settings.llm.binary`.'),
+  /**
+   * What runs the model: `llama.cpp` (llama-server, a GGUF) or `ninfer` (ninfer-serve, a `.ninfer` artifact in `gguf`;
+   * docs/NINFER.md). Both go through the same pool, gateway, keys and scale-out.
+   */
+  engine: z.enum(LLM_ENGINES).default('llama.cpp').describe('What runs the model: `llama.cpp` (llama-server and a GGUF file) or `ninfer` (ninfer-serve and a `.ninfer` artifact named in `gguf`; docs/NINFER.md).'),
+  /** The server binary; falls back to `settings.llm.binary` (llama.cpp) or `settings.llm.ninfer_binary` (NInfer). */
+  binary: z.string().optional().describe('The server binary; falls back to `settings.llm.binary` (llama.cpp) or `settings.llm.ninfer_binary` (NInfer).'),
+  /** The weights: a GGUF for llama.cpp, a `.ninfer` artifact for NInfer. */
   gguf: z.string().min(1),
+  /** NInfer's own settings (only with `engine: "ninfer"`). */
+  ninfer: NinferSchema.optional().describe('NInfer settings: speculative decoding, KV type, where Qwen 4\'s n-gram table lives (docs/NINFER.md). Only used with `engine: "ninfer"`.'),
   mmproj: z.string().optional(),
   /** Speculative decoding: a draft / MTP model and the `--spec-type` to use with it. */
   draft: z
@@ -381,6 +390,8 @@ export const SettingsSchema = z.object({
     .object({
       /** Default llama-server binary for managed models. */
       binary: z.string().default('llama-server').describe('Default llama-server binary for managed models.'),
+      /** Default ninfer-serve binary for models with `engine: "ninfer"` (scripts/install-ninfer.sh builds it). */
+      ninfer_binary: z.string().default('ninfer-serve').describe('Default ninfer-serve binary for models with `engine: "ninfer"` (scripts/install-ninfer.sh builds it).'),
       /** First loopback port handed to managed replicas. */
       port_base: z.number().int().min(1024).max(65000).default(7300).describe('First loopback port handed to managed llama-server replicas (the next free port from here on, at most 200 ports are tried; keep them clear).'),
       /** Start the default model's `min_replicas` at boot instead of on first request. */
