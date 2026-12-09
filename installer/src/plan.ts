@@ -25,6 +25,8 @@ export interface PlanLlm {
   overhead_mb: number;
   vram_per_1k_ctx_mb: number;
   default: boolean;
+  /** Cards the llama.cpp build can use (docs/GPU-SUPPORT.md); unset: every card. */
+  gpus_allowed?: number[];
 }
 
 export interface PlanGenerator {
@@ -34,6 +36,8 @@ export interface PlanGenerator {
   min_gpu_vram_mb: number;
   gpus: 1 | 2;
   borrows: boolean;
+  /** Cards the worker's engine can use (CUDA, ROCm, Vulkan; docs/GPU-SUPPORT.md); unset: every card. */
+  gpus_allowed?: number[];
 }
 
 export interface External {
@@ -132,7 +136,8 @@ export function proposePlan(input: PlanInput): Plan {
     homes.get(external.gpu)?.push(`${external.id} (external)`);
   }
   const usable = (gpu: Gpu): number => gpu.vram_mb - (input.externals ?? []).filter((external) => external.gpu === gpu.index).reduce((sum, external) => sum + external.vram_mb, 0);
-  const fitsOn = (need: number, gpu: Gpu): boolean => usable(gpu) >= need;
+  // `allowed`: the cards the model's engine can use at all (an AMD card for a CUDA-only worker is never a candidate).
+  const fitsOn = (need: number, gpu: Gpu, allowed?: readonly number[]): boolean => (!allowed || allowed.includes(gpu.index)) && usable(gpu) >= need;
   const place = (id: string, gpu: number, mb: number): void => {
     reserved.set(gpu, (reserved.get(gpu) ?? 0) + mb);
     homes.get(gpu)?.push(id);
@@ -152,7 +157,7 @@ export function proposePlan(input: PlanInput): Plan {
   let llmGpu: number | null = null;
   if (primary) {
     const chosen = override(primary.id);
-    const candidate = chosen?.[0] ?? gpus.find((gpu) => fitsOn(primary.min_gpu_vram_mb, gpu))?.index ?? null;
+    const candidate = chosen?.[0] ?? gpus.find((gpu) => fitsOn(primary.min_gpu_vram_mb, gpu, primary.gpus_allowed))?.index ?? null;
     llmGpu = candidate;
     if (candidate !== null) place(primary.id, candidate, primary.min_gpu_vram_mb);
   }
@@ -167,14 +172,15 @@ export function proposePlan(input: PlanInput): Plan {
     const members = settled.filter((model) => model.group === group);
     if (members.length === 0) continue;
     const pool = others.length > 0 ? others : gpus;
-    const least = (need: number): Gpu | undefined => pool.filter((gpu) => fitsOn(need, gpu)).sort((a, b) => (reserved.get(a.index) ?? 0) - (reserved.get(b.index) ?? 0) || a.index - b.index)[0];
+    const least = (need: number, allowed?: readonly number[]): Gpu | undefined => pool.filter((gpu) => fitsOn(need, gpu, allowed)).sort((a, b) => (reserved.get(a.index) ?? 0) - (reserved.get(b.index) ?? 0) || a.index - b.index)[0];
     // The group's GPU is chosen for its largest member that fits anywhere; a member too large for every card is left out.
-    const placeable = members.filter((model) => pool.some((gpu) => fitsOn(model.min_gpu_vram_mb, gpu)));
-    const target = placeable.length > 0 ? least(Math.max(...placeable.map((model) => model.min_gpu_vram_mb))) : undefined;
+    const placeable = members.filter((model) => pool.some((gpu) => fitsOn(model.min_gpu_vram_mb, gpu, model.gpus_allowed)));
+    const largest = [...placeable].sort((a, b) => b.min_gpu_vram_mb - a.min_gpu_vram_mb)[0];
+    const target = largest ? least(largest.min_gpu_vram_mb, largest.gpus_allowed) : undefined;
     if (target) groupGpu.set(group, target.index);
     for (const model of members) {
       const chosen = override(model.id);
-      const own = target && fitsOn(model.min_gpu_vram_mb, target) ? target : least(model.min_gpu_vram_mb);
+      const own = target && fitsOn(model.min_gpu_vram_mb, target, model.gpus_allowed) ? target : least(model.min_gpu_vram_mb, model.gpus_allowed);
       const home = chosen ?? (own ? [own.index] : []);
       if (home[0] !== undefined) place(model.id, home[0], model.min_gpu_vram_mb);
       generators[model.id] = { home, eligible: [], fits: home.length > 0, vram_mb_by_gpu: {}, note: '' };
@@ -184,9 +190,9 @@ export function proposePlan(input: PlanInput): Plan {
   const spare = gpus.filter((gpu) => (homes.get(gpu.index) ?? []).length === 0);
 
   // Eligible lists: home first, then spare GPUs, then the least loaded others, the LLM's GPU last.
-  const eligibleFor = (need: number, home: number[], allowLlmGpu: boolean): number[] => {
+  const eligibleFor = (need: number, home: number[], allowLlmGpu: boolean, allowed?: readonly number[]): number[] => {
     const rest = gpus
-      .filter((gpu) => !home.includes(gpu.index) && fitsOn(need, gpu) && (allowLlmGpu || gpu.index !== llmGpu))
+      .filter((gpu) => !home.includes(gpu.index) && fitsOn(need, gpu, allowed) && (allowLlmGpu || gpu.index !== llmGpu))
       .sort((a, b) => Number(a.index === llmGpu) - Number(b.index === llmGpu) || (reserved.get(a.index) ?? 0) - (reserved.get(b.index) ?? 0) || a.index - b.index);
     return [...home, ...rest.map((gpu) => gpu.index)];
   };
@@ -203,7 +209,7 @@ export function proposePlan(input: PlanInput): Plan {
 
   for (const model of settled) {
     const placement = generators[model.id]!;
-    placement.eligible = eligibleFor(model.min_gpu_vram_mb, placement.home, true);
+    placement.eligible = eligibleFor(model.min_gpu_vram_mb, placement.home, true, model.gpus_allowed);
     placement.vram_mb_by_gpu = byGpu(model, placement.eligible);
     if (!placement.fits) {
       placement.note = `no GPU has the ${Math.round(model.min_gpu_vram_mb / 1024)} GB it needs`;
@@ -222,14 +228,14 @@ export function proposePlan(input: PlanInput): Plan {
   for (const model of input.generators.filter((item) => item.borrows || item.gpus === 2)) {
     const chosen = override(model.id);
     if (model.gpus === 2) {
-      const candidates = others.filter((gpu) => fitsOn(model.min_gpu_vram_mb, gpu));
+      const candidates = others.filter((gpu) => fitsOn(model.min_gpu_vram_mb, gpu, model.gpus_allowed));
       const preferred = [
         ...spare.filter((gpu) => candidates.includes(gpu)).map((gpu) => gpu.index),
         ...(['image', '3d', 'sound'] as const).map((group) => groupGpu.get(group)).filter((index): index is number => index !== undefined && candidates.some((gpu) => gpu.index === index)),
         ...candidates.map((gpu) => gpu.index),
       ].filter((index, position, list) => list.indexOf(index) === position);
       const pair = chosen && chosen.length >= 2 ? chosen.slice(0, 2) : preferred.slice(0, 2);
-      const soloGpu = (others.length > 0 ? others : gpus).find((gpu) => fitsOn(model.vram_mb, gpu)) ?? gpus.find((gpu) => fitsOn(model.vram_mb, gpu));
+      const soloGpu = (others.length > 0 ? others : gpus).find((gpu) => fitsOn(model.vram_mb, gpu, model.gpus_allowed)) ?? gpus.find((gpu) => fitsOn(model.vram_mb, gpu, model.gpus_allowed));
       if (pair.length === 2) {
         video = { pairs: [[pair[0]!, pair[1]!]], solo_after_s: 180 };
         generators[model.id] = { home: [], eligible: pair, fits: true, vram_mb_by_gpu: byGpu(model, pair), note: `runs on the pair GPU ${pair[0]} + GPU ${pair[1]}; on one of them after a job has waited 3 minutes` };
@@ -242,7 +248,7 @@ export function proposePlan(input: PlanInput): Plan {
       }
       continue;
     }
-    const eligible = chosen ?? eligibleFor(model.min_gpu_vram_mb, [], others.length === 0);
+    const eligible = chosen ?? eligibleFor(model.min_gpu_vram_mb, [], others.length === 0, model.gpus_allowed);
     // Prefer the 3D and image GPUs, as the manifests do: their jobs are short, so a borrower waits least there.
     const ranked = [...eligible].sort((a, b) => rank(a) - rank(b));
     function rank(index: number): number {
@@ -265,11 +271,11 @@ export function proposePlan(input: PlanInput): Plan {
   for (const model of llms) {
     const isPrimary = model === primary;
     const chosen = override(model.id);
-    const home = chosen ?? (llmGpu !== null && gpus.some((gpu) => gpu.index === llmGpu && fitsOn(model.min_gpu_vram_mb, gpu)) ? [llmGpu] : []);
+    const home = chosen ?? (llmGpu !== null && gpus.some((gpu) => gpu.index === llmGpu && fitsOn(model.min_gpu_vram_mb, gpu, model.gpus_allowed)) ? [llmGpu] : []);
     if (!isPrimary && home[0] !== undefined) homes.get(home[0])?.push(model.id);
     const homeGpu = gpus.find((gpu) => gpu.index === home[0]);
-    const eligible = eligibleFor(model.min_gpu_vram_mb, home, true);
-    const spareCount = spare.filter((gpu) => fitsOn(model.min_gpu_vram_mb, gpu)).length;
+    const eligible = eligibleFor(model.min_gpu_vram_mb, home, true, model.gpus_allowed);
+    const spareCount = spare.filter((gpu) => fitsOn(model.min_gpu_vram_mb, gpu, model.gpus_allowed)).length;
     if (!homeGpu) {
       const cpu = gpus.length === 0;
       llm[model.id] = { home: [], eligible: [], fits: cpu, vram_mb_by_gpu: {}, note: cpu ? 'no GPU: runs on the CPU (slow)' : 'no GPU is large enough for this file', tuning: cpu ? { ctx_per_slot: 8192, parallel: 1, max_replicas: 1, vram_mb: 0, why: 'CPU only: one slot of 8192 tokens keeps memory use and waiting time bounded.' } : null };
@@ -287,7 +293,7 @@ export function proposePlan(input: PlanInput): Plan {
     };
   }
 
-  if (gpus.length === 0) warnings.push('No NVIDIA GPU was found. Only a CPU-bound LLM (slow) or external model servers can be used.');
+  if (gpus.length === 0) warnings.push('No GPU was found. Only a CPU-bound LLM (slow) or external model servers can be used.');
   if (gpus.length === 1 && settled.length + input.generators.filter((model) => model.borrows).length > 0 && primary) {
     warnings.push('One GPU: the LLM and the generators take turns. A generator job unloads the LLM, and the next chat request loads it again (tens of seconds each way).');
   }

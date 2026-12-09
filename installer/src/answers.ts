@@ -26,6 +26,8 @@ const LlmAnswer = z.object({
   parallel: z.number().int().min(1).max(64).optional(),
   max_replicas: z.number().int().min(1).optional(),
   enabled: z.boolean().default(true),
+  /** Make it the default model (`default` in the API) instead of the catalogue's default. */
+  default: z.boolean().optional(),
 });
 export type LlmAnswer = z.infer<typeof LlmAnswer>;
 
@@ -85,6 +87,12 @@ export const AnswersSchema = z.object({
       externals: z.array(z.object({ id: z.string(), gpu: z.number().int().min(0), vram_mb: z.number().int().min(0) })).default([]),
       /** Model id -> home GPUs, where the user changed the proposal. */
       homes: z.record(z.string(), z.array(z.number().int().min(0))).default({}),
+      /** Build NInfer for these cards (docs/NINFER.md, docs/GPU-SUPPORT.md): `volta`, `ampere` or `blackwell`. Null: no NInfer. */
+      ninfer: z.enum(['volta', 'ampere', 'blackwell']).nullable().default(null),
+      /** An ninfer-serve that is already built; null: the one scripts/install-ninfer.sh builds under the runtime folder. */
+      ninfer_binary: z.string().nullable().default(null),
+      /** Build stable-diffusion.cpp's sd-cli for the image-vulkan model with this backend. */
+      sdcpp_backend: z.enum(['vulkan', 'rocm', 'cuda', 'cpu']).nullable().default(null),
     })
     .prefault({}),
   runtime: z

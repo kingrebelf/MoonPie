@@ -5,6 +5,7 @@
   "description": "Text-to-sound-effect with MOSS-SoundEffect v2.0 (mono 48 kHz, up to 30 s), plus the CPU-side export / clip / peaks operations of the legacy Sound API. The CPU ops also serve masters made by the sound-sa3 worker.",
   "license": "Apache-2.0",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
   "engine": {
     "id": "moss",

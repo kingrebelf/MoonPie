@@ -20,7 +20,7 @@ import { setupHandOver } from './security.js';
 import { fancyUi, plainUi } from './ui.js';
 import { renderUnits } from './units.js';
 import { errorMessage, expandHome, repoRoot, table, writeFileAtomic } from './util.js';
-import { Cancelled, hardwareTable, planTable, reviewText, runWizard } from './wizard.js';
+import { Cancelled, driversLine, hardwareTable, planTable, reviewText, runWizard } from './wizard.js';
 
 const USAGE = `moonpie-setup: the Moon-Pie guided installer
 
@@ -184,7 +184,7 @@ async function main(): Promise<void> {
       const resolved = resolveInstall(answers, catalog, machine, layoutOf(answers, repo));
       if (values.json) return out(JSON.stringify({ machine, plan: resolved.plan }, null, 2));
       out(`${machine.os.pretty}; ${machine.cpu.model} (${machine.cpu.threads} threads); ${Math.round(machine.ram_mb / 1024)} GB RAM`);
-      out(`NVIDIA driver: ${machine.nvidia.driver ?? machine.nvidia.error ?? 'n/a (synthetic)'}\n`);
+      out(`${driversLine(machine)}\n`);
       out(hardwareTable(machine));
       out('\nProposed GPU homes if every catalogue model were installed:\n');
       out(planTable(resolved));

@@ -17,7 +17,7 @@ const on = (suggestions: ReturnType<typeof suggestGenerators>): string[] => Obje
 
 describe('model choice: suggestions by hardware', () => {
   it('every generator kind is in the catalogue, with download size, VRAM, RAM and a licence', () => {
-    expect(catalog.generators.map((model) => model.id).sort()).toEqual(['3d', 'avatar', 'cutout', 'image', 'sound', 'sound-sa3', 'video', 'voice', 'voice-cosyvoice', 'voice-indextts']);
+    expect(catalog.generators.map((model) => model.id).sort()).toEqual(['3d', 'avatar', 'cutout', 'image', 'image-vulkan', 'sound', 'sound-sa3', 'video', 'voice', 'voice-cosyvoice', 'voice-indextts']);
     for (const model of catalog.generators) {
       expect(model.vram_mb, model.id).toBeGreaterThan(0);
       expect(model.host_ram_mb, model.id).toBeGreaterThan(0);
@@ -34,9 +34,9 @@ describe('model choice: suggestions by hardware', () => {
     expect(catalog.generators.find((model) => model.id === 'sound-sa3')!.license.commercial_use).toBe('restricted');
   });
 
-  it('no GPU: nothing; 1 x 8 GB: only background removal', () => {
+  it('no GPU: nothing; 1 x 8 GB: background removal and the small stable-diffusion.cpp image model', () => {
     expect(on(suggestGenerators(catalog, MACHINES.none, { llmOnGpu: false }))).toEqual([]);
-    expect(on(suggestGenerators(catalog, MACHINES.one8, { llmOnGpu: true }))).toEqual(['cutout']);
+    expect(on(suggestGenerators(catalog, MACHINES.one8, { llmOnGpu: true }))).toEqual(['cutout', 'image-vulkan']);
   });
 
   it('1 x 24 GB, 64 GB RAM: image, cutout, 3D, sound, voice; video stays off (one card) but is offered with a warning', () => {

@@ -5,6 +5,7 @@
   "description": "Text-to-sound-effect with Stable Audio 3 Small SFX (stereo 44.1 kHz, fp16). Stores the same kind of master as the sound worker (24-bit PCM WAV); export / clip / peaks of these masters are CPU ops of the `sound` worker.",
   "license": "Stability AI Community License + Gemma Terms",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "stabilityai/stable-audio-3-small-sfx",
   "engine": {"id": "sa3", "label": "Stable Audio 3 Small SFX", "license": "Stability AI Community License + Gemma Terms", "default_steps": 8,
              "default_cfg_scale": 1.0, "max_seconds": 47, "sample_rate": 44100, "channels": 2},

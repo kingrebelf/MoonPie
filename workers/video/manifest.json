@@ -5,6 +5,7 @@
   "description": "Text, image, keyframe and reference-guided video (16 fps, up to 5 s / 81 frames, 480p or 720p). Wan 2.2 VACE-Fun A14B with the Lightx2v Lightning 4-step LoRA fused; weights stored fp8, computed fp16 on V100. One GPU, a pair or four with every denoising step split across them (context parallel; ~1.75x on the pair). Op recast: one piece of a character swap (source frames + person mask + pose guide + reference pictures).",
   "license": "Apache-2.0",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "wan2.2-vace-fun-a14b",
   "python_env": "${MOONPIE_RUNTIME}/envs/video",
   "python_version": "3.12.15",

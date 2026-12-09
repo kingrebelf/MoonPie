@@ -18,6 +18,7 @@
     "llama.cpp": "MIT"
   },
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "unsloth (per job: the run's base model)",
   "python_env": "${MOONPIE_TRAIN_ENVS}/train",
   "python_version": "3.12.15",

@@ -161,7 +161,8 @@ class Worker:
             found = shutil.which(binary)
             checks.append(Check(f"binary:{binary}", bool(found), found or "not on PATH"))
         gpus = int(self.manifest.get("gpus_per_replica", 1))
-        if gpus > 0:
+        # A worker whose model runs outside Python (image-sdcpp: sd-cli on Vulkan) has no torch to ask.
+        if gpus > 0 and self.manifest.get("self_check", {}).get("cuda", True):
             checks.append(self._cuda_check(gpus, need_cuda))
         try:
             checks.extend(self.self_check())

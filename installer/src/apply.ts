@@ -3,7 +3,8 @@ import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync,
 import { dirname, join } from 'node:path';
 import type { Answers, Layout } from './answers.js';
 import { ownerMustChange, readSecretInput, saveAnswers } from './answers.js';
-import type { Resolved } from './config.js';
+import { ninferBinaryPath, type Resolved } from './config.js';
+import { NINFER_FLAVORS } from '@moonpie/shared';
 import { downloadAll, type DownloadProgress } from './download.js';
 import { ufwCommands } from './network.js';
 import { installCommands, renderUnits, unitChange, type RenderedUnit } from './units.js';
@@ -299,6 +300,9 @@ export async function applyInstall(answers: Answers, layout: Layout, resolved: R
     }
   }
 
+  // 4b. Native GPU engines (docs/GPU-SUPPORT.md): NInfer for the cards it suits, stable-diffusion.cpp for image-vulkan.
+  await buildEngines(answers, layout, resolved, ui, dry, problems);
+
   // 5. config.json.
   ui.step('Configuration');
   const configText = `${JSON.stringify(resolved.configInput, null, 2)}\n`;
@@ -311,6 +315,17 @@ export async function applyInstall(answers: Answers, layout: Layout, resolved: R
     }
     would(`write ${layout.config}`);
     if (!dry) writeFileAtomic(layout.config, configText, 0o600);
+  }
+
+  // What runs where, for the GPU pool and Settings → Hardware (state/hardware.json).
+  if (resolved.hardware_state) {
+    const stateFile = join(layout.home, 'state', 'hardware.json');
+    would(`write ${stateFile} (the GPU scan: ${resolved.hardware_state.gpus.length} card(s), llama.cpp ${resolved.hardware_state.llm_backend ?? 'unknown'})`);
+    if (!dry) {
+      ensureDir(join(layout.home, 'state'), 0o700);
+      writeFileAtomic(stateFile, `${JSON.stringify(resolved.hardware_state, null, 2)}\n`, 0o600);
+    }
+    for (const [id, reason] of Object.entries(resolved.hardware_state.auto_disabled)) ui.warn(`${id} is switched off: ${reason}. Settings → Hardware can switch it on again after a card change.`);
   }
 
   if (options.modelsOnly) {
@@ -515,5 +530,48 @@ export async function applyInstall(answers: Answers, layout: Layout, resolved: R
 
   function saveNothing(): void {
     // Dry run: nothing is written, not even the answers file.
+  }
+}
+
+/** Build NInfer and sd-cli when the answers ask for them and they are not there yet. Long builds: each is confirmed. */
+async function buildEngines(answers: Answers, layout: Layout, resolved: Resolved, ui: Ui, dry: boolean, problems: string[]): Promise<void> {
+  const jobs: { title: string; target: string; command: string[]; confirm: string }[] = [];
+  const flavor = answers.hardware.ninfer;
+  if (flavor && !answers.hardware.ninfer_binary) {
+    const target = ninferBinaryPath(layout, flavor);
+    const card = resolved.hardware_state?.gpus.find((gpu) => NINFER_FLAVORS[flavor].compute_capabilities.includes(gpu.compute_capability ?? ''));
+    const arch = flavor === 'ampere' && card?.compute_capability ? ['--arch', card.compute_capability.replace('.', '')] : [];
+    jobs.push({
+      title: `NInfer (${NINFER_FLAVORS[flavor].title})`,
+      target,
+      command: [join(layout.repo, 'scripts', 'install-ninfer.sh'), '--flavor', flavor, ...arch, '--dest', join(layout.runtime, 'src', `ninfer-${flavor}`), '--link', target],
+      confirm: `Build NInfer for your ${card?.name ?? 'GPU'} now? It needs CUDA ${NINFER_FLAVORS[flavor].cuda} and takes 20 to 60 minutes.`,
+    });
+  }
+  if (resolved.selected.generators.includes('image-vulkan')) {
+    const target = join(layout.runtime, 'bin', 'sd-cli');
+    const backend = answers.hardware.sdcpp_backend ?? 'vulkan';
+    jobs.push({
+      title: `stable-diffusion.cpp (${backend})`,
+      target,
+      command: [join(layout.repo, 'scripts', 'install-sdcpp.sh'), '--backend', backend, '--dest', join(layout.runtime, 'src', 'stable-diffusion.cpp'), '--home', layout.home],
+      confirm: `Build stable-diffusion.cpp's sd-cli (${backend}) for image generation now? About 10 minutes.`,
+    });
+  }
+  if (jobs.length === 0) return;
+  ui.step('GPU engines');
+  for (const job of jobs) {
+    if (existsSync(job.target)) {
+      ui.info(`${job.title}: ${job.target} is already there`);
+      continue;
+    }
+    ui.info(`${job.title}:\n      ${job.command.join(' ')}`);
+    if (dry || !(await ui.confirm(job.confirm, true))) {
+      if (!dry) ui.warn(`${job.title} is not built: run the command above later; until then the models that need it cannot start.`);
+      continue;
+    }
+    const done = await run(job.command[0]!, job.command.slice(1), { timeoutMs: 3 * 3600_000 });
+    if (done.ok) ui.ok(`${job.title}: built (${job.target})`);
+    else problems.push(`${job.title}: the build failed: ${(done.stderr || done.stdout).trim().split('\n').slice(-3).join(' | ')}. Run the command above by hand to see why.`);
   }
 }

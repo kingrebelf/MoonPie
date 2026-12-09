@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { GpuSupportSchema, llmCanUse, NINFER_FLAVORS, workerVerdict, type GpuSupport } from '@moonpie/shared';
 import type { Machine } from './hardware.js';
 import { expandHome, fill, globSimple, repoRoot } from './util.js';
 import { existingInstallRoots, expandWorkerPaths, installerRoots } from './worker-paths.js';
@@ -49,6 +50,17 @@ const LlmEntrySchema = z.object({
      */
     offload: z.record(z.string(), z.unknown()).optional(),
     split_vram_mb: z.number().int().positive().optional(),
+    /**
+     * `ninfer`: the model runs on NInfer (docs/NINFER.md) from a `.ninfer` artifact, on a whole card of a kind one of
+     * `ninfer_flavors` builds for (packages/shared/src/gpu-support.ts). Offered only on such a machine.
+     */
+    engine: z.enum(['llama.cpp', 'ninfer']).default('llama.cpp'),
+    ninfer_flavors: z.array(z.enum(['volta', 'ampere', 'blackwell'])).default([]),
+    /** The model's `ninfer` settings. */
+    ninfer: z.record(z.string(), z.unknown()).optional(),
+    /** NInfer: chats at once and the most context one chat may use. */
+    parallel: z.number().int().min(1).optional(),
+    ctx_per_slot: z.number().int().min(1024).optional(),
   }),
   variants: z.array(z.object({
     id: z.string(), label: z.string(), recommended: z.boolean().default(false), min_gpu_vram_mb: z.number().int(), file: HfFileSchema,
@@ -76,6 +88,13 @@ export type EnvRecipe = z.infer<typeof EnvSchema>;
 const GeneratorEntrySchema = z.object({
   id: z.string(),
   worker: z.string(),
+  /**
+   * The pool model id the worker is registered as, when it is not the worker's own name: `image-sdcpp` serves as
+   * `image`, so every image route uses it. Default: `worker`.
+   */
+  pool_id: z.string().optional(),
+  /** Another engine for the same job (`image-vulkan` for `image`): the two are never installed together. */
+  alternative_of: z.string().optional(),
   group: z.enum(['image', '3d', 'sound', 'video', 'avatar']),
   title: z.string(),
   summary: z.string(),
@@ -141,6 +160,7 @@ export interface WorkerManifestLite {
   downloads?: ManifestDownload[];
   installer_notes?: string[];
   companions?: { worker: string }[];
+  gpu_support?: unknown;
 }
 
 export interface GeneratorModel extends GeneratorEntry {
@@ -152,6 +172,8 @@ export interface GeneratorModel extends GeneratorEntry {
   optional_bytes: number;
   /** True when the worker has an idle TTL: it never owns a home GPU and always borrows. */
   borrows: boolean;
+  /** What its engine needs from a GPU (manifest `gpu_support`; packages/shared/src/gpu-support.ts). */
+  gpu_support: GpuSupport;
 }
 
 export interface Catalog {
@@ -206,6 +228,7 @@ export function loadCatalog(options: { catalogDir?: string; workersDir?: string;
       download_bytes: required,
       optional_bytes: optional,
       borrows: typeof manifest.idle_ttl_s === 'number' && manifest.idle_ttl_s > 0,
+      gpu_support: GpuSupportSchema.parse(manifest.gpu_support ?? {}),
     };
   });
   return { llm: llm.models, generators: models, legacy_root: legacyRoot, legacy_hf_home: legacyHf, existing_install: Boolean(existing.MOONPIE_RUNTIME), roots, workers_dir: workersDir };
@@ -216,7 +239,8 @@ export function isOptionalDownload(entry: GeneratorEntry, download: ManifestDown
   return /^optional\b/i.test(download.note ?? '') || /\bOptional:/i.test(download.note ?? '');
 }
 
-export type Fit = 'fits' | 'tight' | 'no-gpu' | 'too-small' | 'low-ram';
+/** `no-support`: no card here can run its engine (an AMD card for a CUDA-only worker). */
+export type Fit = 'fits' | 'tight' | 'no-gpu' | 'too-small' | 'low-ram' | 'no-support';
 
 export interface FitResult {
   fit: Fit;
@@ -227,8 +251,15 @@ export interface FitResult {
 }
 
 /** Does a generator model fit this machine? */
-export function fitGenerator(model: Pick<GeneratorModel, 'title' | 'min_gpu_vram_mb' | 'vram_mb' | 'host_ram_mb' | 'gpus'>, machine: Pick<Machine, 'gpus' | 'ram_mb'>): FitResult {
-  if (machine.gpus.length === 0) return { fit: 'no-gpu', reason: 'needs an NVIDIA GPU; none was found', gpus: [] };
+export function fitGenerator(model: Pick<GeneratorModel, 'title' | 'min_gpu_vram_mb' | 'vram_mb' | 'host_ram_mb' | 'gpus'> & { gpu_support?: GpuSupport }, whole: Pick<Machine, 'gpus' | 'ram_mb'> & { detected?: Machine['detected'] }): FitResult {
+  if (whole.gpus.length === 0) return { fit: 'no-gpu', reason: 'needs a GPU; none was found', gpus: [] };
+  // Cards its engine can use at all (only known after a real scan; a synthetic machine has none listed).
+  let machine = whole;
+  if (whole.detected?.length) {
+    const verdict = workerVerdict(model.gpu_support, whole.detected);
+    if (!verdict.ok) return { fit: 'no-support', reason: verdict.reason, gpus: [] };
+    machine = { ...whole, gpus: whole.gpus.filter((gpu) => verdict.gpus.includes(gpu.index)) };
+  }
   const able = machine.gpus.filter((gpu) => gpu.vram_mb >= model.min_gpu_vram_mb).map((gpu) => gpu.index);
   const biggest = Math.max(...machine.gpus.map((gpu) => gpu.vram_mb));
   if (able.length === 0) return { fit: 'too-small', reason: `needs a GPU with ${gb(model.min_gpu_vram_mb)} of VRAM; the largest here has ${gb(biggest)}`, gpus: [] };
@@ -251,7 +282,9 @@ export function pickVariant(entry: LlmEntry, gpuVramMb: number): LlmEntry['varia
   return recommended ?? bySize.find((variant) => variant.min_gpu_vram_mb <= gpuVramMb) ?? null;
 }
 
-export function fitLlm(entry: LlmEntry, machine: Pick<Machine, 'gpus' | 'ram_mb'>): FitResult & { variant: string | null } {
+export function fitLlm(entry: LlmEntry, whole: Pick<Machine, 'gpus' | 'ram_mb'> & Partial<Pick<Machine, 'detected' | 'llama_build'>>): FitResult & { variant: string | null } {
+  if (entry.llm.engine === 'ninfer') return fitNinferLlm(entry, whole);
+  const machine = { ...whole, gpus: llmGpus(whole) };
   const smallest = [...entry.variants].sort((a, b) => a.file.size_bytes - b.file.size_bytes)[0];
   if (!smallest) return { fit: 'too-small', reason: 'no variant in the catalogue', gpus: [], variant: null };
   if (machine.gpus.length === 0) {
@@ -268,6 +301,28 @@ export function fitLlm(entry: LlmEntry, machine: Pick<Machine, 'gpus' | 'ram_mb'
 }
 
 const gb = (mb: number): string => `${Math.round(mb / 1024)} GB`;
+
+/** An NInfer model: only on the cards a NInfer build has kernels for, one whole card per replica. */
+function fitNinferLlm(entry: LlmEntry, machine: Pick<Machine, 'gpus' | 'ram_mb'> & Partial<Pick<Machine, 'ninfer'>>): FitResult & { variant: string | null } {
+  const variant = entry.variants[0]!;
+  const ninfer = machine.ninfer ?? null;
+  if (!ninfer || !entry.llm.ninfer_flavors.includes(ninfer.flavor.id)) {
+    return { fit: 'no-support', reason: `needs a card NInfer builds for this model: ${entry.llm.ninfer_flavors.map((id) => NINFER_FLAVORS[id].title).join(', ')}`, gpus: [], variant: null };
+  }
+  const able = machine.gpus.filter((gpu) => ninfer.gpus.includes(gpu.index) && gpu.vram_mb >= variant.min_gpu_vram_mb).map((gpu) => gpu.index);
+  if (able.length === 0) return { fit: 'too-small', reason: `needs a card with ${gb(variant.min_gpu_vram_mb)} to itself`, gpus: [], variant: null };
+  return { fit: 'fits', reason: `${ninfer.flavor.title} on GPU ${able.join(', ')}: about 1.7 times as fast as llama.cpp, several chats in one batch`, gpus: able, variant: variant.id };
+}
+
+/** The cards this machine's llama.cpp build reaches (a CUDA build: NVIDIA only). Without scan data: every card. */
+export function llmGpus(machine: Pick<Machine, 'gpus'> & Partial<Pick<Machine, 'detected' | 'llama_build'>>): Machine['gpus'] {
+  if (!machine.detected?.length || !machine.llama_build) return machine.gpus;
+  const backend = machine.llama_build.backend;
+  return machine.gpus.filter((gpu) => {
+    const card = machine.detected!.find((entry) => entry.index === gpu.index);
+    return !card || llmCanUse(backend, card);
+  });
+}
 
 export interface Detected {
   path: string;

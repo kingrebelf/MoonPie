@@ -1,0 +1,455 @@
+{
+  "id": "image-sdcpp",
+  "kind": "image",
+  "title": "FLUX.2 Klein 4B (stable-diffusion.cpp, Vulkan)",
+  "description": "Text-to-image and reference editing with FLUX.2 Klein 4B, the same model as the image worker, run by stable-diffusion.cpp on Vulkan (or ROCm / CUDA / CPU, whatever sd-cli was built with). For GPUs PyTorch cannot use: AMD Polaris (RX 470-590), Vega, RDNA, Intel Arc, older NVIDIA cards. Registered as the pool model `image`, so every image route uses it.",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "gpu_support": {
+    "backends": [
+      "cuda",
+      "rocm"
+    ],
+    "min_compute_capability": "5.0",
+    "max_compute_capability": null,
+    "note": "Runs on any GPU stable-diffusion.cpp's build reaches; Vulkan covers AMD (RX 400 series and newer), Intel Arc and NVIDIA. Moon-Pie treats it as available on every discrete card.",
+    "vulkan": true
+  },
+  "model_id": "leejet/FLUX.2-klein-4B-GGUF",
+  "python_env": "${MOONPIE_RUNTIME}/envs/image-sdcpp",
+  "python_version": "3.12",
+  "entry": "workers/image-sdcpp/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "SDCPP_BIN": "${MOONPIE_RUNTIME}/bin/sd-cli",
+      "SDCPP_DIFFUSION_MODEL": "${MOONPIE_HF_HOME}/hub/models--leejet--FLUX.2-klein-4B-GGUF/snapshots/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf",
+      "SDCPP_LLM": "${MOONPIE_HF_HOME}/hub/models--unsloth--Qwen3-4B-GGUF/snapshots/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
+      "SDCPP_VAE": "${MOONPIE_HF_HOME}/hub/models--Comfy-Org--Flux-2-Klein-4B/snapshots/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors"
+    },
+    "args": []
+  },
+  "model_paths": [
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--leejet--FLUX.2-klein-4B-GGUF/snapshots/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf",
+      "required": true,
+      "note": "FLUX.2 Klein 4B, Q4_0 GGUF, 2.3 GiB"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--unsloth--Qwen3-4B-GGUF/snapshots/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
+      "required": true,
+      "note": "Qwen3 4B text encoder, Q4_K_M GGUF, 2.3 GiB"
+    },
+    {
+      "path": "${MOONPIE_HF_HOME}/hub/models--Comfy-Org--Flux-2-Klein-4B/snapshots/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
+      "required": true,
+      "note": "FLUX.2 VAE, 321 MiB"
+    },
+    {
+      "path": "${MOONPIE_RUNTIME}/bin/sd-cli",
+      "required": true,
+      "note": "stable-diffusion.cpp's sd-cli (scripts/install-sdcpp.sh builds it)"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "leejet/FLUX.2-klein-4B-GGUF",
+      "revision": "3b1f5a9dc3abb32238b053aeb3d823c30afdacbd",
+      "files": [
+        "flux-2-klein-4b-Q4_0.gguf"
+      ],
+      "size_bytes": 2460378560,
+      "sha256": {
+        "flux-2-klein-4b-Q4_0.gguf": "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4"
+      },
+      "dest": "$HF_HOME/hub",
+      "note": "Apache-2.0. The diffusion model, quantised by stable-diffusion.cpp's author."
+    },
+    {
+      "repo": "unsloth/Qwen3-4B-GGUF",
+      "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+      "files": [
+        "Qwen3-4B-Q4_K_M.gguf"
+      ],
+      "size_bytes": 2497281312,
+      "sha256": {
+        "Qwen3-4B-Q4_K_M.gguf": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+      },
+      "dest": "$HF_HOME/hub",
+      "note": "Apache-2.0. Klein 4B's text encoder (sd-cli --llm)."
+    },
+    {
+      "repo": "Comfy-Org/Flux-2-Klein-4B",
+      "revision": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+      "files": [
+        "split_files/vae/flux2-vae.safetensors"
+      ],
+      "size_bytes": 336211292,
+      "sha256": {
+        "split_files/vae/flux2-vae.safetensors": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3"
+      },
+      "dest": "$HF_HOME/hub",
+      "note": "Apache-2.0. The FLUX.2 VAE without the gated FLUX.2-dev repository."
+    }
+  ],
+  "vram_mb": 6500,
+  "vram_mb_by_gpu": {},
+  "vram_note": "Weights 5.1 GiB plus activations at 1024x1024. On a 4 GB card set load_options.clip_on_cpu (the text encoder runs on the CPU) and vae_tiling.",
+  "host_ram_mb": 6000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 0,
+  "idle_ttl_s": null,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "startup_timeout_s": 60,
+  "shutdown_grace_s": 10,
+  "supports_park": false,
+  "unload_exits": false,
+  "default_op": "generate",
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "image.png",
+      "kind": "image",
+      "mime": "image/png"
+    }
+  ],
+  "limits": {
+    "max_size": 1536,
+    "max_references": 4,
+    "max_reference_bytes": 16777216
+  },
+  "load_options": {
+    "clip_on_cpu": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run the text encoder on the CPU (`--clip-on-cpu`): saves 2.5 GB of VRAM, a few seconds slower per image."
+    },
+    "vae_on_cpu": {
+      "type": "boolean",
+      "default": false,
+      "description": "Decode on the CPU (`--vae-on-cpu`)."
+    },
+    "vae_tiling": {
+      "type": "boolean",
+      "default": true,
+      "description": "Decode in tiles (`--vae-tiling`): needed on 8 GB cards at 1024x1024."
+    },
+    "offload_to_cpu": {
+      "type": "boolean",
+      "default": false,
+      "description": "Keep weights in RAM and move them to the GPU per step (`--offload-to-cpu`): for 4 GB cards."
+    },
+    "extra_args": {
+      "type": "array",
+      "default": [],
+      "description": "More sd-cli flags (no paths, no -o)."
+    }
+  },
+  "ops": {
+    "generate": {
+      "description": "Text-to-image; with reference_images it is an edit (kind 'edit'). FLUX.2 Klein 4B (GGUF) through stable-diffusion.cpp, for cards without CUDA (AMD, Intel, older NVIDIA).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Must not be blank"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9223372036854775807,
+            "default": 42,
+            "description": "Legacy default is 42, not random. null draws randrange(2**31). The parent sends seed+n for variation n."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 4,
+            "description": "The distilled model is tuned for 4"
+          },
+          "batch_seeds": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9223372036854775807
+            },
+            "description": "Variations in one pass (server setting generators.batch_variations.image): extra seeds made in the same pipeline call; variation n is written to batch/<n>/image.png. Text-to-image only. Default: none (one image, as before)."
+          },
+          "reference_images": {
+            "type": "array",
+            "maxItems": 4,
+            "default": [],
+            "description": "Blob references (PROTOCOL.md section 6). Covers the legacy reference_images_base64 and, resolved by the parent into paths, reference_image_ids; together at most 4. Each 1 byte..16 MiB; alpha is flattened onto white.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "base64": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "model",
+        "prompt",
+        "width",
+        "height",
+        "seed",
+        "steps",
+        "guidance_scale",
+        "kind",
+        "references",
+        "elapsed_seconds",
+        "image_pixels",
+        "backend"
+      ]
+    },
+    "convert": {
+      "description": "Legacy GET /v1/images/{id}/file: re-encode as png/jpg/webp with optional proportional resize (LANCZOS). CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "description": "Blob reference of the image"
+          },
+          "format": {
+            "type": "string",
+            "default": "png",
+            "description": "png, jpg or webp (422 'format must be png, jpg or webp')"
+          },
+          "quality": {
+            "type": "integer",
+            "default": 92,
+            "description": "Clamped to 40..100; ignored for png"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "description": "Either side given -> proportional; result must be 16..8192"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Returned sanitised (<=80 chars) in metadata.filename for the Content-Disposition stem"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.<format>",
+          "kind": "image"
+        }
+      ],
+      "result_metadata": [
+        "format",
+        "width",
+        "height",
+        "filename"
+      ]
+    },
+    "derive": {
+      "description": "Legacy POST /v1/images/{id}/derive: crop -> rotate clockwise -> flip_x -> flip_y -> resize. CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "crop": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "integer"
+            },
+            "default": null,
+            "description": "x, y, width, height in pixels"
+          },
+          "rotate": {
+            "type": "integer",
+            "default": 0,
+            "description": "Degrees clockwise, multiple of 90"
+          },
+          "flip_x": {
+            "type": "boolean",
+            "default": false
+          },
+          "flip_y": {
+            "type": "boolean",
+            "default": false
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 16,
+            "maximum": 8192,
+            "default": null
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 16,
+            "maximum": 8192,
+            "default": null
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "kind",
+        "width",
+        "height",
+        "has_alpha"
+      ]
+    },
+    "thumb": {
+      "description": "Legacy GET /v1/images/{id}/thumb: 512-px JPEG (quality 84), alpha composited on (46,51,60). CPU only.",
+      "requires_model": false,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "thumb.jpg",
+          "kind": "thumbnail",
+          "mime": "image/jpeg"
+        }
+      ],
+      "result_metadata": [
+        "width",
+        "height"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "PIL",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": [],
+    "cuda": false
+  },
+  "installer_notes": [
+    "No PyTorch: the Python environment only runs the worker protocol (Pillow, Starlette, Uvicorn). The model runs in sd-cli, one process per image, on the GPU the pool picked (GGML_VK_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES / CUDA_VISIBLE_DEVICES).",
+    "scripts/install-sdcpp.sh builds sd-cli (Vulkan by default) and links it to ${MOONPIE_RUNTIME}/bin/sd-cli."
+  ]
+}

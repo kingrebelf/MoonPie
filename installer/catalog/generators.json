@@ -24,6 +24,20 @@
       "detect_env": ["{root}/envs/flux2-api"]
     },
     {
+      "id": "image-vulkan", "worker": "image-sdcpp", "pool_id": "image", "alternative_of": "image", "group": "image",
+      "title": "FLUX.2 Klein 4B (images, any GPU)",
+      "summary": "The same image model run by stable-diffusion.cpp on Vulkan, for cards the CUDA image worker cannot use: AMD (RX 400 series and newer), Intel Arc, NVIDIA cards under 23 GB. Serves the same routes as `image`.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "FLUX.2 [klein] 4B (GGUF by leejet), Qwen3 4B and the FLUX.2 VAE are Apache-2.0; stable-diffusion.cpp is MIT." },
+      "default_choice": "install",
+      "min_gpu_vram_mb": 3500,
+      "env": {
+        "name": "image-sdcpp", "tool": "uv", "python": "3.12", "requirements": ["requirements.txt"],
+        "special": ["No PyTorch. sd-cli is built by scripts/install-sdcpp.sh (Vulkan by default; --backend rocm, cuda or cpu) and linked to {root}/bin/sd-cli; install.sh offers to build it on cards without CUDA."]
+      },
+      "detect_env": ["{root}/envs/image-sdcpp"],
+      "detect_tools": [{ "name": "sd-cli", "paths": ["{root}/bin/sd-cli"] }]
+    },
+    {
       "id": "cutout", "worker": "cutout", "group": "image",
       "title": "BiRefNet (background removal)",
       "summary": "Cuts the subject out of a picture. Used by `POST /v1/images/cutout`, by the Image Studio, and before image-to-3D.",

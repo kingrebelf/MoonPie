@@ -6,8 +6,8 @@ import { catalog, GB, MACHINES } from './helpers.js';
 
 describe('catalogue data', () => {
   it('loads, and every generator entry is backed by a worker manifest', () => {
-    expect(catalog.llm.map((entry) => entry.id)).toEqual(['qwen3.8-27b', 'qwen3.8-27b-uncensored', 'qwen4-35b-a3b']);
-    expect(catalog.generators.map((model) => model.id).sort()).toEqual(['3d', 'avatar', 'cutout', 'image', 'sound', 'sound-sa3', 'video', 'voice', 'voice-cosyvoice', 'voice-indextts']);
+    expect(catalog.llm.map((entry) => entry.id)).toEqual(['qwen3.8-27b', 'qwen3.8-27b-uncensored', 'qwen4-35b-a3b', 'qwen4-35b-a3b-ninfer']);
+    expect(catalog.generators.map((model) => model.id).sort()).toEqual(['3d', 'avatar', 'cutout', 'image', 'image-vulkan', 'sound', 'sound-sa3', 'video', 'voice', 'voice-cosyvoice', 'voice-indextts']);
     for (const model of catalog.generators) {
       expect(model.manifest.id, model.id).toBe(model.worker);
       // The smallest usable card is never far above the scheduler's reservation (sound peaks above its gate).

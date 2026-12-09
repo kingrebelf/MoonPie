@@ -15,6 +15,8 @@ import type { Machine } from './hardware.js';
  *  3. A model whose licence forbids commercial use (avatar) is off: opt in knowingly.
  *  4. Otherwise the catalogue's `default_choice` (Stable Audio 3 is off: its licence has a revenue threshold).
  *  5. A model whose dependency is off is off too (avatar needs voice; 3D needs cutout).
+ *  6. No card can run its engine (an AMD card, a CUDA-only worker): off, and written to the config switched off.
+ *  7. An alternative engine (`alternative_of`: image-vulkan for image) is on only where the main one cannot run.
  */
 
 export interface GeneratorSuggestion {
@@ -28,10 +30,14 @@ export interface GeneratorSuggestion {
 
 const gb = (mb: number): string => `${Math.round(mb / 1024)} GB`;
 
-export function suggestGenerators(catalog: Pick<Catalog, 'generators'>, machine: Pick<Machine, 'gpus' | 'ram_mb'>, options: { llmOnGpu: boolean }): Record<string, GeneratorSuggestion> {
+export function suggestGenerators(catalog: Pick<Catalog, 'generators'>, machine: Pick<Machine, 'gpus' | 'ram_mb'> & { detected?: Machine['detected'] }, options: { llmOnGpu: boolean }): Record<string, GeneratorSuggestion> {
   const out: Record<string, GeneratorSuggestion> = {};
   for (const model of catalog.generators) {
     const fit = fitGenerator(model, machine);
+    if (fit.fit === 'no-support') {
+      out[model.id] = { choice: 'skip', reason: `no card here runs it: ${fit.reason}`, warning: `${model.title}: ${fit.reason}. It will be written to the config switched off; Settings → Hardware switches it on after a card change`, fit };
+      continue;
+    }
     if (fit.fit === 'no-gpu' || fit.fit === 'too-small' || fit.fit === 'low-ram') {
       out[model.id] = { choice: 'skip', reason: `does not fit: ${fit.reason}`, warning: `${model.title} ${fit.reason}; it will be written to the config disabled unless the hardware changes`, fit };
       continue;
@@ -61,6 +67,17 @@ export function suggestGenerators(catalog: Pick<Catalog, 'generators'>, machine:
       continue;
     }
     out[model.id] = { choice: 'install', reason: fit.fit === 'fits' ? 'suggested: fits here' : `suggested: ${fit.reason}`, warning: null, fit };
+  }
+  // Another engine for the same job (image-vulkan for image): only where the main one cannot run, never both.
+  for (const model of catalog.generators) {
+    const main = model.alternative_of ? out[model.alternative_of] : undefined;
+    const own = out[model.id]!;
+    if (!main) continue;
+    if (main.choice === 'install' || main.fit.fit === 'fits' || main.fit.fit === 'tight') {
+      out[model.id] = { ...own, choice: 'skip', reason: `off: ${model.alternative_of} runs here (the faster PyTorch build)`, warning: `${model.title} and ${model.alternative_of} serve the same routes; only one of them is installed` };
+    } else if (own.choice === 'install' || own.fit.fit === 'fits' || own.fit.fit === 'tight') {
+      out[model.id] = { ...own, choice: 'install', reason: `suggested: ${model.alternative_of} cannot run here (${main.fit.reason})`, warning: null };
+    }
   }
   // A model whose dependency is off is off too.
   for (let changed = true; changed; ) {
