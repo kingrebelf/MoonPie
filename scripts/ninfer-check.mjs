@@ -11,7 +11,19 @@ const MODEL = process.env.MOONPIE_MODEL ?? 'qwen4-ninfer';
 const only = new Set(process.argv.slice(2));
 const results = [];
 
-async function call(path, body, { stream = false, timeoutMs = 1_800_000 } = {}) {
+// Moon-Pie answers 503 `model_loading` after `settings.queue.loading_answer_s` while the model loads (so a proxy does
+// not cut the request off): send it again, as a client should.
+async function call(path, body, options = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = await callOnce(path, body, options);
+    if (result.status !== 503 || attempt >= 20) return result;
+    const loading = result.json?.error?.code === 'model_loading' || /model_loading/.test(result.text ?? '') || (result.events ?? []).some((event) => event?.error?.code === 'model_loading');
+    if (!loading) return result;
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+}
+
+async function callOnce(path, body, { stream = false, timeoutMs = 1_800_000 } = {}) {
   const started = performance.now();
   const res = await fetch(`${URL_BASE}${path}`, {
     method: body ? 'POST' : 'GET',
