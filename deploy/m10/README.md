@@ -18,6 +18,8 @@ The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `work
 | 2 | Voice (`voice`) | Kokoro and Chatterbox (`workers/voice`, unchanged); Whisper on the CPU | ~7× faster than real time |
 | 3 | Video (`video`) | stable-diffusion.cpp sd-cli, Wan2.1-T2V-1.3B | ~17 min per 2 s clip (480x272, upscaled) |
 | 4 | P400 | reserved for OpenJev | — |
+| 7 | Cutout (`cutout`) | `workers/cutout` unchanged, env `cutout-m10` (torch 2.14.1 cu126, torchvision 0.29.1) | ~5 s per image, 2.4 GB peak |
+| 8 | Sound effects (`sound-sa3`) | `workers/sound-sa3` unchanged, env `sa3-m10`; `sound-post` (CPU export/clip/peaks) in env `sound-post` | ~4 s per 5 s clip, 2.7 GB |
 | 5, 7, 8 | Agent fleet and second chat model | Gemma-4 E2B, 3 slots per replica; pinned (`pool.pinned`) so one replica stays loaded on GPU 5 | ~26 tok/s per chat |
 | 6 | Chat (default LLM) | Qwen4-35B-A3B UD-Q4_K_XL, experts in RAM (`--cpu-moe`), 2 chats × 128k context, q8_0 KV cache | ~7.9 tok/s alone, ~5.8 each with two chats |
 
@@ -76,6 +78,22 @@ Updating the submodule removes the patch. `workers/music-acecpp --self-check` re
 - **Adapter Python environments.** These live in `/data/moonpie-data/runtime/envs/`:
   - `sdcpp-adapter`, `acecpp-adapter` and `sdcpp-video-adapter` contain only starlette, uvicorn and Pillow. They have no torch.
   - `voice-m10` has torch 2.14.1+cu126.
+
+## Workers turned off on M10s
+
+These are `enabled: false` in the config, so the Studio doesn't offer them and their jobs don't wait in the queue:
+
+| Worker | Why it's off |
+|---|---|
+| `sound` (MOSS) | Needs 15.5 GB |
+| `3d` and `3d-post` (TRELLIS) | Too heavy for these cards, and they depend on V100-era libraries |
+| `avatar` | Same as 3d |
+| `voice-cosyvoice` | Too slow (CosyVoice runs 2.35× slower than real time) |
+| `voice-indextts` | No Maxwell build |
+
+With MOSS off, a `POST /v1/sounds` request that names no engine now goes to the first installed engine (`kinds.ts`).
+
+Cutout and sound effects share GPUs 7 and 8 with Gemma's extra fleet replicas: about 3.9 GB plus 2.5 GB each, which fits.
 
 ## Known limits
 

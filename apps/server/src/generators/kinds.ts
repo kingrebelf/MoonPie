@@ -490,7 +490,9 @@ export class Generators {
   /** `POST /v1/sounds` (legacy SoundRequest, spec 2.3.2). */
   sounds(caller: Caller, body: Record<string, unknown>): JobRecord[] {
     const prompt = text(body.prompt, 'prompt', 2, 600, { strip: false }).trim();
-    const engineName = body.engine === undefined || body.engine === null ? 'moss' : String(body.engine);
+    // No engine named: the first one installed here (MOSS needs 15.5 GB and is off on 8 GB cards), else MOSS as before.
+    const installed = (Object.keys(SOUND_ENGINES) as SoundEngine[]).find((id) => this.pool.hasGenerator(SOUND_ENGINES[id].model));
+    const engineName = body.engine === undefined || body.engine === null ? (installed ?? 'moss') : String(body.engine);
     if (engineName !== 'moss' && engineName !== 'sa3') throw unprocessable('engine must be moss or sa3');
     const engine = SOUND_ENGINES[engineName];
     // The legacy API stopped every engine at 30 s; each engine now goes to its own limit (MOSS 30 s, Stable Audio 3 47 s).

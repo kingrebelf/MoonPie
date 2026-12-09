@@ -176,6 +176,68 @@
         "min_replicas": 1,
         "warm_start": true,
         "idle_ttl_s": 0
+      },
+      "cutout": {
+        "enabled": true,
+        "home": [
+          7
+        ],
+        "eligible": [
+          7,
+          8
+        ],
+        "vram_mb_by_gpu": {},
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/cutout-m10/bin/python",
+          "env": {
+            "HF_HOME": "/data/moonpie-data/models/hf",
+            "CUTOUT_POSE_DIR": "/data/moonpie-data/runtime/models/dwpose"
+          }
+        }
+      },
+      "sound-sa3": {
+        "enabled": true,
+        "home": [
+          8
+        ],
+        "eligible": [
+          8,
+          7
+        ],
+        "vram_mb": 2700,
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/sa3-m10/bin/python",
+          "env": {
+            "HF_HOME": "/data/moonpie-data/models/hf"
+          }
+        }
+      },
+      "sound-post": {
+        "enabled": true,
+        "spawn": {
+          "cmd": "/data/moonpie-data/runtime/envs/sound-post/bin/python",
+          "env": {
+            "HF_HUB_OFFLINE": "1"
+          }
+        }
+      },
+      "3d": {
+        "enabled": false
+      },
+      "3d-post": {
+        "enabled": false
+      },
+      "sound": {
+        "enabled": false
+      },
+      "avatar": {
+        "enabled": false
+      },
+      "voice-cosyvoice": {
+        "enabled": false
+      },
+      "voice-indextts": {
+        "enabled": false
       }
     },
     "pinned": [
