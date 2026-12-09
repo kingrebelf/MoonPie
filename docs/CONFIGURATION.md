@@ -134,8 +134,25 @@ An entry has `type: "llama-server"` (the server starts and stops `llama-server` 
 | `models.llm[].thinking.off` | object |  | required |  |
 | `models.llm[].thinking.on` | object | unset |  |  |
 | `models.llm[].type` | `"llama-server"` |  | required | Entry type (the discriminator). |
-| `models.llm[].binary` | string | unset |  | llama-server binary; falls back to `settings.llm.binary`. |
+| `models.llm[].engine` | `"llama.cpp"` \| `"ninfer"` | `"llama.cpp"` |  | What runs the model: `llama.cpp` (llama-server and a GGUF file) or `ninfer` (ninfer-serve and a `.ninfer` artifact named in `gguf`; docs/NINFER.md). |
+| `models.llm[].binary` | string | unset |  | The server binary; falls back to `settings.llm.binary` (llama.cpp) or `settings.llm.ninfer_binary` (NInfer). |
 | `models.llm[].gguf` | string |  | required, not empty | Path of the GGUF weights. |
+| `models.llm[].ninfer` | object |  |  | NInfer settings: speculative decoding, KV type, where Qwen 4's n-gram table lives (docs/NINFER.md). Only used with `engine: "ninfer"`. |
+| `models.llm[].ninfer.spec` | `"none"` \| `"mtp"` \| `"dflash"` \| `"dflash2"` \| `"dspark"` | unset |  | Speculative decoding (`--spec`): `mtp`, `dflash2` (Qwen4, Qwen3.8 27B), `dspark` (Inkling-2-Mini) or `none`. The artifact must contain the weights of the one chosen. Unset: none. |
+| `models.llm[].ninfer.draft_tokens` | integer | unset | min 1, max 15 | Most tokens drafted per step (`--draft-tokens`): MTP 1-5, DFlash2 1-15, DSpark 1-7. Unset: the backend's default. |
+| `models.llm[].ninfer.proposal_head` | `"full"` \| `"optimized"` | unset |  | Draft proposal head (`--proposal-head`): `full` (higher acceptance) or `optimized` (smaller, slightly faster per round). The artifact must contain it. |
+| `models.llm[].ninfer.lookup_ngram` | integer | unset | min 1, max 16 | Context-lookup n-gram drafting (`--lookup-ngram`): proposes text the conversation already contains. Helps code edits, JSON and tool echoes. Unset: off. |
+| `models.llm[].ninfer.lookup_draft_tokens` | integer | unset | min 1, max 15 | Most tokens the n-gram lookup proposes per step (`--lookup-draft-tokens`): up to 15 with `spec: none`, else at most `draft_tokens`. |
+| `models.llm[].ninfer.kv_dtype` | `"bf16"` \| `"int8"` \| `"fp8"` \| `"nvfp4"` \| `"k8v4"` | `"fp8"` |  | KV cache representation (`--kv-dtype`). `fp8` holds about twice the context of `bf16` with NInfer's own V100 kernels. |
+| `models.llm[].ninfer.linear_state_dtype` | `"fp32"` \| `"bf16"` | `"fp32"` |  | Linear-attention (GDN) state representation (`--linear-state-dtype`). `bf16` frees VRAM for context. |
+| `models.llm[].ninfer.ple_placement` | `"auto"` \| `"host"` \| `"disk"` | `"auto"` |  | Where Qwen 4's n-gram (PLE) table lives (`--ple-placement`): `host` RAM (needs about 19 GiB free), `disk` (read with io_uring), or `auto`. |
+| `models.llm[].ninfer.context_capacity_mb` | integer | unset | min 256 | VRAM for the shared KV and state pool of all chats (`--context-capacity`). Unset: auto, what is left of the GPU after weights and workspace. |
+| `models.llm[].ninfer.memory_headroom_mb` | integer | `512` | min 0 | VRAM NInfer leaves out of its startup plan (`--memory-headroom`). |
+| `models.llm[].ninfer.host_cache_mb` | integer | `0` | min 0 | Pinned host RAM for prefixes that spill off the GPU (`--host-cache-capacity`). Counted in the pool's host-RAM gate. 0 = none. |
+| `models.llm[].ninfer.prefill_chunk` | integer | unset | min 128, max 65536 | Prompt tokens processed per step (`--prefill-chunk`), a multiple of 128. Unset: the model's default. |
+| `models.llm[].ninfer.cuda_graph` | boolean | `true` |  | CUDA graph decode (`--cuda-graph`). Off only to debug. |
+| `models.llm[].ninfer.vision` | boolean | `false` |  | Load the vision encoder that the artifact contains (`--vision`), so chats may send pictures. Costs VRAM. |
+| `models.llm[].ninfer.preserve_thinking` | boolean | unset |  | Keep earlier turns' thinking in the prompt (`--preserve-thinking`). Unset: the model's template default. |
 | `models.llm[].mmproj` | string | unset |  | Path of the multimodal projector. Set it to enable vision. |
 | `models.llm[].draft` | object |  |  | Speculative decoding: a draft / MTP model and the `--spec-type` to use with it. |
 | `models.llm[].draft.enabled` | boolean | `true` |  | Use speculative decoding. Off: llama-server starts without the draft flags (and without the draft's VRAM); the drafter stays configured. |
@@ -867,6 +884,7 @@ Everything here applies at once.
 | Key | Type | Default | Constraints | Description |
 |---|---|---|---|---|
 | `settings.llm.binary` | string | `"llama-server"` |  | Default llama-server binary for managed models. |
+| `settings.llm.ninfer_binary` | string | `"ninfer-serve"` |  | Default ninfer-serve binary for models with `engine: "ninfer"` (scripts/install-ninfer.sh builds it). |
 | `settings.llm.port_base` | integer | `7300` | min 1024, max 65000 | First loopback port handed to managed llama-server replicas (the next free port from here on, at most 200 ports are tried; keep them clear). |
 | `settings.llm.autostart` | boolean | `true` |  | Start the default model's `min_replicas` at boot instead of on first request. |
 | `settings.llm.min_residency_s` | integer | `60` | min 0 | A freshly loaded replica is not swapped out for this long unless a higher class waits. |

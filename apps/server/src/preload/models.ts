@@ -17,7 +17,7 @@ export interface PreloadModelDef {
 }
 
 /** Extensions of files a worker loads as weights. Code, configs and tokenizers are left out (small, and not worth it). */
-export const WEIGHT_EXTENSIONS = ['.safetensors', '.gguf', '.bin', '.pt', '.pth', '.ckpt', '.onnx', '.model', '.pkl', '.npz', '.engine'];
+export const WEIGHT_EXTENSIONS = ['.safetensors', '.gguf', '.bin', '.pt', '.pth', '.ckpt', '.onnx', '.model', '.pkl', '.npz', '.engine', '.ninfer'];
 
 export function isWeightFile(path: string): boolean {
   const lower = path.toLowerCase();

@@ -370,6 +370,11 @@ export class LlmGateway {
   }
 
   /** A LoRA entry without its own thinking switch uses its base's. */
+  /** The engine answering a model's requests (a LoRA entry runs on llama.cpp: NInfer has no adapters). */
+  static engineOf(model: LlmModel): 'llama.cpp' | 'ninfer' {
+    return model.type === 'llama-server' ? model.engine : 'llama.cpp';
+  }
+
   private thinkingOf(model: LlmModel): LlmModel['thinking'] {
     if (model.thinking || model.type !== 'lora') return model.thinking;
     return this.ctx.models.get(model.base)?.thinking;
@@ -595,7 +600,7 @@ export class LlmGateway {
       trace.grantedAt = Date.now();
       trace.replica = lease.replicaId;
       this.swarms.started(trace.swarmKey);
-      const { body } = prepareBody(call.kind, { ...callBody, stream: false }, lease.upstreamModel, this.thinkingOf(call.admission.model));
+      const { body } = prepareBody(call.kind, { ...callBody, stream: false }, lease.upstreamModel, this.thinkingOf(call.admission.model), LlmGateway.engineOf(call.admission.model));
       const response = await this.callUpstream(lease, spec.upstreamPath, LlmGateway.withLora(body, lease.loras, call.admission.model, call.kind), 'application/json', abort.signal);
       const text = (await readAll(response)).toString('utf8');
       const status = response.statusCode ?? 502;
@@ -922,7 +927,7 @@ export class LlmGateway {
     trace.replica = lease.replicaId;
     this.swarms.started(trace.swarmKey);
 
-    const prepared = prepareBody(kind, clientBody, lease.upstreamModel, this.thinkingOf(trace.admission.model));
+    const prepared = prepareBody(kind, clientBody, lease.upstreamModel, this.thinkingOf(trace.admission.model), LlmGateway.engineOf(trace.admission.model));
     let upstream: IncomingMessage;
     try {
       upstream = await this.callUpstream(lease, spec.upstreamPath, LlmGateway.withLora(prepared.body, lease.loras, trace.admission.model, kind), 'text/event-stream', abort.signal);

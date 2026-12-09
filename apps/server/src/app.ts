@@ -173,7 +173,7 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   const limits = new RateLimits(settings);
   const supervisor = new Supervisor(paths);
   const models = new ModelRegistry(config);
-  const replicas = new ReplicaManager(config, models, supervisor, secrets, db, log);
+  const replicas = new ReplicaManager(config, models, supervisor, secrets, db, log, paths.state);
   const queue = new QueueManager(replicas, settings);
   const accounts = core.accounts;
   accounts.modelId = (name) => models.resolve(name)?.id;

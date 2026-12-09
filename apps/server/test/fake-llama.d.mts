@@ -11,6 +11,8 @@ export interface FakeLlamaOptions {
   startupDelayMs?: number;
   /** Like llama-server's `LLAMA_API_KEY`: every endpoint but /health and the model list answers 401 without it. */
   apiKey?: string | null;
+  /** Behave like ninfer-serve: only /health is open; no /props, /slots or /tokenize. */
+  ninfer?: boolean;
 }
 
 export interface FakeLlamaState {
