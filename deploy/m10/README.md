@@ -19,7 +19,7 @@ The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `work
 | 3 | Video (`video`) | stable-diffusion.cpp sd-cli, Wan2.1-T2V-1.3B | ~17 min per 2 s clip (480x272, upscaled) |
 | 4 | P400 | reserved for OpenJev | — |
 | 5, 7, 8 | Agent fleet and second chat model | Gemma-4 E2B, 3 slots per replica; pinned (`pool.pinned`) so one replica stays loaded on GPU 5 | ~26 tok/s per chat |
-| 6 | Chat (default LLM) | Qwen4-35B-A3B UD-IQ3_XXS, experts in RAM (`--cpu-moe`), threads on CPU socket 0 | ~5.5–6.5 tok/s in real chats |
+| 6 | Chat (default LLM) | Qwen4-35B-A3B UD-Q4_K_XL, experts in RAM (`--cpu-moe`), 2 chats × 128k context, q8_0 KV cache | ~7.9 tok/s alone, ~5.8 each with two chats |
 
 `config.m10.example.json` holds these settings as they run on Edge. Merge its keys into `<moonpie home>/config.json`, then restart Moon-Pie.
 
@@ -45,6 +45,16 @@ The worker adapters live in `workers/image-sdcpp`, `workers/music-acecpp`, `work
   - `-t 24` measured slightly faster than 28 in real chats.
 - Only the default LLM keeps `min_replicas`. Every other LLM loads on demand and leaves after `idle_ttl_s`. To keep Gemma
   ready next to Qwen4, it is listed in `pool.pinned`.
+- Qwen4 settings, measured with real chat requests (Edge, one M10, 2026-12-08):
+  - **Quant.** UD-Q4_K_XL is about 30% faster than UD-IQ3_XXS (8.6 vs 6.6 tok/s at short context): this AVX2 Xeon decodes IQ3 experts slowly.
+  - **Context.** 2 × 128k needs `kv_cache_type: q8_0`; the f16 cache does not fit. The mmproj (0.9 GB) runs on the CPU (`--no-mmproj-offload`), because on the GPU it leaves under 0.3 GB free.
+  - **Load mode.** `-lm none` (the old `--no-mmap`) is about 5% faster.
+  - **No gain:**
+    - experts back on the GPU (`-ncmoe 29`)
+    - `--moe-cache-mib`
+    - CPU-only (4.3 tok/s)
+    - splitting over two M10s (slower)
+  - **Long prompts read at about 40–75 tok/s.** A 25k-token prompt takes about 11 minutes, and generation at that depth drops to about 5 tok/s.
 - MTP draft models crash on sm_50 with an illegal memory access, so leave `draft` unset.
 
 ## Music: ggml patch for acestep.cpp
