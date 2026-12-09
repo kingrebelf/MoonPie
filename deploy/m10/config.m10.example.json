@@ -3,6 +3,9 @@
   "settings": {
     "llm": {
       "binary": "/data/llama.cpp/llama-server-m10"
+    },
+    "decisions": {
+      "enabled": false
     }
   },
   "models": {

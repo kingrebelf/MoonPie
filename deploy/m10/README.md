@@ -90,6 +90,9 @@ These are `enabled: false` in the config, so the Studio doesn't offer them and t
 | `avatar` | Same as 3d |
 | `voice-cosyvoice` | Too slow (CosyVoice runs 2.35× slower than real time) |
 | `voice-indextts` | No Maxwell build |
+| Decisions (`settings.decisions.enabled`) | Off until OpenJev is set up on the P400 (GPU 4) |
+
+The Studio hides any tab whose engine is off or missing (`apps/web/src/app/studioAvailability.ts`). On Edge that's 3D, Avatar, Train and Decisions.
 
 With MOSS off, a `POST /v1/sounds` request that names no engine now goes to the first installed engine (`kinds.ts`).
 
