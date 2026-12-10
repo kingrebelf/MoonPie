@@ -8,6 +8,7 @@ import type { GeneratorsConfig } from '../files.js';
 import type { JobRecord, JobService } from '../jobs.js';
 import type { Generators } from '../kinds.js';
 import { TrainingAdapters } from './adapters.js';
+import { ImageLoras, imageLoraRoutes } from './image-loras.js';
 import { DatasetStore, type TrainingSettings } from './datasets.js';
 import { trainingRoutes } from './routes.js';
 import { TrainingRuns, type ModelRegistrar } from './runs.js';
@@ -17,6 +18,7 @@ import type { TeacherCall } from './synth.js';
 export { DatasetStore } from './datasets.js';
 export { TrainingAdapters } from './adapters.js';
 export { TrainingRuns } from './runs.js';
+export { ImageLoras, resolveImageLoras } from './image-loras.js';
 
 /** A teacher call through the server's own LLM gateway, as the caller (queued and accounted like a chat request). */
 export function gatewayTeacher(ctx: AppContext, principal: Principal, model: string): TeacherCall {
@@ -42,6 +44,8 @@ export interface Training {
   adapters: TrainingAdapters;
   /** The Dataset Library (browser, downloads, versions, builder, images). */
   library: DatasetLibraryService;
+  /** Image LoRAs (FLUX.2 Klein) trained from image datasets (image-loras.ts). */
+  imageLoras: ImageLoras;
   start(): Promise<void>;
   stop(): void;
 }
@@ -66,7 +70,9 @@ export function createTraining(ctx: AppContext, jobs: JobService, gen: Generator
   const runs = new TrainingRuns(ctx, jobs, gen, pool, datasets, settings, registrar);
   const adapters = new TrainingAdapters(ctx, jobs, gen, runs, settings);
 
-  jobs.workerHooks.set('train', (record, event) => runs.onWorkerEvent(record, event));
+  // Image LoRA runs are jobs of kind train too (on the image worker): their events go to their own service.
+  let imageLoras: ImageLoras | null = null;
+  jobs.workerHooks.set('train', (record, event) => (record.params.meta.image_lora === true ? imageLoras?.onWorkerEvent(record, event) : runs.onWorkerEvent(record, event)));
   jobs.resumers.set('train', (record) => runs.resumeSpec(record));
   const settle = (record: JobRecord): void => {
     const work = async (): Promise<void> => {
@@ -84,12 +90,15 @@ export function createTraining(ctx: AppContext, jobs: JobService, gen: Generator
   });
   ctx.routes.addAll(trainingRoutes({ datasets, runs, adapters, jobs, settings }));
   const library = createDatasetLibrary(ctx, datasets, pool, settings, ctx.datasetHubHooks ?? {});
+  imageLoras = new ImageLoras({ ctx, jobs, pool, datasets, images: () => library.images, teacherFor: (principal, model) => gatewayTeacher(ctx, principal, model) });
+  ctx.routes.addAll(imageLoraRoutes(imageLoras));
 
   return {
     datasets,
     runs,
     adapters,
     library,
+    imageLoras,
     async start() {
       // What finished while the server was down: imports, exports, and runs whose export never started.
       await datasets.recover();

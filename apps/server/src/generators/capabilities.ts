@@ -125,6 +125,10 @@ export class Capabilities {
               variations: { type: 'integer', minimum: 1, maximum: 4, default: 1 },
               reference_images_base64: { type: 'array', maxItems: 4, items: { type: 'string' } },
               reference_image_ids: { type: 'array', maxItems: 4, items: { type: 'string' } },
+              loras: {
+                type: 'array', maxItems: 3, description: 'Image LoRAs trained in the Training studio (GET /v1/images/loras); put the trigger word in the prompt',
+                items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, scale: { type: 'number', minimum: -2, maximum: 2, default: 1 }, step: { type: 'integer', minimum: 1 } } },
+              },
               name: { type: 'string', maxLength: 80 },
             },
           },

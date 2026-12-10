@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import clsx from 'clsx';
-import { Database, FlaskConical, GraduationCap, LayoutDashboard, RefreshCw, Rocket, X } from 'lucide-react';
+import { Database, FlaskConical, GraduationCap, ImagePlus, LayoutDashboard, RefreshCw, Rocket, X } from 'lucide-react';
 import type { Dataset, TrainingEstimate, TrainingInfo, TrainingMethod, TrainingMetricPoint, TrainingRun } from '@moonpie/shared';
 import { Callout, IconButton } from '../components/core';
 import { Tabs } from '../components/data';
@@ -15,12 +15,13 @@ import { useRunPoints } from './hooks';
 import { draftFromRequest, isActiveRun, newDraft, withMethod, type DatasetRowsPage, type TrainingDraft, type TrainingHost, type WizardStep } from './model';
 import { Overview } from './Overview';
 import { VoiceModels } from './VoiceModels';
+import { MediaTraining } from './MediaTraining';
 import { RunDetail } from './RunDetail';
 import { RunsList } from './RunsList';
 import { NewRunWizard } from './Wizard';
 import './training.css';
 
-export type TrainingTab = 'overview' | 'datasets' | 'new' | 'runs';
+export type TrainingTab = 'overview' | 'datasets' | 'new' | 'runs' | 'media';
 
 export interface TrainingView {
   tab: TrainingTab;
@@ -81,7 +82,7 @@ function writeDraft(key: string | undefined, d: TrainingDraft): void {
   }
 }
 
-const TAB_ICON = { overview: LayoutDashboard, datasets: Database, new: Rocket, runs: FlaskConical } as const;
+const TAB_ICON = { overview: LayoutDashboard, datasets: Database, new: Rocket, runs: FlaskConical, media: ImagePlus } as const;
 
 /**
  * The Training studio (`@moonpie/ui/training`): fine-tune, align, distil and pre-train language models on the
@@ -193,6 +194,7 @@ export function TrainingStudio(props: TrainingStudioProps) {
     { id: 'datasets' as const, label: 'Datasets', count: datasets.length },
     { id: 'new' as const, label: 'New run' },
     { id: 'runs' as const, label: 'Runs', count: runs.length },
+    ...(props.host?.imageLoras || props.host?.voices ? [{ id: 'media' as const, label: 'Voices & images' }] : []),
   ].map((t) => {
     const Icon = TAB_ICON[t.id];
     return { ...t, icon: <Icon size={15} aria-hidden /> };
@@ -241,6 +243,7 @@ export function TrainingStudio(props: TrainingStudioProps) {
             {host?.voices && <VoiceModels voices={host.voices} />}
           </>
         )}
+        {view.tab === 'media' && <MediaTraining host={host} datasets={datasets} onGoDatasets={() => setView({ tab: 'datasets' })} />}
         {view.tab === 'datasets' && props.host?.library && (
           <DatasetLibrary
             host={host}

@@ -21,3 +21,4 @@ export { RunsList, filterRuns, type RunsListProps, type RunStateFilter } from '.
 export { useRunPoints } from './hooks';
 export { HINTS, type HintId } from './hints';
 export * from './model';
+export { MediaTraining, ImageLoraCard, NewImageLora } from './MediaTraining';

@@ -52,6 +52,7 @@ class ImageWorker(Worker):
         self.on_gpu = False
         self.gpu_lock = threading.RLock()
         self.device_name: str | None = None
+        self.loras = None                    # lora_lite.Merged of the adapters merged into the transformer now
 
     def add_arguments(self, parser) -> None:
         parser.add_argument("--allow-any-gpu", action="store_true",
@@ -82,16 +83,48 @@ class ImageWorker(Worker):
             torch.cuda.empty_cache()
         return {"allocated_gib": round(torch.cuda.memory_allocated(0) / 1024**3, 2), "dtype": "fp16"}
 
+    # ------------------------------------------------------------------ LoRAs (docs/TRAINING.md "Image LoRAs")
+    def drop_loras(self) -> None:
+        """Take every merged adapter out of the transformer (exactly: the original weights were kept)."""
+        if self.loras is not None:
+            self.loras.restore()
+            self.loras = None
+
+    def use_loras(self, items: list, ctx) -> list[dict]:
+        """Merge the job's adapters ({path, scale}) into the transformer, unless they are merged already. Returns what
+        is in use. Called under gpu_lock."""
+        from moonpie_worker import lora_lite
+        from lora_train import PREFIX
+        wanted = [{"path": str(ctx.resolve_input(item["path"], "loras")), "scale": float(item.get("scale", 1.0))}
+                  for item in items or []]
+        key = lora_lite.adapters_key(wanted) if wanted else None
+        if self.loras is not None and self.loras.key == key:
+            return wanted
+        self.drop_loras()
+        if not wanted:
+            return []
+        merged = lora_lite.Merged(self.pipeline.transformer)
+        for index, item in enumerate(wanted):
+            try:
+                merged.apply(item["path"], item["scale"], PREFIX)
+            except ValueError as exc:
+                raise SpecError(f"loras[{index}]: {exc}", field="loras") from exc
+        merged.key = key
+        self.loras = merged
+        return wanted
+
     def park(self) -> None:  # legacy /internal/offload: weights wait in host RAM
         import torch
         with self.gpu_lock:
             if self.pipeline is not None and self.on_gpu:
+                self.drop_loras()
                 self.pipeline.to("cpu")
                 self.on_gpu = False
             torch.cuda.empty_cache()
 
     def unload(self) -> None:
         with self.gpu_lock:
+            self.loras = None
             self.pipeline = None
             self.on_gpu = False
         sysutil.release_cuda()
@@ -113,6 +146,9 @@ class ImageWorker(Worker):
                 raise SpecError("batch_seeds is for text-to-image only (no reference images)", field="batch_seeds")
             if len(spec.get("batch_seeds") or []) > MAX_BATCH - 1:
                 raise SpecError(f"At most {MAX_BATCH - 1} batch_seeds", field="batch_seeds")
+        elif op == "train_lora":
+            if not spec["images"]:
+                raise SpecError("images: at least one picture is needed", field="images")
         elif op == "convert":
             if spec["format"] not in FORMATS:
                 raise SpecError("format must be png, jpg or webp", field="format")
@@ -164,6 +200,7 @@ class ImageWorker(Worker):
             ctx.check_cancelled()
             if self.pipeline is None or not self.on_gpu:
                 raise JobError("Image model is waiting for a GPU", code="failed", retryable=True)
+            loras = self.use_loras(spec.get("loras") or [], ctx)
             torch.cuda.reset_peak_memory_stats(0)
             if extra_seeds:
                 generator = [torch.Generator(device="cuda:0").manual_seed(value) for value in [seed, *extra_seeds]]
@@ -188,11 +225,18 @@ class ImageWorker(Worker):
             ctx.add_output(name, "image", width=picture.width, height=picture.height)
         ctx.stage("complete", 1.0)
         variations = [{"seed": value, "file": name} for value, name in zip(extra_seeds, names[1:])]
-        return {**({"batch": variations} if variations else {}),"model": MODEL_ID, "prompt": spec["prompt"], "width": result.width, "height": result.height, "seed": seed,
+        return {**({"batch": variations} if variations else {}), **({"loras": len(loras)} if loras else {}), "model": MODEL_ID, "prompt": spec["prompt"], "width": result.width, "height": result.height, "seed": seed,
                 "steps": steps, "guidance_scale": 1.0, "kind": "edit" if images else "generate",
                 "references": len(images), "peak_allocated_gib": peak,
                 "elapsed_seconds": round(time.monotonic() - started, 1),
                 "image_pixels": result.width * result.height}
+
+    def op_train_lora(self, spec, ctx):
+        """Train an image LoRA on this worker's GPU (lora_train.py). Image jobs wait meanwhile."""
+        import lora_train
+        with self.gpu_lock:
+            ctx.check_cancelled()
+            return lora_train.run(self, spec, ctx)
 
     def _open(self, ctx, ref, label="source"):
         from PIL import Image

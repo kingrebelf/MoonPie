@@ -1,6 +1,6 @@
 /** Pure helpers of the voice-profile dialog (ProfileDialog.tsx): labels, the range keyboard, the guided session. */
-import { VOICE_GUIDE, midiToNote } from '@moonpie/shared';
-import type { VoiceGuideStep, VoiceLibraryEntry, VoiceProfile, VoiceRange, VoiceSample, VoiceSampleTask } from '@moonpie/shared';
+import { SPEECH_TRAIN_MIN_SECONDS, VOICE_GUIDE, midiToNote, readingSeconds } from '@moonpie/shared';
+import type { VoiceGuideStep, VoiceLibraryEntry, VoiceProfile, VoiceRange, VoiceSample, VoiceSampleTask, VoiceScript } from '@moonpie/shared';
 
 export const TASK_LABELS: Record<VoiceSampleTask, string> = {
   read: 'Read sentence',
@@ -122,4 +122,27 @@ export function trainBlocker(profile: Pick<VoiceProfile, 'readiness' | 'model' |
   const kept = profile.speech_seconds + profile.singing_seconds;
   if (kept < profile.limits.train_min_seconds) return `Needs ${profile.limits.train_min_seconds} s of kept recordings (now ${Math.round(kept)} s).`;
   return 'This server has no voice-swap worker to train with.';
+}
+
+/** A teacher-written reading script (`POST /v1/audio/voices/scripts`) as extra read-aloud steps, a few lines each. */
+export function scriptSteps(script: Pick<VoiceScript, 'lines'>, perStep = 4): VoiceGuideStep[] {
+  const parts: VoiceScript['lines'][] = [];
+  for (let i = 0; i < script.lines.length; i += perStep) parts.push(script.lines.slice(i, i + perStep));
+  return parts.map((lines, i) => {
+    const text = lines.map((l) => l.text).join('\n');
+    const notes = [...new Set(lines.flatMap((l) => (l.note ? [l.note] : [])))];
+    return {
+      id: `script-${i + 1}`, kind: 'speech', task: 'read', title: `Script, part ${i + 1} of ${parts.length}`,
+      instructions: `Read the lines in your own natural voice, with a short pause between them.${notes.length ? ` How: ${notes.join('; ')}.` : ''}`,
+      text, seconds: Math.max(5, readingSeconds(text)), optional: true,
+    };
+  });
+}
+
+/** Why a speech model is not offered, or null. */
+export function speechTrainBlocker(profile: Pick<VoiceProfile, 'speech_model' | 'speech_seconds'>): string | null {
+  if (!profile.speech_model) return 'This server cannot train speech models yet.';
+  if (profile.speech_model.state === 'training') return 'Training now…';
+  if (profile.speech_seconds < SPEECH_TRAIN_MIN_SECONDS) return `Needs ${SPEECH_TRAIN_MIN_SECONDS} s of kept speech (now ${Math.round(profile.speech_seconds)} s). Two to five minutes sounds best.`;
+  return null;
 }

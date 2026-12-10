@@ -193,9 +193,14 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   const [refs, setRefs] = useState<ImgSource[]>([]);
   const [name, setName] = useState('');
   const [cutSrc, setCutSrc] = useState<ImgSource[]>([]);
+  const [lora, setLora] = useState('');
+  const [loraScale, setLoraScale] = useState(1);
   const [tried, setTried] = useState(false);
   const { error, send, clear, adopt } = useSubmit(ctx);
   const compare = useCompareMode('image', adopt);
+  // Image LoRAs trained in the Training studio; a key without them (or an older server) simply shows no picker.
+  const loras = useQuery('image-loras-usable', (signal) => api.training.imageLoras.usable({ signal }).catch(() => []), { refreshMs: 60_000 });
+  const chosenLora = loras.data?.find((l) => l.id === lora) ?? null;
 
   useHandoff(ctx.handoff, (h) => {
     if (h.action === 'reference') {
@@ -243,6 +248,7 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
     const body: ImageRequest = {
       prompt: prompt.trim(), width, height, steps, variations, seed: seed ? Number(seed) : null, ...nameOf(name),
       ...(uploads.length ? { reference_images_base64: uploads } : {}), ...(ids.length ? { reference_image_ids: ids } : {}),
+      ...(chosenLora ? { loras: [{ id: chosenLora.id, scale: loraScale }] } : {}),
     };
     if (compare.on) {
       if (await compare.submit(() => body as unknown as Body)) setTried(false);
@@ -277,6 +283,16 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
           <Field label={<Lbl icon={ImagePlus}>Reference images</Lbl>} optional hint="Steer subject and style with up to four pictures." action={<CastPicker action="Put a character in the picture" onPick={(c) => setRefs((r) => withCast(r, c, 4))} />}>
             <ImageDrop value={refs} onChange={setRefs} max={4} gallery={ctx.library} compact prompt="Drop reference pictures" />
           </Field>
+          {Boolean(loras.data?.length) && (
+            <Field
+              label={<Lbl icon={Wand2}>LoRA</Lbl>}
+              optional
+              hint={chosenLora ? `Put ${chosenLora.trigger} in the prompt to call it up.` : 'A style, character or product you trained in Training → Voices & images.'}
+            >
+              <Select value={lora} onChange={setLora} options={[{ value: '', label: 'None' }, ...(loras.data ?? []).map((l) => ({ value: l.id, label: `${l.name} (${l.trigger})` }))]} />
+              {chosenLora && <Slider label="Strength" value={loraScale} onChange={setLoraScale} min={0} max={1.5} step={0.05} format={(v) => v.toFixed(2)} />}
+            </Field>
+          )}
           <Disclosure summary={`${steps} steps · seed ${seed || 'random'}`}>
             <Slider label="Steps" value={steps} onChange={setSteps} min={1} max={12} format={(v) => `${v}`} />
             <p className="st-hint">The model is distilled: 4 steps is the sweet spot. More steps trade time for detail.</p>

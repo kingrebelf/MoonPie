@@ -822,6 +822,38 @@ export class DatasetImages {
     });
   }
 
+  // ---- training (image LoRAs, ../image-loras.ts) ---------------------------------------------------------------------
+
+  /**
+   * The pictures an image LoRA trains on: not excluded, not flagged (a missing caption is not a flag here), each with
+   * its file, its caption as written (no trigger or template: the LoRA run adds its own), its tags and its crop (set by
+   * hand, or the bucket crop centred on the face or subject at `resolution`).
+   */
+  trainingItems(dataset: DatasetRow, resolution: number): { id: string; name: string; path: string; caption: string; tags: string[]; crop: [number, number, number, number] | null }[] {
+    const list = aspectBuckets(resolution);
+    return this.rows(dataset.id)
+      .filter((row) => row.excluded !== 1 && !json<string[]>(row.flags, []).some((flag) => flag !== 'no_caption'))
+      .map((row) => {
+        const crop = json<StoredCrop | null>(row.crop, null);
+        const face = json<StoredCrop | null>(row.face, null);
+        const subject = json<StoredCrop | null>(row.subject, null);
+        let box: Crop | null = crop && crop.auto !== true ? crop : null;
+        if (!box) {
+          const bucket = nearestBucket(row.width, row.height, list);
+          box = cropFor(row.width, row.height, bucket, face ?? subject, Boolean(face));
+        }
+        return {
+          id: row.id, name: row.name, path: join(this.imagesDir(dataset.id), row.file), caption: row.caption.trim(), tags: json<string[]>(row.tags, []),
+          crop: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h)] as [number, number, number, number] : null,
+        };
+      });
+  }
+
+  /** The dataset's trigger word ('' when none). */
+  triggerOf(dataset: DatasetRow): string {
+    return this.settingsOf(dataset).trigger;
+  }
+
   // ---- export ---------------------------------------------------------------------------------------------------------
 
   /** Render an image export with the tool (captions with trigger and template applied, buckets chosen if missing). */

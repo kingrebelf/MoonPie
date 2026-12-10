@@ -26,7 +26,8 @@ import { API_PROFILES, type RouteContext, type RouteDef } from '../http/registry
 import { isRecord, nowS, writeFileAtomic } from '../util/misc.js';
 import type { Api } from './api.js';
 import { mimeFor, sendFile } from './files.js';
-import { profileSummary, speechReferences, type StoredProfile, type VoiceProfiles } from './voice-profiles.js';
+import { voiceScript } from './training/voice-scripts.js';
+import { profileSummary, speechAdapterPath, speechReferences, type StoredProfile, type VoiceProfiles } from './voice-profiles.js';
 import type { JobRecord } from './jobs.js';
 import { ffmpeg } from './media.js';
 import { bodyObject, decodeBlob, ffmpegInputFormat } from './uploads.js';
@@ -87,6 +88,8 @@ export interface ResolvedVoice {
   references?: { path: string; text: string | null }[];
   /** The engine `auto` picks for this voice (a voice profile with transcripts: CosyVoice when it is installed). */
   preferredEngine?: VoiceEngine;
+  /** A voice profile's speech model (Chatterbox LoRA): Chatterbox (English) speaks with it. */
+  speechAdapter?: string;
   mix?: VoiceMixPart[];
   language?: string;
 }
@@ -278,9 +281,12 @@ export class VoiceLibrary {
       const samplePath = join(this.dir, `${voice}.wav`);
       if (!existsSync(samplePath)) throw new ApiError(409, 'conflict', `The voice ${row.name} has no speech recordings yet: add one (POST /v1/audio/voices/${voice}/samples with kind "speech") before speaking with it`);
       const references = row.profile ? speechReferences(this.dir, row) : [];
-      if (references.length < 2) return { type: 'clone', id: voice, name: row.name, samplePath };
+      // A trained speech model is Chatterbox's: auto speaks the voice with Chatterbox then.
+      const adapter = row.profile?.speech_model?.state === 'ready' && existsSync(speechAdapterPath(this.dir, voice)) ? speechAdapterPath(this.dir, voice) : null;
+      const withAdapter = adapter ? { speechAdapter: adapter, preferredEngine: 'chatterbox' as VoiceEngine } : {};
+      if (references.length < 2) return { type: 'clone', id: voice, name: row.name, samplePath, ...withAdapter };
       const preferred = references.some((r) => r.text) ? this.profileEngine() : null;
-      return { type: 'clone', id: voice, name: row.name, samplePath, references, ...(preferred ? { preferredEngine: preferred } : {}) };
+      return { type: 'clone', id: voice, name: row.name, samplePath, references, ...(preferred ? { preferredEngine: preferred } : {}), ...withAdapter };
     }
     return { type: 'builtin', id: voice, name: null };
   }
@@ -607,6 +613,10 @@ export function speechSpec(body: Record<string, unknown>, voice: ResolvedVoice |
       spec.references = voice.references;
       publicParams.references = voice.references.length;
     }
+    if (voice.speechAdapter && engine === 'chatterbox' && body.speech_model !== false) {
+      spec.speech_adapter = { path: voice.speechAdapter };
+      publicParams.speech_model = true;
+    }
   } else if (voice?.type === 'blend' || given('mix')) {
     let mix: VoiceMixPart[];
     try {
@@ -714,6 +724,12 @@ export function voiceRoutes(api: Api, library: () => VoiceLibrary, callAudio: (p
     const sid = (rc: RouteContext): string => (rc.req.params as Record<string, string | undefined>).sid ?? '';
     // Voice profiles (voice-profiles.ts): many recordings per voice, checked one by one.
     add('GET', '/v1/audio/voices/guide', () => profiles().guide());
+    // Reading scripts written by a chat model for the guided recorder (training/voice-scripts.ts).
+    add('POST', '/v1/audio/voices/scripts', (rc, who) => {
+      const controller = new AbortController();
+      rc.reply.raw.once('close', () => controller.abort());
+      return voiceScript(api.ctx, who, input(rc), controller.signal);
+    });
     add('POST', '/v1/audio/voices/profiles', (rc, who) => {
       refuseInIncognito(rc, 'A saved voice');
       const body = input(rc);
@@ -739,10 +755,12 @@ export function voiceRoutes(api: Api, library: () => VoiceLibrary, callAudio: (p
     add('POST', '/v1/audio/voices/:id/train', async (rc, who) => {
       const job = await profiles().train(rc, who, param(rc), input(rc));
       rc.reply.code(202);
-      return { job_id: job.id, status: job.state, voice: param(rc), model: profiles().profile(who, param(rc)).model };
+      const view = profiles().profile(who, param(rc));
+      return { job_id: job.id, status: job.state, voice: param(rc), model: job.params.meta.logical_op === 'voice_train_speech' ? view.speech_model : view.model };
     });
     add('DELETE', '/v1/audio/voices/:id/model', async (rc, who) => {
-      await profiles().removeModel(who, param(rc));
+      const target = (rc.req.query as Record<string, string | undefined>).target === 'speech' ? 'speech' : 'singing';
+      await profiles().removeModel(who, param(rc), target);
       return { id: param(rc), object: 'voice.model', deleted: true };
     });
   }

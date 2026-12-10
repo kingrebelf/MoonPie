@@ -17,6 +17,7 @@ import {
   type VoiceSampleQuality,
   type VoiceSampleTask,
 } from '@moonpie/shared';
+import { SPEECH_TRAIN_MIN_SECONDS, VOICE_TRAIN_TARGETS } from '@moonpie/shared';
 import { isAdmin, principalActor, type Principal } from '../auth/principal.js';
 import { ApiError } from '../http/errors.js';
 import { refuseInIncognito } from '../incognito.js';
@@ -56,6 +57,13 @@ const MAX_REFERENCE_TOTAL_SECONDS = 300;
 /** How long a sample check may take, queue included (the voice worker may have to load first). */
 const CHECK_TIMEOUT_MS = 300_000;
 export const VOICE_TRAIN_MODEL = 'music-voice';
+/** The speech model (a LoRA on Chatterbox's T3) trains on the voice worker itself (op `finetune_speech`). */
+export const SPEECH_TRAIN_MODEL = 'voice';
+/** Where a voice's speech model lives (`<voices>/<id>/speech/`). */
+export const SPEECH_ADAPTER_FILE = 'speech_adapter.safetensors';
+export function speechAdapterPath(dir: string, voiceId: string): string {
+  return join(dir, voiceId, 'speech', SPEECH_ADAPTER_FILE);
+}
 
 export interface StoredSample {
   id: string;
@@ -90,6 +98,8 @@ export interface StoredModel {
 export interface StoredProfile {
   samples: StoredSample[];
   model?: StoredModel;
+  /** The speech model (Chatterbox LoRA on the kept speech, docs/VOICE-PROFILES.md "Speech voice models"). */
+  speech_model?: StoredModel;
 }
 
 export interface VoiceProfileSettings {
@@ -181,13 +191,13 @@ export function rangeOf(profile: StoredProfile): VoiceRange | null {
   return computeVoiceRange(profile.samples.map((s) => ({ kind: s.kind, keep: s.keep, seconds: s.seconds, pitch: s.pitch })));
 }
 
-function modelInfo(profile: StoredProfile): VoiceModelInfo {
-  const m = profile.model;
+function modelInfo(profile: StoredProfile, target: 'singing' | 'speech' = 'singing'): VoiceModelInfo {
+  const m = target === 'speech' ? profile.speech_model : profile.model;
   if (!m) return { state: 'none', job_id: null, trained_at: null, steps: null, audio_seconds: null, samples: null, stale: false, error: null, used_for: [] };
-  const kept = new Set(profile.samples.filter((s) => s.keep).map((s) => s.id));
+  const kept = new Set(profile.samples.filter((s) => s.keep && (target === 'singing' || s.kind === 'speech')).map((s) => s.id));
   const trained = new Set(m.sample_ids);
   const stale = m.state === 'ready' && (kept.size !== trained.size || [...kept].some((id) => !trained.has(id)));
-  return { state: m.state, job_id: m.job_id, trained_at: m.trained_at, steps: m.steps, audio_seconds: m.audio_seconds, samples: m.samples, stale, error: m.error, used_for: m.state === 'ready' ? ['singing'] : [] };
+  return { state: m.state, job_id: m.job_id, trained_at: m.trained_at, steps: m.steps, audio_seconds: m.audio_seconds, samples: m.samples, stale, error: m.error, used_for: m.state === 'ready' ? [target] : [] };
 }
 
 export function profileSummary(profile: StoredProfile, sings: boolean): VoiceProfileSummary {
@@ -200,6 +210,7 @@ export function profileSummary(profile: StoredProfile, sings: boolean): VoicePro
     sings,
     range: range ? { lowest_note: range.lowest_note, highest_note: range.highest_note, tessitura_low_note: range.tessitura_low_note, tessitura_high_note: range.tessitura_high_note, voice_type: range.voice_type, estimated: range.estimated } : null,
     model: profile.model?.state ?? 'none',
+    speech_model: profile.speech_model?.state ?? 'none',
   };
 }
 
@@ -367,6 +378,7 @@ export class VoiceProfiles {
       range: rangeOf(profile),
       references: { speech: rankedSpeech(profile.samples).map((s) => s.id), singing: rankedSinging(profile.samples).map((s) => s.id) },
       model: modelInfo(profile),
+      speech_model: modelInfo(profile, 'speech'),
       readiness: readiness(profile, this.settingsOf(), this.api.pool.hasGenerator(VOICE_TRAIN_MODEL)),
       limits: this.limits(),
     };
@@ -700,6 +712,9 @@ export class VoiceProfiles {
   /** `POST /v1/audio/voices/{id}/train`: fine-tune Seed-VC on the kept recordings (a job on the music-voice worker). */
   async train(rc: RouteContext, principal: Principal, id: string, body: Record<string, unknown>): Promise<JobRecord> {
     refuseInIncognito(rc, 'A voice model');
+    const target = body.target === undefined || body.target === null ? 'singing' : String(body.target);
+    if (!(VOICE_TRAIN_TARGETS as readonly string[]).includes(target)) throw bad(`target must be ${VOICE_TRAIN_TARGETS.join(' or ')}`, 'target');
+    if (target === 'speech') return this.trainSpeech(rc, principal, id, body);
     const settings = this.settingsOf();
     const steps = body.steps === undefined || body.steps === null || body.steps === 'auto' ? settings.train_steps : Number(body.steps);
     if (steps !== null && (!Number.isInteger(steps) || steps < 50 || steps > 5000)) throw bad('steps must be "auto" or a whole number from 50 to 5000', 'steps');
@@ -738,10 +753,86 @@ export class VoiceProfiles {
     });
   }
 
+  /**
+   * `POST /v1/audio/voices/{id}/train` `{target: "speech"}`: a speech model, a LoRA on Chatterbox's T3 trained on the
+   * kept speech recordings with their transcripts (op `finetune_speech` of the voice worker, workers/voice/speech_finetune.py).
+   * Chatterbox (English) then speaks this voice with it.
+   */
+  private async trainSpeech(rc: RouteContext, principal: Principal, id: string, body: Record<string, unknown>): Promise<JobRecord> {
+    const steps = body.steps === undefined || body.steps === null || body.steps === 'auto' ? null : Number(body.steps);
+    if (steps !== null && (!Number.isInteger(steps) || steps < 20 || steps > 5000)) throw bad('steps must be "auto" or a whole number from 20 to 5000', 'steps');
+    const api = this.api;
+    if (!api.pool.hasGenerator(SPEECH_TRAIN_MODEL)) throw new ApiError(503, 'model_unavailable', 'Training a speech model needs the voice worker (Chatterbox), which is not installed on this server');
+    const unhealthy = api.pool.unhealthyReason(SPEECH_TRAIN_MODEL);
+    if (unhealthy) throw new ApiError(503, 'model_unavailable', `The voice worker is not available: ${unhealthy}`);
+    return this.locked(id, async () => {
+      const row = this.editable(principal, id);
+      this.reconcileTraining(row);
+      const profile = row.profile as StoredProfile;
+      const current = profile.speech_model;
+      if (current?.state === 'training' && current.job_id && api.jobs.isActive(current.job_id)) throw new ApiError(409, 'conflict', 'This voice\'s speech model is already being trained', { param: 'id' });
+      const chosen = profile.samples.filter((s) => s.keep && s.kind === 'speech' && existsSync(sampleFile(this.dir, id, s.id)));
+      const total = chosen.reduce((sum, s) => sum + s.seconds, 0);
+      if (total < SPEECH_TRAIN_MIN_SECONDS) throw bad(`A speech model needs at least ${SPEECH_TRAIN_MIN_SECONDS} s of kept speech (2 to 5 minutes sound best); this voice has ${total.toFixed(0)} s`, 'target');
+      api.jobs.admit(principal, 'voice', SPEECH_TRAIN_MODEL, 1);
+      const caller = api.caller(rc, principal);
+      const samples = chosen.map((s) => ({ path: sampleFile(this.dir, id, s.id), text: s.expected_text && (s.wer ?? 1) <= 0.15 ? s.expected_text : s.transcript, language: s.language }));
+      const job = api.jobs.submit({
+        id: api.jobs.newId('voice'),
+        kind: 'voice',
+        model: SPEECH_TRAIN_MODEL,
+        op: 'finetune_speech',
+        spec: { samples, references: speechReferences(this.dir, row).map((r) => ({ path: r.path, text: r.text })), steps },
+        public: { op: 'voice_train_speech', voice: id, voice_name: row.name, steps: steps ?? 'auto', samples: chosen.length, audio_seconds: Math.round(total) },
+        meta: { name: `Speech model: ${row.name}`.slice(0, 80), logical_op: 'voice_train_speech', voice_id: id, sample_ids: chosen.map((s) => s.id), use: 'speech' },
+        principal,
+        cls: caller.cls,
+        incognito: caller.incognito,
+      });
+      profile.speech_model = { state: 'training', job_id: job.id, trained_at: current?.trained_at ?? null, steps: current?.steps ?? null, audio_seconds: current?.audio_seconds ?? null, samples: current?.samples ?? null, sample_ids: current?.sample_ids ?? [], error: null, use: 'speech' };
+      this.library().write(row);
+      this.library().audit(principal, 'voice.train', id, { job: job.id, target: 'speech', steps, samples: chosen.length, seconds: Math.round(total) });
+      return job;
+    });
+  }
+
+  /** A speech-model job of this voice finished: keep the adapter (or the error). */
+  private finishSpeech(record: JobRecord, id: string): void {
+    const row = this.library().read(id);
+    const model = row?.profile?.speech_model;
+    if (!row || !model || model.job_id !== record.id) return;
+    const target = speechAdapterPath(this.dir, id);
+    if (record.state === 'succeeded') {
+      const file = this.api.jobs.file(record, SPEECH_ADAPTER_FILE);
+      if (!file) {
+        model.state = 'failed';
+        model.error = 'The training finished without a model file';
+      } else {
+        mkdirSync(join(this.dir, id, 'speech'), { recursive: true });
+        copyFileSync(file, `${target}.tmp`);
+        renameSync(`${target}.tmp`, target);
+        const result = record.params.result;
+        model.state = 'ready';
+        model.error = null;
+        model.trained_at = nowS();
+        model.steps = typeof result.steps === 'number' ? result.steps : null;
+        model.audio_seconds = typeof result.audio_seconds === 'number' ? result.audio_seconds : ((record.params.public.audio_seconds as number) ?? null);
+        model.sample_ids = Array.isArray(record.params.meta.sample_ids) ? (record.params.meta.sample_ids as string[]) : [];
+        model.samples = model.sample_ids.length;
+      }
+    } else {
+      const previous = existsSync(target) && model.trained_at !== null;
+      model.state = previous ? 'ready' : 'failed';
+      model.error = record.state === 'cancelled' ? 'The training was cancelled' : (record.error?.message ?? 'The training failed');
+    }
+    writeFileAtomic(join(this.dir, `${id}.json`), JSON.stringify(row), 0o640);
+  }
+
   /** A training job of this voice finished: keep its model (or its error). Called on the job's end and lazily. */
   finishTraining(record: JobRecord): void {
     const id = record.params.meta.voice_id;
     if (typeof id !== 'string') return;
+    if (record.params.meta.logical_op === 'voice_train_speech') return this.finishSpeech(record, id);
     const lib = this.library();
     const row = lib.read(id);
     if (!row?.profile?.model || row.profile.model.job_id !== record.id) return;
@@ -778,6 +869,18 @@ export class VoiceProfiles {
 
   /** A row still marked training whose job has ended (the server was down, or the event was missed). */
   private reconcileTraining(row: VoiceRow): void {
+    const speech = row.profile?.speech_model;
+    if (speech?.state === 'training' && speech.job_id && !this.api.jobs.isActive(speech.job_id)) {
+      const record = this.api.jobs.get(speech.job_id);
+      if (record) this.finishSpeech(record, row.id);
+      else {
+        speech.state = existsSync(speechAdapterPath(this.dir, row.id)) && speech.trained_at ? 'ready' : 'failed';
+        speech.error = speech.state === 'failed' ? 'The training job is gone' : null;
+        this.library().write(row);
+      }
+      const fresh = this.library().read(row.id);
+      if (fresh?.profile) row.profile = fresh.profile;
+    }
     const model = row.profile?.model;
     if (model?.state !== 'training' || !model.job_id) return;
     if (this.api.jobs.isActive(model.job_id)) return;
@@ -794,9 +897,18 @@ export class VoiceProfiles {
   }
 
   /** `DELETE /v1/audio/voices/{id}/model`: forget the trained model (songs are sung zero-shot again). */
-  async removeModel(principal: Principal, id: string): Promise<void> {
+  async removeModel(principal: Principal, id: string, target: string = 'singing'): Promise<void> {
     await this.locked(id, async () => {
       const row = this.editable(principal, id);
+      if (target === 'speech') {
+        const speech = row.profile?.speech_model;
+        if (speech?.state === 'training' && speech.job_id && this.api.jobs.isActive(speech.job_id)) await this.api.jobs.cancel(speech.job_id).catch(() => null);
+        rmSync(join(this.dir, id, 'speech'), { recursive: true, force: true });
+        if (row.profile) delete row.profile.speech_model;
+        this.library().write(row);
+        this.library().audit(principal, 'voice.model.delete', id, { target: 'speech' });
+        return;
+      }
       const model = row.profile?.model;
       if (model?.state === 'training' && model.job_id && this.api.jobs.isActive(model.job_id)) await this.api.jobs.cancel(model.job_id).catch(() => null);
       rmSync(join(this.dir, id, 'model'), { recursive: true, force: true });

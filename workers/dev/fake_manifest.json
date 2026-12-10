@@ -92,6 +92,8 @@
     "prepare": {"description": "Avatar stand-in for the face worker's prepare: writes prepared/<variant>/ into look_dir.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
     "voices": {"description": "Avatar stand-in for the voice worker's voices list.", "requires_model": false, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
     "check_sample": {"description": "Stand-in for the voice worker's check_sample: the recording converted with ffmpeg to mono 24 kHz (speech) or 44.1 kHz (singing), with made-up measurements (a fixed pitch range per kind; FAKE-BAD in its first 4 KB reports clipping).", "requires_model": false, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
-    "finetune": {"description": "Stand-in for the music-voice worker's finetune: a few progress steps, then a small voice_model.pth.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}}
+    "finetune": {"description": "Stand-in for the music-voice worker's finetune: a few progress steps, then a small voice_model.pth.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "finetune_speech": {"description": "Stand-in for the voice worker's finetune_speech: a few progress steps, then a small speech_adapter.safetensors.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}},
+    "train_lora": {"description": "Stand-in for the image worker's train_lora: progress with step/loss, a checkpoint, a preview picture per prompt, then lora.safetensors.", "requires_model": true, "job_schema": {"type": "object", "additionalProperties": true, "properties": {}}}
   }
 }

@@ -2,7 +2,7 @@
  * The voice library (`/v1/audio/voices*`, scope `voice`): built-in voices, the caller's clones and blends (shared
  * with the avatar), and their samples. `GET /v1/audio/voices` is the OpenAI-dialect list; the rest is Moon-Pie.
  */
-import type { VoiceBlendRequest, VoiceCloneRequest, VoiceCreated, VoiceGuideStep, VoiceLibraryEntry, VoiceList, VoicePatch, VoiceProfile, VoiceProfileLimits, VoiceSample, VoiceSampleKind, VoiceSampleTask, VoiceTrainRequest } from '@moonpie/shared';
+import type { VoiceScript, VoiceScriptRequest, VoiceBlendRequest, VoiceCloneRequest, VoiceCreated, VoiceGuideStep, VoiceLibraryEntry, VoiceList, VoicePatch, VoiceProfile, VoiceProfileLimits, VoiceSample, VoiceSampleKind, VoiceSampleTask, VoiceTrainRequest } from '@moonpie/shared';
 import { requestRaw } from '../http';
 import { del, get, patch, post, sig } from './core';
 import type { CallOptions } from './core';
@@ -73,7 +73,9 @@ export const voices = {
     updateSample: (id: string, sid: string, body: { keep?: boolean; kind?: VoiceSampleKind; task?: VoiceSampleTask }) => patch<VoiceSample>(`${BASE}/${enc(id)}/samples/${enc(sid)}`, body),
     removeSample: (id: string, sid: string) => del<{ id: string; deleted: boolean }>(`${BASE}/${enc(id)}/samples/${enc(sid)}`),
     train: (id: string, body: VoiceTrainRequest = {}) => post<{ job_id: string; status: string; voice: string; model: VoiceProfile['model'] }>(`${BASE}/${enc(id)}/train`, body),
-    removeModel: (id: string) => del<{ id: string; deleted: boolean }>(`${BASE}/${enc(id)}/model`),
+    removeModel: (id: string, target: 'singing' | 'speech' = 'singing') => del<{ id: string; deleted: boolean }>(`${BASE}/${enc(id)}/model${target === 'speech' ? '?target=speech' : ''}`),
+    /** The chat model writes lines to read in the guided session (docs/VOICE-PROFILES.md "Speech voice models"). */
+    script: (body: VoiceScriptRequest, o?: CallOptions) => post<VoiceScript>(`${BASE}/scripts`, body, o),
     sampleUrl: (id: string, sid: string) => `${BASE}/${enc(id)}/samples/${enc(sid)}/audio`,
   },
   urls: {

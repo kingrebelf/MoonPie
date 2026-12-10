@@ -128,8 +128,19 @@ export interface TrainingHost {
    */
   voices?: {
     list(): Promise<VoiceLibraryEntry[]>;
-    train(id: string): Promise<unknown>;
-    removeModel(id: string): Promise<unknown>;
+    /** `target` "speech" trains the speaking voice model; default (or "singing") the singing model. */
+    train(id: string, target?: import('@moonpie/shared').VoiceTrainTarget): Promise<unknown>;
+    removeModel(id: string, target?: import('@moonpie/shared').VoiceTrainTarget): Promise<unknown>;
+  };
+  /**
+   * Image LoRAs (`/v1/training/image-loras`): style, character or product adapters for the image model, trained from
+   * an image dataset. Hosts with it show them on the Voices & images tab.
+   */
+  imageLoras?: {
+    list(): Promise<import('@moonpie/shared').ImageLora[]>;
+    create(req: import('@moonpie/shared').ImageLoraRequest): Promise<import('@moonpie/shared').ImageLora>;
+    cancel(id: string): Promise<unknown>;
+    remove(id: string): Promise<unknown>;
   };
 }
 

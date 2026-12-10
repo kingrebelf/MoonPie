@@ -39,7 +39,8 @@
        "vae/diffusion_pytorch_model.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
        "tokenizer/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
      },
-     "note": "Loaded by repo id through the HF cache (HF_HOME); spawn.env sets HF_HUB_OFFLINE=1, so nothing is fetched at load."}
+     "note": "Loaded by repo id through the HF cache (HF_HOME); spawn.env sets HF_HUB_OFFLINE=1, so nothing is fetched at load."},
+    {"repo": "black-forest-labs/FLUX.2-klein-base-4B", "files": "transformer/*", "dest": "$HF_HOME/hub", "optional": true, "size_bytes": 7750000000, "note": "Optional: only for training image LoRAs (op train_lora). Black Forest Labs advise training on the undistilled base and using the LoRA on the distilled model. Without it, LoRAs are trained on the distilled model. Pin a revision when it is installed."}
   ],
   "vram_mb": 22500,
   "host_ram_mb": 20000,
@@ -78,11 +79,179 @@
           "reference_images": {"type": "array", "maxItems": 4, "default": [],
                                "description": "Blob references (PROTOCOL.md section 6). Covers the legacy reference_images_base64 and, resolved by the parent into paths, reference_image_ids; together at most 4. Each 1 byte..16 MiB; alpha is flattened onto white.",
                                "items": {"anyOf": [{"type": "string", "minLength": 1},
-                                                   {"type": "object", "properties": {"path": {"type": "string"}, "base64": {"type": "string"}}}]}}
+                                                   {"type": "object", "properties": {"path": {"type": "string"}, "base64": {"type": "string"}}}]}},
+          "loras": {"type": "array", "maxItems": 3, "description": "Image LoRAs (docs/TRAINING.md \"Image LoRAs\") merged into the transformer for this job: PEFT-layout safetensors of FLUX.2 Klein 4B, paths resolved by the server (absolute inside an allowed root). The same list as the last job is not merged again.", "items": {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}, "scale": {"type": "number", "minimum": -2, "maximum": 2, "default": 1.0}}}}
         }
       },
       "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}],
-      "result_metadata": ["model", "prompt", "width", "height", "seed", "steps", "guidance_scale", "kind", "references", "peak_allocated_gib", "elapsed_seconds", "image_pixels"]
+      "result_metadata": ["model", "prompt", "width", "height", "seed", "steps", "guidance_scale", "kind", "references", "peak_allocated_gib", "elapsed_seconds", "image_pixels", "loras"]
+    },
+    "train_lora": {
+      "description": "Train an image LoRA (style, character or product) on this worker's GPU (lora_train.py): pictures encoded once by the VAE and captions by the text encoder, then rectified-flow training of LoRA pairs on the attention projections, fp16 with loss scaling and gradient checkpointing. Trains on FLUX.2 Klein base 4B when it is in the HF cache (BFL's advice; the LoRA is used on the distilled model), else on the distilled model. Preview pictures are made on the distilled model at every checkpoint. Image jobs wait while it trains (about 1.5 to 3 s a step at 768-1024 px on a V100, so 1,000 steps is 25 to 50 minutes).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "images",
+          "steps",
+          "rank",
+          "learning_rate",
+          "resolution"
+        ],
+        "properties": {
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2000,
+            "description": "The pictures: path (absolute inside an allowed root), the training caption, and an optional crop [x, y, w, h] in source pixels.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "caption": {
+                  "type": "string",
+                  "maxLength": 4000,
+                  "default": ""
+                },
+                "crop": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "default": null
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 6000
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 128
+          },
+          "alpha": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.5,
+            "maximum": 256,
+            "default": null,
+            "description": "null: the rank (scale 1)"
+          },
+          "learning_rate": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 0.01
+          },
+          "resolution": {
+            "type": "integer",
+            "enum": [
+              512,
+              768,
+              1024
+            ]
+          },
+          "flip": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also train on mirrored pictures (styles; not for characters with a side-specific mark)"
+          },
+          "caption_dropout": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5,
+            "default": 0.05
+          },
+          "timestep_shift": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3.0
+          },
+          "base": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "distilled"
+            ],
+            "default": "auto"
+          },
+          "sample_prompts": {
+            "type": "array",
+            "maxItems": 4,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "sample_every": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6000,
+            "default": 0,
+            "description": "Save a checkpoint (and previews) every n steps; 0: only at the end"
+          },
+          "trigger": {
+            "type": "string",
+            "maxLength": 80,
+            "default": ""
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "lora.safetensors",
+          "kind": "lora",
+          "mime": "application/octet-stream",
+          "optional": false
+        },
+        {
+          "name": "metrics.jsonl",
+          "kind": "metrics",
+          "mime": "application/jsonl",
+          "optional": true
+        }
+      ],
+      "result_metadata": [
+        "steps",
+        "final_loss",
+        "rank",
+        "alpha",
+        "trained_on",
+        "images",
+        "examples",
+        "samples",
+        "peak_allocated_gib",
+        "elapsed_seconds"
+      ]
     },
     "convert": {
       "description": "Legacy GET /v1/images/{id}/file: re-encode as png/jpg/webp with optional proportional resize (LANCZOS). CPU only.",
@@ -136,6 +305,7 @@
     "Python 3.14 is unusual; the same package set should install on 3.12, but that was not tested here.",
     "The load refuses any GPU that is not a V100 with compute capability (7, 0), as the legacy service did (the fp16 recipe exists because the V100 has no bf16). Pass --allow-any-gpu (or IMAGE_ALLOW_ANY_GPU=1) on other cards.",
     "Weights load by repo id from the HF cache; pre-download black-forest-labs/FLUX.2-klein-4B (about 16 GB) into HF_HOME.",
-    "The legacy 'cutout' and 'to-3d' image routes are orchestration: the parent chains the cutout and 3d workers."
+    "The legacy 'cutout' and 'to-3d' image routes are orchestration: the parent chains the cutout and 3d workers.",
+    "Image LoRA training (op train_lora) uses black-forest-labs/FLUX.2-klein-base-4B's transformer when it is in HF_HOME (optional download, about 7.75 GB); it shares the text encoder and VAE of the distilled model."
   ]
 }

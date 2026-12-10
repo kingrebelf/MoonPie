@@ -19,6 +19,7 @@ import { SONG_UPLOAD_LICENSE, SONG_UPLOAD_LICENSE_NOTE, type SongUpload } from '
 import { engineInfo, type VoiceEngine } from '@moonpie/shared';
 import { engineModel, speechSpec, type ResolvedVoice, type SpeechSpecOptions } from './voices.js';
 import { wantsStems } from './stems.js';
+import { resolveImageLoras } from './training/image-loras.js';
 
 /**
  * Request -> job, per kind. One implementation serves the unified routes and the `studio:*` adapters: the request
@@ -342,6 +343,8 @@ export class Generators {
       if (!file) throw new ApiError(404, 'not_found', `Unknown reference image ${String(entry)}`);
       return { path: file };
     });
+    // Image LoRAs (docs/TRAINING.md "Image LoRAs"): finished runs the caller may use, merged in by the worker.
+    const loras = resolveImageLoras(this.jobs, caller.principal, body.loras);
     this.jobs.admit(caller.principal, 'image', 'image', variations, 'Generation queue is full; poll an existing job');
     const made: JobRecord[] = [];
     // Variations in one pass (generators/batch.ts): text-to-image only, in groups of `per`; off unless configured.
@@ -353,9 +356,9 @@ export class Generators {
       const size = Math.min(per, variations - (index - (index % per)));
       // Each variation keeps its own copy of the uploads, so deleting one job never breaks another.
       const references = [...blobs.map((blob, n) => this.store('image', id, `reference-${n}`, blob)), ...library];
-      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids };
+      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids, ...(loras.public.length ? { loras: loras.public } : {}) };
       const meta = { name: name80(body.name), favorite: false, parent_id: parent, kind: subKind ?? (references.length ? 'edit' : 'generate'), ...(size > 1 ? { batch: { group, index: index % per, size } } : {}) };
-      made.push(this.submit(caller, id, 'image', 'image', 'generate', { prompt, width, height, seed: seed + index, steps, reference_images: references }, body, publicParams, meta));
+      made.push(this.submit(caller, id, 'image', 'image', 'generate', { prompt, width, height, seed: seed + index, steps, reference_images: references, ...(loras.specs.length ? { loras: loras.specs } : {}) }, body, publicParams, meta));
     }
     return made;
   }
