@@ -18,6 +18,7 @@ import { SseSplitter } from '../util/sse.js';
 import { ANTHROPIC_PING, KINDS, StreamInspector, modelRewriter, prepareBody, readJsonUsage, scrubCacheInfo, shapeAnthropicMessage, streamError, stripStrayThinkClose, upstreamError, type GenerationKind } from './dialects.js';
 import { maxRequestCtx } from './command.js';
 import { prepareMedia } from './media.js';
+import { fitPictureBudget } from './picture-budget.js';
 import type { GuardedFetchOptions } from '../util/ssrf.js';
 import type { SlotLease } from './replicas.js';
 import { SwarmTracker, parseSwarmHeaders, type SwarmTag } from './swarm.js';
@@ -301,10 +302,16 @@ export class LlmGateway {
    * The body as it may go to `model`: for a managed model (llama-server or a LoRA on one), remote media URLs are
    * fetched here through the guarded fetch and sent inline, or refused (`settings.llm.remote_media`), because
    * llama-server would download them itself without an address check (SEC-01). External upstreams get it as sent.
+   * On NInfer the oldest pictures are also left out when all of them together pass its picture budget (picture-budget.ts).
    */
   async prepareMedia(kind: GenerationKind, body: Record<string, unknown>, model: LlmModel, signal?: AbortSignal): Promise<Record<string, unknown>> {
     if (model.type !== 'llama-server' && model.type !== 'lora') return body;
-    return prepareMedia(kind, body, { mode: this.ctx.config.settings.llm.remote_media, signal, fetchOverrides: this.mediaFetchOverrides });
+    const inline = await prepareMedia(kind, body, { mode: this.ctx.config.settings.llm.remote_media, signal, fetchOverrides: this.mediaFetchOverrides });
+    // NInfer refuses a whole request whose pictures pass its prompt-wide budget: leave the oldest ones out instead.
+    if (LlmGateway.engineOf(model) !== 'ninfer') return inline;
+    const fitted = fitPictureBudget(kind, inline);
+    if (fitted.dropped > 0) this.ctx.log.info({ model: model.id, dropped: fitted.dropped }, 'llm: left out older pictures to fit the model\'s picture budget');
+    return fitted.body;
   }
 
   /** Input tokens of a request body, estimated low (text characters / 4; inline images and base64 data left out). */
