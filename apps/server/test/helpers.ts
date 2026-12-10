@@ -141,6 +141,9 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
       limits: { ip_auth_failures_per_min: 100_000, ip_rpm: 0, ...options.config?.settings?.limits },
       // The test client plays a trusted proxy: its X-Forwarded-For names the client (`options.ip`).
       network: { trusted_proxies: ['127.0.0.1', '::1'], ...options.config?.settings?.network },
+      // The fake upstream streams as many tokens as `max_tokens` asks for (up to 10,000); the 96k default reply length
+      // would make every request without a limit stream that much. test/integration/default-max-tokens.test.ts sets it.
+      llm: { default_max_tokens: 0, ...options.config?.settings?.llm },
     },
     listeners: options.config?.listeners ?? [
       { name: 'main', host: '127.0.0.1', port, profile: 'full' },
