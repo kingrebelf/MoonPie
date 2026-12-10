@@ -12,6 +12,9 @@ function Group({ icon, tone, title, children }: { icon: IconLike | ReactNode; to
   );
 }
 
+/** The slider's top: 256k. A stored value above it shows as 256k and is kept until moved. */
+const COMPACT_SLIDER_MAX = 262_144;
+
 export interface SamplingDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -110,8 +113,8 @@ export function SamplingDrawer({ open, onClose, value, onApply, modelLabel }: Sa
 
         <Group icon={Gauge} tone="mint" title="Limits and prompt">
           <div className="chat-samp__pair">
-            <Field label="Max tokens" optional error={maxBad ? 'Whole numbers only.' : undefined} hint="Thinking counts. Blank: no limit of its own.">
-              <Input inputMode="numeric" value={maxText} onChange={(e) => setMaxText(e.target.value)} placeholder="No limit" invalid={maxBad} />
+            <Field label="Max tokens" optional error={maxBad ? 'Whole numbers only.' : undefined} hint="Longest reply, thinking included. Blank: the server's default (96k unless changed in Settings, Models).">
+              <Input inputMode="numeric" value={maxText} onChange={(e) => setMaxText(e.target.value)} placeholder="Server default" invalid={maxBad} />
             </Field>
             <Field label="Seed" optional error={seedBad ? 'Whole numbers only.' : undefined} hint="Same seed, same answer.">
               <Input
@@ -124,6 +127,15 @@ export function SamplingDrawer({ open, onClose, value, onApply, modelLabel }: Sa
               />
             </Field>
           </div>
+          <Slider
+            label="Compact at" value={Math.min(form.compactAt, COMPACT_SLIDER_MAX)} onChange={(v) => set('compactAt', v)}
+            min={0} max={COMPACT_SLIDER_MAX} step={8192}
+            format={(v) => (v === 0 ? 'Off' : `${Math.round(v / 1024)}k tokens`)}
+          />
+          <p className="chat-samp__note">
+            When a chat fills this much of the model's context, older messages are summarised before the next answer, so a long
+            chat never runs out of room. At most three quarters of the model's context. Off: the chat stops when the context is full.
+          </p>
           <Switch
             checked={form.useMemory}
             onChange={(v) => set('useMemory', v)}

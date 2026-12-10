@@ -24,7 +24,7 @@ import { canStartAnother, runLimitFor, setRunLimit, startRun, stopRun, useLiveRu
 import { appendMessage, newConversation, newId, removeConversation, updateConversation, upsertConversation, type ChatAttachment, type ChatMsg, type Conversation } from './lib/model';
 import { useHistorySync, useSyncStatus } from './lib/history-sync';
 import type { HistorySyncView } from './HistorySync';
-import { effectiveSystemPrompt, samplingChanges } from './lib/request';
+import { compactionPoint, effectiveSystemPrompt, samplingChanges } from './lib/request';
 import { ContextMeter, contextView } from '@moonpie/ui/context-meter';
 import { useInfoPanel } from '../../app/infoPanel';
 import { ChatInfo } from './ChatInfo';
@@ -186,14 +186,18 @@ export default function ChatPage() {
   const ctxView = useMemo(() => {
     const limit = model ? (model.max_context_length ?? model.context_length) : 0;
     if (!(limit > 0)) return null;
-    return contextView(chatContext({
-      messages: conv?.messages ?? [],
-      systemPrompt: effectiveSystemPrompt(sampling, ownPrompt),
-      memory: memoryOn ? (memoryText.data ?? '') : '',
-      tools: offeredTools,
-      vision,
-      limit,
-    }));
+    const compactAt = compactionPoint(sampling.compactAt, limit);
+    return contextView({
+      ...chatContext({
+        messages: conv?.messages ?? [],
+        systemPrompt: effectiveSystemPrompt(sampling, ownPrompt),
+        memory: memoryOn ? (memoryText.data ?? '') : '',
+        tools: offeredTools,
+        vision,
+        limit,
+      }),
+      compactAt: compactAt > 0 ? compactAt : null,
+    });
   }, [model, conv, sampling, ownPrompt, memoryOn, memoryText.data, offeredTools, vision]);
 
   // Keep the transcript clear of the floating composer, whatever its height.
@@ -218,7 +222,7 @@ export default function ChatPage() {
     if (!model) return;
     const c = chatStore.get().conversations.find((x) => x.id === convId);
     const mediaTools = c?.mediaTools === true && media.available && media.caps ? { tools: media.tools, caps: media.caps } : null;
-    void startRun({ convId, model: model.id, vision: model.capabilities.vision, tools: c?.tools === true && toolsUsable, media: mediaTools });
+    void startRun({ convId, model: model.id, vision: model.capabilities.vision, tools: c?.tools === true && toolsUsable, media: mediaTools, contextLimit: model.max_context_length ?? model.context_length ?? null });
   }, [model, toolsUsable, media]);
 
   const send = useCallback((text: string, attachments: ChatAttachment[]) => {
@@ -254,7 +258,7 @@ export default function ChatPage() {
       const msg: ChatMsg = { id: newId('m'), role: 'user', content: q.trim(), createdAt: Date.now() };
       updateChats((d) => upsertConversation(d, appendMessage(c, msg)));
       navigate(`/chat/${c.id}`, { replace: true });
-      void startRun({ convId: c.id, model: model.id, vision: model.capabilities.vision });
+      void startRun({ convId: c.id, model: model.id, vision: model.capabilities.vision, contextLimit: model.max_context_length ?? model.context_length ?? null });
       return;
     }
     const next = new URLSearchParams(params);

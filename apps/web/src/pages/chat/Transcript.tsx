@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
-import { ArrowDown, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, GitBranch, Globe, ImageOff, MessageSquareDashed, Pencil, RefreshCw, Search, Trash2, TriangleAlert, Wrench } from 'lucide-react';
+import { ArrowDown, Check, ChevronsDownUp, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, GitBranch, Globe, ImageOff, MessageSquareDashed, Pencil, RefreshCw, Search, Trash2, TriangleAlert, Wrench } from 'lucide-react';
 import { AnimatedNumber, Button, ErrorBoundary, IconButton, IconThinking, IconTile, IconTokens, IconTool, JobStateTag, Logo, Tooltip, formatBytes, useCopy, type AccentTone } from '@moonpie/ui';
 import { Sparkline } from '@moonpie/ui/charts';
 import { Markdown as MarkdownView } from '@moonpie/ui/markdown';
@@ -19,7 +19,7 @@ function Markdown({ source, ...rest }: { source: string; streaming?: boolean; cl
     </ErrorBoundary>
   );
 }
-import { branchInfo, statsLine, type BranchInfo, type ChatAttachment, type ChatFork, type ChatMsg, type ChatToolCallRecord } from './lib/model';
+import { branchInfo, statsLine, type BranchInfo, type ChatAttachment, type ChatFork, type ChatMsg, type ChatSummary, type ChatToolCallRecord } from './lib/model';
 import { TOOL_LABEL } from './lib/tools';
 import { MEDIA_TOOL_LABEL, MediaToolIcon, hasMediaToolIcon } from '@moonpie/ui/media';
 import { ChatToolMedia } from './ChatMedia';
@@ -377,6 +377,24 @@ function useCountdown(at: number | undefined): number {
 }
 
 /** The failed-answer line. After a 429 the retry button waits out `Retry-After` and says how long is left. */
+const kTokens = (n: number): string => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+
+/** Where the chat was compacted: the model sees the summary instead of the messages above. Opens to show it. */
+function SummaryDivider({ summary }: { summary: ChatSummary }) {
+  const [open, setOpen] = useState(false);
+  const what = `${summary.replaced} earlier ${summary.replaced === 1 ? 'message' : 'messages'}${summary.fromTokens ? ` (${kTokens(summary.fromTokens)} tokens of context)` : ''}`;
+  return (
+    <div className="chat-summary" data-testid="chat-summary">
+      <button type="button" className="chat-summary__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <ChevronsDownUp size={14} aria-hidden />
+        <span>Compacted: {what} summarised{summary.tokens ? ` in ${kTokens(summary.tokens)} tokens` : ''}. The model sees the summary from here on.</span>
+        <ChevronDown size={14} aria-hidden className={clsx('chat-summary__chev', open && 'chat-summary__chev--open')} />
+      </button>
+      {open && <div className="chat-summary__body selectable"><Markdown source={summary.text} /></div>}
+    </div>
+  );
+}
+
 function ErrorLine({ text, retryAt, disabled, onRetry }: { text: string; retryAt: number | undefined; disabled: boolean; onRetry: () => void }) {
   const wait = useCountdown(retryAt);
   return (
@@ -408,6 +426,14 @@ const AssistantRow = memo(function AssistantRow({
           <span className="chat-msg__name">Moon-Pie</span>
           {modelLabel && <span className="chat-msg__model">{modelLabel}</span>}
         </div>
+        {live && run.phase === 'compacting' && (
+          <div className="chat-queue" role="status" aria-live="polite" data-testid="chat-compacting">
+            <div className="chat-queue__text">
+              <span className="chat-shimmer">Summarising older messages to make room…</span>
+              <span className="mp-muted">This chat reached its compaction point. The answer starts right after.</span>
+            </div>
+          </div>
+        )}
         {waiting && run && (run.content === '' && run.toolCalls.length === 0 || run.phase === 'queued') && <QueueIndicator position={run.queuePosition} from={run.queueFrom} connecting={run.phase === 'connecting'} />}
         {v.reasoning && <ThinkingBlock text={v.reasoning} live={thinking} ms={v.thinkingMs} autoOpen={showThinking} />}
         {/* Not a live region: a screen reader would read every token. The transcript announces the finished answer once. */}
@@ -609,6 +635,7 @@ export function Transcript({ convId, messages, forks, run, busy, showThinking, m
         <div className="chat-col" role="log" aria-live="off" aria-label="Messages">
           {rows.map((r, i) => (
             <motion.div key={r.id} data-find-id={r.id} className="chat-rowwrap" initial={enter} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 360, damping: 32 }}>
+              {r.m?.summary && <SummaryDivider summary={r.m.summary} />}
               {r.m?.role === 'user' ? (
                 <UserRow m={r.m} disabled={busy} onDelete={onDelete} onEdit={onEdit} onPreview={setPreview} branch={branchOf(r.id)} onSwitchBranch={onSwitchBranch} />
               ) : (

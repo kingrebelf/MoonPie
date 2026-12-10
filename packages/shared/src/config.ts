@@ -400,6 +400,8 @@ export const SettingsSchema = z.object({
       min_residency_s: z.number().int().min(0).default(60).describe('A freshly loaded replica is not swapped out for this long unless a higher class waits.'),
       /** Seconds an upstream may stay silent before the request fails. */
       upstream_idle_timeout_s: z.number().int().min(5).default(600).describe('Seconds an upstream may stay silent before the request fails.'),
+      /** Longest reply (thinking included) of a request that sets no limit of its own. 0 = the engine's own default. */
+      default_max_tokens: z.number().int().min(0).max(1_048_576).default(98_304).describe('Longest reply, thinking included, in tokens, for a chat request that sets no `max_tokens` of its own (`max_output_tokens` on `/v1/responses`). A limit the client sends always wins. The answer also stops when the model\'s context is full. 0 = leave it to the engine: NInfer then stops at 8,192 tokens, llama.cpp at the context.'),
       /** A request naming a model that is not in the registry: `reject` (404) or serve it with the `default` model. */
       unknown_model: z.enum(['reject', 'default']).default('reject').describe('A request naming a model that is not in the registry: `reject` (404) or serve it with the `default` model.'),
       /** Seconds between `ping` events on an open `/v1/messages` stream (one is also sent right after `message_start`). 0 = none. */

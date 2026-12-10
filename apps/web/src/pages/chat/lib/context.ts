@@ -7,7 +7,7 @@
 import { scaleParts, type ContextPartInput, type ContextUsageInput } from '@moonpie/ui/context-meter';
 import type { ChatTool } from '../../../api';
 import type { ChatMsg } from './model';
-import { IMAGE_TOKEN_HINT, estimateTokens, inlineFile } from './request';
+import { IMAGE_TOKEN_HINT, estimateTokens, inlineFile, summaryBlock, summaryStart } from './request';
 import { expandAssistant } from './tools';
 
 /** Per-message overhead of the chat template (role markers). */
@@ -79,8 +79,10 @@ export function lastMeasured(messages: readonly ChatMsg[]): { index: number; tok
   return null;
 }
 
-/** What the meter draws for a conversation (and its draft). */
-export function chatContext(input: ChatContextInput): ContextUsageInput {
+/** What the meter draws for a conversation (and its draft). After a compaction only the summary and what follows it count. */
+export function chatContext(full: ChatContextInput): ContextUsageInput {
+  const cut = summaryStart(full.messages);
+  const input = cut ? { ...full, messages: full.messages.slice(cut.index), systemPrompt: [full.systemPrompt, summaryBlock(cut.summary.text)].filter((t) => t.trim()).join('\n\n') } : full;
   const measured = lastMeasured(input.messages);
   const draftTokens = input.draft?.trim() ? estimateTokens(input.draft) + PER_MESSAGE : 0;
   if (!measured) {
@@ -93,4 +95,21 @@ export function chatContext(input: ChatContextInput): ContextUsageInput {
   const since = after.reduce((n, p) => n + p.tokens, 0) + draftTokens;
   const parts: ContextPartInput[] = [...counted, ...(since > 0 ? [{ key: 'since_update' as const, tokens: since }] : [])];
   return { used: measured.tokens + since, limit: input.limit, measured: true, parts };
+}
+
+/**
+ * Whether to compact before answering the last message, and what: everything before it (back to the earlier
+ * summary, which the new summary takes in). Null when the chat is under the compaction point (`compactionPoint`),
+ * when the last message is not the person's, or when there are fewer than two messages to fold.
+ */
+export function planCompaction(input: ChatContextInput, point: number): { upTo: number; used: number; replaced: number } | null {
+  if (!(point > 0)) return null;
+  const upTo = input.messages.length - 1;
+  if (upTo < 0 || input.messages[upTo]?.role !== 'user') return null;
+  const used = chatContext(input).used ?? 0;
+  if (used < point) return null;
+  const from = summaryStart(input.messages)?.index ?? 0;
+  const replaced = upTo - from;
+  if (replaced < 2) return null;
+  return { upTo, used, replaced };
 }

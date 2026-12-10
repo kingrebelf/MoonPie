@@ -109,7 +109,25 @@ export interface ChatMsg {
   error?: string;
   /** Epoch milliseconds before which a retry will be refused again (from `Retry-After`). */
   retryAt?: number;
+  /**
+   * Automatic compaction: the messages before this one (and any earlier summary) were summarised when the chat grew
+   * past the compaction point. From here on the model gets this summary instead of them; the screen still shows them.
+   */
+  summary?: ChatSummary;
 }
+
+export interface ChatSummary {
+  text: string;
+  /** Messages it stands for (before this one, back to the previous summary). */
+  replaced: number;
+  /** Context tokens the chat had when it was compacted. */
+  fromTokens?: number;
+  /** Tokens of the summary, as the server counted them. */
+  tokens?: number;
+  at: number;
+}
+
+export const SUMMARY_LIMIT = 400_000;
 
 export interface Conversation {
   id: string;
@@ -542,6 +560,18 @@ function parseMessage(v: unknown): ChatMsg | null {
   if (error) m.error = error;
   const retryAt = num(v['retryAt']);
   if (error && retryAt !== null) m.retryAt = retryAt;
+  const sum = v['summary'];
+  if (isObj(sum)) {
+    const text = str(sum['text'], SUMMARY_LIMIT);
+    if (text && text.trim()) {
+      const summary: ChatSummary = { text, replaced: Math.max(0, Math.floor(num(sum['replaced']) ?? 0)), at: num(sum['at']) ?? m.createdAt };
+      const from = num(sum['fromTokens']);
+      if (from !== null && from >= 0) summary.fromTokens = Math.floor(from);
+      const tokens = num(sum['tokens']);
+      if (tokens !== null && tokens >= 0) summary.tokens = Math.floor(tokens);
+      m.summary = summary;
+    }
+  }
   return m;
 }
 

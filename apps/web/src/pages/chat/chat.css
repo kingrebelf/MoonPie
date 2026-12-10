@@ -200,6 +200,14 @@
 .chat-error > span:not(.mp-tile) { flex: 1; min-width: 160px; }
 .chat-retry { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin-left: 48px; padding: 10px 12px; border-radius: var(--mp-r-lg); border: 1px dashed color-mix(in oklab, var(--mp-gold) 40%, var(--mp-line-2)); background: color-mix(in oklab, var(--mp-gold) 6%, transparent); font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
 
+/* compaction: where older messages were summarised */
+.chat-summary { margin: 4px 0 14px 48px; border-radius: var(--mp-r-lg); border: 1px dashed color-mix(in oklab, var(--mp-violet) 36%, var(--mp-line-2)); background: color-mix(in oklab, var(--mp-violet) 5%, transparent); font-size: var(--mp-text-sm); color: var(--mp-ink-3); }
+.chat-summary__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: inherit; }
+.chat-summary__head > span { flex: 1; }
+.chat-summary__chev { transition: transform var(--mp-dur-2); }
+.chat-summary__chev--open { transform: rotate(180deg); }
+.chat-summary__body { padding: 4px 14px 12px; color: var(--mp-ink-2); max-height: 420px; overflow: auto; }
+
 /* shimmer text */
 .chat-shimmer {
   background: linear-gradient(90deg, var(--mp-ink-3) 0%, var(--mp-ink-3) 35%, var(--mp-ink-1) 48%, var(--mp-violet) 54%, var(--mp-ink-3) 66%, var(--mp-ink-3) 100%);
@@ -452,6 +460,7 @@
   .chat-avatar { width: 30px; height: 30px; }
   .chat-avatar svg { width: 26px; height: 26px; }
   .chat-retry { margin-left: 39px; }
+  .chat-summary { margin-left: 39px; }
   .chat-dockwrap { padding: 0 10px 10px; }
   .chat-dock__box { border-radius: 22px; }
   .chat-dock__ta { padding: 13px 16px 4px; }
