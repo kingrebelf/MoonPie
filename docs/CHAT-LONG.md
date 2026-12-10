@@ -26,10 +26,12 @@ to make room…".
 
 - The older messages stay on screen. A line above the new message says how many were summarised; click it to read
   the summary. Every later answer uses the summary too, and the next compaction folds the summary in.
-- The point is **Sampling → Limits and prompt → Compact at** (Off, or 8k to 256k), kept in this browser. It is never
+- The point is **Sampling → Limits and prompt → Compact at** (Off, or 8k to 1M), kept in this browser. It is never
   more than three quarters of the model's context, so a 64k model compacts at 48k.
 - The context meter marks the point and, after a compaction, counts only the summary and what follows it.
 - With 96k replies and compaction at 128k, a 256k context has room for both.
+- For the 1M-context Qwen 4 ([NINFER.md](NINFER.md#one-chat-of-a-million-tokens)), raise it or turn it Off, or the chat
+  compacts at 128k and never uses the rest.
 - If the summary fails, the answer goes ahead with the whole chat.
 - The summary is stored with the chat (`summary` on the message it precedes), so it follows the chat to other
   browsers through [chat history](CHAT-HISTORY.md). The code is `compactIfFull` in `apps/web/src/pages/chat/lib/engine.ts`.

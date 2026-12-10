@@ -117,6 +117,12 @@ export const ManagedLlmModelSchema = z.object({
   extra_args: z.array(z.string()).default([]),
   /** Seconds to wait for `/health` after spawn. */
   load_timeout_s: z.number().int().min(5).default(600).describe('Seconds to wait for `/health` after spawn.'),
+  /**
+   * Seconds this model may stay silent on a request before it fails: `settings.llm.upstream_idle_timeout_s` unless set.
+   * A model that reads very long prompts sends nothing until it has read them all (a million tokens take about 27
+   * minutes on one V100), so give such an entry more.
+   */
+  upstream_idle_timeout_s: z.number().int().min(5).optional().describe('Seconds this model may stay silent on a request before it fails. Unset: `settings.llm.upstream_idle_timeout_s`. Raise it for a model that reads very long prompts: one V100 reads a million tokens in about 27 minutes before the first word.'),
   // ---- Context memory (docs/SWARM.md, "Context memory"; measured in docs/benchmarks/context-memory.md).
   /**
    * KV cache type for K and V (`-ctk`/`-ctv`; a draft model gets the same). q8_0 halves the KV memory, but on a V100

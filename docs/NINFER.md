@@ -13,7 +13,7 @@ the GPU pool, scale-out onto idle GPUs, `/v1/chat/completions`, `/v1/messages` a
 | | llama.cpp (today) | NInfer |
 |---|---|---|
 | Several chats at once | `parallel` slots, each with its own fixed slice of the KV cache | `parallel` chats decoded together in one batch, sharing **one KV pool** |
-| Long context | `ctx_per_slot` each (2 × 128k for Qwen 4 on one V100) | up to `ctx_per_slot` per chat from a pool of about 880k FP8 tokens on a 32 GB card, so 4 chats of 262k fit when they share a prefix or are not all long at once; when the pool runs short a chat is paused and resumed, not failed |
+| Long context | `ctx_per_slot` each (2 × 128k for Qwen 4 on one V100) | up to `ctx_per_slot` per chat from a pool of about 880k FP8 tokens on a 32 GB card, so 4 chats of 262k fit when they share a prefix or are not all long at once; when the pool runs short a chat is paused and resumed, not failed; one chat of a full 1M with the `k8v4` cache ([below](#one-chat-of-a-million-tokens)) |
 | Tool calls | llama.cpp's template parser | NInfer's own parser for Qwen and Inkling tool calls, streamed; `strict` schemas, `tool_choice`, parallel calls |
 | Speculative decoding | MTP or a draft GGUF | MTP, DFlash2 (Qwen 4, Qwen3.8 27B), DSpark (Inkling-2-Mini), context lookup; draft length adapts per step |
 | Prefix reuse | `--cache-ram` | GPU pool plus an optional pinned host cache |
@@ -91,6 +91,57 @@ Qwen4-35B-A3B on one V100, four chats of up to 256k each, DFlash2:
   `--device`, `--model-id` and `--cors` are Moon-Pie's and are dropped.
 
 Every NInfer setting is described on the settings page (`models.llm.*.ninfer.*`).
+
+## One chat of a million tokens
+
+Qwen4-35B-A3B is trained for 1,048,576 tokens, and only 10 of its 40 layers keep a KV cache (2 heads of 256 each),
+so a whole million fits on one 32 GB V100 beside the model. It needs the `k8v4` cache (8-bit keys, 4-bit values):
+with `fp8` NInfer refuses to start above about 786k ("routed_swiglu CPU: unsupported profile" means its plan did not
+fit the card). Make it a second entry on the same artifact, loaded on demand, so the everyday copy keeps its four
+chats of 262k:
+
+```json
+{
+  "id": "qwen4-35b-a3b-1m",
+  "label": "Qwen4 35B-A3B 1M context (on demand)",
+  "type": "llama-server",
+  "engine": "ninfer",
+  "gguf": "/home/you/moonpie-data/models/llm/ninfer/qwen4_35b_a3b.ninfer",
+  "home": [2],
+  "parallel": 1,
+  "ctx_per_slot": 1048576,
+  "vram_mb": 31000,
+  "host_ram_mb": 24576,
+  "min_replicas": 0,
+  "max_replicas": 1,
+  "upstream_idle_timeout_s": 3600,
+  "ninfer": { "spec": "dflash2", "draft_tokens": 7, "kv_dtype": "k8v4", "vision": false }
+}
+```
+
+The installer offers it as **Qwen4-35B-A3B 1M context on NInfer (on demand)** on a V100 machine; it shares the
+download with the normal NInfer entry.
+
+- `min_replicas: 0`: nothing loads until a request names `qwen4-35b-a3b-1m` (or `qwen4-1m`), and the card is
+  given back after `idle_ttl_s`. Loading takes about 3 minutes; the first request waits for it.
+- `upstream_idle_timeout_s`: the model says nothing while it reads the prompt, and a million tokens take about
+  27 minutes, longer than the global 600 seconds.
+- `host_ram_mb`: the n-gram table (10.7 GiB) and NInfer's host context (8.6 GiB) live in RAM; the process used
+  about 22 GB.
+- Vision was off in the test below; with it on, less room is left for context.
+- The web chat compacts at 128k by default: raise **Compact at** or turn it off for this model
+  ([CHAT-LONG.md](CHAT-LONG.md)).
+
+Measured on a V100S 32 GB (ninfer-volta ccad49ba, DFlash2 draft 7, one chat, `k8v4`): NInfer planned room for about
+1.19M tokens (9.8 GiB on the card), and three facts hidden at 10, 50 and 90% of the prompt were all found at every
+length.
+
+| Prompt | Found | Answer speed | Time to read the prompt |
+|---|---|---|---|
+| 125k | 3 of 3 | 171 tok/s | 1 min 42 s |
+| 250k | 3 of 3 | 146 tok/s | 4 min 13 s |
+| 500k | 3 of 3 | 134 tok/s | 10 min 47 s |
+| 1,034k | 3 of 3 | 105 tok/s | 26 min 47 s |
 
 ## How Moon-Pie starts it
 

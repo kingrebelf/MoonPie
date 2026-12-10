@@ -269,10 +269,10 @@ export const MODELS_HELP: HelpTable = {
   'models.llm.*.ninfer.kv_dtype': {
     title: 'KV cache type',
     summary: 'How the context is stored (`--kv-dtype`): `fp8` holds about twice the tokens of `bf16`.',
-    details: 'NInfer has its own V100 kernels for FP8 and INT8 KV, so unlike llama.cpp\'s q8_0 on a V100 they do not slow generation much. Applies at the next load.',
-    when: 'Use `bf16` only if you see quality problems with long contexts.',
+    details: 'NInfer has its own V100 kernels for FP8 and INT8 KV, so unlike llama.cpp\'s q8_0 on a V100 they do not slow generation much. `k8v4` keeps keys in 8 bits and values in 4: it is what lets one chat of a full million tokens fit on a 32 GB V100 beside Qwen4-35B-A3B (about 1.19M tokens of room; with `fp8` NInfer refuses to start above roughly 786k). In Moon-Pie\'s test it still found three facts hidden at 10, 50 and 90% of a 1,034,355-token prompt. Applies at the next load.',
+    when: 'Use `k8v4` for a 1M-context entry; `bf16` only if you see quality problems with long contexts.',
     risk: 'safe',
-    recommended: '`fp8`.',
+    recommended: '`fp8`; `k8v4` for a 1M-context entry.',
   },
   'models.llm.*.ninfer.linear_state_dtype': {
     title: 'Linear-attention state type',
@@ -734,6 +734,22 @@ export const MODELS_HELP: HelpTable = {
       low: 'Minimum 5. Short values make large models fail every load, although they would have come up.',
       high: 'A broken model keeps requests waiting that long before they fail.',
     },
+  },
+  'models.llm.*.upstream_idle_timeout_s': {
+    title: 'Silence timeout for this model',
+    summary: 'Seconds this model may send nothing during a request before the request fails. Unset: the global upstream silence timeout.',
+    details:
+      'A model sends nothing while it reads the prompt, so a very long prompt is a long silence: one V100 reads 250k tokens in about 4 minutes, 500k in about 11 and a million in about 27 (Qwen4-35B-A3B on NInfer, measured). Set this on a long-context entry so those requests are not cut off with 502 `upstream_error`, without giving every other model the same patience.',
+    when: 'Set it on an entry made for very long prompts, such as the 1M-context Qwen 4. Leave it unset elsewhere.',
+    risk: 'safe',
+    recommended: 'Unset for normal models; 3600 seconds for a 1M-context entry.',
+    range: {
+      unit: 'seconds',
+      typical: '600 to 3600',
+      low: 'Minimum 5. Long prompts fail with 502 before the first token.',
+      high: 'A stuck replica holds its slot that long before the request fails.',
+    },
+    related: [{ label: 'Upstream silence timeout', setting: 'settings.llm.upstream_idle_timeout_s' }],
   },
   'models.llm.*.kv_cache_type': {
     title: 'KV cache type',
