@@ -283,6 +283,8 @@ The section is an open object: unknown keys are kept, not rejected.
 | `pool.llm` | map of object | `{}` |  | Per-LLM-model scheduling extras (the model itself is in `models.llm`). |
 | `pool.drained` | array of integer | `[]` |  | GPUs an admin drained (`POST /api/pool/gpus/{n}/drain`); kept across restarts. |
 | `pool.pinned` | array of string | `[]` |  | Models an admin asked to keep loaded (`POST /api/pool/models/{id}/load`). |
+| `pool.hardware.auto_disable` | boolean | `true` |  | Switch off models no card in `state/hardware.json` can run (docs/GPU-SUPPORT.md). Off: every model on every card. |
+| `pool.hardware.force_enabled` | array of string | `[]` |  | Models registered on every card whatever the scan says ("Enable anyway" in Settings → Hardware). |
 
 ### `pool.models.<id>`
 

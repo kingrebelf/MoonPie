@@ -5,6 +5,7 @@
   "description": "Text to speech (Kokoro preset voices; Chatterbox expressive voice with voice copying) and speech to text (faster-whisper large-v3-turbo) in one process on one GPU. Backend of POST /v1/audio/speech and the avatar's voice process.",
   "license": "Kokoro-82M: Apache-2.0; Chatterbox: MIT; faster-whisper: MIT; whisper-large-v3-turbo weights: MIT",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "hexgrad/Kokoro-82M + ResembleAI/chatterbox + mobiuslabsgmbh/faster-whisper-large-v3-turbo",
   "python_env": "${MOONPIE_RUNTIME}/envs/avatar-voice",
   "python_version": "3.11.18",

@@ -860,6 +860,36 @@ export const POOL_HELP: HelpTable = {
     recommended: 'Empty in normal operation.',
     related: [{ label: 'Drain', setting: 'ui.pool.drain' }, { label: 'Resume', setting: 'ui.pool.resume' }],
   },
+  'pool.hardware': {
+    title: 'Hardware rules',
+    summary: 'What the GPU scan may switch off: models no card in this machine can run (Settings → Hardware).',
+    details: 'The installer scans the cards (NVIDIA, AMD, Intel) and saves the result in `state/hardware.json`. A model whose engine cannot use any card found there (a PyTorch worker on an RX 580, a CUDA-only model with no NVIDIA card) is not registered, so its jobs are refused at once with the reason instead of failing to load. Re-scan after changing cards: models a new card can run come back by themselves.',
+    when: 'After swapping GPUs, press Re-scan. Use Enable anyway only for a card the rules do not know.',
+    risk: 'safe',
+    recommended: 'Leave switching off on.',
+    related: [{ label: 'GPU support', doc: 'docs/GPU-SUPPORT.md' }],
+    keywords: ['gpu', 'amd', 'radeon', 'intel', 'vulkan', 'rocm', 'disable', 'hardware'],
+  },
+  'pool.hardware.auto_disable': {
+    title: 'Switch off what the cards cannot run',
+    summary: 'On: models no card here can run are not registered (they show as switched off in Settings → Hardware). Off: every model on every card, as before the scan existed.',
+    details: 'Uses `state/hardware.json` (written by the installer and by Re-scan). Without that file nothing is switched off whatever this says.',
+    when: 'Turn it off only to debug the support rules.',
+    risk: 'caution',
+    risks: ['Off: a model whose engine cannot use the card is still started there, and its loads fail one by one before it is marked unhealthy.'],
+    examples: ['Off on a machine with two RX 580s: every 3D job waits through three failed loads of a CUDA-only worker, then fails.'],
+    recommended: 'On.',
+  },
+  'pool.hardware.force_enabled': {
+    title: 'Enabled anyway',
+    summary: 'Models registered on every card whatever the scan says. Written by the Enable anyway button.',
+    details: 'For a card the support rules do not know yet (a new GPU family, a ROCm build that supports an older card). The model is started on any card; if its engine really cannot use it, the load fails and the usual retry rules apply.',
+    when: 'You know the model runs on your card although Moon-Pie switched it off.',
+    risk: 'caution',
+    risks: ['A model that really cannot use the card fails its loads and is then marked unhealthy.'],
+    examples: ['The 3D worker enabled anyway on an RX 580: PyTorch finds no CUDA device, every load fails, and the model is marked unhealthy.'],
+    recommended: 'Empty.',
+  },
   'pool.pinned': {
     title: 'Kept loaded',
     summary: 'Models kept loaded. Written by the Keep loaded and Release buttons, and by the avatar while it is switched on.',
@@ -935,6 +965,15 @@ export const POOL_UI_HELP: HelpTable = {
 };
 
 export const POOL_SECTIONS: Readonly<Record<string, SectionHelp>> = {
+  hardware: {
+    intro:
+      'The GPUs Moon-Pie found, and what each one can run. NVIDIA cards run everything they have the compute for; AMD and Intel cards run chat models through llama.cpp (Vulkan, or ROCm on newer Radeons) and images through stable-diffusion.cpp. A model no card here can run is switched off, and comes back by itself after a Re-scan finds a card that runs it.',
+    points: [
+      'Re-scan after adding, removing or swapping a card. It only reads (nvidia-smi, lspci, vulkaninfo, rocminfo, sysfs): nothing is loaded.',
+      'Enable anyway is for a card the rules do not know yet; a model that really cannot use the card fails its loads and is then marked unhealthy.',
+      'When the new cards need another llama.cpp build (CUDA, ROCm or Vulkan), the page says so: run ./install.sh again.',
+    ],
+  },
   pool: {
     intro:
       'The GPU pool decides which model is loaded on which GPU. Language models and generator workers share the cards: idle models are evicted to make room, busy ones take turns, and the LLM spreads to idle cards under load. The buttons drain a GPU or keep a model loaded; the settings below are timing rules, sizes, and how worker processes are started.',

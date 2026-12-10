@@ -12,7 +12,7 @@ import { library } from './endpoints/library';
 import { media } from './endpoints/media';
 import { chat, models } from './endpoints/llm';
 import { monitor } from './endpoints/monitor';
-import { pool } from './endpoints/pool';
+import { hardware, pool } from './endpoints/pool';
 import { oven } from './endpoints/oven';
 import { poolScenes } from './endpoints/pool-scenes';
 import { preload } from './endpoints/preload';
@@ -36,7 +36,7 @@ export type { HubSearchQuery } from './endpoints/library';
 export type { BulkDeleteResult, BulkUpdate, Collection, CollectionColor, CollectionIcon, LibraryJob, LibraryPage, LibraryQuery, LibrarySummary } from './endpoints/media';
 export { BULK_MAX, COLLECTION_COLORS, COLLECTION_ICONS } from './endpoints/media';
 export type { MonitorStreamEvent, RequestsQuery, SeriesQuery } from './endpoints/monitor';
-export type { PoolEvent, PoolModelPatch } from './endpoints/pool';
+export type { HardwareGpu, HardwareModel, HardwareView, PoolEvent, PoolModelPatch } from './endpoints/pool';
 export type { AdminQueueEvent } from './endpoints/admin-queue';
 export type { LogSearchQuery, LogTailQuery } from './endpoints/logs';
 export type { WatchdogIncidentsQuery, WatchdogPushInfo, WatchdogTestChannel } from './endpoints/watchdog';
@@ -45,7 +45,7 @@ export type { RecastUpload } from './endpoints/recast';
 export type { DatasetRowsPage, TrainingEstimateRequest, TrainingResumePatch, TrainingSampleRequest, TrainingSampleResult } from './endpoints/training';
 
 export const api = {
-  auth, setup, models, registry, modelDownloads, library, llm, chat, keys, pool, jobs, studio, monitor, agents, projects, sessions, fleets, settings, tunnel, services, audit, system, mail, schedules, preload, channels, thermal, adminQueue, sweeps, poolScenes, logs, installHealth, backups,
+  auth, setup, models, registry, modelDownloads, library, llm, chat, keys, pool, hardware, jobs, studio, monitor, agents, projects, sessions, fleets, settings, tunnel, services, audit, system, mail, schedules, preload, channels, thermal, adminQueue, sweeps, poolScenes, logs, installHealth, backups,
   /** The 3D workbench: preview, export, parts. */
   assets3d,
   /** The media library and the bulk job actions (docs/LIBRARY.md). */

@@ -107,6 +107,35 @@
         { "extra": "mtp", "paths": ["{models}/llm/mtp-Qwen4-35B-A3B-Q8_0.gguf", "~/models/Qwen4-35B-A3B-GGUF/mtp-Qwen4-35B-A3B-Q8_0.gguf", "~/models/Qwen4-35B-A3B-GGUF/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf"] },
         { "extra": "mmproj", "paths": ["~/models/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf"] }
       ]
+    },
+    {
+      "id": "qwen4-35b-a3b-ninfer",
+      "title": "Qwen4-35B-A3B on NInfer (fast engine for V100 / RTX 5090)",
+      "summary": "The same Qwen4-35B-A3B, served by NInfer instead of llama.cpp: about 1.7 times as fast on the cards it builds for (measured on a V100S: 188 to 196 tokens per second for one chat, 255 in total for four), up to four chats in one batch, tool calls and up to 262k tokens of context from one shared pool. Needs a whole card with 32 GB and a CUDA build of NInfer during install. Text only (no vision projector).",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Weights by Alibaba/Qwen under Apache-2.0; NInfer artifact by Neroued (Apache-2.0)." },
+      "default_choice": "skip",
+      "llm": {
+        "aliases": [],
+        "default": false,
+        "ctx_train": 1048576,
+        "engine": "ninfer",
+        "ninfer_flavors": ["volta", "blackwell"],
+        "ninfer": { "spec": "dflash2", "draft_tokens": 7, "kv_dtype": "fp8" },
+        "parallel": 4,
+        "ctx_per_slot": 262144
+      },
+      "variants": [
+        {
+          "id": "ninfer",
+          "label": "NInfer artifact (draft model and n-gram table inside, 34 GB on disk)",
+          "recommended": true,
+          "min_gpu_vram_mb": 30000,
+          "file": { "repo": "neroued/Qwen4-35B-A3B-NInfer", "revision": "1aecb886299af09513dd714caf5c608ea836c24c", "path": "qwen4_35b_a3b.ninfer", "size_bytes": 34205684228, "sha256": "7bc003cc38e087cd948caba1e297236577c14c076fbd853503aee3589530c072" }
+        }
+      ],
+      "detect": [
+        { "variant": "ninfer", "paths": ["{models}/llm/ninfer/qwen4_35b_a3b.ninfer", "{models}/llm/qwen4_35b_a3b.ninfer", "~/bench-ninfer/models/qwen4_35b_a3b.ninfer"] }
+      ]
     }
   ]
 }

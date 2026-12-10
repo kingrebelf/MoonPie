@@ -25,7 +25,7 @@ Contents: [Requirements](#requirements) · [1. install.sh](#1-installsh-checks-a
 |---|---|---|
 | System | Linux x86_64 with systemd: Ubuntu 22.04 / 24.04, Debian 12. Others: [Other Linux](#other-linux) | Ubuntu 24.04 |
 | Node.js | 22.5 (`install.sh` installs 22.23.5 when it is missing) | current 22.x |
-| GPU | none: a model server you already have, or a slow CPU-only LLM | an NVIDIA card with 24 GB per kind of model loaded at once |
+| GPU | none: a model server you already have, or a slow CPU-only LLM. Any NVIDIA, AMD or Intel card works for chat and images ([GPU-SUPPORT.md](GPU-SUPPORT.md)) | an NVIDIA card with 24 GB per kind of model loaded at once |
 | RAM | 8 GB without a local LLM; 16 GB with one | 64 GB; video needs about 62 GB free while loaded |
 | Disk | 5 GB without models; 20 GB with one LLM | 150 GB and more for every model |
 | Tools | `git`, `curl` or `wget` | `gcc`, `cmake`, the CUDA toolkit (to build llama.cpp with CUDA), `bubblewrap` (agent sandbox), `ffmpeg`, `uv` or `micromamba` (model workers). On Ubuntu and Debian `install.sh` offers to install the missing ones |
@@ -50,7 +50,7 @@ after you say yes.
 |---|---|
 | Linux, Ubuntu or Debian | A warning on other distributions, with what to translate. Not Linux: stops (Windows: use WSL 2) |
 | CPU (AVX2), RAM, free disk | Warnings with the sizes that matter |
-| NVIDIA driver, CUDA runtime | A warning: without a GPU only external model servers or a CPU LLM work. The driver is never installed for you |
+| GPUs: NVIDIA (driver, CUDA runtime), AMD and Intel (sysfs, ROCm) | Lists each card. A warning without any: only external model servers or a CPU LLM work. The NVIDIA driver is never installed for you |
 | git, curl, python3, build tools, cmake, bubblewrap, ffmpeg | Ubuntu/Debian: offers `sudo apt-get install` of the missing ones. Elsewhere: a warning with the names |
 | CUDA toolkit (with an NVIDIA GPU and no llama-server yet) | Ubuntu 24.04: offers `sudo apt-get install nvidia-cuda-toolkit` (about 3 GB). Elsewhere: a note pointing at NVIDIA's repository; the Vulkan build is used meanwhile |
 | Node.js 22.5 or newer | Offers the official Node.js 22.23.5 from nodejs.org, unpacked into `~/.local/share/moonpie/node-v22.23.5-linux-<arch>` and linked from `~/.local/bin` |
@@ -62,7 +62,9 @@ after you say yes.
 `~/llama.cpp`; `LLAMA_CPP_REPO`, `LLAMA_CPP_REF` and `LLAMA_CPP_DIR` change that. Otherwise, or when that build
 fails, it downloads the official prebuilt binary of the same release (`b10488`) into
 `~/.local/share/moonpie/llama.cpp`: the Vulkan build with an NVIDIA GPU (upstream publishes no Linux CUDA build;
-Vulkan runs on the GPU, somewhat slower than CUDA), the CPU build without one. The wizard finds either. `--llama=build`,
+Vulkan runs on the GPU, somewhat slower than CUDA), the CPU build without one. AMD and Intel cards get the Vulkan
+build too (and `mesa-vulkan-drivers` when missing), or a ROCm build from source when ROCm is installed and supports
+every card; a mix of makers gets Vulkan. See [GPU-SUPPORT.md](GPU-SUPPORT.md). The wizard finds either. `--llama=build`,
 `--llama=download` and `--llama=skip` choose for you.
 
 Then `npm ci` (without the Electron and browser binaries the server does not need) and a build of what is

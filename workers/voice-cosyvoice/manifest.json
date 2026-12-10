@@ -6,6 +6,7 @@
   "license": "Apache-2.0 (code: FunAudioLLM/CosyVoice; weights: FunAudioLLM/Fun-CosyVoice3-0.5B-2512, including the CosyVoice-BlankEN Qwen2.5-0.5B-derived tokenizer files)",
   "commercial_use": "yes",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
   "python_env": "${MOONPIE_VOICE_ENVS}/voice-cosyvoice",
   "python_version": "3.10.16",

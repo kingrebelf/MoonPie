@@ -18,6 +18,7 @@
     "chinese-wav2vec2-base": "MIT"
   },
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "ByteDance/LatentSync-1.6 + MeiGen-AI/InfiniteTalk (Wan-AI/Wan2.1-I2V-14B-480P)",
   "python_env": "${MOONPIE_AVATAR_ENVS}/avatar-studio",
   "python_version": "3.10.22",

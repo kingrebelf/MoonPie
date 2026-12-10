@@ -5,6 +5,7 @@
   "description": "Removes the background of an image with BiRefNet: returns an RGBA PNG at the input size whose alpha channel is the predicted foreground mask.",
   "license": "MIT",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "ZhengPeng7/BiRefNet",
   "python_env": "${MOONPIE_RUNTIME}/envs/trellis2",
   "python_version": "3.10.22",

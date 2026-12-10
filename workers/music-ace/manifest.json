@@ -7,6 +7,7 @@
   "commercial_use": true,
   "license_note": "MIT. Songs you make may be used commercially.",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "ACE-Step/acestep-v15-xl-sft",
   "engine": {"id": "ace", "label": "ACE-Step 1.5 XL", "license": "MIT", "max_seconds": 600, "sample_rate": 48000, "channels": 2},
   "python_env": "${MOONPIE_MUSIC_ENVS}/music-ace",

@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { ConfigSchema, type Config, type ConfigInput, type LlmModelInput } from '@moonpie/shared';
+import { ConfigSchema, HardwareStateSchema, workerVerdict, type Config, type ConfigInput, type HardwareState, type LlmModelInput } from '@moonpie/shared';
 import type { Answers, Layout } from './answers.js';
-import { detectLlmFiles, fitGenerator, isOptionalDownload, pickVariant, type Catalog, type GeneratorModel, type HfFile, type LlmEntry, type WorkerManifestLite } from './catalog.js';
+import { detectLlmFiles, fitGenerator, isOptionalDownload, llmGpus, pickVariant, type Catalog, type GeneratorModel, type HfFile, type LlmEntry, type WorkerManifestLite } from './catalog.js';
 import type { Machine } from './hardware.js';
 import { planLlmFrom, proposePlan, type Plan, type PlanGenerator, type PlanLlm } from './plan.js';
 import { expandHome, fill, globSimple, which } from './util.js';
@@ -106,7 +106,36 @@ export interface Resolved {
   /** Problems that make the result unusable (a named file does not exist, ...). */
   errors: string[];
   llama_server: string | null;
+  /** Written to `state/hardware.json` (docs/GPU-SUPPORT.md); null without a real GPU scan (simulated machines). */
+  hardware_state: HardwareState | null;
   selected: { llm: string[]; generators: string[] };
+}
+
+/** Where scripts/install-ninfer.sh puts ninfer-serve for a flavour (apply.ts builds it there). */
+export function ninferBinaryPath(layout: Pick<Layout, 'runtime'>, flavor: 'volta' | 'ampere' | 'blackwell'): string {
+  return join(layout.runtime, 'bin', 'ninfer-serve');
+}
+
+/** Which GPU stack a llama-server binary was built with, from the ggml libraries beside it; null when unknown. */
+export function llamaBackendOf(binary: string | null): HardwareState['llm_backend'] {
+  if (!binary) return null;
+  let dir: string;
+  try {
+    dir = dirname(realpathSync(binary));
+  } catch {
+    return null;
+  }
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return null;
+  }
+  if (names.some((name) => name.startsWith('libggml-cuda'))) return 'cuda';
+  if (names.some((name) => name.startsWith('libggml-hip'))) return 'rocm';
+  if (names.some((name) => name.startsWith('libggml-vulkan'))) return 'vulkan';
+  // A static build carries no libraries: unknown (the installer's choice stands).
+  return names.some((name) => name.startsWith('libggml-cpu')) && !names.some((name) => /^libggml-(cuda|hip|vulkan|sycl|metal)/.test(name)) ? 'cpu' : null;
 }
 
 export const hfUrl = (file: Pick<HfFile, 'repo' | 'revision' | 'path'>, base = process.env.MOONPIE_HF_ENDPOINT ?? 'https://huggingface.co'): string =>
@@ -248,6 +277,9 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
   const sources: Resolved['sources'] = [];
   const gpus = answers.hardware.gpus?.map((gpu) => ({ index: gpu.index, name: gpu.name, vram_mb: gpu.vram_mb, power_limit_w: null, temp_c: null, used_mb: null })) ?? machine.gpus;
   const effective: Machine = { ...machine, gpus };
+  // Cards each engine can use (docs/GPU-SUPPORT.md). Known only after a real scan; otherwise every card, as before.
+  const scanned = machine.detected.length > 0 && !answers.hardware.simulate;
+  const llmAllowed = scanned ? llmGpus(effective).map((gpu) => gpu.index) : null;
   const biggestGpu = gpus.length > 0 ? Math.max(...gpus.map((gpu) => gpu.vram_mb)) : 0;
 
   // ---- LLMs ----
@@ -319,8 +351,17 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
       const size = fileSize(expandHome(answer.path ?? detected.variants[variant.id]?.path ?? ''));
       if (size) need.weights_mb = Math.ceil((size / 1048576) * 1.03);
     }
-    planLlms.push({ ...need, default: entry.llm.default });
+    if (entry.llm.engine === 'ninfer') {
+      // NInfer takes the whole card it runs on: plan it as filling the card.
+      need.weights_mb = Math.max(need.weights_mb, variant.min_gpu_vram_mb);
+      need.vram_per_1k_ctx_mb = 0;
+    }
+    const allowed = entry.llm.engine === 'ninfer' ? (scanned ? (machine.ninfer?.gpus ?? []) : null) : llmAllowed;
+    planLlms.push({ ...need, default: answer.default ?? entry.llm.default, ...(allowed ? { gpus_allowed: allowed } : {}) });
   }
+  // One default: an answer that asks for it wins over the catalogue's.
+  const askedDefault = answers.llm.models.find((model) => model.choice !== 'skip' && model.default)?.id;
+  if (askedDefault) for (const model of planLlms) model.default = model.id === askedDefault;
   if (planLlms.length > 0 && !planLlms.some((model) => model.default)) planLlms[0]!.default = true;
 
   // ---- Generators ----
@@ -346,8 +387,26 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
       }
     }
   }
-  const chosen = catalog.generators.filter((model) => (generatorAnswers[model.id]?.choice ?? 'skip') !== 'skip');
-  const planGenerators: PlanGenerator[] = chosen.map((model) => ({ id: model.id, group: model.group, vram_mb: model.vram_mb, min_gpu_vram_mb: model.min_gpu_vram_mb, gpus: model.gpus, borrows: model.borrows }));
+  const picked = catalog.generators.filter((model) => (generatorAnswers[model.id]?.choice ?? 'skip') !== 'skip');
+  // Two engines for one job (image and image-vulkan) are never registered together: the main one wins where the
+  // cards can run it, the alternative where they cannot.
+  const runsHere = (model: GeneratorModel): boolean => !scanned || workerVerdict(model.gpu_support, machine.detected).ok;
+  const chosen = picked.filter((model) => {
+    const alternative = picked.find((other) => other.alternative_of === model.id);
+    if (alternative && !runsHere(model) && runsHere(alternative)) {
+      warnings.push(`${model.id} is left out: these cards cannot run it, and ${alternative.id} serves the same routes`);
+      return false;
+    }
+    const main = model.alternative_of ? picked.find((other) => other.id === model.alternative_of) : undefined;
+    if (!main || (!runsHere(main) && runsHere(model))) return true;
+    warnings.push(`${model.id} is left out: ${main.id} serves the same routes and is chosen too`);
+    return false;
+  });
+  const allowedFor = (model: GeneratorModel): number[] | undefined => (scanned ? workerVerdict(model.gpu_support, machine.detected).gpus : undefined);
+  const planGenerators: PlanGenerator[] = chosen.map((model) => {
+    const allowed = allowedFor(model);
+    return { id: model.id, group: model.group, vram_mb: model.vram_mb, min_gpu_vram_mb: model.min_gpu_vram_mb, gpus: model.gpus, borrows: model.borrows, ...(allowed ? { gpus_allowed: allowed } : {}) };
+  });
   const plan = proposePlan({ gpus, ram_mb: machine.ram_mb, llms: planLlms, generators: planGenerators, externals: answers.hardware.externals, overrides: answers.hardware.homes });
   warnings.push(...plan.warnings);
 
@@ -367,6 +426,32 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     const ctx = record.answer.ctx_per_slot ?? tuning.ctx_per_slot;
     const parallel = record.answer.parallel ?? tuning.parallel;
     const need = planLlms.find((model) => model.id === id)!;
+    if (record.entry.llm.engine === 'ninfer') {
+      const card = gpus.find((gpu) => gpu.index === placement.home[0]);
+      llm.push({
+        id,
+        type: 'llama-server',
+        engine: 'ninfer',
+        label: record.entry.title,
+        aliases: record.entry.llm.aliases,
+        enabled: record.answer.enabled,
+        gguf: record.gguf,
+        ctx_per_slot: record.answer.ctx_per_slot ?? record.entry.llm.ctx_per_slot ?? 262144,
+        parallel: record.answer.parallel ?? record.entry.llm.parallel ?? 4,
+        home: placement.home.slice(0, 1),
+        gpu_layers: 999,
+        // NInfer plans its own memory on the whole card; the pool reserves all of it.
+        vram_mb: Math.max(0, (card?.vram_mb ?? need.weights_mb) - 512),
+        host_ram_mb: 12288,
+        min_replicas: isDefault ? 1 : 0,
+        max_replicas: 1,
+        extra_args: [],
+        ...(record.entry.llm.ninfer ? { ninfer: record.entry.llm.ninfer as Extract<LlmModelInput, { type: 'llama-server' }>['ninfer'] } : {}),
+      });
+      if (placement.eligible.length > 0) poolLlm[id] = { eligible: placement.eligible };
+      if (isDefault) defaultLlm = id;
+      continue;
+    }
     const vram = placement.home.length === 0 ? 0 : Math.min(need.weights_mb + need.extras_mb + need.overhead_mb + Math.ceil((ctx * parallel * need.vram_per_1k_ctx_mb) / 1000), Math.max(0, (gpus.find((gpu) => gpu.index === placement.home[0])?.vram_mb ?? 0) - 256));
     llm.push({
       id,
@@ -409,8 +494,9 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     const answer = generatorAnswers[model.id]!;
     const placement = plan.generators[model.id];
     const fit = fitGenerator(model, effective);
+    const poolId = model.pool_id ?? model.worker;
     if (!placement?.fits) {
-      poolModels[model.worker] = { enabled: false };
+      poolModels[poolId] = { enabled: false, ...(poolId !== model.worker ? { manifest: `${model.worker}/manifest.json` } : {}) };
       warnings.push(`${model.id}: disabled in the config (${placement?.note || fit.reason})`);
       continue;
     }
@@ -447,6 +533,8 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     if (Object.keys(spawnEnv).length > 0) spawn.env = spawnEnv;
 
     const entry: Record<string, unknown> = { enabled: true, home: placement.home, eligible: placement.eligible };
+    // A worker serving under another model's id (image-sdcpp as `image`) names its manifest.
+    if (poolId !== model.worker) entry.manifest = `${model.worker}/manifest.json`;
     if (Object.keys(placement.vram_mb_by_gpu).length > 0 || relocated) entry.vram_mb_by_gpu = placement.vram_mb_by_gpu;
     if (Object.keys(spawn).length > 0) entry.spawn = spawn;
     if (model.gpus === 2 && plan.video) {
@@ -465,7 +553,7 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
       }
     }
     if (answer.choice === 'install') downloads.push(...manifestDownloads(model, catalog, layout, answer.optional_downloads || needBuildSources).filter((item) => fileSize(item.dest) === null));
-    poolModels[model.worker] = entry;
+    poolModels[poolId] = entry;
 
     // Models that come with this one (the 3D worker's CPU companion `3d-post`: exports, previews) are registered
     // with it, always, and follow the same relocation. Without the entry the server has no 3D exports.
@@ -500,6 +588,29 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
   const webDir = join(layout.repo, 'apps', 'web', 'dist');
   if (!existsSync(join(webDir, 'index.html'))) warnings.push(`the web UI is not built (${webDir}); run npm run build`);
 
+  // NInfer (docs/NINFER.md): the binary scripts/install-ninfer.sh builds for the chosen cards, or one named in the answers.
+  const ninferFlavor = answers.hardware.ninfer;
+  const ninferBinary = answers.hardware.ninfer_binary ? expandHome(answers.hardware.ninfer_binary) : ninferFlavor ? ninferBinaryPath(layout, ninferFlavor) : null;
+  if (llm.some((model) => model.type === 'llama-server' && model.engine === 'ninfer') && !ninferBinary) warnings.push('an NInfer model is chosen but NInfer is not: choose to build it (answers hardware.ninfer) or set settings.llm.ninfer_binary');
+
+  // What runs where (docs/GPU-SUPPORT.md), for the server's GPU pool and Settings → Hardware: state/hardware.json.
+  const autoDisabled: Record<string, string> = {};
+  for (const model of chosen) {
+    const fit = fitGenerator(model, effective);
+    if (fit.fit === 'no-support') autoDisabled[model.pool_id ?? model.worker] = fit.reason;
+  }
+  const hardwareState: HardwareState | null = scanned
+    ? HardwareStateSchema.parse({
+        scanned_at: new Date().toISOString(),
+        gpus: machine.detected,
+        tools: machine.gpu_tools,
+        llm_backend: llamaBackendOf(llamaServer) ?? machine.llama_build.backend,
+        hsa_override: machine.llama_build.hsa_override,
+        ninfer_flavor: ninferFlavor,
+        auto_disabled: autoDisabled,
+      })
+    : null;
+
   const configInput: ConfigInput = {
     listeners,
     hosts: answers.network.hosts as ConfigInput['hosts'],
@@ -531,7 +642,7 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
       auth: { session_ttl_s: Math.round(answers.security.session_days * 86400), require_totp: requireTotpFor(layout.config) },
       cors: { origins: answers.network.cors_origins },
       logging: { store_bodies: answers.security.store_bodies },
-      llm: { ...(llamaServer ? { binary: llamaServer } : {}) },
+      llm: { ...(llamaServer ? { binary: llamaServer } : {}), ...(ninferBinary ? { ninfer_binary: ninferBinary } : {}) },
       tunnel: { enabled: tunnelOn, binary: cloudflared, ...(publicMode === 'cloudflare-managed' ? { config_file: join(layout.home, 'cloudflared', 'config.yml') } : {}) },
       // What Settings → Network checks (steps/network.ts writes the same when `moonpie-setup network` changes it).
       network: { mode: NETWORK_MODE_OF[publicMode], trusted_proxies: trustedProxiesFor(publicMode), public_urls: answers.network.public.hostname && publicMode !== 'none' ? [`https://${answers.network.public.hostname}`, ...Object.values(answers.network.public.studio_hostnames).map((host) => `https://${host}`)] : [] },
@@ -563,6 +674,7 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     warnings,
     errors,
     llama_server: llamaServer,
+    hardware_state: hardwareState,
     selected: { llm: [...llmFiles.keys(), ...answers.llm.externals.map((external) => external.id)], generators: chosen.map((model) => model.id) },
   };
 }

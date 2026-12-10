@@ -5,6 +5,7 @@
   "description": "A second engine for Recast: Wan 2.2 Animate 14B in replacement mode (the person in a video is replaced by the character of one picture, driven by the pose and the face of the source) or animation mode. PREPARED ONLY (2026-12-02): never run on a GPU on this machine; see docs/RECAST.md before enabling it. One GPU, weights stored fp8 and computed fp16 like the VACE worker.",
   "license": "Apache-2.0",
   "version": "0.1.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "Wan-AI/Wan2.2-Animate-14B-Diffusers",
   "python_env": "${MOONPIE_RUNTIME}/envs/video",
   "python_version": "3.12.15",

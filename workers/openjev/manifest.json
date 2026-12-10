@@ -5,6 +5,7 @@
   "description": "Runs an OpenJev System One server (`python -m openjev`, Jev-compatible typed decisions) as an always-on service the GPU pool owns: started on the GPU the scheduler picks, health-checked, and moved to another GPU when a bigger model needs its card. Clients use OpenJev's own API on its fixed loopback port (OPENJEV_PORT, 8082); this worker is only the adapter.",
   "license": "Apache-2.0 (OpenJev; Laya weights convaiinnovations/laya-typed-decisions)",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "convaiinnovations/laya-typed-decisions",
   "python_env": "${MOONPIE_OPENJEV_HOME}/.venv",
   "python_version": "3.12",

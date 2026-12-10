@@ -194,6 +194,18 @@ export const PoolConfigSchema = z.looseObject({
   drained: z.array(z.number().int().min(0)).default([]),
   /** Models an admin asked to keep loaded (`POST /api/pool/models/{id}/load`). */
   pinned: z.array(z.string()).default([]),
+  /**
+   * What the scan in `state/hardware.json` may switch off (docs/GPU-SUPPORT.md): a model no card here can run is not
+   * registered, and comes back by itself once a card that runs it is found (Settings → Hardware → Re-scan).
+   */
+  hardware: z
+    .object({
+      /** Off: every model is registered on every card, as before the scan existed. */
+      auto_disable: z.boolean().default(true).describe('Switch off models no card in `state/hardware.json` can run (docs/GPU-SUPPORT.md). Off: every model on every card.'),
+      /** Models registered anyway on every card ("Enable anyway"), for a card the support rules do not know. */
+      force_enabled: z.array(z.string()).default([]).describe('Models registered on every card whatever the scan says ("Enable anyway" in Settings → Hardware).'),
+    })
+    .prefault({}),
 });
 export type PoolConfig = z.infer<typeof PoolConfigSchema>;
 
@@ -215,6 +227,8 @@ export interface WorkerManifest {
   version?: string;
   python_env?: string;
   entry: string;
+  /** Which cards the worker runs on (packages/shared/src/gpu-support.ts `GpuSupportSchema`). Absent: CUDA 7.0+. */
+  gpu_support?: unknown;
   spawn?: { cwd?: string | null; env?: Record<string, string>; args?: string[] };
   vram_mb?: number;
   vram_mb_by_gpu?: Record<string, number>;

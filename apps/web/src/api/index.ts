@@ -3,7 +3,7 @@ export { api } from './client';
 export { BULK_MAX, COLLECTION_COLORS, COLLECTION_ICONS } from './client';
 export type { BulkDeleteResult, BulkUpdate, Collection, CollectionColor, CollectionIcon, LibraryJob, LibraryPage, LibraryQuery, LibrarySummary } from './client';
 export type { WatchdogIncidentsQuery, WatchdogPushInfo, WatchdogTestChannel } from './client';
-export type { Api, AuditPage, AuditQuery, CallOptions, ImageDeriveRequest, JobsQuery, MusicAlbum, MusicCoverAnswer, MusicCoverDraft, RerunRequest, ModelCheck, ModelDownloadEvent, RestoreStatus, MonitorStreamEvent, PoolEvent, PoolModelPatch, RequestsQuery, SeriesQuery } from './client';
+export type { Api, AuditPage, AuditQuery, CallOptions, ImageDeriveRequest, JobsQuery, MusicAlbum, MusicCoverAnswer, MusicCoverDraft, RerunRequest, ModelCheck, ModelDownloadEvent, RestoreStatus, MonitorStreamEvent, PoolEvent, PoolModelPatch, HardwareGpu, HardwareModel, HardwareView, RequestsQuery, SeriesQuery } from './client';
 export { ApiError, configureTransport, uploadWithProgress, setUploadsViaFetch, isAbortError, onUnauthorized, getLastResponseMeta, parseApiError, retryDelayMs, request, requestRaw, setCsrfToken, getCsrfToken } from './http';
 export type { Dialect, RequestOptions, ResponseMeta } from './http';
 export {

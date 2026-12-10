@@ -5,6 +5,7 @@
   "description": "Image-to-3D with PBR materials: TRELLIS.2 generation, PBR texture bake, and the Pixal3D one-shot engine. The CPU post-processing (preview, export, parts) is the separate worker 3d-post.",
   "license": "MIT (TRELLIS.2 code and weights, CuMesh, FlexGEMM, o_voxel without its nvdiffrast post-process, BiRefNet); DINOv3 weights under the DINOv3 License; Pixal3D under its own licence (see src/Pixal3D/LICENSE)",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "microsoft/TRELLIS.2-4B",
   "python_env": "${MOONPIE_RUNTIME}/envs/trellis2",
   "python_version": "3.10.22",

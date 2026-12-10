@@ -1,0 +1,8 @@
+# image-sdcpp worker: the worker protocol only. The model runs in stable-diffusion.cpp's sd-cli (no PyTorch).
+# Versions as in workers/image/requirements.txt.
+anyio==4.15.1
+click==8.5.0
+h11==0.16.0
+pillow==12.2.0
+starlette==1.9.0
+uvicorn==0.54.0

@@ -1,11 +1,11 @@
 import { EventEmitter } from 'node:events';
 import type { Logger } from 'pino';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { adapterFilesFor, isUpstreamTokenSecretName, ninferProblems, type LlmModel, type ManagedLlmModel, type ReplicaSnapshot, type ReplicaState } from '@moonpie/shared';
+import { adapterFilesFor, deviceEnv, HardwareStateSchema, isUpstreamTokenSecretName, ninferProblems, type LlmModel, type ManagedLlmModel, type ReplicaSnapshot, type ReplicaState } from '@moonpie/shared';
 import type { Secrets } from '../config/secrets.js';
 import type { ConfigStore } from '../config/store.js';
 import type { Database } from '../db/database.js';
@@ -145,6 +145,22 @@ export async function proveReplica(port: number, key: string, timeoutMs = 5000, 
 export class ReplicaManager extends EventEmitter<ReplicaEvents> implements ReplicaControl {
   private readonly replicas = new Map<string, Replica>();
   private readonly reservedPorts = new Set<number>();
+
+  /**
+   * llama.cpp built for ROCm or Vulkan finds AMD and Intel cards by their own numbering: the scan in
+   * `state/hardware.json` maps Moon-Pie's GPU numbers to it. Without the file, CUDA_VISIBLE_DEVICES alone, as before.
+   */
+  private cardEnv(gpus: readonly number[]): Record<string, string> {
+    if (!gpus.length) return {};
+    try {
+      const file = join(this.stateDir, 'hardware.json');
+      if (!existsSync(file)) return {};
+      const state = HardwareStateSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+      return state.gpus.length ? deviceEnv(gpus, state.gpus, state.hsa_override) : {};
+    } catch {
+      return {};
+    }
+  }
 
   constructor(
     private readonly config: ConfigStore,
@@ -354,7 +370,7 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
       kind: 'llm',
       cmd: command.cmd,
       args: command.args,
-      env: ninfer ? command.env : { ...command.env, LLAMA_API_KEY: apiKey },
+      env: ninfer ? command.env : { ...command.env, ...this.cardEnv(gpus), LLAMA_API_KEY: apiKey },
       redact: [apiKey],
       health: {
         url: `http://127.0.0.1:${port}/health`,

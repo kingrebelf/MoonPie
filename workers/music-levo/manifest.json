@@ -8,6 +8,7 @@
   "license_note": "Personal, research and education use only. Not for commercial or production use (Tencent licence).",
   "license_terms": "Tencent \"License Terms of SongGeneration\": use only for academic, research and education purposes, and refrain from using it for any commercial or production purposes under any circumstances. Tencent has withdrawn the official GitHub repo and the tencent/SongGeneration HF model; see workers/music-levo/README.md (takedown note).",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "lglg666/SongGeneration-v2-large",
   "engine": {"id": "levo", "label": "LeVo 2 (SongGeneration v2 large)", "license": "Tencent SongGeneration licence (non-commercial)",
              "commercial_use": false, "max_seconds": 270, "sample_rate": 48000, "channels": 2},

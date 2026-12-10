@@ -5,6 +5,7 @@ import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { AnswersSchema, generateOwnerPassword, layoutOf, ownerMustChange, type Answers, type AnswersInput, type GeneratorAnswer, type LlmAnswer } from './answers.js';
 import { detectLlmFiles, firstExisting, fitGenerator, fitLlm, pickVariant, type Catalog } from './catalog.js';
+import { gpuPathSummary, NINFER_FLAVORS } from '@moonpie/shared';
 import { MAIL_PRESETS, resolveInstall, type MailPreset, type Resolved } from './config.js';
 import { missingDependencies, suggestGenerators } from './models.js';
 import type { Machine } from './hardware.js';
@@ -36,7 +37,7 @@ const select = async <T extends string>(message: string, options: { value: T; la
 const numberText = async (message: string, initial: number, min: number, max: number): Promise<number> =>
   Number(await text(message, String(initial), (value) => (Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max ? undefined : `a number from ${min} to ${max}`)));
 
-const FIT_MARK: Record<string, string> = { fits: pc.green('fits'), tight: pc.yellow('tight'), 'no-gpu': pc.red('no GPU'), 'too-small': pc.red('too small'), 'low-ram': pc.yellow('low RAM') };
+const FIT_MARK: Record<string, string> = { fits: pc.green('fits'), tight: pc.yellow('tight'), 'no-gpu': pc.red('no GPU'), 'too-small': pc.red('too small'), 'low-ram': pc.yellow('low RAM'), 'no-support': pc.red('not on these cards') };
 const COMMERCIAL: Record<string, string> = { yes: 'commercial use allowed', restricted: 'commercial use with conditions', check: 'check a dependency licence before commercial use', no: 'NOT for commercial use' };
 
 export interface WizardOptions {
@@ -57,11 +58,34 @@ export interface WizardResult {
 }
 
 export function hardwareTable(machine: Machine): string {
-  if (machine.gpus.length === 0) return 'No NVIDIA GPU found.';
+  if (machine.gpus.length === 0 && machine.detected.length === 0) return 'No GPU found: models run on the CPU (slow).';
+  if (machine.detected.length > 0) {
+    const live = new Map(machine.gpus.map((gpu) => [gpu.index, gpu]));
+    const rows = machine.detected.map((card) => {
+      const gpu = live.get(card.index);
+      return [String(card.index), card.vendor === 'nvidia' ? 'NVIDIA' : card.vendor === 'amd' ? 'AMD' : card.vendor === 'intel' ? 'Intel' : card.vendor, card.name, card.vram_mb ? formatMb(card.vram_mb) : '-', card.family ?? card.gfx ?? card.compute_capability ?? '-', gpu?.temp_c != null ? `${gpu.temp_c} °C` : '-', gpu?.used_mb != null ? formatMb(gpu.used_mb) : '-'];
+    });
+    const paths = machine.detected.map((card) => `  GPU ${card.index}: ${gpuPathSummary(card, machine.llama_build.backend === 'cpu' ? null : machine.llama_build.backend)}`);
+    return `${table(['GPU', 'Maker', 'Name', 'VRAM', 'Family', 'Temp', 'In use'], rows)}\n\nWhat each card can run:\n${paths.join('\n')}\n\nChat models: ${machine.llama_build.reason}.`;
+  }
   return table(
     ['GPU', 'Name', 'VRAM', 'Power cap', 'Temp', 'In use'],
     machine.gpus.map((gpu) => [String(gpu.index), gpu.name, formatMb(gpu.vram_mb), gpu.power_limit_w ? `${Math.round(gpu.power_limit_w)} W` : '-', gpu.temp_c !== null ? `${gpu.temp_c} °C` : '-', gpu.used_mb !== null ? formatMb(gpu.used_mb) : '-']),
   );
+}
+
+/** One line on the GPU drivers and toolkits found. */
+export function driversLine(machine: Machine): string {
+  const tools = machine.gpu_tools;
+  const parts = [`NVIDIA driver: ${machine.nvidia.driver ?? (machine.detected.some((gpu) => gpu.vendor === 'nvidia') ? machine.nvidia.error ?? 'not found' : 'none')}`];
+  if (machine.detected.some((gpu) => gpu.vendor === 'amd')) parts.push(`ROCm: ${tools.rocm ? 'yes' : 'no'}`);
+  if (machine.detected.some((gpu) => gpu.vendor !== 'nvidia') || tools.vulkan) parts.push(`Vulkan: ${tools.vulkan ? 'yes' : 'no (install mesa-vulkan-drivers)'}`);
+  return parts.join(' · ');
+}
+
+/** Which stable-diffusion.cpp build fits the machine: the same family as the llama.cpp build. */
+export function sdcppBackendFor(machine: Machine): 'vulkan' | 'rocm' | 'cuda' | 'cpu' {
+  return machine.llama_build.backend;
 }
 
 export function planTable(resolved: Resolved): string {
@@ -215,7 +239,7 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
   // ---- 2. Hardware ----
   p.log.step(pc.bold('Step 2 of 10 · Hardware'));
   p.note(
-    `${machine.os.pretty}\n${machine.cpu.model} (${machine.cpu.threads} threads), ${formatMb(machine.ram_mb)} RAM, ${formatMb(machine.swap_mb)} swap\nNVIDIA driver: ${machine.nvidia.driver ?? machine.nvidia.error ?? 'none'}\n\n${hardwareTable(machine)}`,
+    `${machine.os.pretty}\n${machine.cpu.model} (${machine.cpu.threads} threads), ${formatMb(machine.ram_mb)} RAM, ${formatMb(machine.swap_mb)} swap\n${driversLine(machine)}\n\n${hardwareTable(machine)}`,
     'This machine',
   );
   if (!machine.os.supported) p.log.warn('This is not Ubuntu or Debian. Moon-Pie should work, but package names in the hints below are for apt.');
@@ -225,8 +249,36 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
   p.log.message('For each model you can install it now (download), use files that are already on this machine\n(they are linked, not copied), or skip it. Skipped models can be added later with `moonpie-setup add-model`.');
   const layoutGuess = layoutOf(AnswersSchema.parse({ home }), options.repo);
   const llmAnswers: LlmAnswer[] = [];
-  for (const entry of catalog.llm) {
+  let ninferChosen: Answers['hardware']['ninfer'] = base.hardware.ninfer;
+  // NInfer entries first: choosing one makes the llama.cpp copy of the default model optional.
+  const llmOrder = [...catalog.llm.filter((entry) => entry.llm.engine === 'ninfer'), ...catalog.llm.filter((entry) => entry.llm.engine !== 'ninfer')];
+  for (const entry of llmOrder) {
     const fit = fitLlm(entry, machine);
+    if (entry.llm.engine === 'ninfer') {
+      // Offered only where NInfer builds for a card here (V100, RTX 3090 / 4090, RTX 5090).
+      if (fit.fit === 'no-support' || !machine.ninfer) {
+        if (machine.ninfer && !catalog.llm.some((other) => other.llm.engine === 'ninfer' && other.llm.ninfer_flavors.includes(machine.ninfer!.flavor.id))) {
+          p.log.info(`${machine.ninfer.flavor.title} builds for GPU ${machine.ninfer.gpus.join(', ')}, but no catalogue model has an artifact for it yet (it runs ${machine.ninfer.flavor.models}). See docs/NINFER.md to add one by hand.`);
+        }
+        continue;
+      }
+      const flavor = machine.ninfer.flavor;
+      p.note(
+        `${entry.summary}\n\n${flavor.title} runs on GPU ${machine.ninfer.gpus.join(', ')} here: ${fit.reason}.\nIt needs a whole card, CUDA ${flavor.cuda} and a 20 to 60 minute build of NInfer during install.\n${flavor.tested_here ? 'Tested by the Moon-Pie team on this kind of card.' : 'Not yet tested by the Moon-Pie team on this kind of card: llama.cpp stays installed as the fallback.'}\nDownload: ${formatBytes(entry.variants[0]!.file.size_bytes)}\nLicence: ${entry.license.name}: ${COMMERCIAL[entry.license.commercial_use]}.`,
+        `${entry.title} · faster engine for your card`,
+      );
+      const previous = base.llm.models.find((model) => model.id === entry.id);
+      const want = await confirm(`Install ${entry.title} on NInfer and make it the default chat model?`, previous ? previous.choice !== 'skip' : fit.fit === 'fits');
+      if (!want) {
+        llmAnswers.push({ id: entry.id, choice: 'skip', link: true, mmproj: { choice: 'skip' }, mtp: { choice: 'skip' }, enabled: true });
+        continue;
+      }
+      ninferChosen = flavor.id;
+      const found = Object.entries(detectLlmFiles(entry, { models: layoutGuess.models }, fileSize).variants)[0];
+      if (found) p.log.info(`Using the NInfer artifact found at ${found[1].path} (linked, not copied).`);
+      llmAnswers.push({ id: entry.id, choice: found ? 'existing' : 'install', variant: found?.[0] ?? entry.variants[0]!.id, ...(found ? { path: found[1].path } : {}), link: true, mmproj: { choice: 'skip' }, mtp: { choice: 'skip' }, enabled: !options.rehearsal, default: true });
+      continue;
+    }
     const detected = detectLlmFiles(entry, { models: layoutGuess.models }, fileSize);
     const recommended = pickVariant(entry, machine.gpus.length > 0 ? Math.max(...machine.gpus.map((gpu) => gpu.vram_mb)) : 0) ?? entry.variants[entry.variants.length - 1]!;
     const found = Object.entries(detected.variants)[0];
@@ -235,7 +287,10 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
       entry.title,
     );
     const previous = base.llm.models.find((model) => model.id === entry.id);
-    const initial = previous?.choice ?? (found ? 'existing' : fit.fit === 'fits' || fit.fit === 'tight' ? entry.default_choice : 'skip');
+    // With NInfer chosen, the llama.cpp copy of the default model is optional (a fallback that costs another download).
+    const ninferCovers = ninferChosen !== null && entry.llm.default && llmAnswers.some((model) => model.default && model.choice !== 'skip');
+    if (ninferCovers) p.log.info('NInfer serves the default chat model. Install this llama.cpp copy too only as a fallback.');
+    const initial = previous?.choice ?? (found ? 'existing' : ninferCovers ? 'skip' : fit.fit === 'fits' || fit.fit === 'tight' ? entry.default_choice : 'skip');
     const choice = await select<'install' | 'existing' | 'skip'>(
       `${entry.title}`,
       [
@@ -360,7 +415,7 @@ export async function runWizard(catalog: Catalog, machine: Machine, options: Wiz
       repo: options.repo,
       storage: { ...base.storage, models_dir: modelsDir },
       service: { ...base.service, mode: serviceMode, user: serviceUser },
-      hardware: { ...base.hardware, simulate: options.rehearsal || base.hardware.simulate, ...(options.rehearsal ? { gpus: machine.gpus.map((gpu) => ({ index: gpu.index, vram_mb: gpu.vram_mb, name: gpu.name })) } : {}) },
+      hardware: { ...base.hardware, ninfer: ninferChosen, sdcpp_backend: base.hardware.sdcpp_backend ?? (machine.detected.length > 0 ? sdcppBackendFor(machine) : null), simulate: options.rehearsal || base.hardware.simulate, ...(options.rehearsal ? { gpus: machine.gpus.map((gpu) => ({ index: gpu.index, vram_mb: gpu.vram_mb, name: gpu.name })) } : {}) },
       runtime: { ...base.runtime, ...(runtimeRoot ? { root: runtimeRoot } : {}), ...(hfHome ? { hf_home: hfHome } : {}) },
       llm: { binary: base.llm.binary, models: llmAnswers, externals },
       generators,

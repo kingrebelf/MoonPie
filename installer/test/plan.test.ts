@@ -5,7 +5,7 @@ import { catalog, GB, MACHINES } from './helpers.js';
 
 const standard = catalog.llm.find((entry) => entry.id === 'qwen3.8-27b')!;
 const uncensored = catalog.llm.find((entry) => entry.id === 'qwen3.8-27b-uncensored')!;
-const generators: PlanGenerator[] = catalog.generators.map((model) => ({ id: model.id, group: model.group, vram_mb: model.vram_mb, min_gpu_vram_mb: model.min_gpu_vram_mb, gpus: model.gpus, borrows: model.borrows }));
+const generators: PlanGenerator[] = catalog.generators.filter((model) => !model.alternative_of).map((model) => ({ id: model.id, group: model.group, vram_mb: model.vram_mb, min_gpu_vram_mb: model.min_gpu_vram_mb, gpus: model.gpus, borrows: model.borrows }));
 
 function planFor(machine: keyof typeof MACHINES, withUncensored = true) {
   const gpus = MACHINES[machine].gpus;
@@ -50,7 +50,7 @@ describe('GPU home proposal', () => {
     expect(plan.llm['qwen3.8-27b']).toMatchObject({ home: [], fits: true });
     expect(plan.llm['qwen3.8-27b']!.tuning).toMatchObject({ parallel: 1, max_replicas: 1, vram_mb: 0 });
     expect(Object.values(plan.generators).every((placement) => !placement.fits)).toBe(true);
-    expect(plan.warnings.join('\n')).toMatch(/No NVIDIA GPU/);
+    expect(plan.warnings.join('\n')).toMatch(/No GPU was found/);
   });
 
   it('1 x 8 GB: a small quantisation, one short slot, only the small generators', () => {

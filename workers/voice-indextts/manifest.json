@@ -7,6 +7,7 @@
   "commercial_use": "no",
   "licence_note": "Non-commercial only: IndexTTS-2 needs the MaskGCT semantic codec, which is licensed CC-BY-NC-4.0. The bilibili licence of IndexTTS-2 itself also forbids using its outputs to improve other AI models (except non-commercial ones) and excludes high-risk uses.",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": "9.0", "note": "PyTorch built for CUDA 12.6 or older: no RTX 50-series (Blackwell) kernels. Needs an NVIDIA card (no ROCm build)."},
   "model_id": "IndexTeam/IndexTTS-2",
   "python_env": "${MOONPIE_VOICE_ENVS}/voice-indextts",
   "python_version": "3.11",

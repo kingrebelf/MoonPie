@@ -5,6 +5,7 @@
   "description": "Text-to-image and reference editing (up to four reference pictures) with FLUX.2 Klein 4B, 4-step distilled, fp16.",
   "license": "Apache-2.0",
   "version": "1.0.0",
+  "gpu_support": {"backends": ["cuda"], "min_compute_capability": "7.0", "max_compute_capability": null, "note": "Needs an NVIDIA card, V100 or newer (no ROCm build)."},
   "model_id": "black-forest-labs/FLUX.2-klein-4B",
   "python_env": "${MOONPIE_RUNTIME}/envs/flux2-api",
   "python_version": "3.14.4",

@@ -11,7 +11,7 @@ export type SectionId = SettingsSectionId;
 /** Which settings section edits each part of the config (for the "unsaved" dots and the save summary). */
 const OWNERS: [prefix: string, section: SectionId][] = [
   ['models', 'models'], ['settings.llm', 'models'], ['settings.models', 'models'],
-  ['pool', 'pool'],
+  ['pool.hardware', 'hardware'], ['pool', 'pool'],
   ['preload', 'memory'],
   ['thermal', 'thermal'],
   ['generators', 'generators'],
