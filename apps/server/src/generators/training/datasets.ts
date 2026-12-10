@@ -120,6 +120,7 @@ export const DatasetMixSchema = z.object({
 export class DatasetStore {
   /** Running syntheses, by dataset id. */
   private readonly synths = new Map<string, AbortController>();
+  private readonly synthDone = new Map<string, Promise<void>>();
   /** Set by the Dataset Library. */
   library: DatasetStoreLibrary | null = null;
 
@@ -493,10 +494,17 @@ export class DatasetStore {
     this.insert({ id, ...this.ownerFields(caller.principal), name: request.name, format: SYNTH_FORMAT[request.kind], source: 'synthetic', origin: request.teacher, state: 'generating', meta: { synth: { kind: request.kind, count, from_dataset: request.from_dataset ?? null, min_quality: request.min_quality } } });
     const abort = new AbortController();
     this.synths.set(id, abort);
-    void this.runSynth(caller.principal, id, request, count, request.from_dataset !== undefined, abort).catch((error: unknown) => {
+    const done = this.runSynth(caller.principal, id, request, count, request.from_dataset !== undefined, abort).catch((error: unknown) => {
       this.ctx.log.warn({ dataset: id, error: errorMessage(error) }, 'dataset synthesis failed');
     });
+    this.synthDone.set(id, done);
+    void done.finally(() => this.synthDone.delete(id));
     return this.get(caller.principal, id);
+  }
+
+  /** Resolves once a synthesis has ended (at once when none is running for this dataset). */
+  async synthesisSettled(id: string): Promise<void> {
+    await this.synthDone.get(id);
   }
 
   private async runSynth(principal: Principal, id: string, request: z.infer<typeof DatasetSynthesizeSchema>, count: number, fromDataset: boolean, abort: AbortController): Promise<void> {

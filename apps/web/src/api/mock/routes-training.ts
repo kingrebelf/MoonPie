@@ -9,7 +9,7 @@ import {
   TrainingExportRequestSchema, TrainingRunRequestSchema, estimateVramGb,
   AdapterImportSchema, AdapterMixSchema, AdapterUploadSchema, ADAPTER_MIX_INFO, sameBaseModel,
 } from '@moonpie/shared';
-import type { Dataset, DatasetFormat, TrainingCheckpoint, TrainingExport, TrainingInfo, TrainingMetricPoint, TrainingRun, TrainingRunRequest } from '@moonpie/shared';
+import type { Dataset, DatasetFormat, TeachingCourse, TrainingCheckpoint, TrainingExport, TrainingInfo, TrainingMetricPoint, TrainingRun, TrainingRunRequest } from '@moonpie/shared';
 import { LLM_DEFAULT } from './world';
 import { mockState, recordAudit } from './state';
 import { err, json, noContent, sse } from './router';
@@ -373,6 +373,27 @@ export function registerTraining(router: Router): void {
   store = { datasets, dsView, addDataset, mappedRow, finish: finishDataset };
 
   router.get('/v1/training/info', () => json(info()));
+  // Teaching courses: one seeded course mid-way, new ones start "writing the exam".
+  const courses: TeachingCourse[] = [{
+    id: 'tc_mockcourse000001', name: 'Coder 4B', state: 'training', detail: 'Round 2 of 3: the student is training', error: null, teacher: LLM_DEFAULT, student: 'unsloth/Qwen3-4B',
+    skills: [{ id: 'coding', label: 'Coding', focus: 'boost' }, { id: 'agentic', label: 'Agentic work & tool use', focus: 'boost' }, { id: 'debugging', label: 'Debugging & code review', focus: 'on' }, { id: 'math', label: 'Maths', focus: 'on' }],
+    rounds_planned: 3,
+    rounds: [
+      { round: 1, phase: 'lessons', lessons: { coding: 200, agentic: 200, debugging: 100, math: 100 }, dataset_id: 'ds_mocklessons01', run_id: null, scores: { coding: 6.5, agentic: 4.3, debugging: 6.8, math: 7.9 } },
+      { round: 2, phase: 'lessons', lessons: { coding: 168, agentic: 236, debugging: 92, math: 54 }, dataset_id: 'ds_mocklessons02', run_id: null, scores: null },
+    ],
+    baseline: { coding: 4.8, agentic: 2.5, debugging: 5.3, math: 6.9 }, exam_questions: 16, final_run: null, created_at: now0 / 1000 - 7200, updated_at: now0 / 1000,
+  }];
+  router.get('/v1/training/courses', () => json({ object: 'list', data: empty() ? [] : courses }));
+  router.post('/v1/training/courses', (ctx) => {
+    const body = (ctx.body ?? {}) as { name?: string; teacher?: string; rounds?: number; skills?: { id: string; focus?: 'on' | 'boost'; label?: string }[] };
+    const course: TeachingCourse = {
+      id: `tc_mock${Math.random().toString(36).slice(2, 14)}`, name: body.name ?? 'Course', state: 'writing_exam', detail: 'The teacher is writing the exam', error: null, teacher: body.teacher ?? LLM_DEFAULT, student: 'new student',
+      skills: (body.skills ?? []).map((s) => ({ id: s.id, label: s.label ?? s.id, focus: s.focus ?? 'on' })), rounds_planned: body.rounds ?? 3, rounds: [], baseline: null, exam_questions: 0, final_run: null, created_at: nowMs() / 1000, updated_at: nowMs() / 1000,
+    };
+    courses.unshift(course);
+    return json(course, 201);
+  });
 
   router.post('/v1/training/estimate', (ctx) => {
     const parsed = TrainingEstimateSchema.safeParse(ctx.body);

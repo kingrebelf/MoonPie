@@ -120,7 +120,7 @@ export const DatasetImportSchema = z.object({
 });
 export type DatasetImport = z.infer<typeof DatasetImportSchema>;
 
-export const SYNTH_KINDS = ['chat', 'instruction', 'preference', 'reasoning', 'prompt_answer'] as const;
+export const SYNTH_KINDS = ['chat', 'instruction', 'preference', 'reasoning', 'prompt_answer', 'text'] as const;
 export type SynthKind = (typeof SYNTH_KINDS)[number];
 
 /** A teacher model writes a dataset: the "big model trains the small one" path (distillation by data). */
@@ -145,6 +145,14 @@ export const DatasetSynthesizeSchema = z.object({
   min_quality: z.number().int().min(0).max(10).default(0),
   /** Parallel requests to the teacher. */
   concurrency: z.number().int().min(1).max(16).default(4),
+  /**
+   * Optional: split the rows between topics (skills), each with its own brief and seeds; `count` rows of each, in
+   * turn. `brief` stays the overall goal. Teaching courses use it to write one round's lessons in one dataset.
+   */
+  topics: z
+    .array(z.object({ label: z.string().trim().min(1).max(80), brief: z.string().trim().min(1).max(4000), count: z.number().int().min(0).max(50_000), seeds: z.array(z.string().max(2000)).max(200).default([]) }))
+    .max(32)
+    .optional(),
 });
 export type DatasetSynthesize = z.infer<typeof DatasetSynthesizeSchema>;
 
@@ -605,4 +613,261 @@ export interface TrainingEstimate {
   /** Rough minutes on one V100 (tokens per second measured on this machine where known). */
   minutes: number | null;
   warnings: string[];
+}
+
+/* ------------------------------------------------------------------ teaching courses (teacher → student, by skill) */
+
+/**
+ * A teaching course: a teacher model of the LLM library teaches a student model (a Hub base or an earlier run) the
+ * skills you pick. Each round the teacher writes lessons (a dataset) weighted towards the student's weak skills, the
+ * student trains on them, then sits an exam the teacher wrote and grades; the next round's lessons follow the scores.
+ * Routes `/v1/training/courses`, ids `tc_...`.
+ */
+export const TEACH_COURSE_ID = /^tc_[a-z0-9]{6,40}$/;
+
+export interface TeachSkillInfo {
+  id: string;
+  label: string;
+  /** One line for the picker. */
+  blurb: string;
+  /** What the teacher is told to teach. */
+  brief: string;
+  group: 'build' | 'think' | 'communicate' | 'know';
+}
+
+/** The disciplines a teacher can teach (plus your own, described in words). */
+export const TEACH_SKILLS: readonly TeachSkillInfo[] = [
+  { id: 'coding', group: 'build', label: 'Coding', blurb: 'Write correct, clean code in common languages', brief: 'Writing correct, idiomatic, well-structured code in Python, TypeScript/JavaScript, Go, Rust, C# and shell: functions, classes, small programs, with brief explanations where useful.' },
+  { id: 'debugging', group: 'build', label: 'Debugging & code review', blurb: 'Find and fix bugs, review diffs, explain errors', brief: 'Reading code and error messages, finding the real cause of bugs, fixing them minimally, reviewing code for correctness, security and clarity.' },
+  { id: 'agentic', group: 'build', label: 'Agentic work & tool use', blurb: 'Plan multi-step tasks, call tools, recover from errors', brief: 'Acting as an agent: breaking a task into steps, choosing and calling tools (shell, file edits, web search, APIs) with well-formed JSON arguments, reading tool results, recovering from failures and knowing when the task is done. Show tool calls and their results inside the assistant turns.' },
+  { id: 'shell_devops', group: 'build', label: 'Shell, Linux & DevOps', blurb: 'Command line, Docker, CI, servers', brief: 'Linux command line, bash scripting, git, Docker and Compose, CI pipelines, nginx, systemd, diagnosing servers and deployments safely.' },
+  { id: 'data_sql', group: 'build', label: 'Data & SQL', blurb: 'Queries, data cleaning, analysis', brief: 'Writing SQL (joins, window functions, indexes), cleaning and transforming data with pandas, reading tables and charts, and drawing sound conclusions from data.' },
+  { id: 'math', group: 'think', label: 'Maths', blurb: 'Arithmetic to calculus, shown step by step', brief: 'Mathematics from arithmetic and algebra to probability, statistics and calculus, worked step by step with a clear final answer.' },
+  { id: 'reasoning', group: 'think', label: 'Logic & reasoning', blurb: 'Puzzles, planning, careful multi-step thinking', brief: 'Careful multi-step reasoning: logic puzzles, planning and scheduling problems, estimating, spotting flawed arguments, checking an answer before giving it.' },
+  { id: 'science', group: 'know', label: 'Science', blurb: 'Physics, chemistry, biology explained correctly', brief: 'Physics, chemistry, biology and earth science: explaining concepts correctly and solving quantitative problems.' },
+  { id: 'knowledge', group: 'know', label: 'General knowledge', blurb: 'History, geography, culture, how things work', brief: 'Accurate general knowledge (history, geography, culture, technology, how everyday things work), saying plainly when something is uncertain.' },
+  { id: 'instructions', group: 'communicate', label: 'Following instructions', blurb: 'Exact formats, constraints, JSON output', brief: 'Following instructions exactly: required formats, lengths, word limits, JSON or table output, several constraints at once, and asking when a request is ambiguous.' },
+  { id: 'writing', group: 'communicate', label: 'Writing', blurb: 'Emails, docs, stories, clear prose', brief: 'Clear, well-organised writing in the asked tone: emails, documentation, reports, product copy, stories, editing and rewriting text.' },
+  { id: 'summarising', group: 'communicate', label: 'Summarising & extraction', blurb: 'Condense long text, pull out facts', brief: 'Summarising long texts faithfully at different lengths, and extracting names, dates, numbers and structured fields from messy text.' },
+  { id: 'conversation', group: 'communicate', label: 'Conversation & helpfulness', blurb: 'Natural, warm, useful multi-turn chat', brief: 'Natural, friendly, genuinely helpful multi-turn conversation: understanding what the person needs, asking good follow-up questions and remembering earlier turns.' },
+  { id: 'multilingual', group: 'communicate', label: 'Languages & translation', blurb: 'Answer and translate across languages', brief: 'Understanding and answering in many languages (French, Spanish, German, Chinese, Japanese and more) and translating accurately while keeping tone and meaning.' },
+];
+
+/** How much the teacher should stress a skill. `boost` gives it about twice the lessons. */
+export const TEACH_FOCUS = ['on', 'boost'] as const;
+export type TeachFocus = (typeof TEACH_FOCUS)[number];
+
+export const TeachSkillSchema = z.object({
+  /** A catalogue id (TEACH_SKILLS) or your own id for a custom skill (then `label` and `brief` are needed). */
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/),
+  focus: z.enum(TEACH_FOCUS).default('on'),
+  label: z.string().trim().min(1).max(80).optional(),
+  brief: z.string().trim().min(1).max(2000).optional(),
+});
+export type TeachSkill = z.infer<typeof TeachSkillSchema>;
+
+export const TeachingCourseRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  /** An LLM library model id: the teacher, who writes the lessons and the exams and grades them. */
+  teacher: z.string().min(1).max(200),
+  skills: z.array(TeachSkillSchema).min(1).max(24),
+  /** Lesson → train → exam rounds (fewer when every skill reaches `target_score` sooner). */
+  rounds: z.number().int().min(1).max(10).default(3),
+  /** Lessons (rows) the teacher writes per round, split between the skills. */
+  lessons_per_round: z.number().int().min(20).max(20_000).default(600),
+  /** Exam questions per skill (the same exam every round, so the scores compare). */
+  exam_per_skill: z.number().int().min(2).max(12).default(4),
+  /** Lessons the teacher grades below this (1-10) are dropped. 0: keep everything. */
+  min_quality: z.number().int().min(0).max(10).default(6),
+  /** Shift each round's lessons towards the skills the student scored worst in. */
+  adapt: z.boolean().default(true),
+  /** Stop early once every skill averages at least this on the exam (1-10). */
+  target_score: z.number().min(1).max(10).default(9),
+  /** `reasoning`: lessons show their working (`<think>` blocks) before the answer. */
+  style: z.enum(['chat', 'reasoning']).default('chat'),
+  /**
+   * A brand-new student (`run.base` scratch, sized by `run.pretrain`) first learns language in foundation rounds: the
+   * teacher writes textbook-style passages about the skills (plus any `foundation_datasets`), and the student is
+   * pre-trained on them (round 1) and keeps pre-training (later ones), before the lesson rounds start.
+   */
+  foundation_rounds: z.number().int().min(0).max(20).default(2),
+  /** Passages the teacher writes per foundation round. */
+  foundation_lessons: z.number().int().min(20).max(50_000).default(2000),
+  /** Text datasets mixed into every foundation round (e.g. TinyStories or FineWeb-Edu from the Hub): far more text than a teacher can write. */
+  foundation_datasets: z.array(z.string().regex(DATASET_ID)).max(8).default([]),
+  /** Longest teacher reply per lesson. */
+  max_tokens: z.number().int().min(256).max(8192).default(2048),
+  /** Parallel teacher calls. */
+  concurrency: z.number().int().min(1).max(16).default(4),
+  /**
+   * How the student trains each round: a run request without `datasets` (the course adds each round's lessons).
+   * `method` is always `distill` (by data); `export` applies to the final model only.
+   */
+  run: TrainingRunRequestSchema.omit({ datasets: true, resume_from: true }).partial({ name: true, method: true }),
+});
+export type TeachingCourseRequest = z.infer<typeof TeachingCourseRequestSchema>;
+
+export const TEACH_COURSE_STATES = ['writing_exam', 'writing_lessons', 'training', 'testing', 'done', 'failed', 'cancelled', 'interrupted'] as const;
+export type TeachCourseState = (typeof TEACH_COURSE_STATES)[number];
+
+export interface TeachCourseRound {
+  round: number;
+  /** `foundation`: text passages, the student pre-trains (a new model only). `lessons`: chat lessons, then the exam. */
+  phase?: 'foundation' | 'lessons';
+  /** Lessons asked per skill id. */
+  lessons: Record<string, number>;
+  dataset_id: string | null;
+  run_id: string | null;
+  /** Average exam score per skill id (1-10) after this round; null until tested. */
+  scores: Record<string, number> | null;
+  /** What the student got wrong, per skill (the grader's notes; the next round's lessons work on them). */
+  weak_points?: Record<string, string[]>;
+}
+
+export interface TeachingCourse {
+  id: string;
+  name: string;
+  state: TeachCourseState;
+  /** What is happening now, in words. */
+  detail: string | null;
+  error: string | null;
+  teacher: string;
+  /** The student as the person picked it (a Hub repo or `run tr_...`). */
+  student: string;
+  skills: { id: string; label: string; focus: TeachFocus }[];
+  rounds_planned: number;
+  /** Foundation rounds planned (a brand-new student only). */
+  foundation_planned?: number;
+  rounds: TeachCourseRound[];
+  /** The student's exam scores before any lesson (per skill id), when known. */
+  baseline: Record<string, number> | null;
+  exam_questions: number;
+  /** The last finished round's run: the trained student. */
+  final_run: string | null;
+  created_at: number;
+  updated_at: number;
+}
+
+/* ------------------------------------------------------------------ teaching course estimate */
+
+export interface CourseEstimateInput {
+  /** Parameters of the student (billions). */
+  student_params_b: number;
+  /** The student is a brand-new model. */
+  scratch: boolean;
+  adapter: Adapter;
+  skills: number;
+  rounds: number;
+  lessons_per_round: number;
+  foundation_rounds: number;
+  foundation_lessons: number;
+  /** Tokens of text in the foundation datasets, when any are picked. */
+  foundation_dataset_tokens: number;
+  exam_per_skill: number;
+  style: 'chat' | 'reasoning';
+  max_tokens: number;
+  min_quality: number;
+  epochs: number;
+  /** What the teacher writes per second across its parallel requests (measure it in chat; ~90 per stream on a V100 for Qwen4-35B-A3B). */
+  teacher_tokens_per_s: number;
+}
+
+export interface CourseEstimate {
+  /** Minutes per part, the whole course if every round runs. */
+  minutes: { writing: number; training: number; exams: number; total: number };
+  /** Tokens the teacher writes, and the tokens the student trains on. */
+  teacher_tokens: number;
+  train_tokens: number;
+  lessons_per_skill: number;
+  /** For a new model: its training tokens as a share of the ~20 tokens per parameter it needs (1 = enough). */
+  data_coverage: number | null;
+  /** What to expect, in words: a short headline and a few notes. */
+  outcome: { level: 'tiny' | 'small' | 'clear' | 'strong'; headline: string; notes: string[] };
+}
+
+/**
+ * Rough planning numbers for a teaching course: how long the teacher writes, the student trains and the exams take,
+ * and what the student is likely to be able to do at the end. Uses the same throughput table as the run estimate
+ * (about 2500 tokens/s for a 1B model with QLoRA on one V100). These are estimates for choosing settings, not promises.
+ */
+export function estimateCourse(input: CourseEstimateInput): CourseEstimate {
+  const lessonTokens = Math.min(input.max_tokens, input.style === 'reasoning' ? 1400 : 650) + 120;
+  const passageTokens = Math.min(input.max_tokens, 700) + 60;
+  // Rejected rows and the grading call cost extra teacher time when a quality bar is set.
+  const quality = input.min_quality > 0 ? 1.35 : 1.05;
+  const foundations = input.scratch ? Math.max(1, input.foundation_rounds) : 0;
+  const lessonRows = input.rounds * input.lessons_per_round;
+  const passageRows = foundations * input.foundation_lessons;
+  const examQuestions = input.skills * input.exam_per_skill;
+  const examTeacherTokens = examQuestions * 450 + input.rounds * examQuestions * 120 * (input.scratch ? 1 : 2) / 2;
+  const teacherTokens = Math.round((lessonRows * lessonTokens + passageRows * passageTokens) * quality + examTeacherTokens);
+  const teacherSpeed = Math.max(1, input.teacher_tokens_per_s);
+  const writing = teacherTokens / teacherSpeed / 60;
+
+  const lessonTrainTokens = lessonRows * lessonTokens * Math.max(0.01, input.epochs);
+  const foundationTrainTokens = (passageRows * passageTokens + foundations * input.foundation_dataset_tokens) * Math.max(0.01, input.epochs);
+  const trainTokens = Math.round(lessonTrainTokens + foundationTrainTokens);
+  const params = Math.max(0.005, input.student_params_b);
+  const adapterSpeed = input.adapter === 'full' ? 0.55 : input.adapter === 'lora' ? 1.25 : 1;
+  const trainSpeed = (2500 / Math.max(0.05, params)) * adapterSpeed;
+  // Every run loads the model first (about a minute, more for big ones).
+  const loads = (input.rounds + foundations) * (1 + params * 0.6);
+  const training = (lessonTrainTokens / (trainSpeed * 0.8) + foundationTrainTokens / (trainSpeed * 1.05)) / 60 + loads;
+  // Exams: the student generates up to 1024 tokens per question at plain-HF speed, plus a model load.
+  const studentGen = Math.max(6, 40 / Math.max(0.3, params));
+  const exams = input.rounds * ((examQuestions * 500) / studentGen / 60 + 1 + params * 0.6) * (input.scratch ? 1 : 1.3);
+  const total = writing + training + exams;
+  const round = (n: number): number => Math.max(1, Math.round(n));
+
+  const lessonsPerSkill = input.skills > 0 ? Math.round(lessonRows / input.skills) : 0;
+  const notes: string[] = [];
+  let level: CourseEstimate['outcome']['level'];
+  let headline: string;
+  let coverage: number | null = null;
+  if (input.scratch) {
+    coverage = trainTokens / (params * 1e9 * 20);
+    if (coverage < 0.05) {
+      level = 'tiny';
+      headline = 'It will learn word patterns and short phrases, not yet real sentences or answers.';
+    } else if (coverage < 0.3) {
+      level = 'small';
+      headline = 'Simple, mostly grammatical sentences on familiar topics; answers will be shallow and often wrong.';
+    } else if (coverage < 1) {
+      level = 'clear';
+      headline = 'Coherent short text and basic question answering in the taught skills, with frequent mistakes.';
+    } else {
+      level = 'strong';
+      headline = `A small but usable model for simple tasks at its size (${params < 0.2 ? 'think TinyStories-class' : 'think SmolLM-class'}).`;
+    }
+    const tok = (n: number): string => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M`);
+    notes.push(`It reads about ${tok(trainTokens)} tokens; a model this size wants about ${tok(params * 1e9 * 20)} (20 per parameter).`);
+    if (coverage < 1) notes.push('Add a big text dataset (TinyStories, FineWeb-Edu) to the foundation rounds, or more foundation rounds: a teacher alone writes too slowly to fill a new model.');
+    if (params > 0.5) notes.push('From-scratch models above ~0.5B need billions of tokens; a smaller size gets further with the same time.');
+  } else {
+    if (lessonsPerSkill < 150) {
+      level = 'tiny';
+      headline = 'A light nudge: the student picks up the teacher\'s style and format more than new ability.';
+    } else if (lessonsPerSkill < 800) {
+      level = 'small';
+      headline = 'Noticeably better at the common tasks of each skill, in the teacher\'s style.';
+    } else if (lessonsPerSkill < 4000) {
+      level = 'clear';
+      headline = 'Clear gains in the taught skills; on narrow, familiar tasks it gets close to the teacher.';
+    } else {
+      level = 'strong';
+      headline = 'Strong gains: as close to the teacher on these skills as a model of its size can get.';
+    }
+    notes.push(`About ${lessonsPerSkill.toLocaleString('en-US')} lessons per skill over the course.`);
+    if (params < 2) notes.push('Below ~2B parameters, coding and agentic work stay limited: expect simple scripts and short tool chains, not long projects.');
+    notes.push('The student cannot become better than the teacher, and skills not taught can slip a little.');
+  }
+  notes.push('The exam after every round shows the real gain per skill; the next round puts more lessons where it is weak.');
+  return {
+    minutes: { writing: round(writing), training: round(training), exams: round(exams), total: round(total) },
+    teacher_tokens: teacherTokens,
+    train_tokens: trainTokens,
+    lessons_per_skill: lessonsPerSkill,
+    data_coverage: coverage,
+    outcome: { level, headline, notes },
+  };
 }

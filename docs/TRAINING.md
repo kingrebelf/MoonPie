@@ -99,7 +99,8 @@ false where a needed field is missing.
   the same queue as chat (so the key needs the `llm` scope too, and may only use teachers it may chat with). Kinds:
   `chat` and `instruction` (prompt and answer pairs varied around your `brief` and `seeds`), `preference` (a good and
   a deliberately worse answer), `reasoning` (`<think>…</think>` then the answer, as chat rows), `prompt_answer` (a
-  question and its short, checkable answer, for GRPO). With `from_dataset` the teacher answers that dataset's prompts
+  question and its short, checkable answer, for GRPO), `text` (textbook-style passages, for pre-training). `topics`
+  (`[{label, brief, count, seeds}]`) splits the rows between topics. With `from_dataset` the teacher answers that dataset's prompts
   instead of inventing them. `min_quality` (1-10) adds a grading pass that drops weaker rows. `concurrency` bounds the
   parallel teacher calls. Progress shows on the dataset; `POST .../datasets/{id}/cancel` stops it and keeps what was
   written. A server restart ends a synthesis (the dataset is marked failed).
@@ -356,6 +357,43 @@ different ranks for the methods that need one rank, before anything runs; 2 to 8
 result has the same exports as any LoRA run, so a mix can go to chat as an adapter GGUF. To use several adapters in
 chat without mixing them, one library entry may list several adapter files ([LORA.md](LORA.md)).
 
+## Teaching courses (teacher → student by skill)
+
+The **Teacher → student** method in the wizard names its steps plainly: step 2 is the **Student** (a model you
+pick, an earlier run, or **a brand-new model** you size with a dial), step 3 is **Teacher & lessons** (pick the
+teacher, a chat model of the LLM library). There the teacher either trains the student on datasets you pick, or runs
+a **teaching course** that writes the lessons as it goes (`POST /v1/training/courses`, ids `tc_...`):
+
+1. The teacher writes one exam: `exam_per_skill` questions with reference answers for every skill.
+2. Each round, the teacher writes `lessons_per_round` lessons (one synthesized chat dataset, `kind: reasoning` with
+   `style: "reasoning"`), split between the skills: a boosted skill gets about twice the share, and with `adapt` the
+   skills the student scored worst in get more. The grader's notes on what went wrong ("missed edge cases") become
+   the seeds of the next lessons; the exam questions themselves never go into the lessons.
+3. The student trains on them (a `distill` run by data; round 2 on continues round 1's adapter or model).
+4. The student sits the exam (a `sample` job; on the first round the untrained student too, as the baseline), and the
+   teacher grades each answer 1-10. Scores per skill and round show on the course.
+5. It stops after `rounds`, or sooner once every skill averages `target_score`. `run.export` runs on the final model.
+
+Skills (`skills: [{id, focus: on|boost}]`) come from `TEACH_SKILLS` (coding, debugging & code review, agentic work &
+tool use, shell & DevOps, data & SQL, maths, logic & reasoning, science, general knowledge, following instructions,
+writing, summarising, conversation, languages) or are your own (`{id, label, brief}`). Up to 24 per course.
+
+**A brand-new student** (`run.base: {kind: "scratch"}`, sized by `run.pretrain`; the wizard's size dial works out a
+Llama-style shape for a parameter count) first has `foundation_rounds`: the teacher writes `foundation_lessons`
+textbook-style passages (synthesis `kind: "text"`) about the skills and everyday language, the first round
+pre-trains the model on them and later ones keep pre-training it (`cpt`), all weights. `foundation_datasets` (plain
+text, e.g. TinyStories or FineWeb-Edu from the Hub) are mixed in: a teacher writes far too slowly to fill a new model
+on its own (a 100M model wants about 2B tokens). Lesson rounds follow as above.
+
+The wizard's **course estimate** (`estimateCourse` in the contract) gives the teacher's writing time (from the teacher
+speed you set; Qwen4-35B-A3B on a V100 does ~90 tokens/s per request), the training and exam time, and the likely
+result in words (small effect → strong gains, by lessons per skill and student size; for a new model, the share of
+the ~20 tokens per parameter it reads). Estimates only: the exams show the real gains.
+
+A course is driven by the server process and kept in `outputs/train-courses/<id>.json`. After a restart it shows
+`interrupted`; **Continue** (`POST .../resume`) picks up where it stopped (a round still training is waited for, a
+lessons dataset cut short is written again). The Runs tab lists courses with their scores per round.
+
 ## API reference
 
 All routes need scope `training` and are on the `full` and `public-api` listeners. None work in incognito (409).
@@ -369,6 +407,9 @@ All routes need scope `training` and are on the `full` and `public-api` listener
 | POST | `/v1/training/datasets/import` | From the Hugging Face Hub (202) |
 | POST | `/v1/training/datasets/synthesize` | Written by a teacher model (202); needs `llm` too |
 | POST | `/v1/training/datasets/mix` | Mix datasets of one format (201) |
+| GET / POST | `/v1/training/courses` | Teaching courses (`{data}`); POST a `TeachingCourseRequest` (201); needs `llm` too |
+| GET / DELETE | `/v1/training/courses/{id}` | One course: state, detail, rounds (lessons per skill, dataset, run, scores, weak points), baseline |
+| POST | `/v1/training/courses/{id}/cancel`, `/resume` | Stop a course; continue an interrupted, failed or cancelled one |
 | GET / PATCH / DELETE | `/v1/training/datasets/{id}` | One dataset; PATCH `{name?, format?, mapping?}` |
 | GET | `/v1/training/datasets/{id}/rows` | `?offset=&limit=` (≤ 500): `{rows, total, offset}`, rows after the mapping; `raw=1` adds the stored row |
 | POST | `/v1/training/datasets/{id}/cancel` | Stop a synthesis or an import; pause a download; stop captioning |

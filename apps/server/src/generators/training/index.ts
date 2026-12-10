@@ -8,6 +8,7 @@ import type { GeneratorsConfig } from '../files.js';
 import type { JobRecord, JobService } from '../jobs.js';
 import type { Generators } from '../kinds.js';
 import { TrainingAdapters } from './adapters.js';
+import { TrainingCourses } from './courses.js';
 import { DatasetStore, type TrainingSettings } from './datasets.js';
 import { trainingRoutes } from './routes.js';
 import { TrainingRuns, type ModelRegistrar } from './runs.js';
@@ -17,6 +18,7 @@ import type { TeacherCall } from './synth.js';
 export { DatasetStore } from './datasets.js';
 export { TrainingAdapters } from './adapters.js';
 export { TrainingRuns } from './runs.js';
+export { TrainingCourses } from './courses.js';
 
 /** A teacher call through the server's own LLM gateway, as the caller (queued and accounted like a chat request). */
 export function gatewayTeacher(ctx: AppContext, principal: Principal, model: string): TeacherCall {
@@ -40,6 +42,8 @@ export interface Training {
   datasets: DatasetStore;
   runs: TrainingRuns;
   adapters: TrainingAdapters;
+  /** Teaching courses: a teacher model teaches a student chosen skills, round by round. */
+  courses: TrainingCourses;
   /** The Dataset Library (browser, downloads, versions, builder, images). */
   library: DatasetLibraryService;
   start(): Promise<void>;
@@ -65,6 +69,7 @@ export function createTraining(ctx: AppContext, jobs: JobService, gen: Generator
   };
   const runs = new TrainingRuns(ctx, jobs, gen, pool, datasets, settings, registrar);
   const adapters = new TrainingAdapters(ctx, jobs, gen, runs, settings);
+  const courses = new TrainingCourses(ctx, jobs, datasets, runs);
 
   jobs.workerHooks.set('train', (record, event) => runs.onWorkerEvent(record, event));
   jobs.resumers.set('train', (record) => runs.resumeSpec(record));
@@ -82,15 +87,17 @@ export function createTraining(ctx: AppContext, jobs: JobService, gen: Generator
     const record = jobs.get(id);
     if (record) settle(record);
   });
-  ctx.routes.addAll(trainingRoutes({ datasets, runs, adapters, jobs, settings }));
+  ctx.routes.addAll(trainingRoutes({ datasets, runs, adapters, courses, jobs, settings }));
   const library = createDatasetLibrary(ctx, datasets, pool, settings, ctx.datasetHubHooks ?? {});
 
   return {
     datasets,
     runs,
     adapters,
+    courses,
     library,
     async start() {
+      courses.load();
       // What finished while the server was down: imports, exports, and runs whose export never started.
       await datasets.recover();
       library.start();
@@ -101,6 +108,7 @@ export function createTraining(ctx: AppContext, jobs: JobService, gen: Generator
       }
     },
     stop() {
+      courses.stop();
       datasets.stop();
       library.stop();
     },

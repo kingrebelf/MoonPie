@@ -178,6 +178,14 @@ export function webTrainingHost(): TrainingHost {
       },
       logs: wrap((id) => t.runs.logs(id)),
     },
+    courses: {
+      list: wrap(() => t.courses.list()),
+      get: wrap((id) => t.courses.get(id)),
+      create: wrap((req) => t.courses.create(req)),
+      cancel: wrap((id) => t.courses.cancel(id)),
+      resume: wrap((id) => t.courses.resume(id)),
+      remove: wrap((id) => t.courses.remove(id)),
+    },
     adapters: {
       importHub: wrap((req) => t.adapters.importHub(req)),
       upload: wrap((files, opts) => t.adapters.upload(files, opts)),

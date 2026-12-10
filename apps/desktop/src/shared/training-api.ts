@@ -6,8 +6,8 @@
 import { z } from 'zod';
 import {
   ADAPTER_UPLOAD_MAX_BYTES, AdapterImportSchema, AdapterMixSchema, HUB_REPO,
-  DATASET_FORMATS, DATASET_ID, DatasetImportSchema, DatasetPatchSchema, DatasetSynthesizeSchema, HyperSchema, TRAIN_RUN_ID, TrainingEstimateSchema, TrainingExportRequestSchema, TrainingRunRequestSchema,
-  type Dataset, type TrainingEstimate, type TrainingInfo, type TrainingMetricPoint, type TrainingRun,
+  DATASET_FORMATS, DATASET_ID, DatasetImportSchema, DatasetPatchSchema, DatasetSynthesizeSchema, HyperSchema, TEACH_COURSE_ID, TRAIN_RUN_ID, TeachingCourseRequestSchema, TrainingEstimateSchema, TrainingExportRequestSchema, TrainingRunRequestSchema,
+  type Dataset, type TeachingCourse, type TrainingEstimate, type TrainingInfo, type TrainingMetricPoint, type TrainingRun,
   DatasetBucketRequestSchema, DatasetCaptionRequestSchema, DatasetCheckRequestSchema, DatasetCreateRequestSchema, DatasetDedupeRequestSchema,
   DatasetDownloadRequestSchema, DatasetExportRequestSchema, DatasetFilterRequestSchema, DatasetFromChatsSchema, DatasetImagePatchSchema,
   DatasetImagesBulkSchema, DatasetLibraryPatchSchema, DatasetParseRequestSchema, DatasetRowsEditSchema, DatasetSplitRequestSchema,
@@ -26,6 +26,7 @@ function ch<R>() {
 const none = z.undefined().or(z.null()).optional();
 const datasetId = z.string().regex(DATASET_ID, 'not a dataset id');
 const runId = z.string().regex(TRAIN_RUN_ID, 'not a run id');
+const courseId = z.string().regex(TEACH_COURSE_ID, 'not a course id');
 /** Uploads go through main as bytes; 1 GiB is far above any sensible training file sent this way. */
 export const TRAINING_UPLOAD_MAX_BYTES = 1024 * 1024 * 1024;
 
@@ -214,6 +215,13 @@ export const trainingChannels = {
   /** Points after `after` (a step). The renderer polls this while a run is active. */
   'training.runMetrics': ch<TrainingMetricPoint[]>()(z.object({ id: runId, after: z.number().int().min(0).optional() })),
   'training.runLogs': ch<string[]>()(z.object({ id: runId })),
+  /** Teaching courses: a teacher model teaches a student chosen skills, round by round. */
+  'training.courses': ch<TeachingCourse[]>()(none),
+  'training.course': ch<TeachingCourse>()(z.object({ id: courseId })),
+  'training.courseCreate': ch<TeachingCourse>()(TeachingCourseRequestSchema),
+  'training.courseCancel': ch<TeachingCourse>()(z.object({ id: courseId })),
+  'training.courseResume': ch<TeachingCourse>()(z.object({ id: courseId })),
+  'training.courseRemove': ch<void>()(z.object({ id: courseId })),
   /** Outside LoRA adapters and mixing: each answers a run-like record (`origin` import / mix). */
   'training.adapterImport': ch<TrainingRun>()(AdapterImportSchema),
   'training.adapterUpload': ch<TrainingRun>()(AdapterUploadIpcSchema),
