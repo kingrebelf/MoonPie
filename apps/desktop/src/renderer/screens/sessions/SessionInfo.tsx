@@ -9,10 +9,12 @@ import {
   ContextBreakdown, InfoDisclosure, InfoEmpty, InfoFacts, InfoPanel, InfoRow, InfoSection, contextView, formatContextShare, formatContextTokens,
   type ContextView, type InfoPanelState,
 } from '@moonpie/ui/context-meter';
+import { llmEngineLabel } from '@moonpie/shared';
 import { formatTokens } from '@moonpie/ui/format';
 import { filesOfTool, type TouchedFile } from '../../../shared/file-links';
 import type { Transcript } from '../../../shared/transcript';
 import type { DesktopSessionContext, SessionInfo } from '../../../shared/types';
+import { useModels } from '../../components/common';
 import { call } from '../../lib/ipc';
 import { useFileLinks, useOpenFile } from './FileLinks';
 import { TodoList } from './ToolCard';
@@ -110,6 +112,7 @@ export function DesktopSessionInfo({ session, t, context, prefs, onClose }: Desk
   const mcp = ctx?.tools.filter((x) => x.source === 'mcp') ?? [];
   const git = ctx?.environment.git ?? null;
   const server = ctx?.environment.server ?? null;
+  const engine = useModels(session.remote?.serverId ?? session.serverId).find((m) => m.id === session.model)?.engine ?? null;
 
   return (
     <InfoPanel label="Session info" title="Session info" className="panel panel--info" {...(onClose ? { onClose } : {})}>
@@ -129,6 +132,7 @@ export function DesktopSessionInfo({ session, t, context, prefs, onClose }: Desk
             ['Runs', session.origin === 'server' ? 'on the server' : 'on this computer'],
             ['Mode', session.permissionMode],
             ['Model', <span key="m" className="mono">{session.model}</span>],
+            ['Engine', engine ? llmEngineLabel(engine) : null],
             ['Computer use', session.computerUse ? 'On' : null],
             ['Kept', session.incognito ? `until it is closed${session.scratchDir ? ' (temporary folder)' : ''}` : null],
             ['Started', new Date(session.createdAt).toLocaleString()],

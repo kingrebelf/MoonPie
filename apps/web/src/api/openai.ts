@@ -14,6 +14,8 @@ export interface LlmModelInfo {
   aliases: string[];
   /** Display name from `models.llm[].label`; may be empty. */
   label: string;
+  /** What runs it: `llama.cpp`, `ninfer` or `external`. Older servers: absent. */
+  engine?: 'llama.cpp' | 'ninfer' | 'external';
   /** Context tokens per slot. */
   context_length: number;
   /** The most one request may use (a unified KV cache lends it what idle slots are not using). Older servers: absent. */

@@ -13,6 +13,11 @@ import { z } from 'zod';
 export const LLM_ENGINES = ['llama.cpp', 'ninfer'] as const;
 export type LlmEngine = (typeof LLM_ENGINES)[number];
 
+/** How the `engine` of a `/v1/models` entry is named to people (Chat info, Session info). Unknown names pass through. */
+export function llmEngineLabel(engine: string): string {
+  return engine === 'ninfer' ? 'NInfer' : engine === 'external' ? 'External server' : engine;
+}
+
 /** `engine.kv_dtype` of ninfer-serve. */
 export const NINFER_KV_DTYPES = ['bf16', 'int8', 'fp8', 'nvfp4', 'k8v4'] as const;
 /** `speculative.backend` of ninfer-serve; the artifact must hold the weights of the one chosen. */

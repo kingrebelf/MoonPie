@@ -10,7 +10,7 @@ import { AnimatedNumber, IconTokens, formatRelativeTime, formatTokens } from '@m
 import {
   ContextBreakdown, InfoDisclosure, InfoEmpty, InfoFacts, InfoPanel, InfoRow, InfoSection, contextView, formatContextShare, formatContextTokens, type ContextView,
 } from '@moonpie/ui/context-meter';
-import type { AgentSession, AgentSessionContext, MediaResultMeta } from '@moonpie/shared';
+import { llmEngineLabel, type AgentSession, type AgentSessionContext, type MediaResultMeta } from '@moonpie/shared';
 import { api, useQuery } from '../../api';
 import type { InfoPanelControl } from '../../app/infoPanel';
 import { FileGlyph, PERMISSION_META } from './shared';
@@ -52,12 +52,14 @@ export interface SessionInfoProps {
   session: AgentSession;
   context: { data: AgentSessionContext | null; view: ContextView | null };
   modelName: string;
+  /** What runs the model (`llama.cpp`, `ninfer`, ...); null when the server does not say. */
+  engine?: string | null;
   panel: InfoPanelControl;
   /** The plan card (shown above the sections when the agent keeps one). */
   plan?: ReactNode;
 }
 
-export function SessionInfo({ transcript: t, session: s, context, modelName, panel, plan }: SessionInfoProps) {
+export function SessionInfo({ transcript: t, session: s, context, modelName, engine = null, panel, plan }: SessionInfoProps) {
   const { files, tools } = useMemo(() => touchedFiles(t.items), [t.items]);
   const changed = files.filter((f) => f.write + f.edit > 0);
   const read = files.filter((f) => f.write + f.edit === 0);
@@ -87,6 +89,7 @@ export function SessionInfo({ transcript: t, session: s, context, modelName, pan
               ['Network', NETWORK[s.sandbox.network] ?? s.sandbox.network],
               ['Mode', <span key="m">{mode.label}{ctx ? <span className="mp-dim"> (up to {PERMISSION_META[ctx.environment.max_mode].label})</span> : null}</span>],
               ['Model', modelName],
+              ['Engine', engine ? llmEngineLabel(engine) : null],
               ['Fleet', s.fleet_id ? <Link key="f" to={`/agents/fleets/${s.fleet_id}`}>Fleet board</Link> : null],
               ['Started', formatRelativeTime(s.created_at * 1000)],
             ]}

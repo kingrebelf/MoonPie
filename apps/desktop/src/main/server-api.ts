@@ -79,7 +79,7 @@ function toModelInfo(raw: unknown): ModelInfo | null {
   else if (capMap && typeof capMap.vision === 'boolean') vision = capMap.vision;
   else if (capList) vision = capList.some((c) => /multimodal|vision|image/i.test(c)) ? true : capList.length > 0 ? false : null;
   const ctx = [m.context_length, m.context_window, m.ctx_per_slot, meta.n_ctx, m.n_ctx].find((v) => typeof v === 'number' && v > 0) as number | undefined;
-  return { id: m.id, label: typeof m.label === 'string' && m.label ? m.label : m.id, vision, contextWindow: ctx ?? null };
+  return { id: m.id, label: typeof m.label === 'string' && m.label ? m.label : m.id, vision, contextWindow: ctx ?? null, engine: typeof m.engine === 'string' && m.engine ? m.engine : null };
 }
 
 function toQueueBrief(raw: unknown): QueueBrief | null {

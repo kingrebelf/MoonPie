@@ -17,6 +17,7 @@ export const LlmModelInfoSchema = mirror<LlmModelInfo>()(
     owned_by: z.string(),
     aliases: z.array(z.string()),
     label: z.string(),
+    engine: z.enum(['llama.cpp', 'ninfer', 'external']).optional(),
     context_length: z.number().int().positive(),
     max_context_length: z.number().int().positive().optional(),
     capabilities: z.strictObject({ chat: z.boolean(), embeddings: z.boolean(), vision: z.boolean() }),

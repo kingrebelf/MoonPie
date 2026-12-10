@@ -24,11 +24,13 @@ export interface LlmDef {
   ctx: number;
   /** Parallel slots of the one replica the mock pretends is loaded. */
   slots: number;
+  /** What runs it (default llama.cpp). */
+  engine?: 'llama.cpp' | 'ninfer';
 }
 
 /** The mock's two chat models. The first reads images, so both sides of the composer's vision handling can be seen. */
 export const LLM_DEFS: LlmDef[] = [
-  { id: 'qwen3.8-27b', label: 'Qwen3.8 27B', aliases: ['qwen3.8-flash-next'], vision: true, embeddings: false, ctx: 32_768, slots: 4 },
+  { id: 'qwen3.8-27b', label: 'Qwen3.8 27B', aliases: ['qwen3.8-flash-next'], vision: true, embeddings: false, ctx: 32_768, slots: 4, engine: 'ninfer' },
   { id: 'qwen3.8-27b-uncensored', label: 'Qwen3.8 27B Uncensored', aliases: ['qwen3.8-27b-obliterated'], vision: false, embeddings: false, ctx: 32_768, slots: 2 },
 ];
 
@@ -47,7 +49,7 @@ export interface LlmQueueSim {
 export const llmQueues = new Map<string, LlmQueueSim>();
 
 const info = (d: LlmDef): LlmModelInfo => ({
-  id: d.id, object: 'model', created: 0, owned_by: 'moonpie', aliases: d.aliases, label: d.label, context_length: d.ctx, max_context_length: d.ctx,
+  id: d.id, object: 'model', created: 0, owned_by: 'moonpie', aliases: d.aliases, label: d.label, engine: d.engine ?? 'llama.cpp', context_length: d.ctx, max_context_length: d.ctx,
   capabilities: { chat: !d.embeddings, embeddings: d.embeddings, vision: d.vision },
 });
 

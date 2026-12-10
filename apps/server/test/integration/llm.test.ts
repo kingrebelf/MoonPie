@@ -59,7 +59,7 @@ describe('model routes and legacy shapes', () => {
     const list = await server.call('/v1/models', { key });
     expect(list.json.object).toBe('list');
     expect(list.json.data[0]).toEqual({
-      id: 'test-model', object: 'model', created: 0, owned_by: 'moonpie', aliases: ['test-alias'], label: 'Test model', context_length: 8192, max_context_length: 8192,
+      id: 'test-model', object: 'model', created: 0, owned_by: 'moonpie', aliases: ['test-alias'], label: 'Test model', engine: 'external', context_length: 8192, max_context_length: 8192,
       capabilities: { chat: true, embeddings: false, vision: false },
     });
     expect((await server.call('/v1/models/test-alias', { key })).json.id).toBe('test-model');

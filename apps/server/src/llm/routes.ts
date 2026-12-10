@@ -21,6 +21,9 @@ function modelObject(model: LlmModel): Record<string, unknown> {
     owned_by: 'moonpie',
     aliases: model.aliases,
     label: model.label || model.id,
+    // What runs it: `llama.cpp` or `ninfer` (managed), `external` (an upstream Moon-Pie does not run). A LoRA model
+    // runs on its base model's llama.cpp replicas.
+    engine: model.type === 'llama-server' ? model.engine : model.type === 'external' ? 'external' : 'llama.cpp',
     context_length: model.ctx_per_slot,
     // The most one request may use (a unified KV cache lends it what idle slots are not using).
     max_context_length: maxRequestCtx(model.type === 'llama-server' ? model : { ctx_per_slot: model.ctx_per_slot, parallel: 1 }),

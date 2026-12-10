@@ -274,6 +274,8 @@ export interface ModelInfo {
   /** null when the server does not say. */
   vision: boolean | null;
   contextWindow: number | null;
+  /** What runs it on the server (`llama.cpp`, `ninfer`, ...); null when the server does not say. */
+  engine?: string | null;
 }
 
 export interface ConnectionStep {
