@@ -1,6 +1,6 @@
 /** Sampling settings and the pure message → API request builder. The server is stateless: the whole conversation is sent each time. */
 import type { ChatContentPart, ChatMessage, ChatRequest, ChatTool } from '../../../api';
-import { fenceFor, type ChatAttachment, type ChatMsg } from './model';
+import { fenceFor, type ChatAttachment, type ChatMsg, type ChatSummary } from './model';
 import { MAX_TOOL_ROUNDS, TOOL_ROUNDS_LIMITS, WEB_TOOLS, expandAssistant } from './tools';
 
 export const SAMPLING_KEY = 'moonpie.sampling.v1';
@@ -24,8 +24,14 @@ export interface Sampling {
   presencePenalty: number;
   /** 0 = off (not sent). */
   frequencyPenalty: number;
-  /** null = let the server decide. */
+  /** null = let the server decide (`settings.llm.default_max_tokens`, 96k unless changed). */
   maxTokens: number | null;
+  /**
+   * Automatic compaction: once the conversation fills this many tokens of the model's context, older messages are
+   * summarised before the next answer and the model sees the summary instead of them. At most 3/4 of the model's
+   * context, so a small model compacts sooner. 0 = never. Not a request field: the engine reads it.
+   */
+  compactAt: number;
   seed: number | null;
   systemPrompt: string;
   /** Open the thinking block while it streams. */
@@ -52,6 +58,7 @@ export const DEFAULT_SAMPLING: Sampling = {
   presencePenalty: 0,
   frequencyPenalty: 0,
   maxTokens: null,
+  compactAt: 131_072,
   seed: null,
   systemPrompt: '',
   showThinking: true,
@@ -67,7 +74,8 @@ export const SAMPLING_LIMITS = {
   repeatPenalty: { min: 1, max: 1.5, step: 0.01 },
   presencePenalty: { min: 0, max: 2, step: 0.05 },
   frequencyPenalty: { min: 0, max: 2, step: 0.05 },
-  maxTokens: { min: 1, max: 131_072 },
+  maxTokens: { min: 1, max: 262_144 },
+  compactAt: { min: 8192, max: 1_048_576 },
   seed: { min: 0, max: 2_147_483_647 },
   toolRounds: { ...TOOL_ROUNDS_LIMITS, step: 1 },
 } as const;
@@ -80,6 +88,14 @@ function intOrNull(v: unknown, min: number, max: number): number | null {
   if (typeof n !== 'number' || !Number.isFinite(n)) return null;
   const r = Math.round(n);
   return r < min ? null : Math.min(max, r);
+}
+
+/** A stored or typed compaction point: 0 (off), or a whole number of tokens within the limits. */
+function compactAtOf(v: unknown): number {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return DEFAULT_SAMPLING.compactAt;
+  if (n <= 0) return 0;
+  return Math.round(clamp(n, SAMPLING_LIMITS.compactAt.min, SAMPLING_LIMITS.compactAt.max));
 }
 
 /** Anything (stored JSON, a half-filled form) → valid settings. Out-of-range numbers are clamped, junk falls back to defaults. */
@@ -103,6 +119,7 @@ export function normalizeSampling(raw: unknown): Sampling {
     presencePenalty: slide('presencePenalty'),
     frequencyPenalty: slide('frequencyPenalty'),
     maxTokens: intOrNull(v['maxTokens'], L.maxTokens.min, L.maxTokens.max),
+    compactAt: compactAtOf(v['compactAt']),
     seed: intOrNull(v['seed'], L.seed.min, L.seed.max),
     systemPrompt: typeof v['systemPrompt'] === 'string' ? v['systemPrompt'].slice(0, 32_000) : d.systemPrompt,
     showThinking: typeof v['showThinking'] === 'boolean' ? v['showThinking'] : d.showThinking,
@@ -168,11 +185,14 @@ export function effectiveSystemPrompt(sampling: Pick<Sampling, 'systemPrompt'>, 
  * - thinking off is `reasoning_effort: "none"`; on sends no field;
  * - top-p, top-k and min-p go out only when temperature > 0; penalties, max tokens and seed only when set.
  */
-export function buildChatRequest({ model, messages, sampling, vision, systemPrompt, tools: web = false, pending, noMoreTools, extraTools, memory }: BuildRequestInput): ChatRequest {
+export function buildChatRequest({ model, messages: all, sampling, vision, systemPrompt, tools: web = false, pending, noMoreTools, extraTools, memory }: BuildRequestInput): ChatRequest {
   const offered: ChatTool[] = extraTools?.length ? [...(web ? WEB_TOOLS : []), ...extraTools] : web ? WEB_TOOLS : [];
   const tools = offered.length > 0;
   const out: ChatMessage[] = [];
-  const system = [effectiveSystemPrompt(sampling, systemPrompt), memory?.trim() ?? ''].filter(Boolean).join('\n\n');
+  // After a compaction the model sees the summary (in the system message) and the messages from that point on.
+  const cut = summaryStart(all);
+  const messages = cut ? all.slice(cut.index) : all;
+  const system = [effectiveSystemPrompt(sampling, systemPrompt), memory?.trim() ?? '', cut ? summaryBlock(cut.summary.text) : ''].filter(Boolean).join('\n\n');
   if (system) out.push({ role: 'system', content: system });
 
   for (const m of messages) {
@@ -211,6 +231,56 @@ export function buildChatRequest({ model, messages, sampling, vision, systemProm
   if (sampling.frequencyPenalty !== 0) req.frequency_penalty = sampling.frequencyPenalty;
   if (sampling.maxTokens !== null) req.max_tokens = sampling.maxTokens;
   if (sampling.seed !== null) req.seed = sampling.seed;
+  return req;
+}
+
+// ---------------------------------------------------------------- compaction
+
+/** The latest compaction of a branch: the message that carries the summary (the model sees from there on), or null. */
+export function summaryStart(messages: readonly ChatMsg[]): { index: number; summary: ChatSummary } | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const summary = messages[i]?.summary;
+    if (summary) return { index: i, summary };
+  }
+  return null;
+}
+
+/** How the summary reads in the system message. */
+export function summaryBlock(text: string): string {
+  return `# Earlier in this conversation\n\nThe older messages of this chat were summarised to make room in your context. Treat this summary as what was said before the messages that follow:\n\n${text.trim()}`;
+}
+
+/** The instruction of the summarising request. */
+export const COMPACT_INSTRUCTION = [
+  'Summarise the conversation above so that it can continue without the original messages, which will be removed.',
+  'Keep: what the user wants and every requirement, decision and preference they stated; names, numbers, file names, URLs and other facts;',
+  'code, data and text that later answers will need (quote them exactly where they are short; for long code, describe its structure and keep the key parts verbatim);',
+  'what has been done, what is still open, and the latest state of anything that was changed several times.',
+  'Leave out pleasantries and anything superseded. Write it as notes under short headings, in the language of the conversation. Reply with the summary only.',
+].join(' ');
+
+/** Most tokens a summary may take. */
+export const COMPACT_SUMMARY_TOKENS = 16_384;
+
+/** The context size at which a conversation compacts: the setting, at most 3/4 of the model's context. 0 = never. */
+export function compactionPoint(compactAt: number, contextLimit: number | null | undefined): number {
+  if (!(compactAt > 0)) return 0;
+  return contextLimit && contextLimit > 0 ? Math.min(compactAt, Math.floor(contextLimit * 0.75)) : compactAt;
+}
+
+/**
+ * The request that summarises everything before message `upTo` (the one about to be answered): the earlier summary,
+ * if any, and the messages after it, as the model would see them, then the instruction. No tools, no thinking.
+ */
+export function buildCompactRequest(input: Pick<BuildRequestInput, 'model' | 'messages' | 'sampling' | 'vision' | 'systemPrompt' | 'memory'> & { upTo: number }): ChatRequest {
+  // Tool exchanges are replayed as their text only: the request offers no tools.
+  const req = buildChatRequest({
+    model: input.model, messages: input.messages.slice(0, input.upTo), sampling: { ...input.sampling, thinking: false, maxTokens: null }, vision: input.vision,
+    systemPrompt: input.systemPrompt, ...(input.memory !== undefined ? { memory: input.memory } : {}),
+  });
+  req.messages.push({ role: 'user', content: COMPACT_INSTRUCTION });
+  req.temperature = 0.2;
+  req.max_tokens = COMPACT_SUMMARY_TOKENS;
   return req;
 }
 

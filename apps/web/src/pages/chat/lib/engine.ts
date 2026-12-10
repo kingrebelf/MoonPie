@@ -5,9 +5,10 @@
  */
 import { useSyncExternalStore } from 'react';
 import { ApiError, api, isAbortError } from '../../../api';
-import { appendMessage, newId, settleForks, updateConversation, type ChatMsg, type ChatStats, type ChatToolCallRecord } from './model';
+import { appendMessage, newId, settleForks, updateConversation, type ChatMsg, type ChatStats, type ChatSummary, type ChatToolCallRecord, type Conversation } from './model';
 import { loadChatMemory } from './memory';
-import { buildChatRequest } from './request';
+import { buildChatRequest, buildCompactRequest, compactionPoint, effectiveSystemPrompt } from './request';
+import { planCompaction } from './context';
 import { SEARCH_RESULTS, WEB_TOOLS, expandAssistant, runTool, toolLoop, type ToolBackend } from './tools';
 import { isMediaTool, runMediaTool } from './media-tools';
 import { prepareCall } from './tool-repair';
@@ -15,8 +16,9 @@ import { StreamTagFilter } from '@moonpie/harness/toolcall-text';
 import type { CapabilitiesResponse } from '@moonpie/shared';
 import type { ChatTool } from '../../../api';
 import { chatStore, flushChats, samplingStore, updateChats } from './store';
+import type { Sampling } from './request';
 
-export type RunPhase = 'connecting' | 'queued' | 'thinking' | 'answering' | 'tools';
+export type RunPhase = 'compacting' | 'connecting' | 'queued' | 'thinking' | 'answering' | 'tools';
 
 export interface LiveRun {
   convId: string;
@@ -166,6 +168,8 @@ export interface StartRunOptions {
   tools?: boolean;
   /** Offer these media tools (built from `caps` by `buildMediaTools`) and run what the model calls. */
   media?: { tools: ChatTool[]; caps: CapabilitiesResponse } | null;
+  /** The model's context (tokens per request): caps the compaction point at 3/4 of it. Unknown: the setting alone. */
+  contextLimit?: number | null;
 }
 
 /** The web tools, run in the conversation's incognito session (null: an ordinary chat). */
@@ -174,12 +178,64 @@ const backendFor = (incognito: string | null): ToolBackend => ({
   fetch: (url, signal) => api.chat.webFetch({ url }, { signal, incognito }),
 });
 
+interface CompactInput {
+  conv: Conversation;
+  model: string;
+  vision: boolean;
+  sampling: Sampling;
+  incognito: string | null;
+  signal: AbortSignal;
+  contextLimit: number | null;
+  /** The tools the answer will offer (they count toward the context). */
+  tools: readonly ChatTool[];
+  /** Called once, when a summary is about to be written. */
+  onStart: () => void;
+}
+
+/**
+ * Automatic compaction (Sampling, "Compact at"): when the chat fills the compaction point, summarise the messages
+ * before the one being answered and put the summary on that message, so this answer and the ones after it send the
+ * summary instead of them. Returns the updated conversation, or null when nothing was compacted. A failed summary is
+ * not an error: the answer goes ahead with the whole chat (the server still answers while it fits). A stop is thrown.
+ */
+async function compactIfFull({ conv, model, vision, sampling, incognito, signal, contextLimit, tools, onStart }: CompactInput): Promise<Conversation | null> {
+  const systemPrompt = effectiveSystemPrompt(sampling, conv.systemPrompt);
+  const plan = planCompaction({ messages: conv.messages, systemPrompt, memory: '', tools, vision, limit: contextLimit ?? 0 }, compactionPoint(sampling.compactAt, contextLimit));
+  if (!plan) return null;
+  onStart();
+  let text = '';
+  let tokens: number | null = null;
+  try {
+    const req = buildCompactRequest({ model, messages: conv.messages, sampling, vision, systemPrompt: conv.systemPrompt, upTo: plan.upTo });
+    for await (const ev of api.chat.stream(req, { signal, priority: 'interactive', incognito })) {
+      if (ev.type === 'content') text += ev.delta;
+      else if (ev.type === 'usage') tokens = ev.completion_tokens;
+    }
+  } catch (e) {
+    if (isAbortError(e) || signal.aborted) throw e;
+    return null;
+  }
+  // A model that thinks anyway may leave its thinking in the text.
+  text = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  if (!text) return null;
+  const target = conv.messages[plan.upTo];
+  if (!target) return null;
+  const summary: ChatSummary = { text, replaced: plan.replaced, fromTokens: plan.used, at: Date.now() };
+  if (tokens !== null) summary.tokens = tokens;
+  const put = (c: Conversation): Conversation => ({ ...c, messages: c.messages.map((m) => (m.id === target.id ? { ...m, summary } : m)) });
+  updateChats((d) => updateConversation(d, conv.id, put));
+  if (!incognito) flushChats();
+  return put(conv);
+}
+
 /** Answer the conversation as it stands in the store (its last message should be the user's). Resolves when the answer is saved. */
-export async function startRun({ convId, model, vision, tools = false, media = null }: StartRunOptions): Promise<void> {
+export async function startRun({ convId, model, vision, tools = false, media = null, contextLimit = null }: StartRunOptions): Promise<void> {
   // One answer per conversation, and no more at once than the limit.
   if (isRunning(convId) || !canStartAnother()) return;
-  const conv = chatStore.get().conversations.find((c) => c.id === convId);
-  if (!conv || conv.messages.length === 0) return;
+  const found = chatStore.get().conversations.find((c) => c.id === convId);
+  if (!found || found.messages.length === 0) return;
+  // Replaced by the compacted conversation when older messages are summarised first.
+  let conv: Conversation = found;
   starting.add(convId);
   const sampling = samplingStore.get();
   // Every request of an incognito chat carries its session; every request of an ordinary chat says it is ordinary,
@@ -370,6 +426,19 @@ export async function startRun({ convId, model, vision, tools = false, media = n
   let liveFilter = null as { filter: StreamTagFilter; round: number } | null;
 
   try {
+    const compacted = await compactIfFull({
+      conv, model, vision, sampling, incognito, signal: ctrl.signal, contextLimit,
+      tools: [...(tools ? WEB_TOOLS : []), ...(media?.tools ?? [])],
+      onStart: () => {
+        w.phase = 'compacting';
+        publishNow();
+      },
+    });
+    if (compacted) {
+      conv = compacted;
+      w.phase = 'connecting';
+      publishNow();
+    }
     await toolLoop({
       round,
       signal: ctrl.signal,

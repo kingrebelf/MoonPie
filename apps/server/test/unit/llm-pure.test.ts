@@ -95,6 +95,27 @@ describe('request preparation', () => {
     expect(prepareBody('chat', { messages: [] }, 'u').body.stream_options).toBeUndefined();
   });
 
+  it('fills in the default reply length only where the client set none (settings.llm.default_max_tokens)', () => {
+    const dflt = (kind: Parameters<typeof prepareBody>[0], body: Record<string, unknown>, n = 98_304) => prepareBody(kind, body, 'u', undefined, 'ninfer', n).body;
+    expect(dflt('chat', { messages: [] }).max_tokens).toBe(98_304);
+    expect(dflt('completions', { prompt: 'x' }).max_tokens).toBe(98_304);
+    expect(dflt('responses', { input: 'x' }).max_output_tokens).toBe(98_304);
+    expect(dflt('responses', { input: 'x' }).max_tokens).toBeUndefined();
+    expect(dflt('messages', { messages: [] }).max_tokens).toBe(98_304);
+    // What the client asked for wins, in any of the fields that mean the same thing.
+    expect(dflt('chat', { max_tokens: 100 }).max_tokens).toBe(100);
+    expect(dflt('chat', { max_completion_tokens: 200 })).toMatchObject({ max_completion_tokens: 200 });
+    expect(dflt('chat', { max_completion_tokens: 200 }).max_tokens).toBeUndefined();
+    expect(dflt('completions', { n_predict: 50 }).max_tokens).toBeUndefined();
+    expect(dflt('responses', { max_output_tokens: 300 }).max_output_tokens).toBe(300);
+    expect(dflt('messages', { max_tokens: 400 }).max_tokens).toBe(400);
+    // 0 leaves it to the engine; embeddings and token counts never get one.
+    expect(dflt('chat', { messages: [] }, 0).max_tokens).toBeUndefined();
+    expect(dflt('embeddings', { input: 'x' }).max_tokens).toBeUndefined();
+    expect(dflt('count_tokens', { messages: [] }).max_tokens).toBeUndefined();
+    expect(prepareBody('chat', { messages: [] }, 'u').body.max_tokens).toBeUndefined();
+  });
+
   it('translates thinking switches llama-server does not understand', () => {
     expect(prepareBody('chat', { reasoning_effort: 'off' }, 'u').body.reasoning_effort).toBe('none');
     expect(prepareBody('chat', { reasoning: { effort: 'disabled' } }, 'u').body).toMatchObject({ reasoning_effort: 'none' });

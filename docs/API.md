@@ -326,6 +326,9 @@ $ curl -s $MOONPIE_URL/v1/chat/completions \
 `timings` is llama-server's own block (tokens per second and so on); it is passed through. A thinking model
 returns its reasoning in `message.reasoning_content`.
 
+A request with no `max_tokens` (nor `max_completion_tokens`) gets `settings.llm.default_max_tokens`, 98,304 by
+default, whatever engine runs the model ([CHAT-LONG.md](CHAT-LONG.md)).
+
 Streaming:
 
 ```

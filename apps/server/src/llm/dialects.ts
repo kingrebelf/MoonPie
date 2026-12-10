@@ -63,7 +63,24 @@ export function applyThinkingSwitch(body: Record<string, unknown>, thinking: Thi
 /** NInfer's sampler takes `top_k` up to 20 (0 = that limit) and answers 400 above it; llama.cpp clients often send 40. */
 export const NINFER_MAX_TOP_K = 20;
 
-export function prepareBody(kind: GenerationKind, clientBody: Record<string, unknown>, upstreamModel: string, thinking?: ThinkingSwitch, engine: 'llama.cpp' | 'ninfer' = 'llama.cpp'): PreparedBody {
+/**
+ * The reply length limit for a request that sets none of its own (`settings.llm.default_max_tokens`; 0 = leave it to
+ * the engine). NInfer stops an answer at 8,192 tokens when the request names no limit, llama.cpp at the context; with
+ * this every engine gets the same, larger limit. A limit the client sent is never changed.
+ */
+export function applyDefaultMaxTokens(kind: GenerationKind, body: Record<string, unknown>, limit: number): void {
+  if (!(limit > 0)) return;
+  const unset = (key: string): boolean => body[key] === undefined || body[key] === null;
+  if (kind === 'chat' || kind === 'completions') {
+    if (unset('max_tokens') && unset('max_completion_tokens') && unset('n_predict')) body.max_tokens = limit;
+  } else if (kind === 'responses') {
+    if (unset('max_output_tokens')) body.max_output_tokens = limit;
+  } else if (kind === 'messages') {
+    if (unset('max_tokens')) body.max_tokens = limit;
+  }
+}
+
+export function prepareBody(kind: GenerationKind, clientBody: Record<string, unknown>, upstreamModel: string, thinking?: ThinkingSwitch, engine: 'llama.cpp' | 'ninfer' = 'llama.cpp', defaultMaxTokens = 0): PreparedBody {
   const body: Record<string, unknown> = { ...clientBody, model: upstreamModel };
   // llama-server's slot and prompt-cache controls are the server's, not a client's: a client that picks the slot (or
   // turns caching on and off) could tell from the answer whether another key's prompt shares a prefix with its own.
@@ -99,6 +116,7 @@ export function prepareBody(kind: GenerationKind, clientBody: Record<string, unk
     }
   }
   if (kind === 'chat' || kind === 'messages' || kind === 'responses') applyThinkingSwitch(body, thinking);
+  applyDefaultMaxTokens(kind, body, defaultMaxTokens);
   if (engine === 'ninfer' && typeof body.top_k === 'number') {
     // llama.cpp reads 0 or less as "no top-k"; NInfer's widest is 20, which top_p then narrows the same way.
     body.top_k = body.top_k <= 0 ? 0 : Math.min(Math.floor(body.top_k), NINFER_MAX_TOP_K);

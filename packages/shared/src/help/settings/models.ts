@@ -1031,6 +1031,21 @@ export const MODELS_HELP: HelpTable = {
       high: 'A hung upstream holds a slot (and the client) that long.',
     },
   },
+  'settings.llm.default_max_tokens': {
+    title: 'Default reply length',
+    summary: 'The longest reply, thinking included, when a request does not set a limit of its own. 0 = the engine decides.',
+    details:
+      'Most chat apps, the web chat included, send no `max_tokens` unless you set one, and the engine then picks the limit: NInfer stops at 8,192 tokens and the answer ends with "hit the token limit", llama.cpp goes on until the context is full. Moon-Pie fills in this value for chat, completions, `/v1/responses` (`max_output_tokens`) and Anthropic-style requests that leave it out. A limit the client sends always wins. A reply also stops when the model\'s context is full, whatever this says. Takes effect at once, without restarting models.',
+    when: 'Lower it to stop runaway answers early on a busy server; raise it for very long code or documents.',
+    risk: 'safe',
+    recommended: '98304 (96k). With 128k automatic compaction in the web chat, a reply that size still fits a 256k context.',
+    range: {
+      unit: 'tokens',
+      typical: '8192 to 131072',
+      low: '0 leaves it to the engine (8,192 on NInfer). Small values cut long code and thinking short.',
+      high: 'A runaway answer keeps a slot busy that long. The context still caps it.',
+    },
+  },
   'settings.llm.unknown_model': {
     title: 'Unknown model names',
     summary: 'What happens when a request names a model that does not exist: `reject` (404) or answer with the default model.',
