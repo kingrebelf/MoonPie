@@ -108,6 +108,10 @@ process answering knows the key and refuses a wrong one.
 - NInfer refuses some llama.cpp-only sampling options with 400: `repetition_penalty` other than 1, `n` other than 1,
   and `logit_bias`. llama.cpp extensions it does not know (`repeat_penalty`, `lora`, ...) are ignored.
 - The prompt-cache counts NInfer reports are hidden from clients, as with llama.cpp.
+- NInfer looks at no more than 32,768 tokens of pictures in one request and refuses the whole request past that
+  ("vision raw patches exceed processor budget"). Long agent runs collect screenshots, so Moon-Pie leaves the oldest
+  pictures out (each becomes a one-line note) until the rest fit about 28,000 tokens; the newest picture is always kept.
+  A picture costs one token per 32x32 pixel block, at most 16,384, so a 2560x1440 screenshot is 3,600 tokens.
 
 ## Checking an install
 
