@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowRightLeft,
   Ban,
+  Bot,
   Check,
+  SlidersHorizontal,
   CircleHelp,
   FolderPlus,
   Hand,
@@ -27,9 +29,10 @@ import { useApp, useSettings } from '../lib/store';
 import { BypassConfirm, MODE_ICONS, PageHeader, Section, useAsync } from '../components/common';
 import { EnvPicker } from '../components/EnvPicker';
 import { DesktopHelp } from '../components/HelpTip';
+import { AutoModeTab } from './AutoModeTab';
 import './permissions.css';
 
-type Tab = 'modes' | 'rules' | 'protected' | 'log';
+type Tab = 'modes' | 'auto' | 'rules' | 'protected' | 'log';
 type Kind = keyof RuleSet;
 const KINDS: Kind[] = ['allow', 'ask', 'deny'];
 
@@ -42,6 +45,7 @@ const KIND_META: Record<Kind, { label: string; blurb: string; icon: ReactNode; t
 /* ------------------------------------------------------------------ modes */
 
 type Cell = 'run' | 'ask' | 'mixed';
+// The Auto column is the built-in default; Settings > Permissions > Auto mode changes it row by row.
 const MATRIX: { what: string; detail: string; ask: Cell; auto: Cell; bypass: Cell; note?: string }[] = [
   { what: 'Read files in the workspace', detail: 'read, grep, glob, ls', ask: 'run', auto: 'run', bypass: 'run' },
   { what: 'Read-only commands in the workspace', detail: 'ls, git status, grep', ask: 'run', auto: 'run', bypass: 'run' },
@@ -178,7 +182,7 @@ function ModesTab() {
         </Section>
       )}
 
-      <Section title="What happens in each mode" description="Rules can change any row: a deny rule always wins, an ask rule beats an allow rule.">
+      <Section title="What happens in each mode" description="Rules can change any row: a deny rule always wins, an ask rule beats an allow rule. The Auto column shows the defaults; the Auto mode tab changes them kind by kind.">
         <div className="pm-matrix" role="table" aria-label="What happens in each mode">
           <div className="pm-matrix__row pm-matrix__row--head" role="row">
             <span role="columnheader">The agent wants to…</span>
@@ -609,6 +613,7 @@ const DECISION_META: Record<PermissionLogEntry['decision'], { label: string; ton
   allow_once: { label: 'Approved once', tone: 'ok' },
   allow_always: { label: 'Always allowed', tone: 'accent' },
   deny: { label: 'Denied', tone: 'danger' },
+  reviewer_allow: { label: 'Reviewer allowed', tone: 'accent' },
 };
 
 function LogTab() {
@@ -629,7 +634,7 @@ function LogTab() {
   const entries = log.data?.entries ?? [];
   const q = query.trim().toLowerCase();
   const rows = entries.filter((e) => (filter === 'all' || e.decision === filter) && (!q || `${e.label} ${e.tool} ${e.summary} ${e.rule ?? ''} ${e.feedback ?? ''} ${e.workspace}`.toLowerCase().includes(q)));
-  const counts = { allow_once: 0, allow_always: 0, deny: 0 };
+  const counts = { allow_once: 0, allow_always: 0, deny: 0, reviewer_allow: 0 };
   for (const e of entries) counts[e.decision]++;
 
   return (
@@ -644,6 +649,7 @@ function LogTab() {
             { id: 'allow_once', label: 'Approved once', count: counts.allow_once },
             { id: 'allow_always', label: 'Always allowed', count: counts.allow_always },
             { id: 'deny', label: 'Denied', count: counts.deny },
+            ...(counts.reviewer_allow ? [{ id: 'reviewer_allow' as const, label: 'Reviewer allowed', count: counts.reviewer_allow }] : []),
           ]}
         />
         <div className="row">
@@ -705,7 +711,7 @@ function LogTab() {
                         )}
                       </div>
                       <div className="mono small selectable pm-log__summary">{e.summary}</div>
-                      {e.feedback && <div className="muted tiny">You said: "{e.feedback}"</div>}
+                      {e.feedback && <div className="muted tiny">{e.decision === 'reviewer_allow' ? <><Bot size={11} /> Reviewer: {e.feedback}</> : <>You said: "{e.feedback}"</>}</div>}
                     </td>
                     <td>
                       <Badge tone={d.tone} dot>
@@ -743,7 +749,7 @@ function LogTab() {
 
 export default function PermissionsScreen() {
   const routeArg = useApp((s) => s.routeArg);
-  const [tab, setTab] = useState<Tab>(routeArg === 'rules' || routeArg === 'protected' || routeArg === 'log' ? routeArg : 'modes');
+  const [tab, setTab] = useState<Tab>(routeArg === 'auto' || routeArg === 'rules' || routeArg === 'protected' || routeArg === 'log' ? routeArg : 'modes');
   const perms = useAsync(() => call('permissions.get'), []);
   const state = perms.data;
   const ruleCount = state ? [state.global, ...Object.values(state.workspaces)].reduce((n, r) => n + r.allow.length + r.ask.length + r.deny.length, 0) : undefined;
@@ -758,6 +764,7 @@ export default function PermissionsScreen() {
           aria-label="Permissions"
           tabs={[
             { id: 'modes', label: 'Modes', icon: <Hand size={15} /> },
+            { id: 'auto', label: 'Auto mode', icon: <SlidersHorizontal size={15} /> },
             { id: 'rules', label: 'Rules', icon: <ListChecks size={15} />, count: ruleCount },
             { id: 'protected', label: 'Protected paths', icon: <Lock size={15} /> },
             { id: 'log', label: 'Decision log', icon: <History size={15} /> },
@@ -765,7 +772,7 @@ export default function PermissionsScreen() {
         />
         {tab === 'modes' && <ModesTab />}
         {tab === 'log' && <LogTab />}
-        {(tab === 'rules' || tab === 'protected') &&
+        {(tab === 'rules' || tab === 'protected' || tab === 'auto') &&
           (perms.error && !state ? (
             <Callout tone="danger" title="Could not load the rules" action={<Button onClick={perms.reload}>Try again</Button>}>
               {errorMessage(perms.error)}
@@ -776,6 +783,8 @@ export default function PermissionsScreen() {
             </div>
           ) : tab === 'rules' ? (
             <RulesTab state={state} onState={perms.set} />
+          ) : tab === 'auto' ? (
+            <AutoModeTab state={state} onState={perms.set} />
           ) : (
             <ProtectedTab state={state} onState={perms.set} />
           ))}

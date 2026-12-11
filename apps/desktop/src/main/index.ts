@@ -783,6 +783,7 @@ async function main(): Promise<void> {
     'permissions.get': () => rules.get(),
     'permissions.setRules': ({ scope, rules: set }) => rules.setRules(scope, set),
     'permissions.removeWorkspace': ({ scope }) => rules.removeWorkspace(scope),
+    'permissions.setAuto': (input) => rules.setAuto(input),
     'permissions.setProtected': ({ enabled, extra, autoApproveWebFetch }) => rules.setProtected(enabled, extra, autoApproveWebFetch),
     'permissions.checkRule': ({ rule }) => checkRule(rule),
     'permissions.log': async ({ limit }) => ({ entries: await approvals.readLog(limit) }),

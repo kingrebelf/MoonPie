@@ -13,6 +13,7 @@ import { MAX_FLEET_CONCURRENCY, SETTINGS_VERSION, type Settings } from './types.
 import { ContainerImageSchema, defaultContainerSettings } from './container.js';
 import { checkUpdateUrl, isDerivedFeed } from './updates.js';
 import { agentTuningSchema, defaultAgentTuning } from './agent-tuning.js';
+import { autoModeSchema, defaultAutoMode } from './auto-mode.js';
 import { DEFAULT_DESKTOP_SETTINGS } from './desktop-extras.js';
 
 const ServerProfileSchema = z.object({
@@ -82,7 +83,7 @@ export function defaultSettings(): Settings {
     memory: { auto: true, syncServerId: null, syncAuto: false, saveBeforeCompaction: true, sessionRecall: true },
     skills: { disabled: [] },
     mcp: { servers: [], disabledTools: [] },
-    permissions: { protectedPaths: { enabled: true, extra: [] }, workspaces: {}, autoApproveWebFetch: false },
+    permissions: { protectedPaths: { enabled: true, extra: [] }, workspaces: {}, autoApproveWebFetch: false, auto: defaultAutoMode() },
     ssh: { hosts: [] },
     container: defaultContainerSettings(),
     recentFolders: [],
@@ -204,6 +205,7 @@ export const SettingsSchema = z.object({
       protectedPaths: z.object({ enabled: z.boolean(), extra: z.array(z.string()) }).catch(d.permissions.protectedPaths),
       workspaces: z.record(z.string(), RuleSetSchema).catch({}),
       autoApproveWebFetch: z.boolean().catch(false),
+      auto: autoModeSchema().catch(defaultAutoMode()).default(defaultAutoMode()),
     }),
     d.permissions,
   ),

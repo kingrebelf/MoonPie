@@ -135,6 +135,8 @@ export interface Settings {
     /** Rules that only apply in one workspace, keyed by workspace key (see `workspaceKey`). */
     workspaces: Record<string, RuleSet>;
     autoApproveWebFetch: boolean;
+    /** Settings > Permissions > Auto mode (shared/auto-mode.ts). */
+    auto: import('./auto-mode.js').AutoModeSettings;
   };
   ssh: { hosts: SshHost[] };
   /** Docker/Podman container workspaces (shared/container.ts). */
@@ -559,7 +561,8 @@ export interface PermissionLogEntry {
   risk: string;
   dangerous: boolean;
   /** `auto` = decided by mode or rule without a prompt (only denials are logged in that case). */
-  decision: 'allow_once' | 'allow_always' | 'deny';
+  /** `reviewer_allow`: Auto mode's reviewer let it run without a prompt (`feedback` holds its reason). */
+  decision: 'allow_once' | 'allow_always' | 'deny' | 'reviewer_allow';
   scope: 'session' | 'persistent' | 'workspace' | null;
   rule: string | null;
   feedback: string | null;
@@ -571,6 +574,9 @@ export interface PermissionsState {
   workspaces: Record<string, RuleSet>;
   protectedPaths: { enabled: boolean; extra: string[] };
   autoApproveWebFetch: boolean;
+  auto: import('./auto-mode.js').AutoModeSettings;
+  /** `settings.browser.autoSubmit`, shown on the Auto mode tab. */
+  autoSubmit: boolean;
 }
 
 /* -------------------------------------------------------------------- memory */
