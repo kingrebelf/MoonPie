@@ -596,7 +596,7 @@ Sandbox settings are probed once per configuration: a change applies to sessions
 | `agents.sessions.profiles[].tools` | array of string | unset | at most 64 items | Tools it may use (`prefix*` allowed). Unset: all of the session's tools; never more than the session has. |
 | `agents.sessions.profiles[].permission_mode` | `"inherit"` \| `"read-only"` \| `"ask"` \| `"auto"` | `"inherit"` |  | `inherit`, `read-only` (no file changes, read-only commands only), `ask` or `auto`; never above the session's mode. |
 | `agents.sessions.profiles[].system_prompt` | string | unset | max length 8000 | Instructions added to the sub-agent's system prompt. |
-| `agents.sessions.profiles[].max_turns` | integer | unset | min 1, max 5000 | Turn limit of one run. Unset: half the session's limit, at least 10. |
+| `agents.sessions.profiles[].max_turns` | integer | unset | min 1, max 5000 | Turn limit of one run. Unset: half the session's limit, at least 10; none when the session has none. |
 | `agents.sessions.builtin_profiles` | boolean | `true` |  | Offer the built-in sub-agent profiles `reviewer` (read-only), `researcher` (web, read-only) and `coder`. |
 | `agents.fleets.max_tasks` | integer | `200` | min 1 | Most tasks in one fleet. |
 | `agents.fleets.max_concurrency` | integer | `8` | min 1 | Most tasks of one fleet running at once. |
