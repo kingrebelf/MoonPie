@@ -1,4 +1,5 @@
-import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, memo, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FollowToggle, useFollow, useFollowBox } from '@moonpie/ui/follow';
 import { AlertTriangle, ChevronDown, ChevronRight, CornerDownRight, Gauge, Hourglass, Image as ImageIcon, Info, KeyRound, Layers, Lightbulb, RefreshCw, Scissors, ShieldCheck, ShieldX, Webhook, XCircle } from 'lucide-react';
 import { IconThinking, Logo } from '@moonpie/ui';
 import { CopyButton, Markdown } from '@moonpie/ui/markdown';
@@ -18,7 +19,11 @@ import { RevertTurnButton } from './RevertTurn';
 const Thinking = memo(function Thinking({ item }: { item: AssistantItem }) {
   const live = item.streaming && !item.text;
   const [open, setOpen] = useState<boolean | null>(null);
-  const isOpen = open ?? false;
+  // Open while the model thinks so its reasoning can be watched; folds away once the answer starts.
+  const isOpen = open ?? live;
+  const body = useRef<HTMLDivElement>(null);
+  const [follow] = useFollow('thinking');
+  const { onScroll } = useFollowBox(body, `${item.thinking.length}:${isOpen}`, live && isOpen, follow);
   const label = live ? 'Thinking…' : item.thinkingMs !== null && item.thinkingMs >= 1000 ? `Thought for ${formatDuration(item.thinkingMs)}` : 'Thought';
   // While the model thinks, show the tail of its reasoning as a single moving line.
   const tail = useMemo(() => (live ? item.thinking.replace(/\s+/g, ' ').slice(-140) : ''), [live, item.thinking]);
@@ -30,7 +35,8 @@ const Thinking = memo(function Thinking({ item }: { item: AssistantItem }) {
         {live && !isOpen && <span className="thinking__tail truncate">{tail}</span>}
         {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
       </button>
-      {isOpen && <div className="thinking__body selectable">{item.thinking}</div>}
+      {isOpen && live && <div className="thinking__tools"><FollowToggle kind="thinking" /></div>}
+      {isOpen && <div className="thinking__body selectable" ref={body} onScroll={onScroll} tabIndex={0} role="region" aria-label="Thinking">{item.thinking}</div>}
     </div>
   );
 });

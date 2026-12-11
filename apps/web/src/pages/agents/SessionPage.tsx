@@ -37,6 +37,7 @@ import { SessionComposer } from './SessionComposer';
 import { TodoPanel } from './SessionRail';
 import { WaitingBar } from './WaitingBar';
 import { TranscriptFind, useFindKey } from '@moonpie/ui/transcript-find';
+import { useFollow } from '@moonpie/ui/follow';
 import { agentFindEntries } from './lib/find';
 
 export default function SessionPage() {
@@ -178,8 +179,12 @@ function SessionView() {
     stick.current = true;
     el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
   }, []);
+  // "Auto-scroll" on the working line: off, new output arrives without moving the view.
+  const [followAnswer] = useFollow('answer');
+  const follow = useRef(followAnswer);
+  follow.current = followAnswer;
   useLayoutEffect(() => {
-    if (stick.current) toBottom(false);
+    if (stick.current && follow.current) toBottom(false);
   }, [t, steers, toBottom]);
   // Cards grow after they appear (animations, highlighted code): keep the latest line in view while following.
   const inner = useRef<HTMLDivElement>(null);
@@ -187,7 +192,7 @@ function SessionView() {
     const el = inner.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
-      if (stick.current) toBottom(false);
+      if (stick.current && follow.current) toBottom(false);
     });
     ro.observe(el);
     return () => ro.disconnect();

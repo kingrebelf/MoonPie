@@ -347,8 +347,11 @@ export function modelMenuItems(models: ReturnType<typeof useModels>, value: stri
 
 export { modelLabel };
 
-/** Keep a scroll container pinned to the bottom while new content arrives, unless the user scrolled up. */
-export function useStickToBottom<T extends HTMLElement>(dep: unknown): { ref: React.RefObject<T | null>; atBottom: boolean; scrollToBottom: () => void } {
+/**
+ * Keep a scroll container pinned to the bottom while new content arrives, unless the user scrolled up or `follow`
+ * is off (the "Auto-scroll" box beside a streaming answer).
+ */
+export function useStickToBottom<T extends HTMLElement>(dep: unknown, follow = true): { ref: React.RefObject<T | null>; atBottom: boolean; scrollToBottom: () => void } {
   const ref = useRef<T | null>(null);
   const stick = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
@@ -365,8 +368,8 @@ export function useStickToBottom<T extends HTMLElement>(dep: unknown): { ref: Re
   }, []);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [dep]);
+    if (el && stick.current && follow) el.scrollTop = el.scrollHeight;
+  }, [dep, follow]);
   const scrollToBottom = useCallback(() => {
     const el = ref.current;
     if (!el) return;
