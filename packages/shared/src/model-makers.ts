@@ -123,6 +123,7 @@ export function makerOf(input: { id: string; family?: string | null; baseModels?
  */
 export const GENERATOR_WORKER_MAKERS: Readonly<Record<string, string | null>> = {
   image: 'black-forest-labs', // FLUX.2 Klein
+  'image-zimage': 'Tongyi-MAI', // Z-Image-Turbo (Alibaba Tongyi Lab)
   cutout: 'ZhengPeng7', // BiRefNet
   '3d': 'microsoft', // TRELLIS.2
   '3d-post': null, // Blender, open3d, xatlas: no model, no hub organisation
@@ -145,6 +146,8 @@ export const GENERATOR_WORKER_MAKERS: Readonly<Record<string, string | null>> = 
 
 /** Studio engine id -> the maker's hub organisation (3D, sound, music and speech engines). */
 export const ENGINE_MAKERS: Readonly<Record<string, string>> = {
+  klein: 'black-forest-labs',
+  zimage: 'Tongyi-MAI',
   trellis2: 'microsoft',
   pixal3d: 'TencentARC',
   moss: 'OpenMOSS-Team',

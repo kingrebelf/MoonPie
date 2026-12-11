@@ -86,6 +86,7 @@ export interface LicenceRow {
 export const LICENCES: readonly LicenceRow[] = [
   { worker: 'image', models: 'FLUX.2 Klein 4B', use: 'Images', licence: 'Apache-2.0' },
   { worker: 'image-sdcpp', models: 'FLUX.2 Klein 4B (Q4_0 GGUF) with Qwen3-4B as the text encoder, run by stable-diffusion.cpp (MIT)', use: 'Images on AMD, Intel and small NVIDIA cards (Vulkan, ROCm or CUDA)', licence: 'Apache-2.0' },
+  { worker: 'image-zimage', models: 'Z-Image-Turbo (Tongyi-MAI, 6B), optional second picture model', use: 'Images with clearer text; slower than Klein, no editing', licence: 'Apache-2.0' },
   { worker: 'cutout', models: 'BiRefNet; for Recast also DWPose-L and YOLOX-L (Apache-2.0)', use: 'Background removal; the person mask and pose pictures of a recast', licence: 'MIT' },
   {
     worker: '3d', models: 'TRELLIS.2, Pixal3D', use: '3D assets',

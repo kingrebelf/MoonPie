@@ -186,7 +186,7 @@ export const PoolConfigSchema = z.looseObject({
   paths: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string().min(1)).default({}),
   /** VRAM held by processes Moon-Pie never starts or stops. */
   externals: z.array(z.object({ id: z.string().min(1), gpu: z.number().int().min(0), vram_mb: z.number().int().min(0), note: z.string().optional() })).default([]),
-  /** Generator models, by worker id (`image`, `cutout`, `3d`, `3d-post`, `sound`, `sound-sa3`, `sound-post`, `video`, `avatar`, `voice`). */
+  /** Generator models, by worker id (`image`, `image-zimage`, `cutout`, `3d`, `3d-post`, `sound`, `sound-sa3`, `sound-post`, `video`, `avatar`, `voice`). */
   models: z.record(z.string(), PoolModelConfigSchema).default({}),
   /** Per-LLM-model scheduling extras (the model itself is in `models.llm`). */
   llm: z.record(z.string(), z.object({ eligible: z.array(z.number().int().min(0)).optional(), priority: z.number().optional() })).default({}),
