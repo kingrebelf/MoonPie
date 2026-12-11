@@ -34,6 +34,9 @@ TARGETS = (r"(transformer_blocks\.\d+\.attn\.(to_q|to_k|to_v|to_out\.0|add_q_pro
 PREFIX = "transformer."
 SIDE = 16           # pixels: VAE 8x and the 2x2 patching
 MAX_ASPECT = 4.0
+#: Strength the previews use (and Studio Images starts at): on the 4-step distilled model a LoRA shows its look
+#: reliably at about 1.5, weakly at 1.0, whichever model it was trained on (tests on V100S, 11 Dec 2026).
+PREVIEW_STRENGTH = 1.5
 
 
 # ---------------------------------------------------------------------------------------------------- pictures
@@ -263,7 +266,10 @@ def run(worker, spec: dict, ctx) -> dict:
             trained.to("cpu")
             distilled.to(device)
             merged = lora_lite.Merged(distilled)
-            merged.apply(ctx.path(name), 1.0, PREFIX)
+            merged.apply(ctx.path(name), PREVIEW_STRENGTH, PREFIX)
+        else:
+            for layer in wrapped.values():
+                layer.scaling *= PREVIEW_STRENGTH
         try:
             with torch.inference_mode():
                 for index, embeds in enumerate(preview_embeds):
@@ -278,6 +284,9 @@ def run(worker, spec: dict, ctx) -> dict:
                     samples.append({"step": step, "prompt": prompts[index], "file": file})
                     ctx.preview("image", file=file, step=step, prompt=prompts[index])
         finally:
+            if not use_base:
+                for layer in wrapped.values():
+                    layer.scaling /= PREVIEW_STRENGTH
             if use_base:
                 merged.restore()
                 distilled.to("cpu")

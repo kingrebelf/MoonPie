@@ -70,7 +70,8 @@ character or product, 30 to 100 for a style.
    checkpointing, rank 16, learning rate 1e-4, 50 steps a picture (500 to 2,000), 768 px by default. Rough time on a
    V100: 0.9 / 1.8 / 3.2 s a step at 512 / 768 / 1024 px, so 30 pictures at 768 px take about 50 minutes. Image
    jobs on that card wait meanwhile.
-4. **Using it.** In Studio → Images pick it under *LoRA* (with a strength) and put the trigger word in the prompt, or
+4. **Using it.** In Studio → Images pick it under *LoRA* (with a strength, 1.5 to start: on the 4-step model a LoRA
+   shows its look reliably at about 1.5 and only weakly at 1; previews are drawn at 1.5) and put the trigger word in the prompt, or
    send `loras: [{"id": "<id>", "scale": 1}]` (up to 3, scale -2 to 2, optional `step` for a checkpoint) to
    `POST /v1/images/generations`. The adapter is merged into the transformer for that job and taken out exactly
    afterwards (kept while the next job asks for the same LoRAs). `lora.safetensors` downloads in the PEFT / diffusers

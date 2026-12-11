@@ -194,7 +194,8 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   const [name, setName] = useState('');
   const [cutSrc, setCutSrc] = useState<ImgSource[]>([]);
   const [lora, setLora] = useState('');
-  const [loraScale, setLoraScale] = useState(1);
+  // Tests on Max (11 Dec): the trained look shows reliably at about 1.5 on the 4-step model, weakly at 1.
+  const [loraScale, setLoraScale] = useState(1.5);
   const [tried, setTried] = useState(false);
   const { error, send, clear, adopt } = useSubmit(ctx);
   const compare = useCompareMode('image', adopt);
@@ -290,7 +291,7 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
               hint={chosenLora ? `Put ${chosenLora.trigger} in the prompt to call it up.` : 'A style, character or product you trained in Training → Voices & images.'}
             >
               <Select value={lora} onChange={setLora} options={[{ value: '', label: 'None' }, ...(loras.data ?? []).map((l) => ({ value: l.id, label: `${l.name} (${l.trigger})` }))]} />
-              {chosenLora && <Slider label="Strength" value={loraScale} onChange={setLoraScale} min={0} max={1.5} step={0.05} format={(v) => v.toFixed(2)} />}
+              {chosenLora && <Slider label="Strength" value={loraScale} onChange={setLoraScale} min={0} max={2} step={0.05} format={(v) => v.toFixed(2)} />}
             </Field>
           )}
           <Disclosure summary={`${steps} steps · seed ${seed || 'random'}`}>
