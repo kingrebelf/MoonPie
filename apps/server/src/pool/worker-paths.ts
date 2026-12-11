@@ -31,6 +31,8 @@ export const WORKER_PATH_DEFAULTS: Readonly<Record<string, string>> = {
   MOONPIE_VIDEO_SOURCE: '${MOONPIE_RUNTIME}/models/video-source',
   /** site-packages that hold torch for the image worker; its own environment unless an install split it. */
   MOONPIE_IMAGE_TORCH_SITE: '${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages',
+  /** Z-Image-Turbo weights (the optional `image-zimage` worker): a diffusers folder, about 33 GB. */
+  MOONPIE_ZIMAGE_MODEL: '${MOONPIE_HF_HOME}/hub/models--Tongyi-MAI--Z-Image-Turbo/snapshots/f332072aa78be7aecdf3ee76d5c247082da564a6',
   /** Environments of the extra speech engines (CosyVoice, IndexTTS-2), which an install may keep on a bigger disk. */
   MOONPIE_VOICE_ENVS: '${MOONPIE_RUNTIME}/envs',
   /** Source trees and weights of the extra speech engines (`<engine>/src`, `<engine>/<weights>`). */

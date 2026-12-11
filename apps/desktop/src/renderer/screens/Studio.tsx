@@ -396,6 +396,7 @@ function StudioTabView({ tab, entry, caps, switchTab }: { tab: Exclude<StudioTab
     if (h) setHandoff(h);
   }, []);
 
+  const imageEngines = tab === 'images' ? (capOf(caps, 'image')?.engines ?? []).map((e) => ({ id: e.id, label: e.label, state: e.state })) : [];
   const soundEngines = tab === 'sound' ? (capOf(caps, 'sound')?.engines ?? []).map((e) => ({ id: e.id, label: e.label, state: e.state })) : [];
   const [emptyTitle, emptyText] = EMPTY[tab];
   return (
@@ -410,7 +411,7 @@ function StudioTabView({ tab, entry, caps, switchTab }: { tab: Exclude<StudioTab
             </span>
           )}
         </div>
-        {tab === 'images' && <ImageForm ctx={ctx} />}
+        {tab === 'images' && <ImageForm ctx={ctx} engines={imageEngines} />}
         {tab === '3d' && <AssetForm ctx={ctx} />}
         {tab === 'sound' && <SoundForm ctx={ctx} engines={soundEngines} />}
         {tab === 'music' && <MusicForm ctx={ctx} />}

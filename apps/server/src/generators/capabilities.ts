@@ -6,7 +6,7 @@ import { ApiError } from '../http/errors.js';
 import { API_PROFILES, type RouteDef } from '../http/registry.js';
 import type { PoolScheduler } from '../pool/scheduler.js';
 import type { DecisionsService } from '../decisions/service.js';
-import { ENGINES_3D, KOKORO_FALLBACK, MUSIC_ENGINES, VOICE_SWAP_MODEL, MUSIC_QUALITY, MUSIC_VOCALS, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, SPEECH_FORMATS, VIDEO_SIZES } from './kinds.js';
+import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, MUSIC_ENGINES, VOICE_SWAP_MODEL, MUSIC_QUALITY, MUSIC_VOCALS, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, SPEECH_FORMATS, VIDEO_SIZES } from './kinds.js';
 
 /**
  * `GET /v1/capabilities`: the generators this server has installed (registered in the pool), each with the create
@@ -23,6 +23,7 @@ const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'voice', 'a
 /** Rough seconds to load a model from cold, and to run one default job once loaded. Overridable by the manifest. */
 const ESTIMATES: Record<string, { load: number; run: number }> = {
   image: { load: 40, run: 8 },
+  'image-zimage': { load: 60, run: 15 },
   cutout: { load: 15, run: 3 },
   '3d': { load: 90, run: 60 },
   sound: { load: 45, run: 20 },
@@ -111,6 +112,10 @@ export class Capabilities {
     const out: CapabilityEntry[] = [];
 
     if (has('image')) {
+      // Picture engines: Klein (default, edits too) and any optional one installed (Z-Image-Turbo, text-to-image only).
+      const imageEngines: CapabilityEngine[] = Object.entries(IMAGE_ENGINES)
+        .filter(([id, engine]) => id === 'klein' || has(engine.model))
+        .map(([id, engine]) => ({ id, label: engine.label, model: engine.model, ...pick(this.state(engine.model)), licence: engine.license, limits: { default_steps: engine.steps, steps: [1, 12], max_references: engine.max_references } }));
       out.push(
         this.entry('image', 'images', 'image', principal, 'FLUX.2 Klein 4B', {
           job_schema: {
@@ -120,7 +125,8 @@ export class Capabilities {
               prompt: { type: 'string', minLength: 1, maxLength: 8000 },
               width: { type: 'integer', minimum: 256, maximum: 1536, multipleOf: 16, default: 1024 },
               height: { type: 'integer', minimum: 256, maximum: 1536, multipleOf: 16, default: 1024 },
-              steps: { type: 'integer', minimum: 1, maximum: 12, default: 4 },
+              engine: { type: 'string', enum: imageEngines.map((engine) => engine.id), default: 'klein', description: 'klein: FLUX.2 Klein 4B (default, edits). zimage: Z-Image-Turbo (clearer text, slower, no reference images).' },
+              steps: { type: 'integer', minimum: 1, maximum: 12, default: 4, description: 'Default per engine: 4 for klein, 8 for zimage' },
               seed: { type: ['integer', 'null'], minimum: 0, default: 42, description: 'null draws a random seed' },
               variations: { type: 'integer', minimum: 1, maximum: 4, default: 1 },
               reference_images_base64: { type: 'array', maxItems: 4, items: { type: 'string' } },
@@ -130,6 +136,7 @@ export class Capabilities {
           },
           defaults: { width: 1024, height: 1024, steps: 4, seed: 42, variations: 1 },
           limits: { width: [256, 1536], height: [256, 1536], multiple_of: 16, steps: [1, 12], variations: [1, 4], max_references: 4, prompt_chars: 8000 },
+          engines: imageEngines,
         }),
       );
     }
