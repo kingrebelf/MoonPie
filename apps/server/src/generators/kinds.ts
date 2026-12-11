@@ -37,6 +37,16 @@ export interface Caller {
   incognito?: IncognitoTag | null;
 }
 
+/**
+ * Picture generators (`POST /v1/images/generations`, `engine`). Klein is the default and the only one that edits
+ * (reference pictures); Z-Image-Turbo is an optional, slower text-to-image model with clearer lettering.
+ */
+export const IMAGE_ENGINES = {
+  klein: { model: 'image', label: 'FLUX.2 Klein 4B', steps: 4, max_references: 4, license: 'Apache-2.0' },
+  zimage: { model: 'image-zimage', label: 'Z-Image-Turbo', steps: 8, max_references: 0, license: 'Apache-2.0' },
+} as const;
+export type ImageEngine = keyof typeof IMAGE_ENGINES;
+
 export const SOUND_ENGINES = {
   moss: { model: 'sound', label: 'MOSS-SoundEffect v2.0', steps: 40, cfg_scale: 4.0, max_seconds: 30, sample_rate: 48000, channels: 1, license: 'Apache-2.0' },
   sa3: { model: 'sound-sa3', label: 'Stable Audio 3 Small SFX', steps: 8, cfg_scale: 1.0, max_seconds: 47, sample_rate: 44100, channels: 2, license: 'Stability AI Community License + Gemma Terms' },
@@ -319,7 +329,10 @@ export class Generators {
     if (width % 16 || height % 16) throw unprocessable('width and height must be multiples of 16');
     // The legacy default seed is 42, not random; an explicit null asks for a random one.
     const seed = body.seed === null ? randomSeed() : integer(body.seed, 'seed', 42, 0, Number.MAX_SAFE_INTEGER);
-    const steps = integer(body.steps, 'steps', 4, 1, 12);
+    const engineName = body.engine === undefined || body.engine === null ? 'klein' : String(body.engine);
+    if (!(engineName in IMAGE_ENGINES)) throw unprocessable(`engine must be ${Object.keys(IMAGE_ENGINES).join(' or ')}`);
+    const engine = IMAGE_ENGINES[engineName as ImageEngine];
+    const steps = integer(body.steps, 'steps', engine.steps, 1, 12);
     const variations = integer(body.variations, 'variations', 1, 1, 4);
     const inline = list(body.reference_images_base64 ?? body.reference_images, 'reference_images_base64', 4);
     const ids = list(body.reference_image_ids, 'reference_image_ids', 4);
@@ -343,12 +356,20 @@ export class Generators {
       if (!file) throw new ApiError(404, 'not_found', `Unknown reference image ${String(entry)}`);
       return { path: file };
     });
-    // Image LoRAs (docs/TRAINING.md "Image LoRAs"): finished runs the caller may use, merged in by the worker.
+    if (engine.max_references === 0 && inline.length + ids.length > 0) throw unprocessable(`${engine.label} cannot edit pictures: use FLUX.2 Klein for reference images`);
+    if (engine.model !== 'image') {
+      if (!this.pool.hasGenerator(engine.model)) throw new ApiError(503, 'model_unavailable', `${engine.label} is not available: it is not installed on this server`);
+      const unhealthy = this.pool.unhealthyReason(engine.model);
+      if (unhealthy) throw new ApiError(503, 'model_unavailable', `${engine.label} is not available: ${unhealthy}`);
+    }
+    // Image LoRAs (docs/TRAINING.md "Image LoRAs"): finished runs the caller may use, merged in by the worker. They are
+    // trained for FLUX.2 Klein, so another engine refuses them.
     const loras = resolveImageLoras(this.jobs, caller.principal, body.loras);
-    this.jobs.admit(caller.principal, 'image', 'image', variations, 'Generation queue is full; poll an existing job');
+    if (loras.specs.length && engine.model !== 'image') throw unprocessable(`${engine.label} cannot use image LoRAs: they are trained for FLUX.2 Klein`);
+    this.jobs.admit(caller.principal, 'image', engine.model, variations, 'Generation queue is full; poll an existing job');
     const made: JobRecord[] = [];
     // Variations in one pass (generators/batch.ts): text-to-image only, in groups of `per`; off unless configured.
-    const per = blobs.length + library.length === 0 ? this.jobs.batchSize('image', 'generate') : 1;
+    const per = blobs.length + library.length === 0 ? this.jobs.batchSize(engine.model, 'generate') : 1;
     let group = '';
     for (let index = 0; index < variations; index += 1) {
       const id = this.jobs.newId('image');
@@ -356,9 +377,10 @@ export class Generators {
       const size = Math.min(per, variations - (index - (index % per)));
       // Each variation keeps its own copy of the uploads, so deleting one job never breaks another.
       const references = [...blobs.map((blob, n) => this.store('image', id, `reference-${n}`, blob)), ...library];
-      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids, ...(loras.public.length ? { loras: loras.public } : {}) };
+      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids, ...(engineName === 'klein' ? {} : { engine: engineName }), ...(loras.public.length ? { loras: loras.public } : {}) };
       const meta = { name: name80(body.name), favorite: false, parent_id: parent, kind: subKind ?? (references.length ? 'edit' : 'generate'), ...(size > 1 ? { batch: { group, index: index % per, size } } : {}) };
-      made.push(this.submit(caller, id, 'image', 'image', 'generate', { prompt, width, height, seed: seed + index, steps, reference_images: references, ...(loras.specs.length ? { loras: loras.specs } : {}) }, body, publicParams, meta));
+      const spec = engine.max_references === 0 ? { prompt, width, height, seed: seed + index, steps } : { prompt, width, height, seed: seed + index, steps, reference_images: references, ...(loras.specs.length ? { loras: loras.specs } : {}) };
+      made.push(this.submit(caller, id, 'image', engine.model, 'generate', spec, body, publicParams, meta));
     }
     return made;
   }

@@ -70,6 +70,16 @@ export interface AgentUsage {
 
 const mb = 1024 * 1024;
 
+/**
+ * The turn limit one run really gets: the session's own request (0 or missing: the server default), lowered to the
+ * server cap. 0 means no limit. Worked out at the start of every run, so a settings change applies to old sessions too.
+ */
+export function effectiveMaxTurns(requested: number | null | undefined, sessions: { default_max_turns: number; max_turns: number }): number {
+  const wanted = requested && requested > 0 ? requested : sessions.default_max_turns;
+  if (sessions.max_turns > 0) return wanted > 0 ? Math.min(wanted, sessions.max_turns) : sessions.max_turns;
+  return wanted > 0 ? wanted : 0;
+}
+
 export const AgentsConfigSchema = z
   .object({
     /** Turn the whole module off (routes answer 404). */
@@ -174,8 +184,10 @@ export const AgentsConfigSchema = z
          * runs later, outside the agent's turn) and from the harness's own `.moonpie` folder.
          */
         deny_rules: z.array(z.string().regex(/^[^()\s]+(\s*\([\s\S]*\))?$/, 'tool or tool(pattern)')).default(DEFAULT_SERVER_DENY_RULES).describe('Permission rules (`tool(pattern)`, paths relative to the project) refused in every mode, bypass included. Default: no writes to git hooks, git config or `.moonpie/`.'),
-        default_max_turns: z.number().int().min(1).default(2000),
-        max_turns: z.number().int().min(1).default(5000),
+        /** Turn limit of a run whose session asked for none. 0 = no limit. */
+        default_max_turns: z.number().int().min(0).default(0),
+        /** Highest turn limit any session or fleet task may use. 0 = no cap. */
+        max_turns: z.number().int().min(0).default(0),
         /** Agents running at once on the whole server (sessions and fleet tasks together). */
         max_concurrent: z.number().int().min(1).default(16),
         /** Agents running at once for one key or user. */

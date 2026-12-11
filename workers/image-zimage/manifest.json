@@ -1,0 +1,201 @@
+{
+  "id": "image-zimage",
+  "kind": "image",
+  "title": "Z-Image-Turbo",
+  "description": "Optional second picture model: text-to-image with Z-Image-Turbo (Tongyi-MAI, 6B, 8 steps). Clearer text in pictures than FLUX.2 Klein, about 2-4x slower on a V100; no reference editing. fp16 with an overflow fix on V100/Turing, bf16 on Ampere and newer.",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "gpu_support": {
+    "backends": [
+      "cuda"
+    ],
+    "min_compute_capability": "7.0",
+    "max_compute_capability": null,
+    "note": "Needs an NVIDIA card, V100 or newer, with about 24 GB of VRAM at 1024x1024."
+  },
+  "model_id": "Tongyi-MAI/Z-Image-Turbo",
+  "python_env": "${MOONPIE_RUNTIME}/envs/flux2-api",
+  "python_version": "3.14.4",
+  "entry": "workers/image-zimage/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "HF_HUB_OFFLINE": "1",
+      "HF_HOME": "${MOONPIE_HF_HOME}",
+      "PYTHONPATH": "${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages:${MOONPIE_IMAGE_TORCH_SITE}",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "ZIMAGE_MODEL": "${MOONPIE_ZIMAGE_MODEL}"
+    },
+    "args": []
+  },
+  "model_paths": [
+    "${MOONPIE_ZIMAGE_MODEL}/model_index.json",
+    "${MOONPIE_ZIMAGE_MODEL}/text_encoder/model-00001-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/text_encoder/model-00002-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/text_encoder/model-00003-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/transformer/diffusion_pytorch_model-00001-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/transformer/diffusion_pytorch_model-00002-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/transformer/diffusion_pytorch_model-00003-of-00003.safetensors",
+    "${MOONPIE_ZIMAGE_MODEL}/vae/diffusion_pytorch_model.safetensors",
+    {
+      "path": "${MOONPIE_IMAGE_TORCH_SITE}/diffusers/pipelines/z_image",
+      "required": true,
+      "note": "diffusers with ZImagePipeline (0.36 or newer); the image worker's environment is shared"
+    }
+  ],
+  "downloads": [
+    {
+      "repo": "Tongyi-MAI/Z-Image-Turbo",
+      "revision": "f332072aa78be7aecdf3ee76d5c247082da564a6",
+      "files": "*",
+      "size_bytes": 32899667397,
+      "dest": "$HF_HOME/hub",
+      "sha256": {
+        "text_encoder/model-00001-of-00003.safetensors": "328a91d3122359d5547f9d79521205bc0a46e1f79a792dfe650e99fc2d651223",
+        "text_encoder/model-00002-of-00003.safetensors": "6cd087b316306a68c562436b5492edbcf6e16c6dba3a1308279caa5a58e21ca5",
+        "text_encoder/model-00003-of-00003.safetensors": "7ca841ee75b9c61267c0c6148fd8d096d3d21b6d3e161256a9b878154f91fc52",
+        "transformer/diffusion_pytorch_model-00001-of-00003.safetensors": "95facd593e2549e8252acb571c653d57f7ddb7f1060d4e81712f152555a88804",
+        "transformer/diffusion_pytorch_model-00002-of-00003.safetensors": "a4bbe43ee184a1fb5af4b412d27555f532893bdc3165b1149e304ed82b5d7015",
+        "transformer/diffusion_pytorch_model-00003-of-00003.safetensors": "aba4e37a590e63210878160a718d916d80398f4e1f78ab6c9b2b2a00d92769fa",
+        "vae/diffusion_pytorch_model.safetensors": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3"
+      },
+      "note": "About 33 GB (the transformer is stored in fp32; it is loaded as fp16/bf16, ~21 GB in VRAM). MOONPIE_ZIMAGE_MODEL points at the snapshot folder; set it in workers/paths.local.json to keep the weights on another disk."
+    }
+  ],
+  "vram_mb": 25000,
+  "host_ram_mb": 24000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 1,
+  "eligible_gpus_default": [
+    1,
+    2,
+    0,
+    3
+  ],
+  "idle_ttl_s": 600,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 2,
+  "startup_timeout_s": 1800,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "default_op": "generate",
+  "batch": {
+    "op": "generate",
+    "max": 4
+  },
+  "job_schema": {
+    "$ref": "#/ops/generate/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "image.png",
+      "kind": "image",
+      "mime": "image/png"
+    }
+  ],
+  "limits": {
+    "max_size": 1536,
+    "max_references": 0
+  },
+  "ops": {
+    "generate": {
+      "description": "Text-to-image with Z-Image-Turbo. No reference-picture editing (the server refuses references for this engine).",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Must not be blank"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "default": 1024,
+            "description": "Multiple of 16"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9223372036854775807,
+            "default": 42,
+            "description": "Legacy default is 42, not random. null draws randrange(2**31). The parent sends seed+n for variation n."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 8,
+            "description": "Turbo is tuned for 8; 4 looks nearly as good and is about twice as fast"
+          },
+          "batch_seeds": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9223372036854775807
+            },
+            "description": "Variations in one pass (server setting generators.batch_variations.image): extra seeds made in the same pipeline call; variation n is written to batch/<n>/image.png. Text-to-image only. Default: none (one image, as before)."
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "model",
+        "prompt",
+        "width",
+        "height",
+        "seed",
+        "steps",
+        "guidance_scale",
+        "kind",
+        "references",
+        "dtype",
+        "peak_allocated_gib",
+        "elapsed_seconds",
+        "image_pixels"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "diffusers",
+      "transformers",
+      "PIL",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Shares the image worker's Python environment (envs/flux2-api, torch + diffusers with ZImagePipeline); no environment of its own.",
+    "Picked per request with engine 'zimage' on POST /v1/images/generations and in Image Studio; FLUX.2 Klein (worker image) stays the default and serves every other image route (edits, thumbnails, conversions).",
+    "V100 (compute capability 7.0) has no native bf16: the worker loads fp16 and shrinks the two layers that overflow (see worker.py). Measured on a V100S at 1024x1024: ~1.1 s per step, 23.3 GB peak."
+  ]
+}

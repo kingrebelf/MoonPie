@@ -272,6 +272,9 @@ export class FleetManager {
         { workspace: task ? workspaceKey(task.env) : '', mode: this.modeOf(e, taskId) },
         (answer) => this.resolvePermission(fleetId, taskId, event.requestId, answer),
       );
+    } else if (event.type === 'permission_reviewed') {
+      const task = e.info.tasks.find((t) => t.id === taskId);
+      if (event.decision === 'allow') this.approvals.logReviewed({ source: 'fleet', label: `${e.info.name} · ${task?.label ?? taskId}`, workspace: task ? workspaceKey(task.env) : '', tool: event.tool, summary: event.summary, reason: event.reason, mode: this.modeOf(e, taskId) });
     } else if (event.type === 'permission_resolved') {
       e.pending.delete(`${taskId}:${event.requestId}`);
       this.approvals.settled(`f:${fleetId}:${taskId}:${event.requestId}`, event);

@@ -694,6 +694,9 @@ export class SessionManager {
         this.approvals.settled(`s:${id}:${event.requestId}`, event);
         this.touch(e);
         break;
+      case 'permission_reviewed':
+        if (event.decision === 'allow') this.approvals.logReviewed({ source: 'session', label: e.meta.title, workspace: workspaceKey(e.meta.env), tool: event.tool, summary: event.summary, reason: event.reason, mode: e.meta.permissionMode, incognito: !!e.meta.incognito });
+        break;
       case 'ask_user':
         e.question = event.requestId;
         this.touch(e);
@@ -724,6 +727,8 @@ export class SessionManager {
         (answer) => this.resolvePermission(id, event.requestId, answer),
       );
       this.touch(e);
+    } else if (event.type === 'permission_reviewed') {
+      if (event.decision === 'allow') this.approvals.logReviewed({ source: 'session', label: `${e.meta.title} · ${workerId}`, workspace: workspaceKey(e.meta.env), tool: event.tool, summary: event.summary, reason: event.reason, mode: e.meta.permissionMode, incognito: !!e.meta.incognito });
     } else if (event.type === 'permission_resolved') {
       e.pending.delete(event.requestId);
       e.workerRequests.delete(event.requestId);

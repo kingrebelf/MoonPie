@@ -117,7 +117,9 @@ export interface ImageRequest {
   height?: number;
   /** 0 and up. Omitted: 42. `null`: a random seed. Variation `n` uses `seed + n`. */
   seed?: number | null;
-  /** 1 to 12. Default 4. */
+  /** Picture model: `klein` (FLUX.2 Klein 4B, default) or `zimage` (Z-Image-Turbo, optional: text only, no references). */
+  engine?: 'klein' | 'zimage';
+  /** 1 to 12. Default 4 (Klein), 8 (Z-Image-Turbo). */
   steps?: number;
   /** 1 to 4 jobs. Default 1. */
   variations?: number;

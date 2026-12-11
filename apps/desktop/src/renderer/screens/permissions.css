@@ -87,3 +87,10 @@
 .pm-log__when { white-space: nowrap; font-size: var(--mp-text-xs); }
 .pm-log__summary { margin-top: 4px; overflow-wrap: anywhere; color: var(--mp-ink-2); }
 .pm-log__rule { margin-top: 4px; color: var(--mp-ink-2); overflow-wrap: anywhere; }
+
+/* Auto mode tab. */
+.pm-auto-list { display: flex; flex-direction: column; border: 1px solid var(--mp-line-2); border-radius: var(--mp-r-lg); background: var(--mp-surface-1); overflow: hidden; }
+.pm-auto-row { padding: 12px 16px; border-top: 1px solid var(--mp-line-1); transition: background var(--mp-dur-1); }
+.pm-auto-row:first-child { border-top: 0; }
+.pm-auto-row[data-on='true'] { background: color-mix(in oklab, var(--mp-ok-soft) 55%, transparent); }
+.pm-auto-ex { display: block; margin-top: 4px; font-size: 11.5px; color: var(--mp-ink-3); }

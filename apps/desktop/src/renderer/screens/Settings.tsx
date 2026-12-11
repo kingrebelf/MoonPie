@@ -456,8 +456,8 @@ function ModelsSection() {
           <Row title="Default context window" hint="Used for models without their own value. Set it to what one slot of the model really has; the agent compacts the conversation before it overflows.">
             <NumberBox value={settings.defaults.contextWindow} min={2048} max={2_000_000} suffix="tokens" width={170} onCommit={(v) => v !== null && void update({ defaults: { contextWindow: v } })} testId="settings-context" />
           </Row>
-          <Row title="Turns per run" hint="How many times the model may answer (with or without tool calls) before a run stops by itself.">
-            <NumberBox value={settings.defaults.maxTurns} min={1} max={5000} onCommit={(v) => v !== null && void update({ defaults: { maxTurns: v } })} testId="settings-max-turns" />
+          <Row title="Turns per run" hint="How many times the model may answer (with or without tool calls) before a run stops by itself. 0 = no limit.">
+            <NumberBox value={settings.defaults.maxTurns} min={0} max={100_000} onCommit={(v) => v !== null && void update({ defaults: { maxTurns: v } })} testId="settings-max-turns" />
           </Row>
         </Card>
       </Section>
@@ -568,6 +568,9 @@ function PermissionsSection() {
         </Callout>
       )}
       <div className="row">
+        <Button variant="primary" icon={<SlidersHorizontal size={15} />} onClick={() => go('permissions', 'auto')} data-testid="settings-auto-mode">
+          Choose what Auto mode may do without asking
+        </Button>
         <Button icon={<ShieldCheck size={15} />} onClick={() => go('permissions')}>
           Rules, protected paths and the decision log
         </Button>
