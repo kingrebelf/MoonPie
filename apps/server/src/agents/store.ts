@@ -122,7 +122,10 @@ export interface ProjectRow {
 export interface SessionOptions {
   system_prompt: string | null;
   tools: string[] | null;
+  /** The turn limit the client asked for; 0 = none (server default). See effectiveMaxTurns. */
   max_turns: number;
+  /** Set on sessions whose `max_turns` is a request, not an old clamped value (see legacyTurns). */
+  turns_v2?: boolean;
   max_tokens: number | null;
   token_budget: number | null;
   /** `orchestrator`: a coordinator running worker sessions (docs/SWARM.md). Absent = `agent`. */
@@ -317,7 +320,7 @@ export class AgentStore {
       model: str(row.model),
       title: str(row.title),
       permission_mode: str(row.permission_mode) as AgentPermissionMode,
-      options: { system_prompt: null, tools: null, max_turns: 50, max_tokens: null, token_budget: null, ...json<Partial<SessionOptions>>(row.options, {}) },
+      options: legacyTurns({ system_prompt: null, tools: null, max_turns: 0, max_tokens: null, token_budget: null, ...json<Partial<SessionOptions>>(row.options, {}) }),
       fleet_id: strOrNull(row.fleet_id),
       archived: num(row.archived) === 1,
       message_count: num(row.message_count),
@@ -419,7 +422,7 @@ export class AgentStore {
       model: str(row.model),
       permission_mode: str(row.permission_mode) as AgentPermissionMode,
       concurrency: num(row.concurrency),
-      options: { system_prompt: null, tools: null, max_turns: 50, max_tokens: null, token_budget: null, ...json<Partial<SessionOptions>>(row.options, {}) },
+      options: legacyTurns({ system_prompt: null, tools: null, max_turns: 0, max_tokens: null, token_budget: null, ...json<Partial<SessionOptions>>(row.options, {}) }),
       state: str(row.state) as FleetRow['state'],
       created_at: num(row.created_at),
       finished_at: numOrNull(row.finished_at),
@@ -509,4 +512,13 @@ export class AgentStore {
     for (const row of old) this.deleteFleet(str(row.id));
     return old.length;
   }
+}
+
+/**
+ * Sessions made before turn limits were worked out per run stored the clamped result, and 50 and 200 were simply the
+ * old default and cap: read those as "no request", so the server's current settings apply to them (0 = no limit).
+ */
+function legacyTurns<T extends { max_turns: number; turns_v2?: boolean }>(options: T): T {
+  if (!options.turns_v2 && (options.max_turns === 50 || options.max_turns === 200)) return { ...options, max_turns: 0 };
+  return options;
 }

@@ -211,7 +211,7 @@ function ProfileEditor({ open, initial, editing, taken, onClose, onSave }: { ope
         <Field label="Instructions" hint="Added to the sub-agent's system prompt: its role, what to focus on, how to report." error={err('system_prompt')} optional>
           <Textarea rows={5} value={draft.system_prompt} onChange={(e) => set('system_prompt', e.target.value)} placeholder="You write tests. Cover the edge cases, run them, and report what failed." data-testid="agent-profile-prompt" />
         </Field>
-        <Field label="Turn limit" hint="Empty: half of the session's limit (at least 10)." error={err('max_turns')} optional>
+        <Field label="Turn limit" hint="Empty: half of the session's limit (at least 10), or no limit when the session has none." error={err('max_turns')} optional>
           <Input className="mp-num" inputMode="numeric" value={draft.max_turns} onChange={(e) => set('max_turns', e.target.value)} placeholder="default" style={{ width: 140 }} data-testid="agent-profile-turns" />
         </Field>
         {error && !['name', 'description', 'tools', 'system_prompt', 'max_turns'].includes(error.field) && <Callout tone="danger">{error.text}</Callout>}

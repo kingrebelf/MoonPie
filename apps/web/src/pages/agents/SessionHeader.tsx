@@ -53,7 +53,7 @@ export function SessionStats({ session: s, model, reconnecting, readOnly, contex
       </Tooltip>
       <SandboxBadge sandbox={s.sandbox} />
       <span className="ag-stats__sep" aria-hidden />
-      <span className="ag-stat" title={`${s.turns} model ${s.turns === 1 ? 'turn' : 'turns'} in the current or last run, of at most ${s.options.max_turns}`}><Repeat size={13} aria-hidden /> <AnimatedNumber value={s.turns} className="mp-num" /><span className="ag-stat__unit">{s.turns === 1 ? 'turn' : 'turns'}</span></span>
+      <span className="ag-stat" title={`${s.turns} model ${s.turns === 1 ? 'turn' : 'turns'} in the current or last run${s.options.max_turns > 0 ? `, of at most ${s.options.max_turns}` : ''}`}><Repeat size={13} aria-hidden /> <AnimatedNumber value={s.turns} className="mp-num" /><span className="ag-stat__unit">{s.turns === 1 ? 'turn' : 'turns'}</span></span>
       <span className="ag-stat" title="Tokens read by the model / written by the model, over the whole session">
         <IconTokens size={15} /> <ArrowDown size={11} aria-hidden /><AnimatedNumber value={s.usage.prompt_tokens} format={formatTokens} className="mp-num" />
         <ArrowUp size={11} aria-hidden /><AnimatedNumber value={s.usage.completion_tokens} format={formatTokens} className="mp-num" />
