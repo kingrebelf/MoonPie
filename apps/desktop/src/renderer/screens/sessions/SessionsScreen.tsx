@@ -40,6 +40,7 @@ import { envIcon, envLabel, envTone, IncognitoBadge, useNow, useStickToBottom } 
 import { Composer, type SlashCommand } from './Composer';
 import { TranscriptView } from './Transcript';
 import { TranscriptFind, useFindKey } from '@moonpie/ui/transcript-find';
+import { FollowToggle, useFollow } from '@moonpie/ui/follow';
 import { desktopFindEntries } from './find';
 import { FileLinksProvider } from './FileLinks';
 import { DesktopSessionInfo, useDesktopContext } from './SessionInfo';
@@ -344,7 +345,9 @@ export default function SessionsScreen() {
   const t = transcript ?? emptyTranscript();
   const running = session?.running ?? false;
   const messageActions = useSessionVersions(session);
-  const scroll = useStickToBottom<HTMLDivElement>(t);
+  // "Auto-scroll" above the message box while the agent works: off, answers stream in without moving the view.
+  const [followAnswer] = useFollow('answer');
+  const scroll = useStickToBottom<HTMLDivElement>(t, followAnswer);
   // Find in this session (UI-F06): Ctrl+F on the main tab; jump to a message or tool call, filter by tool or file.
   const [findOpen, setFindOpen] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
@@ -796,6 +799,7 @@ export default function SessionsScreen() {
               </motion.button>
             )}
           </AnimatePresence>
+          {running && tab === 'main' && <FollowToggle kind="answer" className="chat__follow" />}
           <div className="chat__col" style={tab !== 'main' && session ? { display: 'none' } : undefined}>
             {session && session.kind !== 'orchestrator' && session.origin !== 'server' && !session.incognito && (
               <div className="teambar" data-testid="swarm-toggle">
