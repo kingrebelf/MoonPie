@@ -60,7 +60,7 @@ These routes are on `full` listeners. They are also on `public-api` listeners on
 $ curl -s $MOONPIE_URL/api/agents/info -H "Authorization: Bearer $KEY"
 {"sandbox":{"backend":"bubblewrap","secure":true,"exec_available":true,"cgroup_limits":true,"network_modes":["none","egress"],
   "detail":"bubblewrap: commands see a read-only system and the project directory only; own pid, ipc, uts and user namespaces; outbound HTTP(S) to public addresses only, through the guarded proxy; rlimits and cgroup quotas."},
- "policy":{"max_mode":"auto","default_mode":"ask","max_turns":5000,"max_concurrent":4,"max_projects":20,
+ "policy":{"max_mode":"auto","default_mode":"ask","max_turns":0,"max_concurrent":4,"max_projects":20,
   "project_max_bytes":1073741824,"project_max_files":20000,"max_file_bytes":52428800,"fleet_max_tasks":200,
   "fleet_max_concurrency":8,"git_clone":true,"web_tools":false},
  "tools":["bash","bash_output","kill_bash","read","write","edit","multi_edit","glob","grep","ls","todo_write","memory","skill","agent","batch","ask_user"],
@@ -694,7 +694,7 @@ Things to know:
 |---|---|---|
 | Agents running at once on the server (sessions and fleet tasks together) | `agents.sessions.max_concurrent` | 16 |
 | Agents running at once per key or user | `agents.sessions.max_concurrent_per_key` | 4 |
-| Turns per run | `max_turns` on the session, capped by `agents.sessions.max_turns` | 2000, cap 5000 |
+| Turns per run | `max_turns` on the session, capped by `agents.sessions.max_turns` | 0 = no limit, no cap (both settings) |
 | Tokens per model response | `max_tokens` on the session | the model's |
 | Tokens for the whole session | `token_budget` on the session | none |
 | Sessions kept per project | `agents.sessions.max_per_project` | 500 |

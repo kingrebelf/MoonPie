@@ -38,7 +38,7 @@ Model endpoint:
 Task:
   -p, --prompt <text>       Task to run ("-" reads it from stdin)
   --cwd <dir>               Working directory (default: current directory)
-  --max-turns <n>           Max assistant turns (default 2000)
+  --max-turns <n>           Max assistant turns (default: no limit)
   --permission-mode <mode>  plan | ask | auto | bypass (default ask; plan = read-only, then a plan to approve)
   --allow <rule>            Allow rule, e.g. "bash(npm test:*)" (repeatable)
   --deny <rule>             Deny rule (repeatable)

@@ -166,7 +166,7 @@ export const SettingsPatchSchema = z
         model: z.string().min(1).max(200),
         permissionMode: PermissionModeSchema,
         contextWindow: z.number().int().min(2048).max(2_000_000),
-        maxTurns: z.number().int().min(1).max(5000),
+        maxTurns: z.number().int().min(0).max(100_000),
       })
       .partial(),
     /** Global sampling: every field of a sampling layer (shared/agent-prefs.ts). */

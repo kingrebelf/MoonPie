@@ -72,7 +72,7 @@ export function defaultSettings(): Settings {
     onboarded: false,
     activeServerId: null,
     servers: [],
-    defaults: { model: 'qwen4-35b-a3b', permissionMode: 'ask', contextWindow: 32768, maxTurns: 2000 },
+    defaults: { model: 'qwen4-35b-a3b', permissionMode: 'ask', contextWindow: 32768, maxTurns: 0 },
     sampling: { ...DEFAULT_SAMPLING },
     models: {},
     instructions: { global: '', workspaces: {} },
@@ -134,7 +134,8 @@ export const SettingsSchema = z.object({
       model: z.string().min(1).catch(d.defaults.model),
       permissionMode: PermissionModeSchema.catch(d.defaults.permissionMode),
       contextWindow: z.number().int().min(2048).max(2_000_000).catch(d.defaults.contextWindow),
-      maxTurns: z.number().int().min(1).max(5000).catch(d.defaults.maxTurns),
+      // 0 = no limit.
+      maxTurns: z.number().int().min(0).max(100_000).catch(d.defaults.maxTurns),
     }),
     d.defaults,
   ),

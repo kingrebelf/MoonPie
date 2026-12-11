@@ -623,24 +623,24 @@ export const AGENTS_HELP: HelpTable = {
 
   'agents.sessions.default_max_turns': {
     title: 'Default turns per run',
-    summary: 'How many model turns one run may take when the session does not set its own limit (capped by `max_turns`).',
+    summary: 'How many model turns one run may take when the session does not set its own limit. 0 = no limit (the default).',
     details:
-      'A turn is one model response, usually followed by tool calls. A run that reaches the limit stops as `interrupted` with a note; sending a message continues it. Fleets and sessions use the same rule.',
-    when: 'Raise it for long autonomous tasks; lower it to keep runs short and cheap.',
+      'A turn is one model response, usually followed by tool calls. A run that reaches a limit stops as `interrupted` with a note; sending a message continues it. The limit is worked out at the start of every run, so a change here applies to existing sessions too. Fleets and sessions use the same rule.',
+    when: 'Set a number to keep runs short and cheap; leave 0 so large tasks run until they are done.',
     risk: 'safe',
-    recommended: 'The default of 2000 turns lets large tasks finish in one run; loop detection stops an agent that keeps repeating the same failing call.',
-    range: { unit: 'model turns per run', typical: '200 to 2000', low: 'Below about 50: large tasks stop part way and need a message to continue.', high: 'Many thousands: a confused agent can wander that long, using GPU time.' },
+    recommended: '0 (no limit). Loop detection still stops an agent that keeps repeating the same failing call, and the token budget still applies.',
+    range: { unit: 'model turns per run (0 = no limit)', typical: '0, or 200 to 5000', low: 'Below about 50: large tasks stop part way and need a message to continue.', high: 'No limit: a confused agent can wander for a long time, using GPU time.' },
     related: [{ label: 'Maximum turns', setting: 'agents.sessions.max_turns' }],
   },
 
   'agents.sessions.max_turns': {
     title: 'Maximum turns per run',
-    summary: 'The most model turns any session or fleet task may ask for in one run.',
-    details: 'A larger request is silently lowered to this value. It bounds how much GPU time one run can use before a person has to send another message.',
-    when: 'Raise it for very long unattended tasks; lower it to bound the cost of one run.',
+    summary: 'The most model turns any session or fleet task may use in one run. 0 = no cap (the default).',
+    details: 'A larger request, and a larger default, is lowered to this value. It bounds how much GPU time one run can use before a person has to send another message.',
+    when: 'Set it to bound the cost of one run, for example on a shared server.',
     risk: 'safe',
-    recommended: 'The default of 5000 leaves room above the 2000-turn default for very long unattended tasks.',
-    range: { unit: 'model turns per run', typical: '2000 to 5000', low: 'Below the default turns, that default is lowered too.', high: 'Tens of thousands: a stuck agent can run for many hours.' },
+    recommended: '0 (no cap) on your own server.',
+    range: { unit: 'model turns per run (0 = no cap)', typical: '0, or 1000 to 10000', low: 'Below the default turns, that default is lowered too.', high: 'No cap: a stuck agent can run for many hours.' },
   },
 
   'agents.sessions.max_concurrent': {
@@ -840,7 +840,7 @@ export const AGENTS_HELP: HelpTable = {
   },
   'agents.sessions.profiles.*.max_turns': {
     title: 'Profile turn limit',
-    summary: 'Most model turns one sub-agent run of this profile may take. Unset: half the session\'s limit, at least 10.',
+    summary: 'Most model turns one sub-agent run of this profile may take. Unset: half the session\'s limit, at least 10, or no limit when the session has none.',
     details: 'The sub-agent stops at the limit and reports what it has; the parent sees that it stopped early.',
     when: 'Lower it for quick jobs so a stuck sub-agent does not use GPU time for long.',
     risk: 'safe',

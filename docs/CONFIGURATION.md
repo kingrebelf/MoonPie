@@ -576,8 +576,8 @@ Sandbox settings are probed once per configuration: a change applies to sessions
 | `agents.sessions.key_max_mode` | map of `"plan"` \| `"ask"` \| `"auto"` \| `"bypass"` | `{}` |  | Per-key cap (key id -> mode). Wins over `max_mode` in either direction. |
 | `agents.sessions.default_mode` | `"plan"` \| `"ask"` \| `"auto"` \| `"bypass"` | `"ask"` |  | Mode of a session created without one. |
 | `agents.sessions.deny_rules` | array of string | `["write(.git/hooks/**)","edit(.git/hooks/**)","multi_edit(.git/hook...` |  | Permission rules (`tool(pattern)`, paths relative to the project) refused in every mode, bypass included. Default: no writes to git hooks, git config or `.moonpie/`. |
-| `agents.sessions.default_max_turns` | integer | `2000` | min 1 | Turn limit of a session created without one. |
-| `agents.sessions.max_turns` | integer | `5000` | min 1 | Highest turn limit a session may ask for. |
+| `agents.sessions.default_max_turns` | integer | `0` | min 0 | Turn limit of a run whose session asked for none. 0 = no limit. |
+| `agents.sessions.max_turns` | integer | `0` | min 0 | Highest turn limit a run may use. 0 = no cap. Both are applied at the start of every run. |
 | `agents.sessions.max_concurrent` | integer | `16` | min 1 | Agents running at once on the whole server (sessions and fleet tasks together). |
 | `agents.sessions.max_concurrent_per_key` | integer | `4` | min 1 | Agents running at once for one key or user. |
 | `agents.sessions.max_per_project` | integer | `500` | min 1 | Sessions kept per project (archived ones count). |
@@ -596,7 +596,7 @@ Sandbox settings are probed once per configuration: a change applies to sessions
 | `agents.sessions.profiles[].tools` | array of string | unset | at most 64 items | Tools it may use (`prefix*` allowed). Unset: all of the session's tools; never more than the session has. |
 | `agents.sessions.profiles[].permission_mode` | `"inherit"` \| `"read-only"` \| `"ask"` \| `"auto"` | `"inherit"` |  | `inherit`, `read-only` (no file changes, read-only commands only), `ask` or `auto`; never above the session's mode. |
 | `agents.sessions.profiles[].system_prompt` | string | unset | max length 8000 | Instructions added to the sub-agent's system prompt. |
-| `agents.sessions.profiles[].max_turns` | integer | unset | min 1, max 5000 | Turn limit of one run. Unset: half the session's limit, at least 10. |
+| `agents.sessions.profiles[].max_turns` | integer | unset | min 1, max 5000 | Turn limit of one run. Unset: half the session's limit, at least 10; none when the session has none. |
 | `agents.sessions.builtin_profiles` | boolean | `true` |  | Offer the built-in sub-agent profiles `reviewer` (read-only), `researcher` (web, read-only) and `coder`. |
 | `agents.fleets.max_tasks` | integer | `200` | min 1 | Most tasks in one fleet. |
 | `agents.fleets.max_concurrency` | integer | `8` | min 1 | Most tasks of one fleet running at once. |

@@ -117,7 +117,7 @@ export interface CompactionConfig {
 export interface SubagentConfig {
   /** Max nesting. 0 disables sub-agents. Default 2. */
   maxDepth?: number;
-  /** Default: half of the parent's maxTurns, at least 10. */
+  /** Default: half of the parent's maxTurns, at least 10; no limit when the parent has none. */
   maxTurns?: number;
   /** Max sub-agents running at once for one `batch` call. Default 4. */
   concurrency?: number;
@@ -148,7 +148,7 @@ export interface AgentConfig {
   /** Replaces the identity paragraph of the system prompt. */
   systemPrompt?: string;
   appendSystemPrompt?: string;
-  /** Max assistant turns per `run`. Default 2000. */
+  /** Max assistant turns per `run`. 0 or unset: no limit. */
   maxTurns?: number;
   /** Context window of the model in tokens. Default 32768. */
   contextWindow?: number;
@@ -887,7 +887,7 @@ export class Agent {
       this.checkpointRecorder = this.checkpointStore?.recorder(this.env, { prompt: userInput.text }) ?? null;
       await this.addUserInput(userInput, false, revertNote);
 
-      const maxTurns = this.config.maxTurns ?? 2000;
+      const maxTurns = this.config.maxTurns ?? 0;
       let emptyResponses = 0;
       let overflowRetries = 0;
       let hookContinuations = 0;
@@ -899,7 +899,7 @@ export class Agent {
           break;
         }
         await this.drainSteering();
-        if (turns >= maxTurns) {
+        if (maxTurns > 0 && turns >= maxTurns) {
           this.emit({ type: 'error', message: `Stopped after ${maxTurns} turns without finishing.`, code: 'max_turns', fatal: false });
           result = { status: 'max_turns', finalText, turns, usage: emptyUsage() };
           break;
@@ -1768,8 +1768,9 @@ export class Agent {
         for (const t of tools.list()) if (t.risk === 'write' || t.risk === 'computer') tools.disable(t.name);
       }
     }
-    const parentMaxTurns = this.config.maxTurns ?? 2000;
-    const defaultMaxTurns = this.config.subagents?.maxTurns ?? Math.max(10, Math.floor(parentMaxTurns / 2));
+    const parentMaxTurns = this.config.maxTurns ?? 0;
+    // A parent with no limit gives its sub-agents none either; otherwise half of it, at least 10.
+    const defaultMaxTurns = this.config.subagents?.maxTurns ?? (parentMaxTurns > 0 ? Math.max(10, Math.floor(parentMaxTurns / 2)) : 0);
     const model = profile?.model?.trim() || undefined;
     const llm = model && model !== this.llm.model ? new LlmClient({ ...this.llm.config, model }) : this.llm;
     const contextWindow = model ? (this.config.contextWindowFor?.(model) ?? this.config.contextWindow) : this.config.contextWindow;

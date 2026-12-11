@@ -221,7 +221,7 @@ export function AgentTuningSection() {
         <TuneRow field="subagentConcurrency" icon={<Users size={16} />} title="Sub-agents at once" hint="Helpers one batch may run side by side. Each one is a model request, so this also loads the server.">
           <TuneSlider field="subagentConcurrency" format={plain} />
         </TuneRow>
-        <TuneRow field="subagentMaxTurns" icon={<Repeat size={16} />} title="Turns per sub-agent" hint="Auto gives a helper half of the parent's turns, at least 10.">
+        <TuneRow field="subagentMaxTurns" icon={<Repeat size={16} />} title="Turns per sub-agent" hint="Auto gives a helper half of the parent's turns, at least 10, or no limit when the parent has none.">
           <TuneSlider field="subagentMaxTurns" format={plain} auto={{ label: 'Auto', fallback: 25 }} />
         </TuneRow>
       </Card>
