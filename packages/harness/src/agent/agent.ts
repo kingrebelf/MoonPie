@@ -16,6 +16,7 @@ import type { SessionRecall } from '../memory/recall.js';
 import type { EmbeddingSearch } from '../memory/embeddings.js';
 import { PermissionEngine, alwaysAllowRule, type PermissionEngineOptions, type PermissionQuery } from '../permissions/engine.js';
 import { FilePermissionStore } from '../permissions/store.js';
+import { reviewAction, type PermissionReviewerOptions } from '../permissions/reviewer.js';
 import { SessionStore, type SessionHandle } from '../session/store.js';
 import { CheckpointStore, type CheckpointRecorder, type RevertReport } from '../checkpoints/store.js';
 import { INCOGNITO_AGENT_NOTE, mergeAgentProfiles, profileAllowsTool, profilePermissionMode, type AgentProfile } from '@moonpie/shared';
@@ -234,6 +235,12 @@ export interface AgentConfig {
   loopDetection?: LoopDetectionConfig;
   /** Extra request fields for summary/title calls (e.g. to switch off thinking). */
   auxiliaryRequestBody?: Record<string, unknown>;
+  /**
+   * Auto mode's reviewer: a model decides calls that would otherwise ask in Auto mode (only those the permission
+   * engine marks `reviewable`). It lets a call run or hands it to the person; it never denies. `llm` picks another
+   * model (default: this agent's). Sub-agents use the top agent's reviewer.
+   */
+  permissionReviewer?: PermissionReviewerOptions & { llm?: LlmClient | LlmConfig };
   id?: string;
   /** Start with an existing transcript (resume). */
   initialMessages?: TranscriptMessage[];
@@ -1571,13 +1578,21 @@ export class Agent {
     if (verdict.behavior === 'deny') {
       return { outcome: 'denied', result: { isError: true, content: `Permission denied: ${verdict.reason} Do not retry this action; choose a different approach or tell the user what you need.` } };
     }
+    let reviewerNote = '';
+    const reviewer = this.rootAgent().config.permissionReviewer;
+    if (reviewer && verdict.reviewable && (!verdict.dangerous || reviewer.includeDangerous)) {
+      const review = await this.reviewPermission(reviewer, { tool: tool.name, summary, reason: verdict.reason, dangerous: verdict.dangerous, args }, signal);
+      this.emit({ type: 'permission_reviewed', toolCallId, tool: tool.name, summary, decision: review.decision, reason: review.reason, model: review.model, ...(verdict.autoCategory ? { category: verdict.autoCategory } : {}) });
+      if (review.decision === 'allow') return null;
+      reviewerNote = ` Reviewer: ${review.reason}`;
+    }
     const request: PermissionRequest = {
       requestId: newId('perm'),
       toolCallId,
       tool: tool.name,
       risk,
       summary,
-      reason: verdict.reason,
+      reason: verdict.reason + reviewerNote,
       dangerous: verdict.dangerous,
       suggestedRule: verdict.suggestedRule,
       args,
@@ -1648,6 +1663,37 @@ export class Agent {
           : 'The user denied this action. Do not retry it. Choose a different approach, or explain what you need and stop.',
       },
     };
+  }
+
+  private reviewerClient: LlmClient | null = null;
+
+  /** Ask Auto mode's reviewer about one call (see `AgentConfig.permissionReviewer`). */
+  private async reviewPermission(
+    reviewer: NonNullable<AgentConfig['permissionReviewer']>,
+    call: { tool: string; summary: string; reason: string; dangerous: boolean; args: Record<string, unknown> },
+    signal: AbortSignal,
+  ): Promise<{ decision: 'allow' | 'ask'; reason: string; model: string }> {
+    const root = this.rootAgent();
+    if (reviewer.llm && !root.reviewerClient) root.reviewerClient = reviewer.llm instanceof LlmClient ? reviewer.llm : new LlmClient(reviewer.llm);
+    const llm = root.reviewerClient ?? this.llm;
+    let userRequest = '';
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const m = this.messages[i]!;
+      if (m.role === 'user' && !m.meta?.synthetic) {
+        userRequest = messageText(m.content);
+        break;
+      }
+    }
+    const res = await reviewAction((req) => llm.stream(req), { ...call, workspace: this.config.workspaceRoot ?? this.env.cwd, userRequest }, {
+      strictness: reviewer.strictness,
+      includeDangerous: reviewer.includeDangerous,
+      instructions: reviewer.instructions,
+      timeoutMs: reviewer.timeoutMs,
+      signal,
+      extraBody: this.config.auxiliaryRequestBody,
+    });
+    if (res.usage) this.ownUsage = addUsage(this.ownUsage, res.usage);
+    return { decision: res.decision, reason: res.reason, model: llm.model };
   }
 
   // -------------------------------------------------------------------- services

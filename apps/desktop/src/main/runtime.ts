@@ -175,6 +175,8 @@ export class Runtime {
         protectedPaths: s.permissions.protectedPaths.enabled ? (s.permissions.protectedPaths.extra.length ? s.permissions.protectedPaths.extra : true) : false,
         store: this.permissionStore,
         autoApproveWebFetch: s.permissions.autoApproveWebFetch,
+        // Settings > Permissions > Auto mode. web_fetch stays with autoApproveWebFetch above.
+        autoPolicy: s.permissions.auto.policy,
         askModeAllowsReadOnlyCommands,
         // The agent here inherits the user's environment (tokens included) and has no sandbox: printing it asks.
         envReadsAsk: true,
@@ -209,6 +211,17 @@ export class Runtime {
       ...withInstructions(this.instructions(req.spec, req.instructions)),
       // Titles and summaries do not need the model to think first.
       auxiliaryRequestBody: { chat_template_kwargs: { enable_thinking: false } },
+      // Auto mode's reviewer (Settings > Permissions > Auto mode): decides calls that would otherwise ask in Auto mode.
+      ...(s.permissions.auto.reviewer.enabled
+        ? {
+            permissionReviewer: {
+              strictness: s.permissions.auto.reviewer.strictness,
+              includeDangerous: s.permissions.auto.reviewer.includeDangerous,
+              instructions: s.permissions.auto.reviewer.instructions,
+              ...(s.permissions.auto.reviewer.model && s.permissions.auto.reviewer.model !== req.model ? { llm: this.llm(req.serverId, s.permissions.auto.reviewer.model, req.incognito) } : {}),
+            },
+          }
+        : {}),
     };
   }
 }

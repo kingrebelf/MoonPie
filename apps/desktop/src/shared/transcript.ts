@@ -90,6 +90,8 @@ export interface ToolItem {
   durationMs: number | null;
   imageCount: number;
   permission: PermissionView | null;
+  /** Auto mode's reviewer decided this call (`permission_reviewed`). */
+  reviewed?: { decision: 'allow' | 'ask'; reason: string; model: string } | null;
   question: QuestionView | null;
   subagents: SubagentView[];
 }
@@ -324,6 +326,8 @@ function reduce(t: Transcript, e: HarnessEvent): Transcript {
       const next = upsertTool(t, e.toolCallId, e.ts, (tool) => ({ ...tool, permission: { request, decision: null } }), { name: e.tool, args: e.args, summary: e.summary, risk: e.risk });
       return { ...next, pendingPermissions: [...t.pendingPermissions.filter((p) => p.requestId !== e.requestId), request] };
     }
+    case 'permission_reviewed':
+      return upsertTool(t, e.toolCallId, e.ts, (tool) => ({ ...tool, reviewed: { decision: e.decision, reason: e.reason, model: e.model } }), { name: e.tool, summary: e.summary });
     case 'permission_resolved': {
       const next = upsertTool(t, e.toolCallId, e.ts, (tool) =>
         tool.permission

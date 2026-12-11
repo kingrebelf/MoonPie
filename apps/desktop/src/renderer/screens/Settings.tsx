@@ -568,6 +568,9 @@ function PermissionsSection() {
         </Callout>
       )}
       <div className="row">
+        <Button variant="primary" icon={<SlidersHorizontal size={15} />} onClick={() => go('permissions', 'auto')} data-testid="settings-auto-mode">
+          Choose what Auto mode may do without asking
+        </Button>
         <Button icon={<ShieldCheck size={15} />} onClick={() => go('permissions')}>
           Rules, protected paths and the decision log
         </Button>

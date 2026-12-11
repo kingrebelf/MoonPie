@@ -224,6 +224,7 @@ from sub-agents bubble up to the listeners of their ancestors.
 | `tool_call_finished` | `toolCallId`, `name`, `ok`, `output`, `imageCount`, `durationMs`, `outcome` (`ok`, `error`, `denied`, `invalid_args`, `unknown_tool`, `aborted`), `meta?` (for example `diff` for edits, `exitCode` for bash) |
 | `permission_requested` | `requestId`, `toolCallId`, `tool`, `risk`, `summary`, `reason`, `dangerous`, `suggestedRule`, `args` |
 | `permission_resolved` | `requestId`, `toolCallId`, `decision`, `scope?`, `rule?`, `feedback?`, `timedOut?` |
+| `permission_reviewed` | `toolCallId`, `tool`, `summary`, `decision` (`allow`, `ask`), `reason`, `model`, `category?` (Auto mode's reviewer; see "Auto mode policy") |
 | `ask_user` | `requestId`, `toolCallId`, `question`, `options`, `allowMultiple` |
 | `ask_user_resolved` | `requestId`, `toolCallId`, `answer`, `cancelled`, `timedOut?` |
 | `todo_updated` | `todos` |
@@ -285,6 +286,27 @@ Harness-internal tools (`todo_write`, `skill`, `agent`, `batch`, `ask_user`,
 6. **Mode defaults** as in the table above.
 
 So deny beats ask beats allow.
+
+### Auto mode policy and reviewer
+
+`autoPolicy` changes Auto mode's answer kind by kind (`'allow'` or `'ask'`); kinds left out keep the table above.
+The kinds (`AUTO_CATEGORIES`) are the file tools' `read_outside`, `edit_workspace` and `write_outside`; the shell
+classifier's tags `delete`, `delete_recursive`, `workspace_commands`, `run_outside`, `install`, `network`,
+`remote_read` / `remote_exec` (`ssh host <command>`, read-only or not), `git_sync`, `git_push`, `git_branches`,
+`containers`, `processes` and `unknown`; and `web_fetch`, `web_search`, `notify`, `mcp_write` and `computer`.
+
+A command runs under the policy only when every finding in it is covered: `rm -rf dist && npm install` needs both
+`delete_recursive` and `install`. Deletes are tagged only when every target is known and inside the workspace (never
+the workspace root); force pushes, `sudo`, data sent to the network and the rest of the danger list stay untagged and
+always ask; catastrophic commands and protected paths are still refused. Steps 1 to 5 above come first, so deny and
+ask rules win over the policy.
+
+`AgentConfig.permissionReviewer` adds a model that decides the calls that would still ask in Auto mode (verdicts with
+`reviewable: true`, so never an ask rule, a protected path, `schedule_task` or a global-memory write). It sees the last
+user request, the tool, its arguments and the engine's reason, and answers `allow` (the call runs) or `ask` (the usual
+prompt follows, with the reviewer's reason added). Any failure, timeout or unclear answer is `ask`. Danger-list calls
+are reviewed only with `includeDangerous: true`. Options: `strictness` (`cautious`, `balanced`, `relaxed`),
+`instructions` (the user's own guidance), `timeoutMs` (45 s) and `llm` (another model; default the agent's own).
 
 ### Rules
 

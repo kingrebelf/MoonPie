@@ -808,6 +808,12 @@ export const ToolCard = memo(function ToolCard({ tool, actions }: { tool: ToolIt
       {(isOpen || waitingPermission) && (
         <div className="toolcard__body">
           {isOpen && <Body tool={tool} actions={actions} />}
+          {isOpen && tool.reviewed?.decision === 'allow' && !tool.permission && (
+            <div className="perm perm--done" data-decision="reviewer_allow" data-testid="permission-reviewed">
+              <ShieldCheck size={14} />
+              <span>Auto mode reviewer let this run: {tool.reviewed.reason}</span>
+            </div>
+          )}
           {tool.permission && <PermissionPrompt view={tool.permission} actions={actions} />}
           {tool.state === 'denied' && tool.output && !tool.permission && (
             <div className="perm perm--done" data-decision="deny">
