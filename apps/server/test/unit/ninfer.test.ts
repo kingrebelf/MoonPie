@@ -96,6 +96,20 @@ describe('NInfer engine', () => {
   });
 });
 
+describe('a 1M-context entry', () => {
+  it('writes one chat of 1,048,576 tokens with the k8v4 cache and no vision', () => {
+    const toml = parse(ninferToml(model({ parallel: 1, ctx_per_slot: 1048576, ninfer: { spec: 'dflash2', draft_tokens: 7, kv_dtype: 'k8v4' } }), { port: 7302, apiKey: 'k' }));
+    expect(toml).toMatchObject({ 'engine.max_context': '1048576', 'engine.max_concurrency': '1', 'engine.kv_dtype': '"k8v4"', 'model.vision': 'false' });
+  });
+
+  it('may wait longer for its replica than other models', async () => {
+    const { upstreamIdleSeconds } = await import('../../src/llm/gateway.js');
+    expect(upstreamIdleSeconds(model({ id: 'qwen4-1m', upstream_idle_timeout_s: 3600 }), 600)).toBe(3600);
+    expect(upstreamIdleSeconds(model(), 600)).toBe(600);
+    expect(upstreamIdleSeconds(undefined, 600)).toBe(600);
+  });
+});
+
 describe('requests to an NInfer model', () => {
   it('bring top_k within NInfer\'s limit, and leave llama.cpp requests alone', async () => {
     const { prepareBody } = await import('../../src/llm/dialects.js');

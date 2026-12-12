@@ -7,7 +7,7 @@
 import { MEDIA_TRAINING_ROUTES, TRAINING_ROUTES } from '@moonpie/shared';
 import type {
   ImageLora, ImageLoraEstimate, ImageLoraRequest, UsableImageLora,
-  AdapterImport, AdapterMixRequest, Dataset, DatasetFormat, DatasetImport, DatasetPatch, DatasetSynthesize, TrainingEstimate, TrainingExportRequest, TrainingInfo, TrainingMetricPoint, TrainingRun, TrainingRunRequest,
+  AdapterImport, AdapterMixRequest, Dataset, DatasetFormat, DatasetImport, DatasetPatch, DatasetSynthesize, TeachingCourse, TeachingCourseRequest, TrainingEstimate, TrainingExportRequest, TrainingInfo, TrainingMetricPoint, TrainingRun, TrainingRunRequest,
 } from '@moonpie/shared';
 import { del, get, patch, path, post, sseStream } from './core';
 import type { CallOptions } from './core';
@@ -97,6 +97,17 @@ export const training = {
     logs: async (id: string, o?: CallOptions) => listOf<string>(await get<unknown>(path(R.runLogs, { id }), o), 'lines'),
   },
 
+  /** Teaching courses: a teacher model teaches a student chosen skills, round by round. */
+  courses: {
+    list: async (o?: CallOptions) => listOf<TeachingCourse>(await get<unknown>(R.courses, o), 'data'),
+    get: (id: string, o?: CallOptions) => get<TeachingCourse>(path(R.course, { id }), o),
+    create: (body: TeachingCourseRequest, o?: CallOptions) => post<TeachingCourse>(R.courses, body, o),
+    cancel: (id: string, o?: CallOptions) => post<TeachingCourse>(path(R.courseCancel, { id }), {}, o),
+    resume: (id: string, o?: CallOptions) => post<TeachingCourse>(path(R.courseResume, { id }), {}, o),
+    remove: async (id: string, o?: CallOptions): Promise<void> => {
+      await del<unknown>(path(R.course, { id }), o);
+    },
+  },
   /** Outside LoRA adapters and mixing: each answers a run-like record (`origin` import / mix). */
   adapters: {
     importHub: async (body: AdapterImport, o?: CallOptions) => one<TrainingRun>(await post<unknown>(R.adapterImport, body, o), 'run'),

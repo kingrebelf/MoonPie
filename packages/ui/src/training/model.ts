@@ -13,6 +13,8 @@ import {
   METHOD_FORMATS,
   METHOD_INFO,
   PRETRAIN_PRESETS,
+  TEACH_SKILLS,
+  estimateCourse,
   estimateVramGb,
   sameBaseModel,
   type Adapter,
@@ -20,6 +22,10 @@ import {
   type AdapterMixRequest,
   type RunOrigin,
   type BaseModelInfo,
+  type CourseEstimate,
+  type CourseEstimateInput,
+  type TeachingCourse,
+  type TeachingCourseRequest,
   type Dataset,
   type DatasetFormat,
   type DatasetImport,
@@ -119,6 +125,18 @@ export interface TrainingHost {
     /** A zip, or adapter_config.json + adapter_model.safetensors (+ tokenizer files). */
     upload(files: File[], opts?: { name?: string; base?: string }): Promise<TrainingRun>;
     mix(req: AdapterMixRequest): Promise<TrainingRun>;
+  };
+  /**
+   * Teaching courses (`/v1/training/courses`): a teacher model teaches a student the skills picked, round by round.
+   * Hosts without it offer teacher → student only with datasets picked by hand.
+   */
+  courses?: {
+    list(): Promise<TeachingCourse[]>;
+    get(id: string): Promise<TeachingCourse>;
+    create(req: TeachingCourseRequest): Promise<TeachingCourse>;
+    cancel(id: string): Promise<TeachingCourse>;
+    resume(id: string): Promise<TeachingCourse>;
+    remove(id: string): Promise<void>;
   };
   /** The Dataset Library (browser, library, builder, image datasets); hosts without it show the plain Datasets screen. */
   library?: import('./library-host').LibraryHost;
@@ -269,6 +287,149 @@ export interface TrainingDraft {
   mode: 'simple' | 'advanced';
   /** The last preset applied (simple mode); null once a knob was changed by hand. */
   preset: PresetId | null;
+  /** Teacher → student: who teaches, what, and how (older saved drafts have none: see `teachOf`). */
+  teach?: TeachDraft;
+}
+
+/* ------------------------------------------------------------------ teacher → student */
+
+export type SkillFocus = 'off' | 'on' | 'boost';
+
+/** The teacher → student choices of the wizard. */
+export interface TeachDraft {
+  /** `course`: the teacher writes the lessons as it goes, by skill. `datasets`: train on datasets picked by hand. */
+  source: 'course' | 'datasets';
+  /** LLM library model id of the teacher ('' until picked). */
+  teacher: string;
+  /** `new`: the student is a brand-new model built from nothing (sized in the Student step). */
+  student: 'existing' | 'new';
+  skills: Record<string, SkillFocus>;
+  custom: { id: string; label: string; brief: string; focus: 'on' | 'boost' }[];
+  rounds: number;
+  lessons_per_round: number;
+  exam_per_skill: number;
+  min_quality: number;
+  adapt: boolean;
+  target_score: number;
+  style: 'chat' | 'reasoning';
+  max_tokens: number;
+  concurrency: number;
+  foundation_rounds: number;
+  foundation_lessons: number;
+  foundation_datasets: string[];
+  /** For the estimate: what the teacher writes per second across its parallel requests. */
+  teacher_tokens_per_s: number;
+}
+
+export function newTeach(teacher = ''): TeachDraft {
+  return {
+    source: 'course', teacher, student: 'existing', skills: { coding: 'boost', agentic: 'boost', debugging: 'on', reasoning: 'on' }, custom: [], rounds: 3, lessons_per_round: 600, exam_per_skill: 4,
+    min_quality: 6, adapt: true, target_score: 9, style: 'chat', max_tokens: 2048, concurrency: 4, foundation_rounds: 2, foundation_lessons: 2000, foundation_datasets: [], teacher_tokens_per_s: 150,
+  };
+}
+
+/** The draft's teacher → student choices (defaults for drafts saved before they existed). */
+export function teachOf(d: TrainingDraft): TeachDraft {
+  return d.teach ? { ...newTeach(), ...d.teach } : newTeach();
+}
+
+/** Teaching a brand-new student or by course: the course path of the wizard. */
+export function isCourse(d: TrainingDraft): boolean {
+  if (d.method !== 'distill') return false;
+  const t = teachOf(d);
+  return t.source === 'course' || t.student === 'new';
+}
+
+/** The skills a course teaches, as the request takes them. */
+export function courseSkills(t: TeachDraft): TeachingCourseRequest['skills'] {
+  const known = TEACH_SKILLS.filter((s) => t.skills[s.id] && t.skills[s.id] !== 'off').map((s) => ({ id: s.id, focus: t.skills[s.id] as 'on' | 'boost' }));
+  const mine = t.custom.filter((c) => c.label.trim() && c.brief.trim()).map((c) => ({ id: c.id, focus: c.focus, label: c.label.trim(), brief: c.brief.trim() }));
+  return [...known, ...mine];
+}
+
+/** An id for a skill of your own, from its label. */
+export function customSkillId(label: string, taken: readonly string[]): string {
+  const base = `my_${label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'skill'}`;
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}_${n}`;
+  return id;
+}
+
+/** A model shape of about `paramsB` billion parameters (Llama-style, 32k vocabulary), for the size dial. */
+export function shapeForParams(paramsB: number): Required<Pick<Pretrain, 'hidden' | 'layers' | 'heads' | 'kv_heads' | 'intermediate'>> {
+  let best: ReturnType<typeof shapeForParams> | null = null;
+  let bestErr = Infinity;
+  for (let hidden = 256; hidden <= 4096; hidden += 64) {
+    const heads = Math.max(4, Math.round(hidden / 64));
+    if (hidden % heads !== 0) continue;
+    const kv = [heads / 4, heads / 2, heads].find((k) => Number.isInteger(k) && k >= 1 && heads % k === 0) ?? heads;
+    const intermediate = Math.round((hidden * 8) / 3 / 64) * 64;
+    for (let layers = 4; layers <= 48; layers += 2) {
+      // Deep-and-narrow beyond ~hidden/48 layers stops paying off: keep the usual aspect ratio.
+      if (layers > Math.max(6, Math.round(hidden / 40))) break;
+      const shape = { hidden, layers, heads, kv_heads: kv, intermediate };
+      const err = Math.abs(Math.log(pretrainParamsB({ ...DEFAULT_PRETRAIN, preset: 'custom', ...shape }) / paramsB));
+      if (err < bestErr) {
+        bestErr = err;
+        best = shape;
+      }
+    }
+  }
+  return best!;
+}
+
+/** `POST /v1/training/courses` for the draft. */
+export function draftToCourse(d: TrainingDraft, info?: Pick<TrainingInfo, 'base_models'> | null, now = Date.now()): TeachingCourseRequest {
+  const t = teachOf(d);
+  const fresh = t.student === 'new';
+  const run = draftToRequest({ ...d, method: fresh ? 'pretrain' : 'distill', adapter: fresh ? 'full' : d.adapter }, info, now);
+  const { name, datasets: _datasets, eval_dataset: _eval, resume_from: _resume, sample_prompts, ...rest } = run;
+  return {
+    name,
+    teacher: t.teacher,
+    skills: courseSkills(t),
+    rounds: t.rounds,
+    lessons_per_round: t.lessons_per_round,
+    exam_per_skill: t.exam_per_skill,
+    min_quality: t.min_quality,
+    adapt: t.adapt,
+    target_score: t.target_score,
+    style: t.style,
+    max_tokens: t.max_tokens,
+    concurrency: t.concurrency,
+    foundation_rounds: t.foundation_rounds,
+    foundation_lessons: t.foundation_lessons,
+    foundation_datasets: fresh ? [...t.foundation_datasets] : [],
+    run: { ...rest, method: 'distill', sample_prompts, ...(fresh ? { base: { kind: 'scratch' as const }, adapter: 'full' as const } : {}) },
+  };
+}
+
+/** The course estimate's input for the draft. */
+export function courseEstimateInput(d: TrainingDraft, datasets: readonly Dataset[] = [], info?: Pick<TrainingInfo, 'base_models'> | null, runs: readonly TrainingRun[] = []): CourseEstimateInput {
+  const t = teachOf(d);
+  const fresh = t.student === 'new';
+  const params = fresh ? pretrainParamsB(d.pretrain) : (draftParamsB({ ...d, method: 'distill' }, info, runs) ?? 4);
+  return {
+    student_params_b: params,
+    scratch: fresh,
+    adapter: fresh ? 'full' : d.adapter,
+    skills: Math.max(1, courseSkills(t).length),
+    rounds: t.rounds,
+    lessons_per_round: t.lessons_per_round,
+    foundation_rounds: t.foundation_rounds,
+    foundation_lessons: t.foundation_lessons,
+    foundation_dataset_tokens: fresh ? datasets.filter((x) => t.foundation_datasets.includes(x.id)).reduce((n, x) => n + (x.tokens_est ?? 0), 0) : 0,
+    exam_per_skill: t.exam_per_skill,
+    style: t.style,
+    max_tokens: t.max_tokens,
+    min_quality: t.min_quality,
+    epochs: d.hyper.max_steps > 0 ? 1 : d.hyper.epochs,
+    teacher_tokens_per_s: t.teacher_tokens_per_s,
+  };
+}
+
+export function draftCourseEstimate(d: TrainingDraft, datasets: readonly Dataset[] = [], info?: Pick<TrainingInfo, 'base_models'> | null, runs: readonly TrainingRun[] = []): CourseEstimate {
+  return estimateCourse(courseEstimateInput(d, datasets, info, runs));
 }
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -468,6 +629,13 @@ export const WIZARD_STEPS = ['method', 'base', 'data', 'settings', 'review'] as 
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 export const WIZARD_STEP_LABEL: Record<WizardStep, string> = { method: 'Method', base: 'Base model', data: 'Data', settings: 'Settings', review: 'Review & start' };
 
+/** A step's label for the draft: teacher → student names its steps Student and Teacher. */
+export function stepLabel(step: WizardStep, method: TrainingMethod): string {
+  if (method === 'distill' && step === 'base') return 'Student';
+  if (method === 'distill' && step === 'data') return 'Teacher & lessons';
+  return WIZARD_STEP_LABEL[step];
+}
+
 const HUB_REPO = /^[A-Za-z0-9][\w.-]*\/[\w.-]+$/;
 const RUN_ID = /^tr_[a-z0-9]{6,40}$/;
 
@@ -482,12 +650,24 @@ export function draftProblems(d: TrainingDraft, datasets: readonly Dataset[] = [
       if (!h || !heads || h % heads !== 0) out.base.push('The hidden size must divide evenly by the number of attention heads.');
       if (kv && heads && heads % kv !== 0) out.base.push('The attention heads must divide evenly by the key/value heads.');
     }
+  } else if (d.method === 'distill' && teachOf(d).student === 'new') {
+    // A brand-new student: sized in the Student step, like "Build from scratch".
   } else if (d.base.kind === 'hub' && !HUB_REPO.test(d.base.repo.trim())) out.base.push('Pick a base model, or type a Hugging Face repo as owner/name.');
   else if (d.base.kind === 'run' && !RUN_ID.test(d.base.run)) out.base.push('Pick the earlier run to continue from.');
   else if (d.base.kind === 'scratch') out.base.push('Only "Build from scratch" starts from nothing. Pick a base model.');
 
   const ok = METHOD_FORMATS[d.method];
-  if (d.datasets.length === 0) out.data.push(`Pick at least one dataset (${ok.map((f) => DATASET_FORMAT_LABEL[f]).join(', ')}).`);
+  if (isCourse(d)) {
+    const t = teachOf(d);
+    if (!t.teacher) out.data.push('Pick the teacher: the model from your library that does the teaching.');
+    if (courseSkills(t).length === 0) out.data.push('Pick at least one skill for the teacher to teach.');
+    if (courseSkills(t).length > 24) out.data.push('At most 24 skills per course.');
+    t.custom.forEach((c, i) => { if (!c.label.trim() || !c.brief.trim()) out.data.push(`Your skill ${i + 1} needs a name and a description.`); });
+    for (const id of t.student === 'new' ? t.foundation_datasets : []) {
+      const ds = datasets.find((x) => x.id === id);
+      if (ds && ds.format !== 'text') out.data.push(`"${ds.name}" is not plain text; foundation rounds read text.`);
+    }
+  } else if (d.datasets.length === 0) out.data.push(`Pick at least one dataset (${ok.map((f) => DATASET_FORMAT_LABEL[f]).join(', ')}).`);
   if (d.datasets.length > 16) out.data.push('At most 16 datasets per run.');
   for (const id of d.datasets) {
     const ds = datasets.find((x) => x.id === id);

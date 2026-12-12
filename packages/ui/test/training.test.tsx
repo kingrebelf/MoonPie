@@ -4,13 +4,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   BASE_MODELS, DatasetImportSchema, DatasetSynthesizeSchema, HyperSchema, LoraSchema, MethodOptionsSchema, PretrainSchema, TRAINING_METHODS, TrainingEstimateSchema, TrainingExportRequestSchema,
-  TrainingRunRequestSchema, type Dataset, type TrainingInfo, type TrainingMetricPoint, type TrainingRun,
+  TeachingCourseRequestSchema, TrainingRunRequestSchema, type Dataset, type TrainingInfo, type TrainingMetricPoint, type TrainingRun,
 } from '@moonpie/shared';
 import {
   DEFAULT_EXPORT, DEFAULT_HYPER, DEFAULT_LORA, DEFAULT_OPTIONS, DEFAULT_PRETRAIN, DatasetsScreen, NewRunWizard, Overview, PRESETS, RewardBuilder, RunDetail, RunsList, TrainingStudio, WIZARD_STEPS,
   addReward, applyPreset, cleanReward, draftFromRequest, draftProblems, draftToEstimate, draftToRequest, effectiveBatch, estimateSteps, filterRuns, formatEta, formatLr, guessMapping, localEstimate, lrFactor,
   lrToSlider, mappingProblems, mergePoints, metricSeries, newDraft, newImport, newReward, newSynthesize, paramsFromName, presetValues, pretrainParamsB, previewTurns, removeReward, rewardProblems,
   schedulerCurve, sliderToLr, updateReward, warmupShare, withMethod, type TrainingDraft, type TrainingHost,
+  CoursesPanel, draftToCourse, isCourse, newTeach, shapeForParams,
 } from '../src/training';
 
 /* ------------------------------------------------------------------ fixtures */
@@ -316,7 +317,8 @@ describe('every screen draws from mock data', () => {
     for (const m of ['sft', 'grpo', 'pretrain', 'dpo', 'distill', 'cpt', 'kto'] as const) {
       for (const step of WIZARD_STEPS) {
         for (const mode of ['simple', 'advanced'] as const) {
-          const draft = { ...newDraft(m, info), datasets: [datasetFor[m]!], mode, exportAtEnd: true };
+          // Teacher → student on datasets picked by hand keeps the run estimate (the course path is tested below).
+          const draft = { ...newDraft(m, info), datasets: [datasetFor[m]!], mode, exportAtEnd: true, ...(m === 'distill' ? { teach: { ...newTeach('qwen3.6-27b'), source: 'datasets' as const } } : {}) };
           const out = html(createElement(NewRunWizard, { host, info, datasets, runs, draft, setDraft: nothing, step, setStep: nothing, onCreated: nothing, onError: nothing, onGoDatasets: nothing, initialEstimate: { vram_gb: 9.4, fits: true, steps: 1050, minutes: 84, warnings: ['From the server'] } }));
           expect(out).toContain('tr-estimate');
           expect(out).toContain('9.4 GB');
@@ -327,6 +329,66 @@ describe('every screen draws from mock data', () => {
         }
       }
     }
+  });
+
+  it('teacher → student: a Student step, a Teacher step with skills, and the course estimate', () => {
+    const draft = { ...newDraft('distill', info), teach: { ...newTeach('qwen3.6-27b'), skills: { coding: 'boost' as const, math: 'on' as const } } };
+    const at = (step: (typeof WIZARD_STEPS)[number], d: TrainingDraft = draft) => html(createElement(NewRunWizard, { host, info, datasets, runs, draft: d, setDraft: nothing, step, setStep: nothing, onCreated: nothing, onError: nothing, onGoDatasets: nothing }));
+    const student = at('base');
+    expect(student).toContain('Who is the student?');
+    expect(student).toContain('A brand-new model');
+    expect(student).toContain('tr-teach-banner');
+    const teacher = at('data');
+    expect(teacher).toContain('Teacher &amp; lessons');
+    expect(teacher).toContain('aria-label="Teacher"');
+    expect(teacher).toContain('Qwen3.6 27B');
+    expect(teacher).toContain('tr-skill-coding');
+    expect(teacher).toMatch(/tr-skill is-boost[^>]*data-testid="tr-skill-coding"/);
+    expect(teacher).toContain('Agentic work &amp; tool use');
+    expect(teacher).toContain('tr-course-estimate');
+    expect(teacher).toContain('Likely result');
+    expect(teacher).not.toContain('Foundation');
+    // A brand-new student: size dial on the Student step, foundation rounds on the Teacher step.
+    const fresh = { ...draft, adapter: 'full' as const, teach: { ...draft.teach, student: 'new' as const } };
+    expect(at('base', fresh)).toContain('aria-label="Model size"');
+    const freshTeacher = at('data', fresh);
+    expect(freshTeacher).toContain('Foundation rounds');
+    expect(freshTeacher).toContain('of what a model this size needs');
+    expect(at('review', fresh)).toContain('Start the course');
+    expect(draftProblems(fresh, datasets).data).toEqual([]);
+    expect(draftProblems({ ...draft, teach: { ...draft.teach, teacher: '', skills: {} } }, datasets).data).toHaveLength(2);
+  });
+
+  it('teacher → student: the course request and the size dial', () => {
+    const draft = { ...newDraft('distill', info), name: 'Coder', teach: { ...newTeach('qwen3.6-27b'), skills: { coding: 'boost' as const, writing: 'off' as const }, custom: [{ id: 'my_unity', label: 'Unity', brief: 'C# for Unity', focus: 'on' as const }] } };
+    const req = draftToCourse(draft, info);
+    expect(req).toMatchObject({ name: 'Coder', teacher: 'qwen3.6-27b', skills: [{ id: 'coding', focus: 'boost' }, { id: 'my_unity', label: 'Unity', brief: 'C# for Unity', focus: 'on' }], run: { method: 'distill', base: draft.base } });
+    expect(TeachingCourseRequestSchema.safeParse(req).success).toBe(true);
+    const fresh = draftToCourse({ ...draft, teach: { ...draft.teach, student: 'new' } }, info);
+    expect(fresh.run).toMatchObject({ base: { kind: 'scratch' }, adapter: 'full', pretrain: { preset: 'micro' } });
+    expect(TeachingCourseRequestSchema.safeParse(fresh).success).toBe(true);
+    for (const target of [0.01, 0.1, 0.5, 1.5]) {
+      const got = pretrainParamsB({ ...DEFAULT_PRETRAIN, preset: 'custom', context: 2048, ...shapeForParams(target) });
+      expect(got / target).toBeGreaterThan(0.75);
+      expect(got / target).toBeLessThan(1.33);
+    }
+    expect(isCourse({ ...draft, teach: { ...draft.teach, source: 'datasets' } })).toBe(false);
+    expect(isCourse(newDraft('sft', info))).toBe(false);
+  });
+
+  it('the courses list: scores by round', () => {
+    const course = {
+      id: 'tc_abcdef123456', name: 'Coder', state: 'training' as const, detail: 'Round 2 of 3: the student is training', error: null, teacher: 'qwen3.6-27b', student: 'unsloth/Qwen3-4B',
+      skills: [{ id: 'coding', label: 'Coding', focus: 'boost' as const }, { id: 'math', label: 'Maths', focus: 'on' as const }], rounds_planned: 3,
+      rounds: [{ round: 1, phase: 'lessons' as const, lessons: { coding: 400, math: 200 }, dataset_id: 'ds_abcdefgh', run_id: 'tr_done000001', scores: { coding: 5.5, math: 3 } }, { round: 2, phase: 'lessons' as const, lessons: { coding: 260, math: 340 }, dataset_id: 'ds_abcdefgi', run_id: 'tr_live000001', scores: null }],
+      baseline: { coding: 3.5, math: 2 }, exam_questions: 8, final_run: 'tr_done000001', created_at: 1, updated_at: 2,
+    };
+    const out = html(createElement(CoursesPanel, { host, initial: [course], onOpenRun: nothing, onError: nothing, onNew: nothing }));
+    expect(out).toContain('Teaching courses');
+    expect(out).toContain('Round 2 of 3: the student is training');
+    expect(out).toContain('Before');
+    expect(out).toContain('5.5');
+    expect(out).toContain('Stop');
   });
 
   it('the reward builder on its own', () => {

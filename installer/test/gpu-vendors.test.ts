@@ -65,6 +65,18 @@ describe('GPU vendors in the installer', () => {
     expect(resolved.config.settings.llm.ninfer_binary).toMatch(/runtime\/bin\/ninfer-serve$/);
   });
 
+  it('the 1M-context Qwen 4 is an on-demand extra: same artifact downloaded once, one chat of 1M, long silence allowed', () => {
+    const machine = syntheticMachineOf([v100, v100], 128 * GB, { nvidia_smi: true });
+    const answers = AnswersSchema.parse({ home: tempDir('v100-1m'), repo, hardware: { ninfer: 'volta' }, llm: { models: [{ id: 'qwen4-35b-a3b-ninfer', choice: 'install', default: true }, { id: 'qwen4-35b-a3b-1m', choice: 'install' }] } });
+    const resolved = resolveInstall(answers, catalog, machine, layoutOf(answers, repo));
+    expect(resolved.config.models.default_llm).toBe('qwen4-35b-a3b-ninfer');
+    expect(resolved.config.models.llm.find((model) => model.id === 'qwen4-35b-a3b-1m')).toMatchObject({
+      engine: 'ninfer', parallel: 1, ctx_per_slot: 1048576, min_replicas: 0, max_replicas: 1, host_ram_mb: 24576, upstream_idle_timeout_s: 3600,
+      ninfer: { kv_dtype: 'k8v4' },
+    });
+    expect(resolved.downloads.filter((item) => item.dest.endsWith('qwen4_35b_a3b.ninfer'))).toHaveLength(1);
+  });
+
   it('an RTX 3060 (12 GB) gets no NInfer: too little VRAM', () => {
     const machine = syntheticMachineOf([rtx3060], 32 * GB, { nvidia_smi: true });
     expect(machine.ninfer).toBeNull();

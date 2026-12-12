@@ -3,7 +3,7 @@
  * the renderer). Channels and their validation are in shared/training-api.ts; answers are the contract's shapes,
  * list answers read as `{<name>: [...]}` or a bare array.
  */
-import { TRAINING_ROUTES, path, type Dataset, type TrainingEstimate, type TrainingInfo, type TrainingMetricPoint, type TrainingRun } from '@moonpie/shared';
+import { TRAINING_ROUTES, path, type Dataset, type TeachingCourse, type TrainingEstimate, type TrainingInfo, type TrainingMetricPoint, type TrainingRun } from '@moonpie/shared';
 import type { DatasetRowsPage, TrainingChannel, TrainingSampleResult } from '../shared/training-api.js';
 import { libraryHandlers, type LibraryDeps } from './dataset-library.js';
 import type { Handlers } from './ipc.js';
@@ -77,6 +77,14 @@ export function trainingHandlers(deps: TrainingDeps): Pick<Handlers, TrainingCha
     'training.runExport': async ({ id, request }) => one<TrainingRun>(await call<unknown>(path(R.runExport, { id }), { method: 'POST', json: request }), 'run'),
     'training.runMetrics': async ({ id, after }) => listOf<TrainingMetricPoint>(await call<unknown>(q(path(R.runMetrics, { id }), { after })), 'points'),
     'training.runLogs': async ({ id }) => listOf<string>(await call<unknown>(path(R.runLogs, { id })), 'lines'),
+    'training.courses': async () => listOf<TeachingCourse>(await call<unknown>(R.courses), 'data'),
+    'training.course': ({ id }) => call<TeachingCourse>(path(R.course, { id })),
+    'training.courseCreate': (req) => call<TeachingCourse>(R.courses, { method: 'POST', json: req }),
+    'training.courseCancel': ({ id }) => call<TeachingCourse>(path(R.courseCancel, { id }), { method: 'POST', json: {} }),
+    'training.courseResume': ({ id }) => call<TeachingCourse>(path(R.courseResume, { id }), { method: 'POST', json: {} }),
+    'training.courseRemove': async ({ id }) => {
+      await call<void>(path(R.course, { id }), { method: 'DELETE' });
+    },
     'training.adapterImport': async (req) => one<TrainingRun>(await call<unknown>(R.adapterImport, { method: 'POST', json: req }), 'run'),
     'training.adapterUpload': async ({ files, name, base }) =>
       one<TrainingRun>(await call<unknown>(R.adapterUpload, { method: 'POST', json: { files: files.map((f) => ({ filename: f.filename, data: Buffer.from(f.data).toString('base64') })), ...(name ? { name } : {}), ...(base ? { base } : {}) }, timeoutMs: 10 * 60_000 }), 'run'),

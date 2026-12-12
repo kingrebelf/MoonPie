@@ -136,6 +136,37 @@
       "detect": [
         { "variant": "ninfer", "paths": ["{models}/llm/ninfer/qwen4_35b_a3b.ninfer", "{models}/llm/qwen4_35b_a3b.ninfer", "~/bench-ninfer/models/qwen4_35b_a3b.ninfer"] }
       ]
+    },
+    {
+      "id": "qwen4-35b-a3b-1m",
+      "title": "Qwen4-35B-A3B 1M context on NInfer (on demand)",
+      "summary": "A second way to run the NInfer Qwen4-35B-A3B, for one chat of up to a million tokens (its full native context) on one 32 GB V100. Same artifact, nothing more to download. Loads only when a request asks for it and leaves the card when idle. Measured on a V100S: it found three facts hidden at 10, 50 and 90% of a 1,034,355-token prompt; answers at 105 to 171 tokens per second; reading the prompt takes about 4 minutes at 250k, 11 at 500k and 27 at 1M. One chat at a time, text only, about 22 GB of RAM.",
+      "license": { "name": "Apache-2.0", "commercial_use": "yes", "note": "Weights by Alibaba/Qwen under Apache-2.0; NInfer artifact by Neroued (Apache-2.0)." },
+      "default_choice": "skip",
+      "llm": {
+        "aliases": ["qwen4-1m"],
+        "default": false,
+        "ctx_train": 1048576,
+        "engine": "ninfer",
+        "ninfer_flavors": ["volta"],
+        "ninfer": { "spec": "dflash2", "draft_tokens": 7, "kv_dtype": "k8v4", "vision": false },
+        "parallel": 1,
+        "ctx_per_slot": 1048576,
+        "host_ram_mb": 24576,
+        "upstream_idle_timeout_s": 3600
+      },
+      "variants": [
+        {
+          "id": "ninfer",
+          "label": "NInfer artifact (the same file as Qwen4-35B-A3B on NInfer, 34 GB on disk)",
+          "recommended": true,
+          "min_gpu_vram_mb": 30000,
+          "file": { "repo": "neroued/Qwen4-35B-A3B-NInfer", "revision": "1aecb886299af09513dd714caf5c608ea836c24c", "path": "qwen4_35b_a3b.ninfer", "size_bytes": 34205684228, "sha256": "7bc003cc38e087cd948caba1e297236577c14c076fbd853503aee3589530c072" }
+        }
+      ],
+      "detect": [
+        { "variant": "ninfer", "paths": ["{models}/llm/ninfer/qwen4_35b_a3b.ninfer", "{models}/llm/qwen4_35b_a3b.ninfer", "~/bench-ninfer/models/qwen4_35b_a3b.ninfer"] }
+      ]
     }
   ]
 }

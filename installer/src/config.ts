@@ -290,7 +290,8 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
     if (kind === 'install') {
       const dest = join(layout.llm_dir, basename(file.path));
       const have = fileSize(dest);
-      if (have !== file.size_bytes) downloads.push({ model, url: hfUrl(file), dest, size_bytes: file.size_bytes, sha256: file.sha256, gated: false, optional: false });
+      // Two entries may share one file (the 1M-context Qwen 4 uses the same artifact): download it once.
+      if (have !== file.size_bytes && !downloads.some((item) => item.dest === dest)) downloads.push({ model, url: hfUrl(file), dest, size_bytes: file.size_bytes, sha256: file.sha256, gated: false, optional: false });
       return dest;
     }
     if (!existingPath) {
@@ -442,10 +443,11 @@ export function resolveInstall(answers: Answers, catalog: Catalog, machine: Mach
         gpu_layers: 999,
         // NInfer plans its own memory on the whole card; the pool reserves all of it.
         vram_mb: Math.max(0, (card?.vram_mb ?? need.weights_mb) - 512),
-        host_ram_mb: 12288,
+        host_ram_mb: record.entry.llm.host_ram_mb ?? 12288,
         min_replicas: isDefault ? 1 : 0,
         max_replicas: 1,
         extra_args: [],
+        ...(record.entry.llm.upstream_idle_timeout_s ? { upstream_idle_timeout_s: record.entry.llm.upstream_idle_timeout_s } : {}),
         ...(record.entry.llm.ninfer ? { ninfer: record.entry.llm.ninfer as Extract<LlmModelInput, { type: 'llama-server' }>['ninfer'] } : {}),
       });
       if (placement.eligible.length > 0) poolLlm[id] = { eligible: placement.eligible };

@@ -22,6 +22,7 @@ export const SYNTH_FORMAT: Record<SynthKind, DatasetFormat> = {
   preference: 'preference',
   reasoning: 'chat',
   prompt_answer: 'prompt_answer',
+  text: 'text',
 };
 
 const WRITER = [
@@ -49,6 +50,8 @@ function shape(kind: SynthKind, turns: number, fromPrompt: boolean): string {
         : '{"prompt": "<a problem that needs thinking>", "reasoning": "<step-by-step thinking that works the problem out>", "answer": "<the final answer, concise>"}';
     case 'prompt_answer':
       return fromPrompt ? '{"answer": "<the short, checkable answer>"}' : '{"prompt": "<a question with one short, checkable answer>", "answer": "<that answer: a number, a word or a short phrase>"}';
+    case 'text':
+      return '{"text": "<the passage>"}';
   }
 }
 
@@ -59,17 +62,53 @@ const GUIDANCE: Record<SynthKind, string> = {
   preference: 'The rejected answer must look plausible but be clearly worse: subtly wrong, vague, unhelpful, off-topic in part, or ignoring part of the request. Never make it absurd or offensive.',
   reasoning: 'The reasoning must be genuine working (checking, considering alternatives, correcting mistakes), not a restatement; the answer must follow from it.',
   prompt_answer: 'The answer must be short and unambiguous so it can be checked automatically (exact match or a number).',
+  text: 'Write one self-contained, textbook-quality passage of several paragraphs (an explanation with worked examples, a lesson, a short story or a dialogue) in clear, correct, simple language. A model that has never read anything will learn language and facts from it.',
 };
 
+type Topic = NonNullable<DatasetSynthesize['topics']>[number];
+const schedules = new WeakMap<readonly Topic[], number[]>();
+
+/**
+ * The topic of row `index` when the rows are split between topics: interleaved in proportion to their counts (so a
+ * capped or cancelled run still covers every topic fairly), each topic getting exactly its count.
+ */
+export function topicIndex(topics: readonly Topic[], index: number): number {
+  let schedule = schedules.get(topics);
+  if (!schedule) {
+    const total = topics.reduce((sum, topic) => sum + topic.count, 0);
+    const given = topics.map(() => 0);
+    schedule = [];
+    for (let k = 0; k < total; k += 1) {
+      let best = -1;
+      let bestLag = -Infinity;
+      topics.forEach((topic, i) => {
+        if (given[i]! >= topic.count) return;
+        const lag = (topic.count * (k + 1)) / total - given[i]!;
+        if (lag > bestLag) {
+          bestLag = lag;
+          best = i;
+        }
+      });
+      given[best] = given[best]! + 1;
+      schedule.push(best);
+    }
+    schedules.set(topics, schedule);
+  }
+  return schedule.length ? (schedule[index % schedule.length] as number) : 0;
+}
+
 /** The messages asking the teacher for row `index` (`prompt` set: answer that prompt from an existing dataset). */
-export function synthMessages(request: Pick<DatasetSynthesize, 'kind' | 'brief' | 'seeds' | 'turns' | 'system_prompt' | 'count'>, index: number, options: { prompt?: string; recent?: string[] } = {}): ChatMessage[] {
+export function synthMessages(request: Pick<DatasetSynthesize, 'kind' | 'brief' | 'seeds' | 'turns' | 'system_prompt' | 'count'> & { topics?: DatasetSynthesize['topics'] }, index: number, options: { prompt?: string; recent?: string[] } = {}): ChatMessage[] {
   const parts: string[] = [`What the data should teach: ${request.brief}`];
+  const topic = request.topics?.length && options.prompt === undefined ? request.topics[topicIndex(request.topics, index)] : undefined;
+  if (topic) parts.push(`This example is about ${topic.label}: ${topic.brief}`);
   if (request.system_prompt) parts.push(`The assistant being trained follows this system prompt; answers must fit it:\n${request.system_prompt}`);
   if (options.prompt !== undefined) {
     parts.push(`Here is the prompt to answer:\n<<<\n${options.prompt}\n>>>`);
   } else {
-    if (request.seeds.length > 0) {
-      const seed = request.seeds[index % request.seeds.length] as string;
+    const seeds = topic?.seeds.length ? topic.seeds : request.seeds;
+    if (seeds.length > 0) {
+      const seed = seeds[index % seeds.length] as string;
       parts.push(`Base this example on (vary it, do not copy it): ${seed}`);
     }
     parts.push(`This is example ${index + 1} of ${request.count}. Vary the topic, difficulty, length and wording from example to example.`);
@@ -161,6 +200,10 @@ export function rowFromAnswer(kind: SynthKind, answer: Record<string, unknown>, 
       if (!prompt || !reasoning || !final) return null;
       return { messages: [...system, { role: 'user', content: prompt }, { role: 'assistant', content: `<think>\n${reasoning}\n</think>\n\n${final}` }] };
     }
+    case 'text': {
+      const text = str(answer.text) ?? str(answer.passage) ?? str(answer.content);
+      return text ? { text } : null;
+    }
     case 'prompt_answer': {
       const prompt = given ?? str(answer.prompt) ?? str(answer.question);
       const final = typeof answer.answer === 'number' ? String(answer.answer) : str(answer.answer);
@@ -195,6 +238,7 @@ export function parseGrade(text: string): number | null {
 export function generatedPrompt(row: Record<string, unknown>): string | null {
   if (typeof row.prompt === 'string') return row.prompt;
   if (typeof row.instruction === 'string') return row.instruction;
+  if (typeof row.text === 'string') return row.text.slice(0, 160);
   if (Array.isArray(row.messages)) {
     const user = row.messages.find((turn) => isRecord(turn) && turn.role === 'user') as Record<string, unknown> | undefined;
     return typeof user?.content === 'string' ? user.content : null;

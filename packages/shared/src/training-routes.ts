@@ -32,6 +32,12 @@ export const TRAINING_ROUTES = {
   runSample: '/v1/training/runs/:id/sample',
   /** POST TrainingExportRequest: merge, convert to GGUF, quantize, optionally add to the LLM library. */
   runExport: '/v1/training/runs/:id/export',
+  /** GET: teaching courses; POST TeachingCourseRequest: a teacher teaches a student chosen skills, round by round (201). */
+  courses: '/v1/training/courses',
+  course: '/v1/training/courses/:id',
+  courseCancel: '/v1/training/courses/:id/cancel',
+  /** POST: continue an interrupted, failed or cancelled course from where it stopped. */
+  courseResume: '/v1/training/courses/:id/resume',
   /** POST {prompt?}: quick VRAM/time estimate for a draft without starting it. */
   estimate: '/v1/training/estimate',
   /** POST AdapterImport: a PEFT LoRA adapter from the Hugging Face Hub (checked on the train worker); 202, a run-like record. */

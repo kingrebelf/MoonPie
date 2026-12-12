@@ -16,6 +16,7 @@ export * as datasetLibrary from './library/lib';
 export type { LibraryHost, ChatSummary, ImageFileKind } from './library-host';
 export { NewRunWizard, RewardBuilder, ExportFields, type WizardProps } from './Wizard';
 export { RunDetail, type RunDetailProps } from './RunDetail';
+export { CourseEstimatePanel, CoursesPanel, TeacherStep, TeacherStudentBanner, studentLabel } from './Teach';
 export { AdapterCard, ImportAdapterDialog, MixAdaptersDialog, type ImportAdapterDialogProps, type MixAdaptersDialogProps } from './Adapters';
 export { RunsList, filterRuns, type RunsListProps, type RunStateFilter } from './RunsList';
 export { useRunPoints } from './hooks';

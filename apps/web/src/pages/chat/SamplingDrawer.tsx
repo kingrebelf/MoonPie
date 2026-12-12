@@ -13,7 +13,8 @@ function Group({ icon, tone, title, children }: { icon: IconLike | ReactNode; to
 }
 
 /** The slider's top: 256k. A stored value above it shows as 256k and is kept until moved. */
-const COMPACT_SLIDER_MAX = 262_144;
+// Up to a million: the 1M-context Qwen 4 entry is pointless if chats compact at a quarter of it.
+const COMPACT_SLIDER_MAX = 1_048_576;
 
 export interface SamplingDrawerProps {
   open: boolean;

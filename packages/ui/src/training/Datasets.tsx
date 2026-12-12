@@ -484,6 +484,7 @@ const SYNTH_LABEL: Record<DatasetSynthesize['kind'], { title: string; body: stri
   preference: { title: 'Better / worse', body: 'Two answers, one better (for DPO)' },
   reasoning: { title: 'Reasoning', body: 'Step-by-step thinking, then the answer' },
   prompt_answer: { title: 'Problems', body: 'Prompts with checkable answers (for GRPO)' },
+  text: { title: 'Reading text', body: 'Textbook-style passages (to build or keep pre-training a model)' },
 };
 
 export function TeacherDialog({ open, host, info, datasets, onClose, onDone, onError }: { open: boolean; host: TrainingHost; info: TrainingInfo | null; datasets: Dataset[]; onClose: () => void; onDone: (d: Dataset) => void; onError: (m: string) => void }) {

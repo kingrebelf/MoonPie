@@ -477,6 +477,19 @@ export class TrainingRuns {
     if (input.checkpoint === undefined && run.state !== 'succeeded') {
       if (!latestCheckpoint(dir)) throw new ApiError(409, 'conflict', 'The run has no trained weights yet: wait for a checkpoint or for it to finish');
     }
+    const job = this.startSample(caller, run, input);
+    let done: JobRecord;
+    try {
+      done = await this.jobs.wait(job.id, waitS * 1000);
+    } catch {
+      return { object: 'training.sample', job_id: job.id, state: 'running', samples: [], status_url: `/v1/jobs/${job.id}` };
+    }
+    return this.sampleResult(done);
+  }
+
+  /** Queue a hidden `sample` job on a run's weights (no limit on the prompts: the course exams use it). */
+  startSample(caller: Caller & { principal: Principal }, run: JobRecord, input: { prompts: string[]; checkpoint?: number; compare_base: boolean; max_new_tokens: number; temperature: number }): JobRecord {
+    const dir = this.jobs.dirOf(run);
     this.jobs.admit(caller.principal, 'train', this.model, 1);
     const checkpoint = input.checkpoint ?? (run.state !== 'succeeded' ? latestCheckpoint(dir)?.step : undefined);
     const weights = this.weightsDir(run, checkpoint);
@@ -494,14 +507,7 @@ export class TrainingRuns {
       maxSeqLen: request.hyper.max_seq_len,
       loadIn4bit: request.adapter === 'qlora',
     });
-    const job = this.gen.trainJob(caller, { model: this.model, op: TRAIN_OPS.sample, spec, meta: { hidden: true, parent_id: run.id, name: `Samples of ${run.id}`, ...(checkpoint !== undefined ? { checkpoint } : {}) }, lease: true });
-    let done: JobRecord;
-    try {
-      done = await this.jobs.wait(job.id, waitS * 1000);
-    } catch {
-      return { object: 'training.sample', job_id: job.id, state: 'running', samples: [], status_url: `/v1/jobs/${job.id}` };
-    }
-    return this.sampleResult(done);
+    return this.gen.trainJob(caller, { model: this.model, op: TRAIN_OPS.sample, spec, meta: { hidden: true, parent_id: run.id, name: `Samples of ${run.id}`, ...(checkpoint !== undefined ? { checkpoint } : {}) }, lease: true });
   }
 
   /** `{samples: [{prompt, output, base?}], checkpoint?}` (what the studio reads), with the job's id and state. */
