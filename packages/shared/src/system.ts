@@ -189,9 +189,75 @@ export const ActiveModelSchema = z.object({
 });
 export type ActiveModel = z.infer<typeof ActiveModelSchema>;
 
-/** `GET /api/system/update-check`. The server does not call out: `checked` is false unless an installer did the check. */
-export const UpdateCheckSchema = z.object({ current: z.string(), latest: z.string().nullable(), checked: z.boolean() });
+/** One commit an update would bring in. */
+export const UpdateCommitSchema = z.object({ hash: z.string(), subject: z.string(), author: z.string(), date: z.number() });
+export type UpdateCommit = z.infer<typeof UpdateCommitSchema>;
+
+/** The last (or the running) built-in update: its steps as they happen, and how it ended. */
+export const UpdateRunSchema = z.object({
+  state: z.enum(['running', 'done', 'failed']),
+  /** `preflight`, `backup`, `pull`, `install`, `build`, `restart`, `rollback`, `finished`. */
+  step: z.string(),
+  started_at: z.number(),
+  finished_at: z.number().nullable(),
+  /** Commit before the update. */
+  from: z.string(),
+  /** Commit after the pull, null until then. */
+  to: z.string().nullable(),
+  /** File name of the stored backup made first (`backups.dir`), or null when none was made. */
+  backup: z.string().nullable(),
+  /** `scheduled`: the server restarts on the new code; `manual`: the new code runs after the next restart. */
+  restart: z.enum(['none', 'scheduled', 'manual']),
+  error: z.string().nullable(),
+  /** The last lines of what each step printed. The whole log is in `logs/update-<time>.log`. */
+  log: z.array(z.string()),
+});
+export type UpdateRun = z.infer<typeof UpdateRunSchema>;
+
+/**
+ * `GET /api/system/update-check` (what the last check found, never calls out) and `POST` (check now).
+ * Without `settings.updates.enabled` only `current`, `latest: null`, `checked: false` and `enabled: false` are set.
+ */
+export const UpdateCheckSchema = z.object({
+  current: z.string(),
+  /** Version in the followed branch's `apps/server/package.json`, once checked. */
+  latest: z.string().nullable(),
+  checked: z.boolean(),
+  /** `settings.updates.enabled`. Absent from older servers. */
+  enabled: z.boolean().optional(),
+  /** Where updates come from. */
+  source: z.object({ repo_url: z.string(), branch: z.string(), official: z.boolean() }).nullable().optional(),
+  /** The checkout the server runs from: its folder and commit, or null when it is not a git checkout. */
+  checkout: z.object({ dir: z.string(), commit: z.string(), branch: z.string().nullable(), dirty: z.number() }).nullable().optional(),
+  /** Newest commit of the followed branch, once checked. */
+  latest_commit: z.string().nullable().optional(),
+  /** Commits the branch has that this checkout lacks; null until checked. */
+  behind: z.number().nullable().optional(),
+  /** Commits this checkout has that the branch lacks (an update then cannot fast-forward). */
+  ahead: z.number().nullable().optional(),
+  /** The newest of the commits an update brings in (at most 30). */
+  commits: z.array(UpdateCommitSchema).optional(),
+  checked_at: z.number().nullable().optional(),
+  /** Why the last check failed. */
+  error: z.string().nullable().optional(),
+  /** Whether "Update now" may run now; `blocked` says why not. */
+  can_update: z.boolean().optional(),
+  blocked: z.string().nullable().optional(),
+  /** Whether the server can restart itself afterwards (`settings.server.allow_ui_restart` and a supervisor). */
+  can_restart: z.boolean().optional(),
+  run: UpdateRunSchema.nullable().optional(),
+});
 export type UpdateCheck = z.infer<typeof UpdateCheckSchema>;
+
+/** `POST /api/system/update` (owner session): back up, pull, install, build and (when it can) restart. */
+export const UpdateRequestSchema = z.strictObject({
+  current_password: z.string().min(1).max(1024),
+  totp: z.string().max(16).optional(),
+  backup_code: z.string().max(64).optional(),
+  /** Restart on the new code when the build is done (default true; needs `settings.server.allow_ui_restart`). */
+  restart: z.boolean().optional(),
+});
+export type UpdateRequest = z.infer<typeof UpdateRequestSchema>;
 
 /** One file under `web.downloads_dir`, served at `url` (`/downloads/<name>`). */
 export const DownloadArtifactSchema = z.object({

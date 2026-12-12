@@ -4,7 +4,7 @@ import type {
   AdminPasswordReset, EmailSet, EmailVerify, MailStatus, RecoverComplete, TotpDisable,
   ApiKey, ApiKeyCreate, AuthSessionList, Passkey, PasskeyChallenge, PasskeyList, ApiKeyUpdate, ApiKeyWithSecret, AuditEntry, BackupRequestOptions, ConfigPatch, DownloadsResponse, KeyUsage, LlmModel, LlmModelInput,
   LlmStatus, LoginRequest, ModelChecksum, ModelDownload, ModelDownloadList, ModelDownloadRequest, PasswordChange, RestoreRequestOptions, RestoreResponse, ServiceStatus,
-  NetworkReport, SessionInfo, SettingsResponse, SettingsSchemaResponse, SetupOwner, SetupStatus, SystemInfo, TotpSetup, TunnelRoutes, TunnelStatus, UpdateCheck, UsageRange, User,
+  NetworkReport, SessionInfo, SettingsResponse, SettingsSchemaResponse, SetupOwner, SetupStatus, SystemInfo, TotpSetup, TunnelRoutes, TunnelStatus, UpdateCheck, UpdateRequest, UsageRange, User,
   UserCreate, UserImpact, UserList, UserPreferences, UserUpdate, WhoAmI,
 } from '@moonpie/shared';
 import { HEADER_SETUP_TOKEN } from '@moonpie/shared';
@@ -252,8 +252,12 @@ export const system = {
   restartPreview: (o?: CallOptions) => get<RestartPreview>(ROUTES.systemRestart, o),
   /** Restart the whole server (owner session, password; `settings.server.allow_ui_restart`). 202, then it drains and exits. */
   restart: (body: RestartRequest) => post<RestartAccepted>(ROUTES.systemRestart, body),
-  /** The server does not call out: `checked` is false and `latest` null unless an installer filled it in. */
+  /** What the last update check found (never calls out). With `settings.updates.enabled` off: only the running version. */
   updateCheck: (o?: CallOptions) => get<UpdateCheck>(ROUTES.systemUpdateCheck, o),
+  /** Ask the followed repository (GitHub or a fork) for new commits now (`settings.updates.enabled`). */
+  updateCheckNow: () => post<UpdateCheck>(ROUTES.systemUpdateCheck, {}),
+  /** Back up, pull, install, build and restart (owner session, password). 202 with the status; poll `updateCheck`. */
+  update: (body: UpdateRequest) => post<UpdateCheck>(ROUTES.systemUpdate, body),
   /**
    * `POST /api/system/backup` streams a gzip tar. The answer is handed over as it arrives: `onProgress` is called
    * with the bytes received so far (the size is not known ahead: the archive is built while it is sent).

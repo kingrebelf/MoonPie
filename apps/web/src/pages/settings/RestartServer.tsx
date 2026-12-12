@@ -48,7 +48,7 @@ export async function waitForRestart(check: () => Promise<boolean>, opts: { inte
 }
 
 /** The full-screen "Restarting…" while the server is away; reloads the page when it answers again. */
-function Restarting({ startedAt }: { startedAt: number }) {
+export function Restarting({ startedAt, title = 'Restarting Moon-Pie…' }: { startedAt: number; title?: string }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     let live = true;
@@ -74,7 +74,7 @@ function Restarting({ startedAt }: { startedAt: number }) {
     <div className="set-restarting" role="alertdialog" aria-modal="true" aria-label="The server is restarting" data-testid="restarting">
       <div className="set-restarting__box">
         <LogoLoader size={72} />
-        <h2>Restarting Moon-Pie…</h2>
+        <h2>{title}</h2>
         <p className="mp-muted">The server finishes what it can, stops its models and workers, and its supervisor starts it again. This page reloads by itself when it answers.</p>
         <p className="mp-muted mp-num">Started {new Date(startedAt * 1000).toLocaleTimeString()}.</p>
         {late && (

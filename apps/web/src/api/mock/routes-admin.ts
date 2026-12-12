@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ConfigSchema, LlmModelSchema, RESTART_COMMANDS, RESTART_EXIT_CODE, RESTART_REQUIRED_SECTIONS, WatchdogConfigSchema, applyMergePatch } from '../types';
 import type {
   AuditEntry, Config, DownloadArtifact, DownloadsResponse, LlmModel, LlmStatus, ReplicaSnapshot, ServiceStatus, SettingsResponse, SettingsSchemaResponse,
-  NetworkReport, RestartPreview, SystemInfo, TunnelRoutes, TunnelStatus, UpdateCheck,
+  NetworkReport, RestartPreview, SystemInfo, TunnelRoutes, TunnelStatus, UpdateCheck, UpdateRun,
 } from '../types';
 import { validate as validateAgainst, type SchemaNode } from '../../pages/settings/schema';
 import { makeRng } from './rng';
@@ -389,7 +389,53 @@ export function registerAdmin(router: Router, world: unknown, flags: MockFlags):
     setup_complete: authMock.setup.complete, listeners: config.listeners.map((l) => ({ name: l.name, host: l.host, port: l.port, profile: l.profile })),
   });
   router.get('/api/system', () => json(systemInfo()));
-  router.get('/api/system/update-check', () => json({ current: VERSION, latest: null, checked: false } satisfies UpdateCheck));
+  // Built-in updates (settings.updates): a checkout three commits behind; an update walks its steps over ~8 s.
+  let updateChecked: number | null = null;
+  let updateRun: UpdateRun | null = null;
+  const updateSettings = () => (config.settings as { updates?: { enabled?: boolean; repo_url?: string; branch?: string } }).updates ?? {};
+  const updateStatus = (): UpdateCheck => {
+    const u = updateSettings();
+    if (!u.enabled) return { current: VERSION, latest: null, checked: false, enabled: false, run: updateRun };
+    if (updateRun?.state === 'running') {
+      const steps = ['backup', 'pull', 'install', 'build', 'restart'];
+      const i = Math.min(steps.length, Math.floor((now() - updateRun.started_at) / 1.6));
+      if (i >= steps.length) Object.assign(updateRun, { state: 'done', step: 'finished', finished_at: now(), to: 'c0ffee1234567890', restart: 'manual' });
+      else if (updateRun.step !== steps[i]) { updateRun.step = steps[i]!; updateRun.log.push(`== ${steps[i]}`); }
+    }
+    const done = updateRun?.state === 'done';
+    const behind = updateChecked === null || done ? (done ? 0 : null) : 3;
+    const repo = u.repo_url ?? 'https://github.com/kingrebelf/MoonPie.git';
+    return {
+      current: VERSION, latest: updateChecked === null ? null : '0.2.1', checked: updateChecked !== null, enabled: true,
+      source: { repo_url: repo, branch: u.branch ?? 'main', official: repo === 'https://github.com/kingrebelf/MoonPie.git' },
+      checkout: { dir: '/home/moonpie/MoonPie', commit: 'abc1234def5678', branch: 'main', dirty: 0 },
+      latest_commit: updateChecked === null ? null : 'c0ffee1234567890', behind, ahead: updateChecked === null ? null : 0,
+      commits: behind ? [
+        { hash: 'c0ffee1234567890', subject: 'Settings: built-in updates from GitHub', author: 'Moon-Pie', date: now() - 3600 },
+        { hash: 'beef0011223344', subject: 'Chat: auto-scroll checkbox', author: 'Moon-Pie', date: now() - 86400 },
+        { hash: 'feed5566778899', subject: 'Pool: keep the chat model pinned', author: 'Moon-Pie', date: now() - 2 * 86400 },
+      ] : [],
+      checked_at: updateChecked, error: null,
+      can_update: !!behind && updateRun?.state !== 'running', blocked: updateChecked === null ? 'Not checked yet: press "Check now".' : behind ? null : 'Already up to date.',
+      can_restart: false, run: updateRun,
+    };
+  };
+  router.get('/api/system/update-check', () => json(updateStatus()));
+  router.post('/api/system/update-check', () => {
+    if (!updateSettings().enabled) return err(409, 'conflict', 'updates from GitHub are off: turn on settings.updates.enabled first');
+    updateChecked = now();
+    return json(updateStatus());
+  });
+  router.post('/api/system/update', (ctx) => {
+    if (mockState.user?.role !== 'owner') return err(403, 'forbidden', 'only a signed-in owner can update the server; an API key cannot');
+    const password = typeof ctx.body['current_password'] === 'string' ? ctx.body['current_password'] : '';
+    if (password.length < 4 || password.startsWith('wrong')) return err(403, 'forbidden', 'the password is wrong', undefined, 'current_password');
+    const status = updateStatus();
+    if (!status.can_update) return err(409, 'conflict', status.blocked ?? 'nothing to update');
+    updateRun = { state: 'running', step: 'preflight', started_at: now(), finished_at: null, from: 'abc1234def5678', to: null, backup: 'moonpie-backup-mock.tar.gz', restart: 'none', error: null, log: ['Updating…'] };
+    recordAudit('system.update', status.source?.repo_url ?? null, { branch: status.source?.branch });
+    return json(updateStatus(), 202);
+  });
   router.post('/api/system/backup', (ctx) => {
     const withKey = ctx.query.get('include_secrets') === '1';
     const withMetrics = ctx.query.get('include_metrics') === '1';

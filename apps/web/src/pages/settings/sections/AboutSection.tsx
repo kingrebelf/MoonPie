@@ -1,16 +1,15 @@
-import { BookOpen, Download, HardDrive, Link2, RefreshCw, Scale, Server } from 'lucide-react';
+import { BookOpen, Download, HardDrive, Link2, Scale, Server } from 'lucide-react';
 import { Link } from 'react-router';
-import { Badge, Button, DescriptionList, EmptyState, ErrorCrumbs, HeroOrbit, Logo, LogoArt, Skeleton, StatusPill, Wordmark, formatDateTime, formatSeconds } from '@moonpie/ui';
+import { Badge, Button, DescriptionList, EmptyState, ErrorCrumbs, HeroOrbit, LogoArt, Skeleton, StatusPill, Wordmark, formatDateTime, formatSeconds } from '@moonpie/ui';
 import { api, useQuery } from '../../../api';
 import { useAuth } from '../../../app/auth';
 import { CopyChip, SetCard } from '../shared';
+import { UpdateCard } from '../UpdateCard';
 
-/** `GET /api/system` (`monitor:read`) and, for the owner, `GET /api/system/update-check` (`admin`). */
+/** `GET /api/system` (`monitor:read`) and, for the owner, the built-in updates (UpdateCard, `admin`). */
 export default function AboutSection() {
   const { has } = useAuth();
-  const admin = has('admin');
   const q = useQuery('system', (signal) => api.system.info({ signal }), { refreshMs: 30_000 });
-  const upd = useQuery('system-update', (signal) => api.system.updateCheck({ signal }), { enabled: admin });
   const s = q.data;
   if (q.error && !s) return <EmptyState illustration={<ErrorCrumbs />} title="System information did not load" description={q.error.message} action={<Button onClick={() => void q.refetch()}>Try again</Button>} />;
   if (!s) return <div className="set-stack"><Skeleton height={230} radius={24} /><Skeleton height={260} radius={20} /></div>;
@@ -53,21 +52,7 @@ export default function AboutSection() {
           <p className="set-note"><HardDrive size={13} aria-hidden /> The data directory holds config.json, the database, logs and the secrets folder. GPUs, CPU, memory and disks are on the <Link className="set-link" to="/monitor">monitor</Link>.</p>
         </SetCard>
 
-        <SetCard icon={<RefreshCw size={18} />} title="Updates" description="Moon-Pie never updates itself and never phones home.">
-          <div className="set-update">
-            <Logo size={54} />
-            <div className="set-update__text">
-              <div className="set-update__ver">Running <strong>{upd.data?.current ?? s.version}</strong></div>
-              <div className="set-update__state" data-testid="update-state">
-                {!admin ? <span className="mp-muted">Update information is for the owner.</span>
-                  : upd.error ? <span className="set-bad">{upd.error.message}</span>
-                  : !upd.data ? <span className="mp-muted">Asking the server…</span>
-                  : upd.data.checked && upd.data.latest ? (upd.data.latest === upd.data.current ? <span>This is the newest version the installer knows of.</span> : <Badge tone="gold">Version {upd.data.latest} is available</Badge>)
-                  : <span className="mp-muted">Latest version: unknown. The server does not call out to check; the installer does the check and the update when you run it.</span>}
-              </div>
-            </div>
-          </div>
-        </SetCard>
+        <UpdateCard version={s.version} />
       </div>
 
       <SetCard icon={<Link2 size={18} />} title="Where clients connect" description="The addresses this server is bound to. The API keys page has ready-made snippets." actions={has('keys:manage') ? <Link to="/keys" className="mp-btn mp-btn--sm">API keys</Link> : undefined}>

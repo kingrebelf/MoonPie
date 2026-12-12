@@ -108,6 +108,8 @@ export interface AppContext {
   requestRestart?: (code: number) => void;
   /** Who would start the server again after it exits; replaced by tests with a fake probe. */
   restartControl?: import('./admin/restart.js').RestartControl;
+  /** Built-in updates from GitHub or a fork (`settings.updates`); replaced by tests with a fake command runner. */
+  updater?: import('./admin/updater.js').Updater;
 }
 
 export interface SetupState {

@@ -135,7 +135,7 @@ export const ALL_PROFILES: readonly ProfileSelector[] = ['full', 'public-api', '
  */
 export const PUBLIC_UI_DENIED_PREFIXES = [
   '/api/settings', '/api/auth/users', '/api/system/backup', '/api/system/restore', '/api/system/network',
-  '/api/system/update-check', '/api/system/downloads/', '/api/backups', '/api/logs', '/api/audit', '/api/monitor/audit',
+  '/api/system/update-check', '/api/system/update', '/api/system/downloads/', '/api/backups', '/api/logs', '/api/audit', '/api/monitor/audit',
   '/api/models/downloads', '/api/models/uploads', '/api/tunnel', '/api/mail', '/metrics',
 ] as const;
 const PUBLIC_UI_ADMIN_SCOPES: readonly Scope[] = ['admin', 'downloads:publish'];

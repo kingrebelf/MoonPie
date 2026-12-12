@@ -3,7 +3,7 @@ import { delimiter, isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
 import {
-  ConfigSchema, HEADER_IF_MATCH, HEADER_SETUP_TOKEN, LlmModelSchema, changedPaths, riskyChanges, RESTART_EXIT_CODE, RESTART_REQUIRED_SECTIONS, RestartRequestSchema, ROUTES, SetupOwnerSchema,
+  ConfigSchema, HEADER_IF_MATCH, UpdateRequestSchema, HEADER_SETUP_TOKEN, LlmModelSchema, changedPaths, riskyChanges, RESTART_EXIT_CODE, RESTART_REQUIRED_SECTIONS, RestartRequestSchema, ROUTES, SetupOwnerSchema,
   type LlmModel, type RestartAccepted, type RestartPreview, type LlmStatus, type SessionInfo, type SettingsResponse, type SettingsSchemaResponse, type SetupStatus, type SystemInfo, type TunnelStatus,
 } from '@moonpie/shared';
 import type { AuditFilter } from '../auth/audit.js';
@@ -16,6 +16,8 @@ import { cancelStagedRestore, createBackupStream, lastAppliedRestore, pendingRes
 import { audit, param, parseBody, principalOf, query, requireOwnerSession } from './helpers.js';
 import { confirmIdentity } from './confirm-identity.js';
 import { RestartControl, restartPreview } from './restart.js';
+import { Updater } from './updater.js';
+import { BackupService } from '../backups/service.js';
 import { backupEncryptor, backupsConfig, refuseEncryptedArchive } from '../backups/service.js';
 import { BUILD } from '../util/build.js';
 
@@ -91,6 +93,12 @@ export function systemRoutes(ctx: AppContext): RouteDef[] {
   const monitor = { scope: 'monitor:read' } as const;
 
   const restartControl = (): RestartControl => (ctx.restartControl ??= new RestartControl());
+  // One updater per app; tests put their own (fake git and npm) on ctx.updater before the first request.
+  ctx.updater ??= new Updater(ctx, {
+    backup: async () => (await new BackupService(ctx).write({}, false)).name,
+    canRestart: async () => (await restartPreview(ctx, restartControl())).allowed,
+  });
+  const updater = (): Updater => ctx.updater!;
   const settingsResponse = (): SettingsResponse => ({ config: ctx.config.value, restart_required: ctx.config.restartRequired, revision: ctx.config.revision });
   const llmStatus = (): LlmStatus => ({
     replicas: ctx.replicas.listReplicas(),
@@ -295,8 +303,41 @@ export function systemRoutes(ctx: AppContext): RouteDef[] {
       path: ROUTES.systemUpdateCheck,
       profiles: ADMIN_PROFILES,
       auth: admin,
-      // The server does not phone home. The installer performs the check and updates.
-      handler: () => ({ current: ctx.version, latest: null, checked: false }),
+      // Never calls out: what the last check found. With settings.updates off: only the running version.
+      handler: () => updater().status(),
+    },
+    {
+      method: 'POST',
+      path: ROUTES.systemUpdateCheck,
+      profiles: ADMIN_PROFILES,
+      auth: admin,
+      // Asks the followed repository (settings.updates.repo_url) for its newest commits. Reads only.
+      handler: async (rc) => {
+        await updater().check();
+        const status = await updater().status();
+        audit(ctx, rc, 'system.update_check', status.source?.repo_url ?? null, { branch: status.source?.branch, behind: status.behind, error: status.error });
+        return status;
+      },
+    },
+    {
+      method: 'POST',
+      path: ROUTES.systemUpdate,
+      profiles: ADMIN_PROFILES,
+      auth: admin,
+      handler: async (rc) => {
+        // New code runs as the server user: the owner's call, from a signed-in browser, with the password.
+        requireOwnerSession(rc, 'only a signed-in owner can update the server; an API key cannot');
+        const principal = principalOf(rc);
+        if (principal.kind !== 'session') throw new ApiError(403, 'forbidden', 'sign in as the owner');
+        const body = parseBody(UpdateRequestSchema, rc.req.body);
+        if (!ctx.config.settings.updates.enabled) throw new ApiError(403, 'forbidden', 'updates from GitHub are off: turn on settings.updates.enabled first');
+        await confirmIdentity(ctx, rc, principal, { password: body.current_password, totp: body.totp, backupCode: body.backup_code }, 'system.update');
+        const run = await updater().begin({ restart: body.restart ?? true });
+        const status = await updater().status();
+        audit(ctx, rc, 'system.update', status.source?.repo_url ?? null, { branch: status.source?.branch, from: run.from, to: status.latest_commit, restart: body.restart ?? true });
+        void rc.reply.code(202);
+        return status;
+      },
     },
     {
       method: 'POST',
