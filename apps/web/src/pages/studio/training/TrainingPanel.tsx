@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { CHAT_HISTORY_ROUTES, type ChatConversationList, type DatasetImage } from '@moonpie/shared';
+import { CHAT_HISTORY_ROUTES, type ChatConversationList, type DatasetImage, type ImageLoraRequest, type VoiceTrainTarget } from '@moonpie/shared';
 import { TrainingStudio, datasetLibrary as dsLib, type LibraryHost, type LibraryMode, type TrainingHost, type TrainingTab, type TrainingView } from '@moonpie/ui/training';
 import { ApiError, api, isAbortError, request } from '../../../api';
 import { modelChoice } from '../../chat/lib/store';
 import { errorText } from '../util';
 
-const TABS: readonly TrainingTab[] = ['overview', 'datasets', 'new', 'runs'];
+const TABS: readonly TrainingTab[] = ['overview', 'datasets', 'new', 'runs', 'media'];
 const LIBRARY_MODES: readonly LibraryMode[] = ['library', 'browse', 'new'];
 
 /** An Error a person can read that keeps the HTTP status (the row editor needs to see a 409). */
@@ -195,8 +195,14 @@ export function webTrainingHost(): TrainingHost {
     // Voice models of the caller's voice profiles (the voice scope); a key without it simply sees none.
     voices: {
       list: wrap(async () => (await api.studio.voices.list()).library),
-      train: wrap((id: string) => api.studio.voices.profiles.train(id)),
-      removeModel: wrap((id: string) => api.studio.voices.profiles.removeModel(id)),
+      train: wrap((id: string, target?: VoiceTrainTarget) => api.studio.voices.profiles.train(id, target ? { target } : {})),
+      removeModel: wrap((id: string, target?: VoiceTrainTarget) => api.studio.voices.profiles.removeModel(id, target)),
+    },
+    imageLoras: {
+      list: wrap(() => api.training.imageLoras.list()),
+      create: wrap((req: ImageLoraRequest) => api.training.imageLoras.create(req)),
+      cancel: wrap((id: string) => api.training.imageLoras.cancel(id)),
+      remove: wrap((id: string) => api.training.imageLoras.remove(id)),
     },
   };
 }

@@ -722,7 +722,7 @@ together, and each one's `metadata.batch` names the job that ran the pass (`{lea
 
 | Kind | Method and path | Scope | Main request fields |
 |---|---|---|---|
-| Image (FLUX.2 Klein 4B) | POST `/v1/images/generations` | `images` | `prompt`, `width`, `height` (multiples of 16), `seed`, `steps`, `variations`, `reference_images_base64`, `reference_image_ids`, `name` |
+| Image (FLUX.2 Klein 4B) | POST `/v1/images/generations` | `images` | `prompt`, `width`, `height` (multiples of 16), `seed`, `steps`, `variations`, `reference_images_base64`, `reference_image_ids`, `loras` (up to 3 `{id, scale?, step?}` [image LoRAs](TRAINING.md#image-loras), `GET /v1/images/loras`), `name` |
 | Background removal | POST `/v1/images/cutout` | `images` | An image (base64, data URL or multipart file) |
 | 3D (TRELLIS.2, Pixal3D) | POST `/v1/assets` | `3d` | `image_base64` or `images_base64`, `engine` (`trellis2`, `pixal3d`), `mode` (`stochastic`, `multidiffusion`), `resolution` (`512`, `1024`, `1024_cascade`, `1536_cascade`), `seed`, `variations`, `params`, `name` |
 | Sound (MOSS, Stable Audio 3) | POST `/v1/sounds` | `sound` | `prompt` (2 to 600 characters), `engine` (`moss`, `sa3`), `seconds` (0.5 to the engine's maximum: 30 for MOSS, 47 for Stable Audio 3), `steps`, `cfg_scale`, `seed`, `negative_prompt`, `variations`, `normalize`, `window_seconds` (MOSS only, 2 to 30, at least `seconds`: a shorter denoise window is faster; null = 30), `name` |
@@ -1254,8 +1254,9 @@ recording is added (its clip is kept as the first sample, `task: "legacy"`).
 | GET | `/v1/audio/voices/{id}/samples/{sid}/audio` | The cleaned WAV (speech 24 kHz, singing 44.1 kHz, mono) |
 | PATCH | `/v1/audio/voices/{id}/samples/{sid}` | `keep` (true/false), `kind` (the file is converted to the other rate), `task` |
 | DELETE | `/v1/audio/voices/{id}/samples/{sid}` | `{id, object: "voice.sample", deleted: true}` |
-| POST | `/v1/audio/voices/{id}/train` | `{steps?: "auto" or 50..5000, use?: "all" (default) or "singing" or "speech"}`: a voice model, Seed-VC fine-tuned on the kept recordings (a job of kind `voice`, op `finetune` on the `music-voice` pool model). 202 `{job_id, status, voice, model}`. Needs `train_min_seconds` (60) of kept audio (422 `param: use`); one at a time per voice (409); 503 without the music-voice worker |
-| DELETE | `/v1/audio/voices/{id}/model` | Forget the trained model (cancels a training that is running) |
+| POST | `/v1/audio/voices/{id}/train` | `{steps?: "auto" or 50..5000, use?: "all" (default) or "singing" or "speech"}`: a voice model, Seed-VC fine-tuned on the kept recordings (a job of kind `voice`, op `finetune` on the `music-voice` pool model). 202 `{job_id, status, voice, model}`. Needs `train_min_seconds` (60) of kept audio (422 `param: use`); one at a time per voice (409); 503 without the music-voice worker. With `target: "speech"`: the [speech model](VOICE-PROFILES.md#speech-models) instead (a Chatterbox LoRA, op `finetune_speech` on the `voice` pool model; `steps` "auto" or 20..5000; needs 60 s of kept speech), 202 `{job_id, status, voice, speech_model}` |
+| DELETE | `/v1/audio/voices/{id}/model` | Forget the trained model (cancels a training that is running); `?target=speech` the speech model |
+| POST | `/v1/audio/voices/scripts` | `{minutes?: 1..20 (5), style?: mixed\|conversation\|narration\|expressive, topic?, language?, model?}`: a reading script written by the chat model, `{lines: [{text, note}], seconds, model}` |
 
 A sample: `id` (`s` + 8 hex), `kind`, `task`, `keep`, `seconds`, `transcript`, `language`, `expected_text`, `wer`,
 `status` (`ready`, `unchecked`), `quality` (`score` 0..1, `snr_db`, `noise_db`, `clipping` (share of full-scale

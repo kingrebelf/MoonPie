@@ -168,7 +168,7 @@ export function createGenerators(pool: PoolScheduler): GeneratorsExtension {
         // A voice model finished training: keep it with the voice (or its error).
         if (event.type === 'done' && event.job.kind === 'voice') {
           const record = jobs.get(event.job.id);
-          if (record?.params.meta.logical_op === 'voice_train') profiles.finishTraining(record);
+          if (record?.params.meta.logical_op === 'voice_train' || record?.params.meta.logical_op === 'voice_train_speech') profiles.finishTraining(record);
           return;
         }
         // A finished avatar training run: its profile uses the new weights.

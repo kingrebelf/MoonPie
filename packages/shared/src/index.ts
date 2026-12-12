@@ -61,6 +61,7 @@ export * from './checkpoints.js';
 export * from './backups.js';
 export * from './watchdog.js';
 export * from './training.js';
+export * from './media-training.js';
 export * from './dataset-library.js';
 export * from './memory-transfer.js';
 export * from './translate.js';

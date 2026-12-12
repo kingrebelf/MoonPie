@@ -1,13 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BrainCircuit, CheckCircle2, ChevronRight, Mic, Music2, Pause, Play, RotateCcw, SkipForward, Square, Trash2, Upload, Wand2 } from 'lucide-react';
-import { Badge, Button, Callout, Checkbox, Dialog, Field, IconButton, Input, Segmented, Spinner, Switch, Tabs, Tooltip, tabPanelProps, useConfirm } from '@moonpie/ui';
+import { BrainCircuit, CheckCircle2, ChevronRight, MessageSquareText, Mic, Music2, Pause, Play, RotateCcw, ScrollText, SkipForward, Square, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Badge, Button, Callout, Checkbox, Dialog, Field, IconButton, Input, Segmented, Select, Spinner, Switch, Tabs, Tooltip, tabPanelProps, useConfirm } from '@moonpie/ui';
 import { VOICE_GUIDE } from '@moonpie/shared';
-import type { VoiceGuideStep, VoiceProfile, VoiceSample, VoiceSampleKind } from '@moonpie/shared';
+import type { VoiceGuideStep, VoiceProfile, VoiceSample, VoiceSampleKind, VoiceScriptStyle } from '@moonpie/shared';
 import { api, useQuery } from '../../../api';
 import { errorText } from '../util';
 import { CLONE_ACCEPT, useRecorder, LevelMeter, DevicePicker, TakeCheckNote, TakeList, type Recording } from '@moonpie/ui/studio';
 import type { Preview } from './preview';
-import { READINESS_LABELS, guideSteps, keyboard, nextStep, rangeSummary, scoreText, scoreTone, seconds, stepMaxSeconds, taskLabel, trainBlocker } from './profile-model';
+import { READINESS_LABELS, guideSteps, keyboard, nextStep, rangeSummary, scoreText, scoreTone, scriptSteps, seconds, speechTrainBlocker, stepMaxSeconds, taskLabel, trainBlocker } from './profile-model';
 
 type Tab = 'guided' | 'recordings' | 'file';
 
@@ -108,6 +108,34 @@ function ModelCard({ profile, onTrain, onForget, busy }: { profile: VoiceProfile
   );
 }
 
+/** The speech model: a small adapter on Chatterbox trained on the kept speech, so speaking sounds more like the person. */
+function SpeechModelCard({ profile, onTrain, onForget, busy }: { profile: VoiceProfile; onTrain: () => void; onForget: () => void; busy: boolean }) {
+  const m = profile.speech_model;
+  if (!m) return null;
+  const blocker = speechTrainBlocker(profile);
+  return (
+    <section className="vs-model" aria-label="Speech model" data-testid="voice-profile-speech-model">
+      <div className="vs-range__head"><MessageSquareText size={15} aria-hidden /><b>Speech model</b>
+        <Badge size="sm" tone={m.state === 'ready' ? 'ok' : m.state === 'failed' ? 'danger' : m.state === 'training' ? 'info' : 'neutral'}>{m.state === 'none' ? 'not trained' : m.state}</Badge>
+      </div>
+      <p className="vs-note">
+        {m.state === 'ready'
+          ? `Trained on ${m.samples ?? '?'} pieces of speech (${Math.round(m.audio_seconds ?? 0)} s, ${m.steps ?? '?'} steps). Speech in this voice (Chatterbox, English) uses it.${m.stale ? ' Recordings changed since: train again to include them.' : ''}`
+          : m.state === 'training'
+            ? 'Training on the GPU: about two minutes per minute of speech. You can close this window.'
+            : 'Learns how this person talks (rhythm, accent, delivery) beyond what cloning catches. Best with 2 to 5 minutes of read speech: the guided session can write a script.'}
+      </p>
+      {m.error && m.state !== 'training' && <Callout tone="warn">{m.error}</Callout>}
+      <div className="vs-row-buttons">
+        <Tooltip content={blocker ?? 'Train on the kept speech'}>
+          <span><Button size="sm" variant="primary" icon={<Wand2 size={14} />} loading={busy || m.state === 'training'} disabled={!!blocker} onClick={onTrain} data-testid="voice-profile-train-speech">{m.state === 'ready' ? 'Train again' : 'Train a speech model'}</Button></span>
+        </Tooltip>
+        {m.state === 'ready' && <Button size="sm" variant="ghost" onClick={onForget}>Forget the model</Button>}
+      </div>
+    </section>
+  );
+}
+
 function SampleRow({ sample, voiceId, preview, onKeep, onDelete, busy }: { sample: VoiceSample; voiceId: string; preview: Preview; onKeep: (keep: boolean) => void; onDelete: () => void; busy: boolean }) {
   const playId = `sample-${sample.id}`;
   const on = preview.playing === playId;
@@ -136,7 +164,8 @@ function SampleRow({ sample, voiceId, preview, onKeep, onDelete, busy }: { sampl
 
 function Guided({ voiceId, preview, onAdded, locked }: { voiceId: string; preview: Preview; onAdded: () => void; locked: string | null }) {
   const [singing, setSinging] = useState(true);
-  const steps = useMemo(() => guideSteps(singing), [singing]);
+  const [script, setScript] = useState<VoiceGuideStep[]>([]);
+  const steps = useMemo(() => [...guideSteps(singing), ...script], [singing, script]);
   const [done, setDone] = useState<Map<string, VoiceSample & { warnings: string[] }>>(new Map());
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [index, setIndex] = useState(0);
@@ -198,6 +227,11 @@ function Guided({ voiceId, preview, onAdded, locked }: { voiceId: string; previe
         <Switch checked={singing} disabled={holding} onChange={(v) => { setSinging(v); go(nextStep(guideSteps(v), handled)); }} label="Include singing" description="A scale, held notes and a verse: for songs in this voice and a measured range." />
         <span className="vs-note--muted mp-num" aria-live="polite">{Math.min(index + 1, steps.length)} / {steps.length}</span>
       </div>
+      <ScriptWriter disabled={holding} has={script.length > 0} onScript={(made) => {
+        setScript(made);
+        const at = guideSteps(singing).length;
+        if (made.length) go(at);
+      }} />
       <ol className="vs-steps" aria-label="Steps">
         {steps.map((s, i) => (
           <li key={s.id} className={`${i === index ? 'is-on' : ''}${done.has(s.id) ? ' is-done' : ''}${skipped.has(s.id) ? ' is-skipped' : ''}`}>
@@ -249,6 +283,38 @@ function Guided({ voiceId, preview, onAdded, locked }: { voiceId: string; previe
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Asks the chat model for a reading script (more read speech for the speech model), added as extra steps. */
+function ScriptWriter({ disabled, has, onScript }: { disabled: boolean; has: boolean; onScript: (steps: VoiceGuideStep[]) => void }) {
+  const [minutes, setMinutes] = useState('5');
+  const [style, setStyle] = useState<VoiceScriptStyle>('mixed');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<string | null>(null);
+  const write = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const script = await api.studio.voices.profiles.script({ minutes: Number(minutes), style });
+      const steps = scriptSteps(script);
+      setMade(`${script.lines.length} lines (about ${Math.round(script.seconds / 60)} min), written by ${script.model}, added as ${steps.length} steps.`);
+      onScript(steps);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="vs-row-buttons" data-testid="voice-profile-script">
+      <Select<string> aria-label="Script length" size="sm" value={minutes} onChange={setMinutes} options={['3', '5', '10', '15'].map((m) => ({ value: m, label: `${m} min` }))} disabled={disabled || busy} />
+      <Select<VoiceScriptStyle> aria-label="Script style" size="sm" value={style} onChange={setStyle} options={[{ value: 'mixed', label: 'Mixed' }, { value: 'conversation', label: 'Conversation' }, { value: 'narration', label: 'Narration' }, { value: 'expressive', label: 'Expressive' }]} disabled={disabled || busy} />
+      <Button size="sm" variant="outline" icon={<ScrollText size={14} />} loading={busy} disabled={disabled} onClick={() => void write()}>{has ? 'Write a new script' : 'Write a reading script'}</Button>
+      {made && <span className="vs-note vs-note--muted">{made}</span>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </div>
   );
 }
@@ -335,6 +401,9 @@ function ProfileView({ id, preview, onChanged, locked }: { id: string; preview: 
         <RangeCard profile={profile} />
         <ModelCard profile={profile} busy={busy} onTrain={() => void act(() => api.studio.voices.profiles.train(id))} onForget={async () => {
           if (await confirm({ title: 'Forget the trained model?', description: 'The voice goes back to cloning from the recordings. Training it again takes a GPU for a while.', confirmLabel: 'Forget the model', danger: true })) void act(() => api.studio.voices.profiles.removeModel(id));
+        }} />
+        <SpeechModelCard profile={profile} busy={busy} onTrain={() => void act(() => api.studio.voices.profiles.train(id, { target: 'speech' }))} onForget={async () => {
+          if (await confirm({ title: 'Forget the speech model?', description: 'Speech in this voice goes back to cloning from the recordings.', confirmLabel: 'Forget the model', danger: true })) void act(() => api.studio.voices.profiles.removeModel(id, 'speech'));
         }} />
       </div>
       {error && <Callout tone="danger">{error}</Callout>}

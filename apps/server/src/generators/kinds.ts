@@ -19,6 +19,7 @@ import { SONG_UPLOAD_LICENSE, SONG_UPLOAD_LICENSE_NOTE, type SongUpload } from '
 import { engineInfo, type VoiceEngine } from '@moonpie/shared';
 import { engineModel, speechSpec, type ResolvedVoice, type SpeechSpecOptions } from './voices.js';
 import { wantsStems } from './stems.js';
+import { resolveImageLoras } from './training/image-loras.js';
 
 /**
  * Request -> job, per kind. One implementation serves the unified routes and the `studio:*` adapters: the request
@@ -361,6 +362,10 @@ export class Generators {
       const unhealthy = this.pool.unhealthyReason(engine.model);
       if (unhealthy) throw new ApiError(503, 'model_unavailable', `${engine.label} is not available: ${unhealthy}`);
     }
+    // Image LoRAs (docs/TRAINING.md "Image LoRAs"): finished runs the caller may use, merged in by the worker. They are
+    // trained for FLUX.2 Klein, so another engine refuses them.
+    const loras = resolveImageLoras(this.jobs, caller.principal, body.loras);
+    if (loras.specs.length && engine.model !== 'image') throw unprocessable(`${engine.label} cannot use image LoRAs: they are trained for FLUX.2 Klein`);
     this.jobs.admit(caller.principal, 'image', engine.model, variations, 'Generation queue is full; poll an existing job');
     const made: JobRecord[] = [];
     // Variations in one pass (generators/batch.ts): text-to-image only, in groups of `per`; off unless configured.
@@ -372,9 +377,9 @@ export class Generators {
       const size = Math.min(per, variations - (index - (index % per)));
       // Each variation keeps its own copy of the uploads, so deleting one job never breaks another.
       const references = [...blobs.map((blob, n) => this.store('image', id, `reference-${n}`, blob)), ...library];
-      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids, ...(engineName === 'klein' ? {} : { engine: engineName }) };
+      const publicParams = { prompt, width, height, seed: seed + index, steps, references: references.length, reference_ids: ids, ...(engineName === 'klein' ? {} : { engine: engineName }), ...(loras.public.length ? { loras: loras.public } : {}) };
       const meta = { name: name80(body.name), favorite: false, parent_id: parent, kind: subKind ?? (references.length ? 'edit' : 'generate'), ...(size > 1 ? { batch: { group, index: index % per, size } } : {}) };
-      const spec = engine.max_references === 0 ? { prompt, width, height, seed: seed + index, steps } : { prompt, width, height, seed: seed + index, steps, reference_images: references };
+      const spec = engine.max_references === 0 ? { prompt, width, height, seed: seed + index, steps } : { prompt, width, height, seed: seed + index, steps, reference_images: references, ...(loras.specs.length ? { loras: loras.specs } : {}) };
       made.push(this.submit(caller, id, 'image', engine.model, 'generate', spec, body, publicParams, meta));
     }
     return made;

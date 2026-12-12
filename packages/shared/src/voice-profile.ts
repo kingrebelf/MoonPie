@@ -137,6 +137,8 @@ export interface VoiceProfileSummary {
   sings: boolean;
   range: Pick<VoiceRange, 'lowest_note' | 'highest_note' | 'tessitura_low_note' | 'tessitura_high_note' | 'voice_type' | 'estimated'> | null;
   model: VoiceModelInfo['state'];
+  /** The speech model (a Chatterbox LoRA on the speech recordings, docs/VOICE-PROFILES.md); absent on older servers. */
+  speech_model?: VoiceModelInfo['state'];
 }
 
 /** `GET /v1/audio/voices/{id}/profile`. */
@@ -151,6 +153,8 @@ export interface VoiceProfile {
   /** Sample ids used as references, best first. */
   references: { speech: string[]; singing: string[] };
   model: VoiceModelInfo;
+  /** The speech model: Chatterbox (English) speaks this voice with it. Absent on older servers. */
+  speech_model?: VoiceModelInfo;
   /** What the profile is good for now, and what would make it better. */
   readiness: {
     speech: 'none' | 'basic' | 'good' | 'great';
@@ -191,6 +195,8 @@ export interface VoiceTrainRequest {
   steps?: number | 'auto';
   /** Which samples to learn from: `all` kept samples (default), only `singing`, or only `speech`. */
   use?: 'all' | 'singing' | 'speech';
+  /** `singing` (default): the Seed-VC singing model; `speech`: the Chatterbox speech model (kept speech only). */
+  target?: 'singing' | 'speech';
 }
 
 // ---- the guided recording session --------------------------------------------------------------------------------

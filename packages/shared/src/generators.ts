@@ -127,6 +127,8 @@ export interface ImageRequest {
   reference_images_base64?: Base64Upload[];
   /** Ids of finished images or cutouts of the library. */
   reference_image_ids?: string[];
+  /** Up to 3 image LoRAs trained in the Training studio (`GET /v1/images/loras`): id, scale -2 to 2 (default 1), optional checkpoint step. */
+  loras?: { id: string; scale?: number; step?: number }[];
   /** At most 80 characters. */
   name?: string | null;
   parent_id?: string | null;

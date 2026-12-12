@@ -4,8 +4,9 @@
  * `TrainingMetricPoint`, `TrainingInfo` and `TrainingEstimate`. List answers are read as `{<name>: [...]}` (or a bare
  * array), so the client does not care which the server picks.
  */
-import { TRAINING_ROUTES } from '@moonpie/shared';
+import { MEDIA_TRAINING_ROUTES, TRAINING_ROUTES } from '@moonpie/shared';
 import type {
+  ImageLora, ImageLoraEstimate, ImageLoraRequest, UsableImageLora,
   AdapterImport, AdapterMixRequest, Dataset, DatasetFormat, DatasetImport, DatasetPatch, DatasetSynthesize, TeachingCourse, TeachingCourseRequest, TrainingEstimate, TrainingExportRequest, TrainingInfo, TrainingMetricPoint, TrainingRun, TrainingRunRequest,
 } from '@moonpie/shared';
 import { del, get, patch, path, post, sseStream } from './core';
@@ -114,6 +115,17 @@ export const training = {
     upload: async (files: File[], opts: { name?: string; base?: string } = {}, o?: CallOptions) =>
       one<TrainingRun>(await post<unknown>(R.adapterUpload, { files: await Promise.all(files.map(async (f) => ({ filename: f.name, data: await fileToBase64(f) }))), ...opts }, o), 'run'),
     mix: async (body: AdapterMixRequest, o?: CallOptions) => one<TrainingRun>(await post<unknown>(R.adapterMix, body, o), 'run'),
+  },
+
+  /** Image LoRAs (FLUX.2 Klein) from image datasets, and the finished ones image generation may use. */
+  imageLoras: {
+    list: async (o?: CallOptions) => listOf<ImageLora>(await get<unknown>(MEDIA_TRAINING_ROUTES.imageLoras, o), 'data'),
+    get: (id: string, o?: CallOptions) => get<ImageLora>(path(MEDIA_TRAINING_ROUTES.imageLora, { id }), o),
+    create: (body: ImageLoraRequest, o?: CallOptions) => post<ImageLora>(MEDIA_TRAINING_ROUTES.imageLoras, body, o),
+    estimate: (body: { pictures: number; steps?: number | 'auto'; resolution?: 512 | 768 | 1024; checkpoints?: number; prompts?: number; flip?: boolean }, o?: CallOptions) => post<ImageLoraEstimate>(MEDIA_TRAINING_ROUTES.imageLoraEstimate, body, o),
+    cancel: (id: string, o?: CallOptions) => post<ImageLora>(path(MEDIA_TRAINING_ROUTES.imageLoraCancel, { id }), {}, o),
+    remove: (id: string, o?: CallOptions) => del<{ id: string; deleted: boolean }>(path(MEDIA_TRAINING_ROUTES.imageLora, { id }), o),
+    usable: async (o?: CallOptions) => listOf<UsableImageLora>(await get<unknown>(MEDIA_TRAINING_ROUTES.imageLorasUsable, o), 'data'),
   },
 
   /** The Dataset Library: Hub browser, downloads, builder, versions, tools, exports, image datasets. */

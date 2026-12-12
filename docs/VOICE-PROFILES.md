@@ -114,7 +114,26 @@ afterwards the profile says so (*stale*): train again to include them. Longer tr
 session, 600 steps sounded further from the singer than no training at all.
 
 The voice model is used for singing only: after speech it brought the voice barely closer and made the words less
-clear.
+clear. For speech there is the speech model below.
+
+## Speech models
+
+**Train a speech model** (in the profile, or Training studio → *Voices & images*) teaches Chatterbox (English) how
+this person talks: rhythm, accent and delivery that zero-shot cloning misses. It trains a small LoRA (rank 16) on the
+attention and MLP layers of Chatterbox's speech-token model (T3), on the voice worker's GPU (`voice` pool model, op
+`finetune_speech`). It needs 60 s of kept **speech** (`SPEECH_TRAIN_MIN_SECONDS`); 2 to 5 minutes of read speech is
+where it starts to sound like the person. Long recordings are cut into pieces of up to 20 s with Whisper's word
+times; each piece is trained on its text (the sentence that was read when the word error rate is 0.15 or less, else
+the transcript). About 15 passes, 100 to 1,500 steps (fp16, batch 1, 4 accumulated). The adapter is about 25 MB,
+merged into the worker's own copy of the model only while that voice speaks (`speech_model: false` in a speech request
+turns it off), and dropped again for other voices. Train again after adding recordings (*stale*); *Forget the model*
+deletes it (`DELETE /v1/audio/voices/{id}/model?target=speech`).
+
+**Reading scripts.** In the guided session, *Write a reading script* asks the chat model for 3 to 15 minutes of
+lines to read (mixed, conversation, narration or expressive; about 12 lines a minute, with a short note on how to
+read each), added as extra read-aloud steps of four lines. Each take is checked against its lines like the built-in
+sentences, so the speech model trains on the exact words. `POST /v1/audio/voices/scripts` `{minutes, style, topic?,
+language?, model?}` → `{lines: [{text, note}], seconds, model}` (scope `voice`, uses the LLM library).
 
 ## Readiness
 

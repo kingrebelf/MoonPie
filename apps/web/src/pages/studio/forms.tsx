@@ -205,9 +205,15 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   const [refs, setRefs] = useState<ImgSource[]>([]);
   const [name, setName] = useState('');
   const [cutSrc, setCutSrc] = useState<ImgSource[]>([]);
+  const [lora, setLora] = useState('');
+  // Tests on Max (11 Dec): the trained look shows reliably at about 1.5 on the 4-step model, weakly at 1.
+  const [loraScale, setLoraScale] = useState(1.5);
   const [tried, setTried] = useState(false);
   const { error, send, clear, adopt } = useSubmit(ctx);
   const compare = useCompareMode('image', adopt);
+  // Image LoRAs trained in the Training studio; a key without them (or an older server) simply shows no picker.
+  const loras = useQuery('image-loras-usable', (signal) => api.training.imageLoras.usable({ signal }).catch(() => []), { refreshMs: 60_000 });
+  const chosenLora = loras.data?.find((l) => l.id === lora) ?? null;
   const canRef = IMAGE_ENGINES[engine].refs;
   const pickEngine = (e: ImageEngineId) => {
     // Steps follow the engine's default unless they were changed by hand.
@@ -266,6 +272,7 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
     const body: ImageRequest = {
       prompt: prompt.trim(), ...(engine === 'klein' ? {} : { engine }), width, height, steps, variations, seed: seed ? Number(seed) : null, ...nameOf(name),
       ...(uploads.length ? { reference_images_base64: uploads } : {}), ...(ids.length ? { reference_image_ids: ids } : {}),
+      ...(chosenLora && engine === 'klein' ? { loras: [{ id: chosenLora.id, scale: loraScale }] } : {}),
     };
     if (compare.on) {
       if (await compare.submit(() => body as unknown as Body)) setTried(false);
@@ -317,6 +324,16 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
             </Field>
           ) : (
             <p className="st-hint">{IMAGE_ENGINES[engine].label} makes pictures from text only: pick FLUX.2 Klein to edit or use reference pictures.</p>
+          )}
+          {engine === 'klein' && Boolean(loras.data?.length) && (
+            <Field
+              label={<Lbl icon={Wand2}>LoRA</Lbl>}
+              optional
+              hint={chosenLora ? `Put ${chosenLora.trigger} in the prompt to call it up.` : 'A style, character or product you trained in Training → Voices & images.'}
+            >
+              <Select value={lora} onChange={setLora} options={[{ value: '', label: 'None' }, ...(loras.data ?? []).map((l) => ({ value: l.id, label: `${l.name} (${l.trigger})` }))]} />
+              {chosenLora && <Slider label="Strength" value={loraScale} onChange={setLoraScale} min={0} max={2} step={0.05} format={(v) => v.toFixed(2)} />}
+            </Field>
           )}
           <Disclosure summary={`${steps} steps · seed ${seed || 'random'}`}>
             <Slider label="Steps" value={steps} onChange={setSteps} min={1} max={12} format={(v) => `${v}`} />

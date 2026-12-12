@@ -693,6 +693,8 @@ class VoiceWorker(Worker):
             else:
                 model.conds = self.M[default]
             self.M[cache] = key
+        if not mtl:
+            self.use_speech_adapter(p.get("adapter"))
         ctx.check_cancelled()
         extra = {"language_id": p.get("language_id") or "en"} if mtl else {}
         wav = model.generate(p["text"], exaggeration=p["exaggeration"], cfg_weight=p["cfg"], temperature=p["temperature"],
@@ -754,7 +756,7 @@ class VoiceWorker(Worker):
         """One piece of text (at most 1200 characters) -> float32 mono 24 kHz with the effects chain applied."""
         import torch
         self.before_say(p, ctx)
-        if p["engine"] == "chatterbox" and self.engine_pool is not None:
+        if p["engine"] == "chatterbox" and self.engine_pool is not None and not p.get("adapter"):
             audio = self.say_on_any_copy(p, ctx)
             if audio is not None:
                 return effects(audio, p)
@@ -781,6 +783,8 @@ class VoiceWorker(Worker):
                                              if spec["engine"] in self.CLONE_ENGINES else (None, None))
         p["references"] = self.resolve_references(spec.get("references") or [], ctx) \
             if spec["engine"] in self.CLONE_ENGINES else []
+        p["adapter"] = (str(ctx.resolve_input(spec["speech_adapter"]["path"], "speech_adapter"))
+                        if spec.get("speech_adapter") and spec["engine"] == "chatterbox" else None)
         if p["references"]:
             from multiref import references_key
             p["sample_key"] = "profile:" + references_key([r["path"] for r in p["references"]])
@@ -1102,6 +1106,45 @@ class VoiceWorker(Worker):
         ctx.add_output("sample.wav", "audio", sample_rate=SR, channels=1)
         return {"seconds": round(seconds, 2), "sample_rate": SR, "bytes": wav.stat().st_size,
                 "sha256": hashlib.sha256(wav.read_bytes()).hexdigest()}
+
+    # ------------------------------------------------------------------ speech voice models (speech_finetune.py)
+    def use_speech_adapter(self, path: str | None) -> None:
+        """Merge a voice's speech model into the English T3 (or take the merged one out). Under tts_lock."""
+        from moonpie_worker import lora_lite
+        from speech_finetune import PREFIX
+        current = self.M.get("cb_adapter")
+        if current is not None and current.key == path:
+            return
+        self.drop_speech_adapter()
+        if not path:
+            return
+        merged = lora_lite.Merged(self.M["cb"].t3)
+        try:
+            merged.apply(path, 1.0, PREFIX)
+        except ValueError as exc:
+            raise SpecError(f"speech_adapter: {exc}", field="speech_adapter") from exc
+        merged.key = path
+        self.M["cb_adapter"] = merged
+
+    def drop_speech_adapter(self) -> None:
+        merged = self.M.get("cb_adapter")
+        if merged is not None:
+            merged.restore()
+            self.M["cb_adapter"] = None
+
+    def op_finetune_speech(self, spec, ctx):
+        """Train a speech voice model (a LoRA on Chatterbox's T3) on a voice profile's kept speech recordings. Uses the
+        worker's own Chatterbox copy (the extra engines keep speaking) and its Whisper for cutting long clips."""
+        import speech_finetune
+        self.wait_for_chatterbox(ctx)
+        if self.state["stt"] != "ready":
+            raise JobError("Listening (Whisper) is not ready on this worker; try again in a minute",
+                           code="failed", retryable=True)
+        self.acquire(self.tts_lock, ctx)
+        try:
+            return speech_finetune.run(self, spec, ctx)
+        finally:
+            self.tts_lock.release()
 
     # ------------------------------------------------------------------ voice profiles
     def op_check_sample(self, spec, ctx):

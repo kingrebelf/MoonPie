@@ -448,8 +448,10 @@ class FakeWorker(Worker):
         spec = job.spec
         if job.op in ("stt", "tts", "speak", "prepare", "voices"):
             return self._avatar_op(job.op, spec, ctx)
-        if job.op in ("check_sample", "finetune"):
+        if job.op in ("check_sample", "finetune", "finetune_speech"):
             return self._voice_profile_op(job.op, spec, ctx)
+        if job.op == "train_lora":
+            return self._train_lora(spec, ctx)
         if job.op == "cpu":
             time.sleep(spec["duration_s"])
             if self.args.valid_media and spec["text"] in ("thumb", "peaks", "export"):
@@ -553,12 +555,48 @@ class FakeWorker(Worker):
         duration, peaks = _wav_peaks(source)
         return {"op": op, "duration": duration, "peaks": peaks}
 
+    def _train_lora(self, spec, ctx):
+        """Stand-in for the image worker's train_lora: records what it was given (spec.json), reports steps and loss,
+        saves a checkpoint at sample_every and one preview per prompt at the end."""
+        import json
+        steps, every = int(spec["steps"]), int(spec.get("sample_every") or 0)
+        ctx.path("spec.json").write_text(json.dumps(spec))
+        ctx.add_output("spec.json", "text")
+        samples = []
+        for i in range(1, 5):
+            step = steps * i // 4
+            ctx.sleep(0.02)
+            ctx.progress(0.1 + 0.2 * i, step=step, steps=steps, loss=round(0.5 - i * 0.05, 3), eta_s=4 - i)
+            if every and i == 2:
+                name = f"checkpoints/step-{every:05d}.safetensors"
+                ctx.path(name).write_bytes(b"FAKE-LORA-CKPT")
+                ctx.add_output(name, "lora", step=every)
+        for index, prompt in enumerate(spec.get("sample_prompts") or []):
+            file = f"samples/step-{steps:05d}-{index}.png"
+            ctx.path(file).write_bytes(b"\x89PNG\r\n\x1a\nFAKE")
+            ctx.add_output(file, "image", step=steps, prompt=prompt)
+            ctx.preview("image", file=file, step=steps, prompt=prompt)
+            samples.append({"step": steps, "prompt": prompt, "file": file})
+        ctx.path("lora.safetensors").write_bytes(b"FAKE-LORA" * 64)
+        ctx.add_output("lora.safetensors", "lora")
+        return {"steps": steps, "final_loss": 0.31, "rank": spec.get("rank"), "trained_on": "base", "images": len(spec["images"]),
+                "samples": samples, "fake": True}
+
     def _voice_profile_op(self, op: str, spec, ctx):
         """Stand-ins for the voice-profile ops. check_sample: the recording really converted (ffmpeg), so the server
         can join samples; the measurements are made up. finetune: progress, then a small model file."""
         import subprocess
         import wave
 
+        if op == "finetune_speech":
+            steps = int(spec.get("steps") or 120)
+            for i in range(4):
+                ctx.sleep(0.02)
+                ctx.progress((i + 1) / 4, step=(i + 1) * steps // 4, steps=steps, loss=3.0 - i * 0.2)
+            ctx.path("speech_adapter.safetensors").write_bytes(b"FAKE-SPEECH-ADAPTER" * 32)
+            ctx.add_output("speech_adapter.safetensors", "model")
+            return {"steps": steps, "final_loss": 2.4, "pieces": len(spec.get("samples") or []), "audio_seconds": 75.0,
+                    "samples": len(spec.get("samples") or []), "fake": True}
         if op == "finetune":
             steps = int(spec.get("steps") or 600)
             for i in range(5):

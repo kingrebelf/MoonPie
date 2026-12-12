@@ -43,7 +43,39 @@ export, mixing again).
 The Overview also lists **Voice models** (web): each of your [voice profiles](VOICE-PROFILES.md#voice-models) with the
 singing model trained on its own recordings, and a Train button. Those runs are not LLM runs: they fine-tune Seed-VC on
 the voice-swap worker (`music-voice`, op `finetune`, a job of kind `voice`), take a few minutes on one GPU, and do not
-appear under Runs.
+appear under Runs. The **Voices & images** tab lists the same profiles with both models: the singing model and the
+**speech model** (a small LoRA on Chatterbox's speech model, trained on the kept speech; see
+[VOICE-PROFILES.md](VOICE-PROFILES.md#speech-models)).
+
+## Image LoRAs
+
+The **Voices & images** tab trains an **image LoRA** for the image model (FLUX.2 Klein 4B) from an image set of the
+[Dataset Library](#image-datasets): a **character** (one person, pet or figure), a **product** (one object) or a
+**style** (a look). It needs at least 4 usable pictures (not excluded or flagged), 15 to 40 varied ones work best for a
+character or product, 30 to 100 for a style.
+
+1. **Captions.** The set's captions are used (Auto-caption them first: Datasets → the set → Caption). With *Chat model
+   as teacher* on (the default), the server's chat model rewrites each caption for the kind of LoRA: for a character
+   or product it describes pose, clothes, setting and light but leaves the subject's fixed looks to the trigger word;
+   for a style it describes only the content and never names the style. Every caption starts with the **trigger
+   word** (made up from the name, e.g. *Grandma Rose* → `grndmrs_lora`, or your own). When the teacher fails, the
+   captions are used as they are and the card says so.
+2. **Preview prompts.** Up to four of your own, or three written by the teacher (new settings, never seen in the set).
+   At each checkpoint (3 by default, plus the end) the worker draws them with the LoRA so far, and the card shows them
+   by step: pick an earlier checkpoint if a later one copies the pictures too closely.
+3. **Training** runs on the image worker's GPU (`image` pool model, op `train_lora`, a job of kind `train` with
+   `meta.image_lora`): rectified flow on the undistilled **FLUX.2 Klein base 4B** transformer when it is in the
+   Hugging Face cache (an optional download of about 7.75 GB, `black-forest-labs/FLUX.2-klein-base-4B`, transformer
+   only), else on the distilled model (works, a little weaker). fp16 with loss scaling (no bf16 on V100), gradient
+   checkpointing, rank 16, learning rate 1e-4, 50 steps a picture (500 to 2,000), 768 px by default. Rough time on a
+   V100: 0.9 / 1.8 / 3.2 s a step at 512 / 768 / 1024 px, so 30 pictures at 768 px take about 50 minutes. Image
+   jobs on that card wait meanwhile.
+4. **Using it.** In Studio → Images pick it under *LoRA* (with a strength, 1.5 to start: on the 4-step model a LoRA
+   shows its look reliably at about 1.5 and only weakly at 1; previews are drawn at 1.5) and put the trigger word in the prompt, or
+   send `loras: [{"id": "<id>", "scale": 1}]` (up to 3, scale -2 to 2, optional `step` for a checkpoint) to
+   `POST /v1/images/generations`. The adapter is merged into the transformer for that job and taken out exactly
+   afterwards (kept while the next job asks for the same LoRAs). `lora.safetensors` downloads in the PEFT / diffusers
+   layout (`transformer.<module>.lora_A/B.weight`), so ComfyUI and diffusers load it too.
 
 ## Honest notes for V100 GPUs
 
@@ -224,8 +256,8 @@ share a slice of bits (exact for any `distance`), so `check` and `dedupe` stay f
   `.txt` caption, `metadata.jsonl` for diffusers / ai-toolkit, a kohya `dataset.toml`, masks in `masks/` and control
   images in `control/`), `vlm` (Unsloth's vision chat layout: `train.jsonl` / `val.jsonl` / `test.jsonl` with
   messages and image paths, plus the pictures), `images_zip` (pictures with caption files) and `hf` (parquet with
-  the Hub's Image feature). Flagged and excluded pictures are left out unless asked. The studio itself trains
-  language models: image sets are for these exports, not for a run here.
+  the Hub's Image feature). Flagged and excluded pictures are left out unless asked. Image sets also train
+  [image LoRAs](#image-loras) here.
 
 Settings: `generators.training.download_connections` (2), `download_max_mb_s` (5), `caption_model` (''),
 `image_upload_max_mb` (256). See [CONFIGURATION.md](CONFIGURATION.md#generators).
@@ -435,6 +467,12 @@ All routes need scope `training` and are on the `full` and `public-api` listener
 | POST | `/v1/training/adapters/import` | A LoRA adapter from the Hub (202, a run-like record) |
 | POST | `/v1/training/adapters/upload` | A LoRA adapter uploaded as a zip or files (202) |
 | POST | `/v1/training/adapters/mix` | Combine adapters of one base (202) |
+| GET / POST | `/v1/training/image-loras` | Your [image LoRAs](#image-loras) (`{data}`); POST `{name, kind: character\|product\|style, dataset, trigger?, steps?: "auto" or 100..6000, rank?, learning_rate?, resolution?: 512\|768\|1024, checkpoints?, sample_prompts?, teacher?: {captions, prompts} or null, base?: auto\|distilled, flip?, seed?}` (202). 400 `param: dataset` when the set is not an image set or has fewer than 4 usable pictures; 409 while it is not ready; 503 without the image worker |
+| POST | `/v1/training/image-loras/estimate` | `{pictures, steps?, resolution?, checkpoints?, prompts?, flip?}` → `{steps, minutes, seconds_per_step, advice}` |
+| GET / DELETE | `/v1/training/image-loras/{id}` | One (state, step, loss, eta, samples by step, checkpoints, notes, `file_url`); DELETE once it has stopped (409 before) |
+| POST | `/v1/training/image-loras/{id}/cancel` | Stop it |
+| GET | `/v1/training/image-loras/{id}/files/{name}` | `lora.safetensors`, `metrics.jsonl`, `checkpoints/step-N.safetensors`, `samples/step-N-i.png` |
+| GET | `/v1/images/loras` | (scope `images`) Finished image LoRAs the caller may use: `{data: [{id, name, kind, trigger, checkpoints}]}` |
 
 Errors: 422 `invalid_request` names the field (`param`); 404 for datasets and runs that are not yours; 409 when a
 dataset is not ready, a run has no checkpoint, an export is already running, a mix source has not finished; 403 for
