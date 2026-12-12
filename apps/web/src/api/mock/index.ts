@@ -132,7 +132,7 @@ const RULES: [method: string, path: RegExp, need: Need][] = [
   ['*', /^\/api\/keys(\/|$)/, 'keys:manage'],
   ['*', /^\/api\/(settings|models|audit|tunnel|mail|logs|log-errors)(\/|$)/, 'admin'],
   ['*', /^\/api\/admin\/queue(\/|$)/, 'admin'],
-  ['*', /^\/api\/system\/(update-check|backup|restore|restart)$/, 'admin'],
+  ['*', /^\/api\/system\/(update-check|update|backup|restore|restart)$/, 'admin'],
   ['*', /^\/api\/system\/(backups(\/|$)|backup\/estimate$)/, 'admin'],
   ['GET', /^\/api\/(system|services|llm)$/, 'monitor:read'],
   ['*', /^\/api\/(services|llm)\//, 'admin'],

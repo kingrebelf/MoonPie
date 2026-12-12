@@ -23,6 +23,7 @@ const OWNERS: [prefix: string, section: SectionId][] = [
   ['settings.mail', 'mail'],
   ['listeners', 'listeners'], ['hosts', 'listeners'], ['web', 'listeners'],
   ['settings.server', 'services'],
+  ['settings.updates', 'about'],
   ['settings.logging', 'logging'], ['settings.incognito', 'logging'], ['monitor', 'logging'],
   ['backups', 'backup'],
   ['watchdog', 'notifications'],

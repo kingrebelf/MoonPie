@@ -962,6 +962,15 @@ Everything here applies at once.
 |---|---|---|---|---|
 | `settings.server.allow_ui_restart` | boolean | `false` |  | Let a signed-in owner restart the whole server from the web UI (Settings → Services), after typing their password. It works only when a supervisor starts the server again: a systemd unit with `Restart=on-failure` or `always` (the shipped units), or `MOONPIE_RESTART_ON_EXIT=1`. Otherwise the UI shows the command to run on the machine. Off by default. |
 
+### `settings.updates`
+
+| Key | Type | Default | Constraints | Description |
+|---|---|---|---|---|
+| `settings.updates.enabled` | boolean | `false` |  | Let the owner update this server from Settings → About: the server asks the repository below for newer commits, and on the owner's word (password asked) backs up, pulls them (fast-forward only), runs `npm install` and `npm run build`, and restarts. Off: the server never contacts GitHub. Needs the server to run from a git checkout. |
+| `settings.updates.repo_url` | string | `"https://github.com/kingrebelf/MoonPie.git"` | not empty, max length 500 | Where updates come from. The official Moon-Pie repository by default; put the address of a fork here to follow it instead. An https:// address, ssh://, or git@github.com:owner/repo.git (ssh needs the server user's own SSH key). The fork must share Moon-Pie's history: only fast-forward updates are applied. |
+| `settings.updates.branch` | string | `"main"` | not empty, max length 200 | The branch of that repository to follow. `main` by default. |
+| `settings.updates.check_every_hours` | integer | `24` | min 0, max 168 | How often the server asks the repository for newer commits while updates are on, in hours. 0: only when the owner presses "Check now". A check only reads; nothing is installed without the owner. |
+
 ### `settings.shares`
 
 | Key | Type | Default | Constraints | Description |

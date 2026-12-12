@@ -273,6 +273,13 @@ const perClass = (interactive: number, standard: number, batch: number, max = MA
     .prefault({});
 
 /** Settings that apply without a restart. Edited through `PATCH /api/settings`. */
+/** The official repository the built-in updater follows unless `settings.updates.repo_url` names a fork. */
+export const DEFAULT_UPDATE_REPO = 'https://github.com/kingrebelf/MoonPie.git';
+/** https://, ssh:// or scp-like git@host:path; never a local path, `file://` or anything starting with `-`. */
+export const UPDATE_REPO_URL = /^(https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/-]+|ssh:\/\/([A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/-]+|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._~\/-]+)$/;
+/** A branch name the updater accepts (no leading `-`, no spaces, no `..`). */
+export const UPDATE_BRANCH = /^[A-Za-z0-9_][A-Za-z0-9._\/-]*$/;
+
 export const SettingsSchema = z.object({
   limits: z
     .object({
@@ -503,6 +510,29 @@ export const SettingsSchema = z.object({
     .object({
       /** UI-F02: the owner may restart the server from Settings (password asked, audited); off by default. */
       allow_ui_restart: z.boolean().default(false).describe('Let a signed-in owner restart the whole server from the web UI (Settings → Services), after typing their password. It works only when a supervisor starts the server again: a systemd unit with `Restart=on-failure` or `always` (the shipped units), or `MOONPIE_RESTART_ON_EXIT=1`. Otherwise the UI shows the command to run on the machine. Off by default.'),
+    })
+    .prefault({}),
+  /** Built-in updates from GitHub (or a fork): check, back up, pull, build, restart. Off by default. */
+  updates: z
+    .object({
+      enabled: z.boolean().default(false).describe('Let the owner update this server from Settings → About: the server asks the repository below for newer commits, and on the owner\'s word (password asked) backs up, pulls them (fast-forward only), runs `npm install` and `npm run build`, and restarts. Off: the server never contacts GitHub. Needs the server to run from a git checkout.'),
+      repo_url: z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .refine((value) => UPDATE_REPO_URL.test(value), 'an https:// or ssh:// address, or git@host:owner/repo.git')
+        .default(DEFAULT_UPDATE_REPO)
+        .describe('Where updates come from. The official Moon-Pie repository by default; put the address of a fork here to follow it instead. An https:// address, ssh://, or git@github.com:owner/repo.git (ssh needs the server user\'s own SSH key). The fork must share Moon-Pie\'s history: only fast-forward updates are applied.'),
+      branch: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .refine((value) => UPDATE_BRANCH.test(value) && !value.includes('..'), 'a branch name: letters, digits, . _ - /')
+        .default('main')
+        .describe('The branch of that repository to follow. `main` by default.'),
+      check_every_hours: z.number().int().min(0).max(168).default(24).describe('How often the server asks the repository for newer commits while updates are on, in hours. 0: only when the owner presses "Check now". A check only reads; nothing is installed without the owner.'),
     })
     .prefault({}),
   /** Share links (`/s/...`, shares.ts, docs/SHARE-SLICES.md): off by default. */

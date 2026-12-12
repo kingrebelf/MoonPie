@@ -118,7 +118,10 @@ export const ROUTES = {
   /** GET: every matching audit entry as CSV (`?action=&actor=&q=&since=&until=&ok=`). */
   auditExport: '/api/audit/export',
   system: '/api/system',
+  /** GET: what the last update check found (never calls out); POST: check the followed repository now (admin). */
   systemUpdateCheck: '/api/system/update-check',
+  /** POST: built-in update from GitHub or a fork: backup, pull, install, build, restart (owner session, password). */
+  systemUpdate: '/api/system/update',
   systemBackup: '/api/system/backup',
   systemRestore: '/api/system/restore',
   /** GET: what a restart would interrupt and whether this server can restart itself; POST: restart (owner, password). */

@@ -258,7 +258,7 @@ describe('/api/audit, /api/system, /api/services, /api/tunnel', () => {
     ]);
     expect((await server.call('/api/services', { key: admin })).json).toEqual({ services: [] });
     expect((await server.call('/api/services/ghost/restart', { method: 'POST', key: admin })).status).toBe(404);
-    expect((await server.call('/api/system/update-check', { key: admin })).json).toEqual({ current: '0.2.0', latest: null, checked: false });
+    expect((await server.call('/api/system/update-check', { key: admin })).json).toEqual({ current: '0.2.0', latest: null, checked: false, enabled: false, run: null });
   });
 
   it('reports the tunnel and refuses to start it without a token', async () => {

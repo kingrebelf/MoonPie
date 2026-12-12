@@ -308,6 +308,8 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
         core.audit.prune(config.settings.logging.retention_days);
       }, 3_600_000);
       maintenance.unref();
+      // Built-in updates: a background check only while settings.updates.enabled is on (it reads the setting each time).
+      ctx.updater?.start();
       for (const extension of extensions) await extension.start?.(ctx);
       if (!core.setup.isComplete()) log.warn({ token_file: `${paths.secrets}/${SETUP_TOKEN_SECRET}` }, 'setup is not complete: open the web UI and paste the one-time setup token from token_file (readable by the service user only)');
     },
@@ -315,6 +317,7 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
       if (stopped) return;
       stopped = true;
       if (maintenance) clearInterval(maintenance);
+      ctx.updater?.stop();
       stopSystemdWatchdog?.();
       config.close();
       for (const extension of [...extensions].reverse()) await extension.stop?.(ctx);

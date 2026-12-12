@@ -519,6 +519,32 @@ changes the old stack's files.
 
 ## Upgrades
 
+### From the web UI (built-in updates from GitHub)
+
+Off by default. Turn on **Settings → About → Updates → Update settings → Enabled** (`settings.updates.enabled`)
+on a server that runs from a git clone (the quick start makes one). It follows the official repository,
+`https://github.com/kingrebelf/MoonPie.git`, branch `main`. To follow a fork instead, put its address in
+`settings.updates.repo_url` (https://, ssh:// or `git@host:owner/repo.git`; no passwords or tokens in the address)
+and its branch in `settings.updates.branch`. The fork must share Moon-Pie's history: updates only move forward.
+
+- **Check now** (or every `check_every_hours`, 24 by default) fetches the branch into a private ref
+  (`refs/moonpie-update/latest`) and shows how many commits behind the server is, with their titles. A check
+  changes no file the server runs.
+- **Update now…** (signed-in owner, password asked; audited as `system.update`) checks again, then:
+  1. writes a stored backup (database and config) to the backups folder;
+  2. `git merge --ff-only` to the new commit (refused if the checkout has local changes or commits the branch lacks);
+  3. `npm install` and `npm run build`;
+  4. restarts on the new code when **Restart from the web UI** (`settings.server.allow_ui_restart`) is on and a
+     supervisor starts the server again; otherwise the new code runs after the next restart. The database migrates
+     at start.
+
+  If `npm install` or the build fails, the checkout goes back to the old commit (`git reset --keep`) and is built
+  again, so the server keeps running the old version. Each update's output is in `<MOONPIE_HOME>/logs/update-<time>.log`
+  and the last run in `state/update-last.json`. Python worker environments are not rebuilt (see below).
+
+Leave it off on servers deployed another way (release folders, packages, containers): there the CLI or your own
+deploy steps update the code.
+
 ### With the installer
 
 ```sh
@@ -548,7 +574,8 @@ curl -s $MOONPIE_URL/api/system -H "Authorization: Bearer $ADMIN_KEY"           
 ```
 
 Database migrations only go forward. To go back to an older version, restore the backup from step 1 with the old
-code checked out. `GET /api/system/update-check` does not contact anything: the server never calls out.
+code checked out. `GET /api/system/update-check` does not contact anything; with `settings.updates` off (the
+default) the server never calls out for updates.
 
 Python workers have their own environments (`workers/<id>/requirements*.txt`); an upgrade that changes those is
 called out in the release notes. `moonpie-setup upgrade` does not rebuild worker environments: rebuild the one
@@ -1542,7 +1569,6 @@ Found while writing this page; they are code issues, not operator errors.
 
 - Changing `monitor.nvidia_smi` through `PATCH /api/settings` does not stop or restart the running `nvidia-smi`
   loops: the collector is built once at start. Restart the server after changing it.
-- `GET /api/system/update-check` always answers `checked: false`.
 - `PATCH /api/pool` and `PATCH /api/pool/models/{id}` write schema defaults for the fields a request leaves
   out ([GPU-POOL.md](GPU-POOL.md#tunables)).
 - A staged restore is applied by any `moonpie-server` command that opens the data directory, not only by a
