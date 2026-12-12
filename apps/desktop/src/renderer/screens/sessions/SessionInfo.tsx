@@ -19,6 +19,7 @@ import { call } from '../../lib/ipc';
 import { useFileLinks, useOpenFile } from './FileLinks';
 import { TodoList } from './ToolCard';
 import { CompactionCount } from './Transcript';
+import { CACHE_HIDDEN_HINT, UsageCharts, cacheReported } from './UsageCharts';
 
 /** The session's context: asked again whenever the agent reports usage, compacts or starts/stops. */
 export function useDesktopContext(session: SessionInfo | null, t: Transcript, fallbackWindow: number): { data: DesktopSessionContext | null; view: ContextView | null } {
@@ -202,13 +203,14 @@ export function DesktopSessionInfo({ session, t, context, prefs, onClose }: Desk
         <InfoFacts
           items={[
             ['Input', formatTokens(usage.promptTokens)],
-            ['Cached', formatTokens(usage.cachedTokens)],
+            ['Cached', cacheReported(usage) ? formatTokens(usage.cachedTokens) : <span key="c" className="muted" title={CACHE_HIDDEN_HINT} data-testid="usage-cache-hidden">Not reported</span>],
             ['Output', formatTokens(usage.completionTokens)],
             ['Requests', String(usage.requests)],
             ['Turns', String(t.turn)],
             ['Sub-agents', Object.keys(t.subs).length > 0 ? String(Object.keys(t.subs).length) : null],
           ]}
         />
+        <UsageCharts usage={usage} log={t.requestLog} subagents={Object.keys(t.subs).length} />
       </InfoSection>
     </InfoPanel>
   );
