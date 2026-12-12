@@ -531,7 +531,9 @@ export function registerAdmin(router: Router, world: unknown, flags: MockFlags):
   const tokenPresent = !flags.empty;
   const tunnelStatus = (): TunnelStatus => {
     if (tunnelService?.state === 'starting' && tunnelService.started_at !== null && now() - tunnelService.started_at > 3) Object.assign(tunnelService, { state: 'running', healthy: true });
-    return { enabled: config.settings.tunnel.enabled, token_present: tokenPresent, service: tunnelService, connections: tunnelService?.state === 'running' ? 4 : null };
+    // With no token (`?mockEmpty=1`), a quick tunnel runs beside the server, as on a fresh install shared with a friend.
+    const quick = tokenPresent ? null : { url: 'https://amber-river-lantern-hills.trycloudflare.com', target: 'http://127.0.0.1:7700', metrics_port: 20242, connections: 4 };
+    return { enabled: config.settings.tunnel.enabled, token_present: tokenPresent, service: tunnelService, connections: tunnelService?.state === 'running' ? 4 : null, quick };
   };
   if (!flags.empty && config.settings.tunnel.enabled) tunnelService = service('tunnel', 'tunnel', 2390, 86_000);
   router.get('/api/tunnel', () => json(tunnelStatus()));
