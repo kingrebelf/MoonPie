@@ -61,6 +61,10 @@ const LlmEntrySchema = z.object({
     /** NInfer: chats at once and the most context one chat may use. */
     parallel: z.number().int().min(1).optional(),
     ctx_per_slot: z.number().int().min(1024).optional(),
+    /** NInfer: host RAM the pool reserves (the n-gram table plus any context kept in RAM). Unset: 12 GiB. */
+    host_ram_mb: z.number().int().min(0).optional(),
+    /** Copied to the model's `upstream_idle_timeout_s`: a long-context entry is silent while it reads a long prompt. */
+    upstream_idle_timeout_s: z.number().int().min(5).optional(),
   }),
   variants: z.array(z.object({
     id: z.string(), label: z.string(), recommended: z.boolean().default(false), min_gpu_vram_mb: z.number().int(), file: HfFileSchema,

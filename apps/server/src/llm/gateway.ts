@@ -282,6 +282,14 @@ interface ParkedTicket {
   claimed: boolean;
 }
 
+/**
+ * How long a model's replica may stay silent on a request: the model's own `upstream_idle_timeout_s` (set on an entry
+ * that reads very long prompts, such as the 1M-context Qwen 4), else `settings.llm.upstream_idle_timeout_s`.
+ */
+export function upstreamIdleSeconds(model: LlmModel | undefined, fallback: number): number {
+  return (model?.type === 'llama-server' ? model.upstream_idle_timeout_s : undefined) ?? fallback;
+}
+
 export class LlmGateway {
   /** Active swarms; the pool reads their demand and scales ahead of the queue. */
   readonly swarms: SwarmTracker;
@@ -567,7 +575,7 @@ export class LlmGateway {
       const headers: Record<string, string | number> = { 'content-type': 'application/json', 'content-length': payload.length, accept };
       if (lease.authorization) headers.authorization = lease.authorization;
       const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, { method: 'POST', headers, signal }, resolve);
-      const idleMs = this.ctx.config.settings.llm.upstream_idle_timeout_s * 1000;
+      const idleMs = upstreamIdleSeconds(this.ctx.models.get(lease.model), this.ctx.config.settings.llm.upstream_idle_timeout_s) * 1000;
       request.setTimeout(idleMs, () => request.destroy(new Error(`the model sent nothing for ${idleMs / 1000} s`)));
       request.on('error', reject);
       request.end(payload);
