@@ -5,6 +5,7 @@ import { refuseInIncognito } from '../../incognito.js';
 import { ADAPTER_UPLOAD_MAX_BYTES } from '@moonpie/shared';
 import type { JobService } from '../jobs.js';
 import type { TrainingAdapters } from './adapters.js';
+import type { TrainingCourses } from './courses.js';
 import type { DatasetStore, TrainingSettings } from './datasets.js';
 import type { TrainingRuns } from './runs.js';
 
@@ -25,8 +26,8 @@ const id = (rc: RouteContext): string => (rc.req.params as { id: string }).id;
  * listeners. Datasets and runs are their owner's (admins see all). Nothing here works in incognito: training data, runs
  * and their models are stored by design.
  */
-export function trainingRoutes(deps: { datasets: DatasetStore; runs: TrainingRuns; adapters: TrainingAdapters; jobs: JobService; settings: () => TrainingSettings }): RouteDef[] {
-  const { datasets, runs, adapters, jobs } = deps;
+export function trainingRoutes(deps: { datasets: DatasetStore; runs: TrainingRuns; adapters: TrainingAdapters; courses: TrainingCourses; jobs: JobService; settings: () => TrainingSettings }): RouteDef[] {
+  const { datasets, runs, adapters, courses, jobs } = deps;
   const routes: RouteDef[] = [];
   const add = (method: RouteDef['method'], path: string, handler: (rc: RouteContext, who: Principal) => unknown, options: { bodyLimit?: number; generation?: boolean; stream?: boolean; write?: boolean } = {}): void => {
     routes.push({
@@ -90,6 +91,13 @@ export function trainingRoutes(deps: { datasets: DatasetStore; runs: TrainingRun
     const result = await runs.sample(caller(rc, who), id(rc), body(rc), int(q(rc, 'wait'), 300, 0, 1800));
     return result.state === 'running' ? rc.reply.status(202).send(result) : result;
   }, { generation: true });
+  // Teaching courses: a teacher teaches a student chosen skills, round by round.
+  add('GET', TRAINING_ROUTES.courses, (_rc, who) => courses.list(who));
+  add('POST', TRAINING_ROUTES.courses, (rc, who) => rc.reply.status(201).send(courses.create(caller(rc, who), body(rc))), { write: true, generation: true });
+  add('GET', TRAINING_ROUTES.course, (rc, who) => courses.get(who, id(rc)));
+  add('DELETE', TRAINING_ROUTES.course, (rc, who) => courses.remove(who, id(rc)), { write: true });
+  add('POST', TRAINING_ROUTES.courseCancel, (rc, who) => courses.cancel(who, id(rc)));
+  add('POST', TRAINING_ROUTES.courseResume, (rc, who) => courses.resume(caller(rc, who), id(rc)), { write: true, generation: true });
   // Outside adapters and mixing: run-like records (origin import / mix).
   add('POST', TRAINING_ROUTES.adapterImport, (rc, who) => rc.reply.status(202).send(adapters.importHub(caller(rc, who), body(rc))), { write: true, generation: true });
   add('POST', TRAINING_ROUTES.adapterUpload, (rc, who) => rc.reply.status(202).send(adapters.upload(caller(rc, who), body(rc))), {

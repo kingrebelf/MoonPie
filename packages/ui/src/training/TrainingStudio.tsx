@@ -17,6 +17,7 @@ import { Overview } from './Overview';
 import { VoiceModels } from './VoiceModels';
 import { RunDetail } from './RunDetail';
 import { RunsList } from './RunsList';
+import { CoursesPanel } from './Teach';
 import { NewRunWizard } from './Wizard';
 import './training.css';
 
@@ -273,12 +274,30 @@ export function TrainingStudio(props: TrainingStudioProps) {
             onError={onError}
             onGoDatasets={() => setView({ tab: 'datasets' })}
             initialEstimate={initial?.estimate ?? null}
+            onCourseCreated={() => {
+              setDraft(() => ({ ...newDraft(draft.method, info), method: draft.method, teach: draft.teach }));
+              setStep('method');
+              setView({ tab: 'runs' });
+              kick.current();
+            }}
             onCreated={(r) => {
               upsertRun(r);
               setDraft(() => ({ ...newDraft(draft.method, info), method: draft.method }));
               setStep('method');
               setView({ tab: 'runs', run: r.id });
               kick.current();
+            }}
+          />
+        )}
+        {view.tab === 'runs' && !view.run && host?.courses && (
+          <CoursesPanel
+            host={host}
+            onOpenRun={(id) => setView({ tab: 'runs', run: id })}
+            onError={onError}
+            onNew={() => {
+              setDraft((d) => withMethod(d, 'distill', datasets));
+              setStep('base');
+              setView({ tab: 'new' });
             }}
           />
         )}

@@ -121,6 +121,14 @@ export function desktopTrainingHost(): TrainingHost {
       metrics: wrap((id, after) => call('training.runMetrics', { id, ...(after !== undefined ? { after } : {}) })),
       logs: wrap((id) => call('training.runLogs', { id })),
     },
+    courses: {
+      list: wrap(() => call('training.courses')),
+      get: wrap((id) => call('training.course', { id })),
+      create: wrap((req) => call('training.courseCreate', req)),
+      cancel: wrap((id) => call('training.courseCancel', { id })),
+      resume: wrap((id) => call('training.courseResume', { id })),
+      remove: wrap((id) => call('training.courseRemove', { id })),
+    },
     adapters: {
       importHub: wrap((req) => call('training.adapterImport', req)),
       upload: wrap(async (files, opts) => call('training.adapterUpload', { files: await Promise.all(files.map(async (f) => ({ filename: f.name, data: new Uint8Array(await f.arrayBuffer()) }))), ...(opts?.name ? { name: opts.name } : {}), ...(opts?.base ? { base: opts.base } : {}) })),

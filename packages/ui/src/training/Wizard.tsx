@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import {
-  ArrowLeft, ArrowRight, Box, Check, Cpu, Database, Eye, FlaskConical, Gauge, History, Layers, Lock, MessageSquare, Package, Plus, Rocket, Settings2, SlidersHorizontal, Sparkles, Sprout, Target, Timer,
+  ArrowLeft, ArrowRight, Box, Check, Cpu, Database, Eye, FlaskConical, Gauge, GraduationCap, History, Layers, Lock, MessageSquare, Package, Plus, Rocket, Settings2, SlidersHorizontal, Sparkles, Sprout, Target, Timer,
   Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import {
-  ADAPTERS, ADAPTER_GGUF_TYPES, DATASET_FORMAT_LABEL, GGUF_QUANTS, GRPO_REWARDS, LORA_TARGETS, METHOD_FORMATS, METHOD_INFO, OPTIMIZERS, PRETRAIN_PRESETS, SCHEDULERS, TRAINING_METHODS,
+  ADAPTERS, ADAPTER_GGUF_TYPES, TEACH_SKILLS, DATASET_FORMAT_LABEL, GGUF_QUANTS, GRPO_REWARDS, LORA_TARGETS, METHOD_FORMATS, METHOD_INFO, OPTIMIZERS, PRETRAIN_PRESETS, SCHEDULERS, TRAINING_METHODS,
   estimateVramGb, type Adapter, type BaseModelInfo, type Dataset, type Hyper, type MethodOptions, type TrainingEstimate, type TrainingInfo, type TrainingMethod, type TrainingRun,
 } from '@moonpie/shared';
 import { Button, Callout, EmptyState, Input, Segmented, Select, Slider, Switch, Textarea } from '../components/core';
@@ -16,12 +16,14 @@ import { toneStyle } from '../visual/tones';
 import { HINTS } from './hints';
 import {
   METHOD_GROUP_LABEL, METHOD_VISUAL, PRESETS, REWARD_INFO, SCHEDULER_LABEL, WIZARD_STEPS, WIZARD_STEP_LABEL, addReward, applyPreset, autoName, baseInfo, draftProblems, draftToEstimate, draftToRequest,
-  effectiveBatch, exportModelId, firstBlockedStep, formatBillions, formatEta, formatLr, localEstimate, lrToSlider, pretrainParamsB, removeReward, sliderToLr, updateReward, warmupShare, withMethod,
+  courseSkills, draftToCourse, effectiveBatch, exportModelId, firstBlockedStep, isCourse, shapeForParams, stepLabel, teachOf, formatBillions, formatEta, formatLr, localEstimate, lrToSlider, pretrainParamsB, removeReward, sliderToLr, updateReward, warmupShare, withMethod,
   type MethodGroup, type PresetId, type TrainingDraft, type TrainingHost, type WizardStep,
   ORIGIN_LABEL,
   runOrigin,
 } from './model';
 import { ChoiceGrid, FormatBadge, HintIcon, Knob, MethodIcon, NumberInput, PRESET_ICON, SchedulerCurve, VramBar } from './parts';
+import { CourseEstimatePanel, TeacherStep, TeacherStudentBanner, studentLabel } from './Teach';
+import type { TeachingCourse } from '@moonpie/shared';
 
 const STEP_ICON: Record<WizardStep, typeof Layers> = { method: FlaskConical, base: Box, data: Database, settings: SlidersHorizontal, review: Rocket };
 
@@ -35,6 +37,8 @@ export interface WizardProps {
   step: WizardStep;
   setStep(s: WizardStep): void;
   onCreated(run: TrainingRun): void;
+  /** A teaching course was started (teacher → student with lessons written as it goes). */
+  onCourseCreated?(course: TeachingCourse): void;
   onError(message: string): void;
   onGoDatasets(): void;
   /** For tests and first paint. */
@@ -73,6 +77,12 @@ export function NewRunWizard(props: WizardProps) {
     if (!host || blocked) return;
     setStarting(true);
     try {
+      if (isCourse(draft)) {
+        if (!host.courses) throw new Error('This server has no teaching courses: update it, or pick datasets by hand.');
+        const course = await host.courses.create(draftToCourse(draft, info));
+        props.onCourseCreated?.(course);
+        return;
+      }
       onCreated(await host.runs.create(draftToRequest(draft, info)));
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
@@ -93,7 +103,7 @@ export function NewRunWizard(props: WizardProps) {
                 <span className="tr-stepper__dot">{done ? <Check size={14} aria-hidden /> : <Icon size={14} aria-hidden />}</span>
                 <span className="tr-stepper__label">
                   <span className="tr-stepper__n">Step {i + 1}</span>
-                  {WIZARD_STEP_LABEL[s]}
+                  {stepLabel(s, draft.method)}
                 </span>
               </button>
             </li>
@@ -105,7 +115,18 @@ export function NewRunWizard(props: WizardProps) {
         <div className="tr-wizard__main">
           {step === 'method' && <MethodStep draft={draft} setDraft={setDraft} datasets={datasets} info={info} />}
           {step === 'base' && <BaseStep draft={draft} setDraft={setDraft} info={info} runs={runs} />}
-          {step === 'data' && <DataStep draft={draft} setDraft={setDraft} datasets={datasets} onGoDatasets={props.onGoDatasets} />}
+          {step === 'data' && draft.method !== 'distill' && <DataStep draft={draft} setDraft={setDraft} datasets={datasets} onGoDatasets={props.onGoDatasets} />}
+          {step === 'data' && draft.method === 'distill' && (
+            <TeacherStep
+              draft={draft}
+              setDraft={setDraft}
+              info={info}
+              datasets={datasets}
+              coursesAvailable={!host || !!host.courses}
+              onPickStudent={() => setStep('base')}
+              datasetPicker={<DataStep draft={draft} setDraft={setDraft} datasets={datasets} onGoDatasets={props.onGoDatasets} />}
+            />
+          )}
           {step === 'settings' && <SettingsStep draft={draft} setDraft={setDraft} info={info} totalSteps={estimate?.steps ?? local.steps} />}
           {step === 'review' && <ReviewStep draft={draft} setDraft={setDraft} info={info} datasets={datasets} problems={problems} />}
 
@@ -121,17 +142,17 @@ export function NewRunWizard(props: WizardProps) {
             <Button variant="ghost" icon={<ArrowLeft size={15} />} disabled={idx === 0} onClick={() => go(-1)}>Back</Button>
             {step !== 'review' ? (
               <Button variant="primary" iconRight={<ArrowRight size={15} />} onClick={() => go(1)} data-testid="tr-next">
-                Next: {WIZARD_STEP_LABEL[WIZARD_STEPS[idx + 1]!]}
+                Next: {stepLabel(WIZARD_STEPS[idx + 1]!, draft.method)}
               </Button>
             ) : (
               <Button variant="gold" size="lg" icon={<Rocket size={17} />} disabled={!!blocked || !host || (info ? !info.available : false)} loading={starting} onClick={() => void start()} data-testid="tr-start">
-                Start training
+                {isCourse(draft) ? 'Start the course' : 'Start training'}
               </Button>
             )}
           </div>
         </div>
 
-        <EstimatePanel draft={draft} local={local} server={estimate} busy={estimating} info={info} />
+        {isCourse(draft) ? <CourseEstimatePanel draft={draft} datasets={datasets} info={info} runs={runs} /> : <EstimatePanel draft={draft} local={local} server={estimate} busy={estimating} info={info} />}
       </div>
     </div>
   );
@@ -228,17 +249,47 @@ function MethodStep({ draft, setDraft, datasets, info }: { draft: TrainingDraft;
 /* ------------------------------------------------------------------ step 2: base model */
 
 function BaseStep(props: { draft: TrainingDraft; setDraft: WizardProps['setDraft']; info: TrainingInfo | null; runs: TrainingRun[] }) {
+  if (props.draft.method === 'distill') return <StudentStep {...props} />;
   return props.draft.method === 'pretrain' ? <ScratchBase draft={props.draft} setDraft={props.setDraft} /> : <HubBase {...props} />;
 }
 
-function HubBase({ draft, setDraft, info, runs }: { draft: TrainingDraft; setDraft: WizardProps['setDraft']; info: TrainingInfo | null; runs: TrainingRun[] }) {
+/** Teacher → student, step 2: the student is a model you have, or a brand-new one built from nothing. */
+function StudentStep({ draft, setDraft, info, runs }: { draft: TrainingDraft; setDraft: WizardProps['setDraft']; info: TrainingInfo | null; runs: TrainingRun[] }) {
+  const t = teachOf(draft);
+  const setStudent = (student: 'existing' | 'new') => setDraft((d) => ({ ...d, teach: { ...teachOf(d), student, ...(student === 'new' ? { source: 'course' as const } : {}) }, ...(student === 'new' ? { adapter: 'full' as const } : d.adapter === 'full' ? { adapter: 'qlora' as const } : {}) }));
+  return (
+    <div className="tr-step">
+      <SectionHeader icon={GraduationCap} tone="mint" title="Who is the student?" subtitle="The student is the model that learns. The teacher (next step) is the big model from your library that teaches it." />
+      <TeacherStudentBanner draft={draft} info={info} />
+      <Segmented
+        aria-label="The student"
+        value={t.student}
+        onChange={setStudent}
+        options={[
+          { value: 'existing', label: 'A model I pick', icon: <Box size={14} /> },
+          { value: 'new', label: 'A brand-new model', icon: <Sprout size={14} /> },
+        ]}
+      />
+      {t.student === 'new' ? (
+        <>
+          <Callout tone="info" title="Built from nothing by the teacher">The teacher first writes reading material so the new model learns language (foundation rounds), then lessons in the skills you pick, exam by exam, until it works. Set its size below.</Callout>
+          <ScratchBase draft={draft} setDraft={setDraft} embedded />
+        </>
+      ) : (
+        <HubBase draft={draft} setDraft={setDraft} info={info} runs={runs} embedded />
+      )}
+    </div>
+  );
+}
+
+function HubBase({ draft, setDraft, info, runs, embedded }: { draft: TrainingDraft; setDraft: WizardProps['setDraft']; info: TrainingInfo | null; runs: TrainingRun[]; embedded?: boolean }) {
   const bases = info?.base_models?.length ? info.base_models : [];
   const finished = runs.filter((r) => r.state === 'succeeded');
   const known = draft.base.kind === 'hub' && bases.some((b) => b.repo === (draft.base as { repo: string }).repo);
   const [source, setSource] = useState<'catalogue' | 'run' | 'repo'>(draft.base.kind === 'run' ? 'run' : known || draft.base.kind !== 'hub' ? 'catalogue' : 'repo');
   return (
-    <div className="tr-step">
-      <SectionHeader icon={Box} tone="ice" title="Start from which model?" subtitle="Smaller models train in minutes and are great for one narrow job; bigger ones learn more but need more memory and time." />
+    <div className={embedded ? 'tr-step__group' : 'tr-step'}>
+      {!embedded && <SectionHeader icon={Box} tone="ice" title="Start from which model?" subtitle="Smaller models train in minutes and are great for one narrow job; bigger ones learn more but need more memory and time." />}
       <Segmented
         aria-label="Where the model comes from"
         value={source}
@@ -337,14 +388,25 @@ function AdapterChoice({ draft, setDraft }: { draft: TrainingDraft; setDraft: Wi
   );
 }
 
-function ScratchBase({ draft, setDraft }: { draft: TrainingDraft; setDraft: WizardProps['setDraft'] }) {
+function ScratchBase({ draft, setDraft, embedded }: { draft: TrainingDraft; setDraft: WizardProps['setDraft']; embedded?: boolean }) {
   const p = draft.pretrain;
   const setP = (patch: Partial<TrainingDraft['pretrain']>) => setDraft((d) => ({ ...d, pretrain: { ...d.pretrain, ...patch }, preset: d.preset }));
   const presets = Object.entries(PRETRAIN_PRESETS) as [keyof typeof PRETRAIN_PRESETS, (typeof PRETRAIN_PRESETS)[keyof typeof PRETRAIN_PRESETS]][];
   const arch = p.preset === 'custom' ? p : null;
   return (
-    <div className="tr-step">
-      <SectionHeader icon={Sprout} tone="ok" title="How big is the new model?" subtitle="A brand-new model knows nothing: it learns language from your text alone. Small sizes train in hours on one card." />
+    <div className={embedded ? 'tr-step__group' : 'tr-step'}>
+      <SectionHeader icon={Sprout} tone="ok" size={embedded ? 'sm' : 'md'} title="How big is the new model?" subtitle={embedded ? 'Bigger models can learn more but need far more text and time. Pick a preset, or dial in a size.' : 'A brand-new model knows nothing: it learns language from your text alone. Small sizes train in hours on one card.'} />
+      <Knob label="Size" wide value={`~${formatBillions(pretrainParamsB(p))}`} hintText="Dial in a size: the shape (width, depth, heads) is worked out for you. Fine-tune it below in Custom.">
+        <Slider
+          aria-label="Model size"
+          min={Math.log10(5)}
+          max={Math.log10(3000)}
+          step={0.01}
+          value={Math.log10(Math.max(5, Math.min(3000, pretrainParamsB(p) * 1000)))}
+          format={(v) => formatBillions(10 ** v / 1000)}
+          onChange={(v) => setP({ preset: 'custom', context: p.context ?? 2048, ...shapeForParams(10 ** v / 1000) })}
+        />
+      </Knob>
       <ChoiceGrid
         label="Model size"
         value={p.preset}
@@ -976,6 +1038,7 @@ function ReviewStep({ draft, setDraft, info, datasets, problems }: { draft: Trai
       <Knob label="Name" hintText="Shown in the runs list and as the model's label." showHint={false}>
         <Input value={draft.name} placeholder={autoName(draft, info)} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} maxLength={120} aria-label="Run name" data-testid="tr-name" />
       </Knob>
+      {isCourse(draft) ? <CourseReview draft={draft} info={info} /> : (
       <div className="tr-review">
         <ReviewCard icon={<MethodIcon method={draft.method} size="md" />} title="Method" value={METHOD_INFO[draft.method].label} />
         <ReviewCard icon={<IconTile icon={Box} tone="ice" size="md" />} title="Base" value={base} sub={draft.method === 'pretrain' ? `~${formatBillions(pretrainParamsB(draft.pretrain))} parameters` : draft.adapter.toUpperCase()} />
@@ -989,10 +1052,11 @@ function ReviewStep({ draft, setDraft, info, datasets, problems }: { draft: Trai
         <ReviewCard icon={<IconTile icon={Cpu} tone="mint" size="md" />} title="GPU" value={draft.gpus === 'auto' ? 'The first free one' : draft.gpus.map((g) => `GPU ${g}`).join(' + ')} />
         <ReviewCard icon={<IconTile icon={Package} tone="gold" size="md" />} title="At the end" value={draft.exportAtEnd ? [draft.export.merged && 'merged', ...draft.export.gguf.map((q) => q.toUpperCase()), draft.export.register && 'add to chat'].filter(Boolean).join(', ') : 'Keep the checkpoints'} sub={draft.sample_prompts.length ? `${draft.sample_prompts.length} sample prompt${draft.sample_prompts.length === 1 ? '' : 's'} at each checkpoint` : 'No sample prompts'} />
       </div>
+      )}
       {all.length > 0 ? (
         <Callout tone="warn" title="Fix these first">
           <ul className="tr-plain">
-            {all.flatMap(([s, list]) => list.map((p) => <li key={s + p}><b>{WIZARD_STEP_LABEL[s]}:</b> {p}</li>))}
+            {all.flatMap(([s, list]) => list.map((p) => <li key={s + p}><b>{stepLabel(s, draft.method)}:</b> {p}</li>))}
           </ul>
         </Callout>
       ) : info && !info.available ? (
@@ -1000,6 +1064,28 @@ function ReviewStep({ draft, setDraft, info, datasets, problems }: { draft: Trai
       ) : (
         <Callout tone="ok" title="All set">Watch the loss on the run page: it should fall quickly, then level off. Try the model at each checkpoint.</Callout>
       )}
+    </div>
+  );
+}
+
+/** The review of a teaching course: who teaches whom, what, and how the rounds go. */
+function CourseReview({ draft, info }: { draft: TrainingDraft; info: TrainingInfo | null }) {
+  const t = teachOf(draft);
+  const skills = courseSkills(t);
+  const teacher = info?.teachers.find((x) => x.id === t.teacher)?.label ?? (t.teacher || 'not picked');
+  const boosted = skills.filter((x) => x.focus === 'boost');
+  const labelOf = (id: string, label?: string) => label ?? TEACH_SKILLS.find((x) => x.id === id)?.label ?? id;
+  return (
+    <div className="tr-review">
+      <ReviewCard icon={<IconTile icon={GraduationCap} tone="orchid" size="md" />} title="Teacher → student" value={`${teacher} → ${studentLabel(draft, info)}`} sub={t.student === 'new' ? `${draft.pretrain.preset === 'custom' ? 'custom size' : draft.pretrain.preset} · all weights` : draft.adapter.toUpperCase()} />
+      <ReviewCard icon={<IconTile icon={Target} tone="gold" size="md" />} title="Skills" value={skills.map((x) => labelOf(x.id, x.label)).join(', ') || 'none yet'} sub={boosted.length ? `Boosted: ${boosted.map((x) => labelOf(x.id, x.label)).join(', ')}` : 'None boosted'} />
+      <ReviewCard
+        icon={<IconTile icon={Layers} tone="violet" size="md" />}
+        title="Rounds"
+        value={`${t.student === 'new' ? `${Math.max(1, t.foundation_rounds)} foundation + ` : ''}${t.rounds} lesson round${t.rounds === 1 ? '' : 's'} × ${t.lessons_per_round.toLocaleString('en-US')} lessons`}
+        sub={`${t.exam_per_skill} exam questions per skill · stop at ${t.target_score}/10${t.adapt ? ' · focuses on weak skills' : ''}${t.min_quality ? ` · quality bar ${t.min_quality}` : ''}`}
+      />
+      <ReviewCard icon={<IconTile icon={Package} tone="gold" size="md" />} title="At the end" value={draft.exportAtEnd ? [draft.export.merged && 'merged', ...draft.export.gguf.map((q) => q.toUpperCase()), draft.export.register && 'add to chat'].filter(Boolean).join(', ') : 'Keep the final run'} sub="The export runs on the last round's model" />
     </div>
   );
 }
