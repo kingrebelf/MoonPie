@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Cloud, FileKey2, Info, Play, Power, Square } from 'lucide-react';
+import { Cloud, ExternalLink, FileKey2, Info, Play, Power, Square, Zap } from 'lucide-react';
 import { Badge, Button, Callout, Checkbox, ConfirmDialog, EmptyState, ErrorCrumbs, IconTunnel, Skeleton, StatusPill, TunnelWormhole, formatRelativeTime, useToast } from '@moonpie/ui';
 import { ApiError, api, setQueryData, useQuery, type TunnelStatus } from '../../../api';
 import { SchemaFields } from '../SchemaForm';
@@ -9,11 +9,11 @@ import { LOCKOUT_TEXT, viaTunnel } from '../tunnel-lockout';
 import { SettingTip } from '../../../components/SettingHelp';
 import { SettingsLink } from '../../../components/SettingsLink';
 
-type View = 'off' | 'no-token' | 'starting' | 'online' | 'trouble';
+type View = 'off' | 'no-token' | 'quick' | 'starting' | 'online' | 'trouble';
 
 function viewOf(t: TunnelStatus): View {
   const s = t.service;
-  if (!s || s.state === 'stopped') return t.token_present ? 'off' : 'no-token';
+  if (!s || s.state === 'stopped') return t.quick ? 'quick' : t.token_present ? 'off' : 'no-token';
   if (s.state === 'running' && s.healthy) return 'online';
   if (s.state === 'starting' || (s.state === 'running' && !s.healthy)) return 'starting';
   return 'trouble';
@@ -22,6 +22,7 @@ function viewOf(t: TunnelStatus): View {
 const TEXT: Record<View, { title: string; body: ReactNode }> = {
   off: { title: 'The tunnel is off', body: 'This server can only be reached on its own machine and network. Start the tunnel to serve it through Cloudflare.' },
   'no-token': { title: 'No tunnel is set up', body: 'This server can only be reached on its own machine and network. That is a fine way to run it. To reach it from elsewhere, add a Cloudflare tunnel token.' },
+  quick: { title: 'A quick tunnel is up', body: 'People outside your network reach this server at the trycloudflare.com address below. It changes every time the quick tunnel restarts.' },
   starting: { title: 'Opening the tunnel…', body: 'cloudflared is connecting to the Cloudflare edge.' },
   online: { title: 'The tunnel is up', body: 'Public hostnames are served through Cloudflare.' },
   trouble: { title: 'The tunnel has a problem', body: <>cloudflared stopped or cannot connect. It is restarted automatically; <SettingsLink section="services" /> has its log file.</> },
@@ -35,6 +36,7 @@ export default function TunnelSection() {
   const q = useQuery('tunnel', (signal) => api.tunnel.status({ signal }), { refreshMs: 4000 });
   const t = q.data;
   const up = !!t && viewOf(t) === 'online';
+  const quick = t?.quick ?? null;
   const routes = useQuery('tunnel-routes', (signal) => api.tunnel.routes({ signal }), { enabled: up, refreshMs: 15_000 });
 
   if (q.error && !t) return <EmptyState illustration={<ErrorCrumbs />} title="The tunnel status did not load" description={q.error.message} action={<Button onClick={() => void q.refetch()}>Try again</Button>} />;
@@ -59,21 +61,21 @@ export default function TunnelSection() {
 
   return (
     <div className="set-stack">
-      <section className="set-tunnel" data-state={view === 'online' ? 'online' : view === 'starting' ? 'starting' : view === 'trouble' ? 'error' : 'off'} data-testid="tunnel-state" data-view={view} aria-live="polite">
+      <section className="set-tunnel" data-state={view === 'online' || view === 'quick' ? 'online' : view === 'starting' ? 'starting' : view === 'trouble' ? 'error' : 'off'} data-testid="tunnel-state" data-view={view} aria-live="polite">
         <div className="set-tunnel__art">
-          <TunnelWormhole animated={view === 'online' || view === 'starting'} />
+          <TunnelWormhole animated={view === 'online' || view === 'quick' || view === 'starting'} />
           {view === 'starting' && <span className="set-tunnel__scan" aria-hidden />}
         </div>
         <div className="set-tunnel__body">
           <div className="mp-row mp-row--wrap">
-            <StatusPill status={view === 'online' ? 'online' : view === 'starting' ? 'starting' : view === 'trouble' ? 'failed' : 'off'} label={view === 'online' ? 'Online' : view === 'starting' ? 'Starting' : view === 'trouble' ? (t.service?.state ?? 'Problem') : 'Off'} />
+            <StatusPill status={view === 'online' || view === 'quick' ? 'online' : view === 'starting' ? 'starting' : view === 'trouble' ? 'failed' : 'off'} label={view === 'online' ? 'Online' : view === 'quick' ? 'Quick tunnel' : view === 'starting' ? 'Starting' : view === 'trouble' ? (t.service?.state ?? 'Problem') : 'Off'} />
             {view === 'online' && <Badge tone="ok" outline icon={<Cloud size={12} />}>{t.connections === null ? 'Edge connections: —' : `${t.connections} edge connection${t.connections === 1 ? '' : 's'}`}</Badge>}
             {view === 'online' && t.service?.started_at && <span className="mp-muted set-tunnel__since">Up since {formatRelativeTime(t.service.started_at * 1000)}</span>}
             {t.service && t.service.restarts > 0 && <Badge tone="warn">{t.service.restarts} restart{t.service.restarts === 1 ? '' : 's'}</Badge>}
           </div>
           <motion.h3 key={view} className="set-tunnel__title" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{text.title}</motion.h3>
           <p className="set-tunnel__msg">{text.body}</p>
-          <div className="mp-row mp-row--wrap set-tunnel__actions">
+          {!(view === 'quick' && !t.token_present) && <div className="mp-row mp-row--wrap set-tunnel__actions">
             <span className="set-tunnel__help">
               <SettingTip path={running ? 'ui.tunnel.stop' : 'ui.tunnel.start'} label={running ? 'Stop tunnel' : 'Start tunnel'} />
               <span className="mp-muted">Token</span><SettingTip path="ui.tunnel.token" label="Tunnel token" />
@@ -83,11 +85,24 @@ export default function TunnelSection() {
             ) : (
               <Button variant="primary" size="lg" data-testid="tunnel-start" icon={<Play size={16} />} loading={busy} disabled={!t.token_present} title={t.token_present ? undefined : 'Add the tunnel token first (see below).'} onClick={() => void run('start')}>Start tunnel</Button>
             )}
-          </div>
+          </div>}
         </div>
       </section>
 
-      {!t.token_present && (
+      {quick && (
+        <SetCard icon={<Zap size={18} />} title={<>Quick tunnel address<SettingTip path="ui.tunnel.quick" label="Quick tunnel address" /></>} description="A Cloudflare quick tunnel runs beside this server. Give people this address to reach it from anywhere.">
+          <div className="mp-row mp-row--wrap" data-testid="tunnel-quick">
+            <CopyChip text={quick.url} label="the public address" />
+            <Button size="sm" variant="ghost" icon={<ExternalLink size={14} />} onClick={() => window.open(quick.url, '_blank', 'noopener,noreferrer')}>Open</Button>
+            <Badge tone="ok" outline icon={<Cloud size={12} />}>{quick.connections === null ? 'Edge connections: —' : `${quick.connections} edge connection${quick.connections === 1 ? '' : 's'}`}</Badge>
+          </div>
+          <p className="mp-muted" style={{ margin: '12px 0 0' }}>
+            It forwards to <code>{quick.target ?? '—'}</code> on this machine. The address is new every time the quick tunnel or the machine restarts, so check here and share it again after a restart. For an address that never changes, use a tunnel with your own domain, or Tailscale (see <SettingsLink section="network" />).
+          </p>
+        </SetCard>
+      )}
+
+      {!t.token_present && !quick && (
         <SetCard icon={<FileKey2 size={18} />} title="How to set one up" description="The token is a secret, so it is put on the server by hand, never through this page.">
           <ol className="set-steps">
             <li>In the Cloudflare Zero Trust dashboard, create a tunnel and copy its token.</li>
