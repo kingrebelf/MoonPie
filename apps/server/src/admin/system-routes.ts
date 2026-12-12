@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { z } from 'zod';
 import {
   ConfigSchema, HEADER_IF_MATCH, UpdateRequestSchema, HEADER_SETUP_TOKEN, LlmModelSchema, changedPaths, riskyChanges, RESTART_EXIT_CODE, RESTART_REQUIRED_SECTIONS, RestartRequestSchema, ROUTES, SetupOwnerSchema,
-  type LlmModel, type RestartAccepted, type RestartPreview, type LlmStatus, type SessionInfo, type SettingsResponse, type SettingsSchemaResponse, type SetupStatus, type SystemInfo,
+  type LlmModel, type RestartAccepted, type RestartPreview, type LlmStatus, type SessionInfo, type SettingsResponse, type SettingsSchemaResponse, type SetupStatus, type SystemInfo, type TunnelStatus,
 } from '@moonpie/shared';
 import type { AuditFilter } from '../auth/audit.js';
 import { ConfigError } from '../config/store.js';
@@ -84,6 +84,12 @@ function configFault(error: unknown): never {
 /** Settings, model registry, LLM status, audit, system, services, tunnel and first-run setup (ARCHITECTURE section 12). */
 export function systemRoutes(ctx: AppContext): RouteDef[] {
   const admin = { scope: 'admin' } as const;
+  // The tunnel Moon-Pie runs, plus a quick tunnel run beside it that forwards to one of its listeners.
+  const tunnelStatus = async (): Promise<TunnelStatus> => {
+    const ports = [...new Set([...ctx.listeners.map((l) => l.port), ...ctx.config.value.listeners.map((l) => l.port)])];
+    const [status, quick] = await Promise.all([ctx.tunnel.status(), ctx.tunnel.quick(ports).catch(() => null)]);
+    return { ...status, quick };
+  };
   const monitor = { scope: 'monitor:read' } as const;
 
   const restartControl = (): RestartControl => (ctx.restartControl ??= new RestartControl());
@@ -462,7 +468,7 @@ export function systemRoutes(ctx: AppContext): RouteDef[] {
         return child.status();
       },
     },
-    { method: 'GET', path: ROUTES.tunnel, profiles: ADMIN_PROFILES, auth: admin, handler: () => ctx.tunnel.status() },
+    { method: 'GET', path: ROUTES.tunnel, profiles: ADMIN_PROFILES, auth: admin, handler: () => tunnelStatus() },
     {
       method: 'POST',
       path: ROUTES.tunnelStart,
@@ -471,7 +477,7 @@ export function systemRoutes(ctx: AppContext): RouteDef[] {
       handler: async (rc) => {
         await ctx.tunnel.start();
         audit(ctx, rc, 'tunnel.start', null);
-        return ctx.tunnel.status();
+        return tunnelStatus();
       },
     },
     {
@@ -482,7 +488,7 @@ export function systemRoutes(ctx: AppContext): RouteDef[] {
       handler: async (rc) => {
         await ctx.tunnel.stop();
         audit(ctx, rc, 'tunnel.stop', null);
-        return ctx.tunnel.status();
+        return tunnelStatus();
       },
     },
     { method: 'GET', path: ROUTES.tunnelRoutes, profiles: ADMIN_PROFILES, auth: admin, handler: () => ctx.tunnel.routes() },

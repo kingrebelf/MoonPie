@@ -238,6 +238,21 @@ export const NETWORK_HELP: HelpTable = {
       high: 'Up to 65535. High ports can collide with the ports the system hands out for outgoing connections.',
     },
   },
+  'settings.tunnel.quick_metrics_port': {
+    title: 'Quick tunnel metrics port',
+    summary: 'Where to find a Cloudflare quick tunnel that runs beside the server, so Settings → Tunnel can show its trycloudflare.com address.',
+    details:
+      'A quick tunnel is `cloudflared tunnel --url http://127.0.0.1:<listener port>` with no account: Cloudflare gives it a random `https://<words>.trycloudflare.com` address that changes every time it restarts. Moon-Pie does not run it (a systemd unit or a terminal does); it only reads `/quicktunnel`, `/config` and `/ready` on the metrics port of that cloudflared, and shows the address only when the tunnel forwards to one of this server\'s listeners. Null looks on 20241 to 20245, the ports cloudflared picks by itself. Takes effect at once.',
+    when: 'Set it when the quick tunnel is started with `--metrics 127.0.0.1:<port>` on a port outside 20241 to 20245.',
+    risk: 'safe',
+    recommended: 'Null, or the port given to `--metrics` in the quick tunnel\'s start command.',
+    range: {
+      unit: 'TCP port on 127.0.0.1',
+      typical: '20241 to 20250',
+      low: 'The minimum is 1024.',
+      high: 'Up to 65535.',
+    },
+  },
   'settings.tunnel.config_file': {
     title: 'Tunnel config file',
     summary: 'For a locally managed tunnel: the `config.yml` written by `moonpie-setup network`. Null uses the token in `secrets/tunnel-token`.',
@@ -666,6 +681,18 @@ export const NETWORK_UI_HELP: HelpTable = {
     when: 'Look here when a public hostname does not answer.',
     risk: 'safe',
     recommended: 'Online with several edge connections and no growing restart count.',
+  },
+  'ui.tunnel.quick': {
+    title: 'Quick tunnel address',
+    summary: 'The current public address of a Cloudflare quick tunnel that runs beside the server: a random `https://<words>.trycloudflare.com`.',
+    details:
+      'Read every few seconds from the metrics server of that cloudflared (`/quicktunnel`). The address is new each time the quick tunnel restarts, so share it again after a restart or reboot. Quick tunnels need no Cloudflare account, have no uptime guarantee and are meant for testing; for an address that never changes use a named tunnel with your own domain, or Tailscale. Moon-Pie does not start or stop the quick tunnel.',
+    when: 'To find the address to give people, or to check that it changed after a restart.',
+    risk: 'caution',
+    risks: ['Anyone who has the address reaches the page it forwards to, sign-in page included: it is public, only hard to guess.'],
+    examples: ['The address is posted in a group chat to help a friend in. Everyone in that chat, and anyone they forward it to, can now try passwords on the sign-in page until the quick tunnel restarts.'],
+    recommended: 'Point it at a listener whose sign-in you trust, and use a named tunnel or Tailscale for anything long-lived.',
+    related: [{ label: 'Quick tunnel metrics port', setting: 'settings.tunnel.quick_metrics_port' }],
   },
   'ui.tunnel.routes': {
     title: 'Public hostnames',

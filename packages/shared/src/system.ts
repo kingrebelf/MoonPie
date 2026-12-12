@@ -107,6 +107,24 @@ export const TunnelStatusSchema = z.object({
   service: ServiceStatusSchema.nullable(),
   /** Edge connections cloudflared reports ready, when its metrics server answers. */
   connections: z.number().nullable(),
+  /**
+   * A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`) run beside the server, found on its
+   * metrics port. Its random `*.trycloudflare.com` address changes every time it restarts. Null when none answers;
+   * missing from servers older than this field.
+   */
+  quick: z
+    .object({
+      /** `https://<random>.trycloudflare.com` */
+      url: z.string(),
+      /** The local address it forwards to (`http://127.0.0.1:7700`), as cloudflared reports it. */
+      target: z.string().nullable(),
+      /** The loopback metrics port it was found on. */
+      metrics_port: z.number(),
+      /** Edge connections it reports ready. */
+      connections: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type TunnelStatus = z.infer<typeof TunnelStatusSchema>;
 

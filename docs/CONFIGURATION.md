@@ -955,6 +955,7 @@ Everything here applies at once.
 | `settings.tunnel.binary` | string | `"cloudflared"` |  | `cloudflared` binary. |
 | `settings.tunnel.metrics_port` | integer | `20241` | min 1024, max 65535 | Loopback port for cloudflared's own metrics server (used for status and routes). 20241 is cloudflared's usual port: change it when another cloudflared on the machine already holds it. |
 | `settings.tunnel.config_file` | string \| null | `null` |  | A locally managed tunnel: the config.yml that `moonpie-setup network` wrote (tunnel id, credentials file, ingress). Set: cloudflared runs `--config <file> run` and no token is needed. Null: the token in secrets/tunnel-token is used. |
+| `settings.tunnel.quick_metrics_port` | integer \| null | `null` | min 1024, max 65535 | Loopback metrics port of a Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port> --metrics 127.0.0.1:<this>`) that runs beside the server, so Settings → Tunnel can show its random trycloudflare.com address. Null: look on cloudflared's usual ports 20241-20245. Only a quick tunnel that forwards to one of this server's listeners is shown. |
 
 ### `settings.server`
 

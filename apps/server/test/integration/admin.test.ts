@@ -262,7 +262,7 @@ describe('/api/audit, /api/system, /api/services, /api/tunnel', () => {
   });
 
   it('reports the tunnel and refuses to start it without a token', async () => {
-    expect((await server.call('/api/tunnel', { key: admin })).json).toEqual({ enabled: false, token_present: false, service: null, connections: null });
+    expect((await server.call('/api/tunnel', { key: admin })).json).toEqual({ enabled: false, token_present: false, service: null, connections: null, quick: null });
     const start = await server.call('/api/tunnel/start', { method: 'POST', key: admin });
     expect(start.status).toBe(409);
     expect(start.json.error.message).toMatch(/secrets\/tunnel-token/);
