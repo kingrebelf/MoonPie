@@ -448,7 +448,7 @@ router only from the routes of its profile, so an admin route cannot be reached 
 - `hosts` can map a `Host` header to a narrower profile. It only narrows.
 - **`public-ui`** (SEC-F05): the web UI and every `full` route that is not an admin route, with the session cookie.
   Left out: `/api/settings*`, `/api/auth/users*`, `/api/system/backup`, `/api/system/restore`,
-  `/api/system/network`, `/api/system/update-check`, `/api/system/downloads/*`, `/api/backups*`, `/api/logs*`,
+  `/api/system/network`, `/api/system/update-check`, `/api/system/update`, `/api/system/downloads/*`, `/api/backups*`, `/api/logs*`,
   `/api/audit`, `/api/monitor/audit`, `/api/models/downloads*`, `/api/models/uploads*`, `/api/tunnel*`,
   `/api/mail*`, `/metrics`, every `setup` route, and every route only `admin` or `downloads:publish` may call
   (`publicUiServes` in `apps/server/src/http/registry.ts`). Map a public UI hostname there (its own listener, or
@@ -974,8 +974,11 @@ These are decisions, not defects. Each is a consequence of who Moon-Pie trusts (
   history.
 - **Workers are trusted code.** They run as the server's OS user; their isolation contains faults, not a
   hostile worker.
-- **No update check.** The server does not call out for updates; `GET /api/system/update-check` reports the
-  running version only.
+- **No update check unless you turn it on.** With `settings.updates.enabled` off (the default) the server does not
+  call out for updates and `GET /api/system/update-check` reports the running version only. On, it fetches the
+  followed repository (GitHub or a fork) and an owner can install what it holds: whoever controls that repository
+  decides what code the server runs after the next update. The address is set in the config, never by the update
+  request, and the update itself needs a signed-in owner and the password.
 
 ## Supply chain
 
@@ -998,7 +1001,8 @@ sites.
   (it counts per project, and `agents.sandbox.egress_hosts` can restrict where it connects).
 - No TLS termination. The server speaks HTTP; HTTPS comes from the tunnel or a reverse proxy.
 - No built-in firewall. The installer offers a firewall profile; the server does not manage one.
-- No update check and no automatic updates: the server never calls out for them. Updating is an operator action.
+- No automatic updates. The update check is off by default (`settings.updates`); when on, installing an update is
+  still the owner's action (Settings → About, password asked).
 - Login lockouts, rate-limit counters and open-stream counts are in memory.
 - External LLM upstreams are assumed healthy; a dead upstream shows as 502 on requests.
 - `git clone` cannot use credentials (public repositories only).
