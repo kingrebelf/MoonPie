@@ -1,5 +1,6 @@
 /** Transcript building blocks: tool-call cards (one look per tool), thinking blocks, permission prompts, questions. */
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useRef, useState, type ReactNode } from 'react';
+import { FollowToggle, useFollow, useFollowBox } from '@moonpie/ui/follow';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -235,6 +236,10 @@ export const ToolCard = memo(function ToolCard({ tool, busy, defaultOpen }: { to
 export const ThinkingBlock = memo(function ThinkingBlock({ text, durationMs, live }: { text: string; durationMs: number | null; live: boolean }) {
   const [open, setOpen] = useState<boolean | null>(null);
   const shown = open ?? live;
+  // A box of its own that keeps the newest thinking in view as it streams, unless "Auto-scroll" is unticked.
+  const body = useRef<HTMLDivElement>(null);
+  const [follow] = useFollow('thinking');
+  const { onScroll } = useFollowBox(body, `${text.length}:${shown}`, live && shown, follow);
   return (
     <div className={clsx('ag-think', live && 'is-live', shown && 'is-open')}>
       <button type="button" className="ag-think__head" aria-expanded={shown} onClick={() => setOpen(!shown)}>
@@ -246,7 +251,8 @@ export const ThinkingBlock = memo(function ThinkingBlock({ text, durationMs, liv
       <AnimatePresence initial={false}>
         {shown && (
           <motion.div className="ag-think__bodywrap" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }}>
-            <div className="ag-think__body"><Markdown source={text} streaming={live} /></div>
+            {live && <div className="ag-think__tools"><FollowToggle kind="thinking" /></div>}
+            <div className="ag-think__body" ref={body} onScroll={onScroll} tabIndex={0} role="region" aria-label="Thinking"><Markdown source={text} streaming={live} /></div>
           </motion.div>
         )}
       </AnimatePresence>

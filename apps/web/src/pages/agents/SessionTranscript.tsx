@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { motion } from 'motion/react';
 import { Ban, Check, CornerDownRight, Image as ImageIcon, Info, TriangleAlert, Webhook } from 'lucide-react';
 import { Callout, ErrorBoundary, IconAgent, formatClock } from '@moonpie/ui';
+import { FollowToggle } from '@moonpie/ui/follow';
 import { Markdown } from '@moonpie/ui/markdown';
 import type { AgentSession } from '../../api';
 import { ThinkingBlock, ToolCard } from './ToolCard';
@@ -91,6 +92,7 @@ export function Working({ transcript: t, state }: { transcript: Transcript; stat
     <div className="ag-working" aria-label="The agent is working">
       <span className="ag-working__dots" aria-hidden><i /><i /><i /></span>
       <span className="ag-working__text">{text}</span>
+      <FollowToggle kind="answer" className="ag-working__follow" />
     </div>
   );
 }

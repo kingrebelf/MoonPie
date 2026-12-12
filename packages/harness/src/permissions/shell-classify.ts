@@ -1,3 +1,4 @@
+import nodePath from 'node:path';
 import { parseShell, type ParsedShell, type SimpleCommand } from './shell-parse.js';
 import { pathFacts, resolvePath, type PathContext } from './paths.js';
 
@@ -11,9 +12,25 @@ import { pathFacts, resolvePath, type PathContext } from './paths.js';
  */
 export type CommandLevel = 'safe' | 'workspace' | 'ask' | 'danger' | 'catastrophic';
 
+/**
+ * What kind of thing an `ask` (or, for deletes, `danger`) finding is about. Auto mode's policy
+ * (`PermissionEngineOptions.autoPolicy`) can let a tagged kind run without asking; an untagged finding always asks.
+ *  - read_outside / write_outside / run_outside: reads, writes or runs a path outside the workspace
+ *  - delete / delete_recursive: deletes files / folders, every target known and inside the workspace
+ *  - install: installs or removes packages; network: downloads or looks things up (no data sent)
+ *  - remote_read / remote_exec: `ssh host <command>`, read-only or not
+ *  - git_push (not forced), git_sync (fetch, pull, clone), git_branches (delete/rename branches and tags, rebase, remotes)
+ *  - containers (docker run/build/...), processes (kill a process by id), unknown (a command the classifier does not know)
+ */
+export type CommandTag =
+  | 'read_outside' | 'write_outside' | 'run_outside' | 'delete' | 'delete_recursive' | 'install' | 'network' | 'remote_read' | 'remote_exec'
+  | 'git_push' | 'git_sync' | 'git_branches' | 'containers' | 'processes' | 'unknown';
+
 export interface CommandFinding {
   level: CommandLevel;
   reason: string;
+  /** Kind of finding, for Auto mode's per-kind policy. */
+  tag?: CommandTag;
   /** Text of the simple command the finding is about. */
   command?: string;
 }
@@ -175,8 +192,8 @@ const RAW_PATTERNS: { re: RegExp; level: CommandLevel; reason: string }[] = [
   { re: /\b(base64|xxd|openssl\s+enc)\b[^|;&]*\s(-d|--decode|-D|-r)\b[^|;&]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b/, level: 'danger', reason: 'decodes hidden content and pipes it into a shell' },
 ];
 
-function add(acc: Acc, cmd: SimpleCommand | null, level: CommandLevel, reason: string): void {
-  acc.findings.push({ level, reason, command: cmd?.text });
+function add(acc: Acc, cmd: SimpleCommand | null, level: CommandLevel, reason: string, tag?: CommandTag): void {
+  acc.findings.push({ level, reason, command: cmd?.text, ...(tag ? { tag } : {}) });
 }
 
 function baseName(name: string): string {
@@ -203,7 +220,7 @@ function noteWrite(acc: Acc, cmd: SimpleCommand | null, target: string, dynamic:
   if (facts.device) return add(acc, cmd, 'catastrophic', `${what} ${facts.abs} (${facts.why})`);
   if (facts.protectedWrite) return add(acc, cmd, 'danger', `${what} ${facts.abs} (${facts.why})`);
   if (facts.inWorkspace || facts.inTmp) return add(acc, cmd, 'workspace', `${what} ${facts.abs}`);
-  add(acc, cmd, 'ask', `${what} ${facts.abs}, which is outside the workspace`);
+  add(acc, cmd, 'ask', `${what} ${facts.abs}, which is outside the workspace`, 'write_outside');
 }
 
 /** Classify a read of a path. */
@@ -212,7 +229,7 @@ function noteRead(acc: Acc, cmd: SimpleCommand | null, target: string, cwd: stri
   const facts = pathFacts(acc.ctx, abs);
   if (facts.harmlessDevice) return;
   if (facts.secret) return add(acc, cmd, 'danger', `${verb} ${facts.abs} (${facts.why})`);
-  if (!facts.inWorkspace && !facts.inTmp) add(acc, cmd, 'ask', `${verb} ${facts.abs}, which is outside the workspace`);
+  if (!facts.inWorkspace && !facts.inTmp) add(acc, cmd, 'ask', `${verb} ${facts.abs}, which is outside the workspace`, 'read_outside');
 }
 
 function looksLikePath(arg: string): boolean {
@@ -327,7 +344,7 @@ function classifyArgv(
         // Relative path inside cwd; still check for secrets by name.
         const facts = pathFacts(acc.ctx, resolvePath(acc.ctx, o.value, cwd));
         if (facts.secret) add(acc, cmd, 'danger', `reads ${facts.abs} (${facts.why})`);
-        else if (!facts.inWorkspace && !facts.inTmp) add(acc, cmd, 'ask', `reads ${facts.abs}, which is outside the workspace`);
+        else if (!facts.inWorkspace && !facts.inTmp) add(acc, cmd, 'ask', `reads ${facts.abs}, which is outside the workspace`, 'read_outside');
       }
     }
   };
@@ -418,7 +435,7 @@ function classifyArgv(
     if (args.length === 0 && !cmd.pipedFrom) return add(acc, cmd, 'ask', `starts an interactive ${name} session`);
     if (cwd === null) return add(acc, cmd, 'ask', `runs ${name} after changing to an unknown directory`);
     if (args.every((a) => /^(-v|-V|--version|--help|-h)$/.test(a))) return add(acc, cmd, 'safe', `${name} version`);
-    if (name === 'dotnet' && /^(nuget|tool|workload|new)$/.test(sub)) return add(acc, cmd, 'ask', `dotnet ${sub} may download or install software`);
+    if (name === 'dotnet' && /^(nuget|tool|workload|new)$/.test(sub)) return add(acc, cmd, 'ask', `dotnet ${sub} may download or install software`, 'install');
     if ((name === 'python' || name === 'python3') && args[0] === '-m' && /^(pip|ensurepip|venv|http\.server)$/.test(args[1] ?? '')) {
       if (args[1] === 'venv') return checkWrites('creates a virtualenv at', ops.slice(1));
       if (args[1] === 'http.server') return add(acc, cmd, 'ask', 'starts a network server');
@@ -427,7 +444,7 @@ function classifyArgv(
     const script = ops.find((o) => !o.dynamic && /\.[a-z0-9]+$/i.test(o.value));
     if (script && looksLikePath(script.value)) {
       const facts = pathFacts(acc.ctx, resolvePath(acc.ctx, script.value, cwd));
-      if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `runs ${facts.abs}, which is outside the workspace`);
+      if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `runs ${facts.abs}, which is outside the workspace`, 'run_outside');
     }
     return add(acc, cmd, 'workspace', `runs code with ${name}`);
   }
@@ -441,19 +458,20 @@ function classifyArgv(
     args.forEach((a, i) => {
       if ((a === '-o' || a === '--output' || a === '-O' && name === 'wget' || a === '--output-document') && args[i + 1]) noteWrite(acc, cmd, args[i + 1]!, dyn[i + 1] ?? false, 'downloads to', cwd);
     });
-    return add(acc, cmd, 'ask', `${name} accesses the network`);
+    return add(acc, cmd, 'ask', `${name} accesses the network`, 'network');
   }
+  if (name === 'ssh') return classifySsh(cmd, args, acc);
   if (NETWORK.has(name)) {
     if ((name === 'scp' || name === 'sftp' || name === 'rclone' || name === 'ftp' || name === 'nc' || name === 'ncat' || name === 'netcat' || name === 'socat' || name === 'mail' || name === 'sendmail')) {
       return add(acc, cmd, 'danger', `${name} can send local data to another machine`);
     }
-    return add(acc, cmd, 'ask', `${name} accesses the network or remote systems`);
+    return add(acc, cmd, 'ask', `${name} accesses the network or remote systems`, /^(ping|ping6|dig|nslookup|host|traceroute|tracepath|mtr|whois)$/.test(name) ? 'network' : undefined);
   }
   if (INSTALLERS.has(name)) {
     if (/^(list|search|show|info|--version|-v|policy|depends|rdepends)$/.test(sub) || (name === 'dpkg' && /^-(l|L|s|S)$/.test(args[0] ?? '')) || (name === 'rpm' && /^-q/.test(args[0] ?? ''))) {
       return add(acc, cmd, 'safe', `${name} query`);
     }
-    return add(acc, cmd, 'ask', `${name} downloads or installs software`);
+    return add(acc, cmd, 'ask', `${name} downloads or installs software`, 'install');
   }
 
   // --- version control and package managers ---------------------------------
@@ -461,23 +479,23 @@ function classifyArgv(
   if (name === 'npm' || name === 'pnpm' || name === 'yarn' || name === 'bun') return classifyNodePm(cmd, name, args, acc, cwd);
   if (name === 'pip' || name === 'pip3') {
     if (/^(list|show|freeze|check|--version|-V|config|help|inspect)$/.test(sub)) return add(acc, cmd, 'safe', 'pip query');
-    return add(acc, cmd, 'ask', 'pip installs or removes packages');
+    return add(acc, cmd, 'ask', 'pip installs or removes packages', 'install');
   }
   if (name === 'cargo') {
     if (/^(build|b|check|c|test|t|run|r|fmt|clippy|bench|doc|tree|metadata|clean|--version|-V|version|help|nextest)$/.test(sub)) return devCommand(acc, cmd, cwd, `cargo ${sub}`);
     if (/^(publish|login|logout|owner|yank)$/.test(sub)) return add(acc, cmd, 'danger', `cargo ${sub} publishes or changes registry state`);
-    return add(acc, cmd, 'ask', `cargo ${sub} may download or install software`);
+    return add(acc, cmd, 'ask', `cargo ${sub} may download or install software`, 'install');
   }
   if (name === 'go') {
     if (/^(build|test|vet|fmt|run|list|env|version|doc|generate|tool|clean)$/.test(sub)) return devCommand(acc, cmd, cwd, `go ${sub}`);
-    return add(acc, cmd, 'ask', `go ${sub} may download or install software`);
+    return add(acc, cmd, 'ask', `go ${sub} may download or install software`, 'install');
   }
   if (name === 'docker' || name === 'podman' || name === 'nerdctl') {
     if (/^(ps|images|logs|inspect|version|info|stats|top|port|diff|history|search)$/.test(sub) && !anyDynamic) return add(acc, cmd, 'safe', `${name} ${sub}`);
     if (args.includes('--privileged') || /^(rm|rmi|prune|kill|stop|system|volume|network)$/.test(sub) || args.some((a) => /^(-v|--volume|--mount)/.test(a))) {
       return add(acc, cmd, 'danger', `${name} ${sub} can destroy containers/data or expose the host`);
     }
-    return add(acc, cmd, 'ask', `${name} ${sub} manages containers`);
+    return add(acc, cmd, 'ask', `${name} ${sub} manages containers`, 'containers');
   }
   if (DEV_TOOLS.has(name) || DEV_TOOLS.has(rawName)) {
     // `make -C /elsewhere`, `tsc -p ../other`: a path argument outside the workspace moves the work there.
@@ -485,7 +503,7 @@ function classifyArgv(
       const a = args[i]!.includes('=') && args[i]!.startsWith('-') ? args[i]!.slice(args[i]!.indexOf('=') + 1) : args[i]!;
       if (dyn[i] || !looksLikePath(a) || cwd === null) continue;
       const facts = pathFacts(acc.ctx, resolvePath(acc.ctx, a, cwd));
-      if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `runs ${name} against ${facts.abs}, which is outside the workspace`);
+      if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `runs ${name} against ${facts.abs}, which is outside the workspace`, 'run_outside');
     }
     return devCommand(acc, cmd, cwd, `runs ${name}`);
   }
@@ -494,6 +512,8 @@ function classifyArgv(
   if (name === 'rm' || name === 'unlink' || name === 'del' || name === 'erase' || name === 'rd') {
     const recursive = hasFlag(args, 'rR', '--recursive') || name === 'rd';
     const force = hasFlag(args, 'f', '--force');
+    // Auto mode may let deletes run, but only when every target is known and inside the workspace (or a temp folder).
+    let inside = ops.length > 0 && cwd !== null;
     for (const o of ops) {
       const v = o.value.replace(/\/+$/, '') || '/';
       const abs = o.dynamic && !/^[/~]/.test(o.value) ? null : resolvePath(acc.ctx, v.replace(/\/?\*+$/, '') || '/', cwd ?? acc.ctx.cwd);
@@ -503,10 +523,12 @@ function classifyArgv(
         const facts = pathFacts(acc.ctx, abs);
         if (facts.protectedWrite) add(acc, cmd, 'danger', `deletes ${facts.abs} (${facts.why})`);
         else if (acc.ctx.workspaceRoots.some((r) => acc.ctx.pathApi.normalize(r) === facts.abs)) add(acc, cmd, 'danger', 'deletes the workspace root');
-      }
+        if (facts.protectedWrite || (!facts.inWorkspace && !facts.inTmp) || acc.ctx.workspaceRoots.some((r) => acc.ctx.pathApi.normalize(r) === facts.abs)) inside = false;
+      } else inside = false;
+      if (o.dynamic) inside = false;
     }
-    if (recursive) return add(acc, cmd, 'danger', `rm -r${force ? 'f' : ''} deletes directories recursively`);
-    return add(acc, cmd, 'ask', 'deletes files');
+    if (recursive) return add(acc, cmd, 'danger', `rm -r${force ? 'f' : ''} deletes directories recursively`, inside ? 'delete_recursive' : undefined);
+    return add(acc, cmd, 'ask', 'deletes files', inside ? 'delete' : undefined);
   }
   if (name === 'dd') {
     const of = args.find((a) => a.startsWith('of='));
@@ -525,7 +547,7 @@ function classifyArgv(
     if (name !== 'kill') return add(acc, cmd, 'danger', `${name} terminates processes by name`);
     const last = args[args.length - 1];
     if ((args.length >= 2 && last === '-1') || ops.some((o) => o.value === '1')) return add(acc, cmd, 'danger', 'kills every process or init');
-    return add(acc, cmd, 'ask', 'kill terminates a process');
+    return add(acc, cmd, 'ask', 'kill terminates a process', 'processes');
   }
   if (name === 'systemctl' || name === 'service' || name === 'journalctl' || name === 'loginctl') {
     if (name === 'journalctl' || /^(status|is-active|is-enabled|is-failed|list-units|list-unit-files|list-timers|show|cat|list-sessions|--version)$/.test(sub) || (name === 'service' && args.includes('status'))) {
@@ -587,12 +609,18 @@ function classifyArgv(
   }
   if (name === 'find') {
     const execIdx = args.findIndex((a) => /^-(exec|execdir|ok|okdir)$/.test(a));
-    if (args.some((a) => a === '-delete')) add(acc, cmd, 'danger', 'find -delete removes files');
     if (args.some((a) => /^-(fprint|fprintf|fprint0|fls)$/.test(a))) add(acc, cmd, 'ask', 'find writes to a file');
     const roots = [];
     for (const a of args) {
       if (a.startsWith('-') || a === '(' || a === '!' || a === '\\(') break;
       roots.push(a);
+    }
+    if (args.some((a) => a === '-delete')) {
+      const inside = cwd !== null && !anyDynamic && (roots.length ? roots : ['.']).every((r) => {
+        const facts = pathFacts(acc.ctx, resolvePath(acc.ctx, r, cwd));
+        return (facts.inWorkspace || facts.inTmp) && !facts.protectedWrite && !acc.ctx.workspaceRoots.some((w) => acc.ctx.pathApi.normalize(w) === facts.abs);
+      });
+      add(acc, cmd, 'danger', 'find -delete removes files', inside ? 'delete_recursive' : undefined);
     }
     for (const r of roots) if (looksLikePath(r) && r !== '.' && r !== './') noteRead(acc, cmd, r, cwd);
     if (execIdx !== -1) {
@@ -741,7 +769,37 @@ function classifyArgv(
 
   // --- unknown ---------------------------------------------------------------
   if (rawName.includes('/') || rawName.includes('\\')) return scriptFile(acc, cmd, rawName, false, cwd, 'runs');
-  add(acc, cmd, 'ask', `"${name}" is not a command the classifier knows`);
+  add(acc, cmd, 'ask', `"${name}" is not a command the classifier knows`, 'unknown');
+}
+
+/** ssh options that take a value (`ssh -p 2222 host cmd`). */
+const SSH_VALUE_FLAGS = /^-[BbcDEeFIiJLlmOopQRSWw]$/;
+
+/**
+ * `ssh [options] host [command...]`. Without a command it opens an interactive shell (asks). With one, the remote
+ * command is classified on its own, as if the whole remote machine were the workspace: read-only there is
+ * `remote_read`, anything else `remote_exec`. Port forwarding, jump hosts, proxy commands and option files ask.
+ */
+function classifySsh(cmd: SimpleCommand, args: string[], acc: Acc): void {
+  let i = 0;
+  let risky = false;
+  while (i < args.length && args[i]!.startsWith('-')) {
+    const a = args[i]!;
+    if (/^-[LRDWwJF]/.test(a) || (a === '-o' && /proxy|localcommand|permitlocalcommand/i.test(args[i + 1] ?? '')) || /^-o.*(proxy|localcommand)/i.test(a)) risky = true;
+    i += SSH_VALUE_FLAGS.test(a) ? 2 : 1;
+  }
+  const host = args[i];
+  const remote = args.slice(i + 1);
+  if (!host) return add(acc, cmd, 'ask', 'ssh accesses the network or remote systems');
+  if (risky) return add(acc, cmd, 'ask', `ssh to ${host} with forwarding, a jump host or a proxy command`);
+  if (remote.length === 0) return add(acc, cmd, 'ask', `opens an interactive shell on ${host}`);
+  if (cmd.dynamicArgs.some(Boolean) || cmd.pipedFrom) return add(acc, cmd, 'ask', `runs a command on ${host}`, 'remote_exec');
+  const posix = nodePath.posix;
+  const remoteCtx: PathContext = { cwd: '/', workspaceRoots: ['/'], home: '/root', os: 'linux', pathApi: posix, tmpDirs: ['/tmp'] };
+  const inner = classifyCommand(remote.join(' '), remoteCtx, {});
+  if (inner.level === 'safe' && !inner.readsEnvironment) return add(acc, cmd, 'ask', `runs a read-only command on ${host} (${inner.reason})`, 'remote_read');
+  if (inner.level === 'safe' || inner.level === 'workspace') return add(acc, cmd, 'ask', `runs a command on ${host}: ${inner.reason}`, 'remote_exec');
+  add(acc, cmd, 'ask', `runs a command on ${host}: ${inner.reason}`);
 }
 
 function scriptFile(acc: Acc, cmd: SimpleCommand, file: string, dynamic: boolean, cwd: string | null, verb: string): void {
@@ -749,13 +807,13 @@ function scriptFile(acc: Acc, cmd: SimpleCommand, file: string, dynamic: boolean
   if (cwd === null && !/^[/~]/.test(file)) return add(acc, cmd, 'ask', `${verb} ${file} after changing to an unknown directory`);
   const facts = pathFacts(acc.ctx, resolvePath(acc.ctx, file, cwd ?? acc.ctx.cwd));
   if (facts.inWorkspace) return add(acc, cmd, verb === 'sources' ? 'ask' : 'workspace', `${verb} ${facts.abs}`);
-  add(acc, cmd, 'ask', `${verb} ${facts.abs}, which is outside the workspace`);
+  add(acc, cmd, 'ask', `${verb} ${facts.abs}, which is outside the workspace`, 'run_outside');
 }
 
 function devCommand(acc: Acc, cmd: SimpleCommand, cwd: string | null, what: string): void {
   if (cwd === null) return add(acc, cmd, 'ask', `${what} after changing to an unknown directory`);
   const facts = pathFacts(acc.ctx, cwd);
-  if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `${what} in ${cwd}, which is outside the workspace`);
+  if (!facts.inWorkspace && !facts.inTmp) return add(acc, cmd, 'ask', `${what} in ${cwd}, which is outside the workspace`, 'run_outside');
   add(acc, cmd, 'workspace', what);
 }
 
@@ -785,8 +843,10 @@ function classifyGit(cmd: SimpleCommand, args: string[], dyn: boolean[], acc: Ac
   const rest = args.slice(i + 1);
   const has = (...flags: string[]) => rest.some((a) => flags.includes(a) || flags.some((f) => f.startsWith('--') && a.startsWith(f + '=')));
   const outside = gitCwd === null || !(pathFacts(acc.ctx, gitCwd).inWorkspace || pathFacts(acc.ctx, gitCwd).inTmp);
-  const safe = (why: string) => add(acc, cmd, outside ? 'ask' : 'safe', outside ? `git ${sub} outside the workspace` : why);
-  const work = (why: string) => add(acc, cmd, outside ? 'ask' : 'workspace', outside ? `git ${sub} outside the workspace` : why);
+  const safe = (why: string) => add(acc, cmd, outside ? 'ask' : 'safe', outside ? `git ${sub} outside the workspace` : why, outside && gitCwd !== null ? 'read_outside' : undefined);
+  const work = (why: string) => add(acc, cmd, outside ? 'ask' : 'workspace', outside ? `git ${sub} outside the workspace` : why, outside && gitCwd !== null ? 'write_outside' : undefined);
+  /** A finding about a change to the workspace's own repository; outside the workspace it stays untagged (asks). */
+  const repo = (level: CommandLevel, why: string, tag: CommandTag) => add(acc, cmd, level, why, outside ? undefined : tag);
 
   switch (sub) {
     case '':
@@ -800,22 +860,22 @@ function classifyGit(cmd: SimpleCommand, args: string[], dyn: boolean[], acc: Ac
     case 'reflog':
       return /^(expire|delete)$/.test(rest[0] ?? '') ? add(acc, cmd, 'danger', 'git reflog expire/delete discards recovery history') : safe('git reflog is read-only');
     case 'remote':
-      return rest.length === 0 || /^(-v|show|get-url)$/.test(rest[0]!) ? safe('lists remotes') : add(acc, cmd, 'ask', 'changes git remotes');
+      return rest.length === 0 || /^(-v|show|get-url)$/.test(rest[0]!) ? safe('lists remotes') : repo('ask', 'changes git remotes', 'git_branches');
     case 'config':
       return has('--get', '--get-all', '--list', '-l', '--get-regexp', '--show-origin') || (rest.length === 1 && !rest[0]!.startsWith('-')) ? safe('reads git config') : add(acc, cmd, 'ask', 'changes git configuration');
     case 'branch':
       if (has('-D') || (has('-d', '--delete') && has('--force', '-f'))) return add(acc, cmd, 'danger', 'force-deletes a branch');
-      if (has('-d', '--delete', '-m', '-M', '--move')) return add(acc, cmd, 'ask', 'deletes or renames a branch');
+      if (has('-d', '--delete', '-m', '-M', '--move')) return repo('ask', 'deletes or renames a branch', 'git_branches');
       return rest.every((a) => a.startsWith('-')) ? safe('lists branches') : work('creates a branch');
     case 'tag':
-      if (has('-d', '--delete')) return add(acc, cmd, 'ask', 'deletes a tag');
+      if (has('-d', '--delete')) return repo('ask', 'deletes a tag', 'git_branches');
       return rest.length === 0 || has('-l', '--list') ? safe('lists tags') : work('creates a tag');
     case 'stash':
       if (/^(list|show)$/.test(rest[0] ?? '')) return safe('lists stashes');
       if (/^(drop|clear)$/.test(rest[0] ?? '')) return add(acc, cmd, 'danger', 'git stash drop/clear discards stashed work');
       return work('stashes changes');
     case 'worktree':
-      return rest[0] === 'list' ? safe('lists worktrees') : add(acc, cmd, 'ask', 'changes git worktrees');
+      return rest[0] === 'list' ? safe('lists worktrees') : repo('ask', 'changes git worktrees', 'git_branches');
     case 'add': case 'commit': case 'switch': case 'merge': case 'cherry-pick': case 'revert': case 'init': case 'mv': case 'apply': case 'am': case 'notes': case 'bisect': case 'format-patch': case 'sparse-checkout':
       if (sub === 'commit' && has('--no-verify', '-n')) return add(acc, cmd, 'ask', 'git commit --no-verify skips hooks');
       if (sub === 'switch' && has('--discard-changes', '-f', '--force', '-C')) return add(acc, cmd, 'danger', 'git switch discards local changes');
@@ -831,23 +891,23 @@ function classifyGit(cmd: SimpleCommand, args: string[], dyn: boolean[], acc: Ac
       return work('git reset');
     case 'clean':
       if (has('-n', '--dry-run') && !rest.some((a) => /^-[a-zA-Z]*f/.test(a))) return safe('git clean dry run');
-      return add(acc, cmd, 'danger', 'git clean deletes untracked files');
+      return repo('danger', 'git clean deletes untracked files', 'delete_recursive');
     case 'rm':
-      return add(acc, cmd, 'ask', 'git rm deletes files');
+      return repo('ask', 'git rm deletes files', has('-r') ? 'delete_recursive' : 'delete');
     case 'rebase':
-      return add(acc, cmd, 'ask', 'git rebase rewrites history');
+      return repo('ask', 'git rebase rewrites history', 'git_branches');
     case 'push': {
       const force = rest.some((a) => /^(-f|--force|--force-with-lease(=.*)?|--force-if-includes|--mirror|--delete|-d|--prune)$/.test(a) || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) || /^\+/.test(a) || /^:[^:]/.test(a));
-      return add(acc, cmd, force ? 'danger' : 'ask', force ? 'git push --force/--delete rewrites or removes remote history' : 'git push publishes commits to a remote');
+      return force ? add(acc, cmd, 'danger', 'git push --force/--delete rewrites or removes remote history') : repo('ask', 'git push publishes commits to a remote', 'git_push');
     }
     case 'fetch': case 'pull': case 'clone': case 'submodule': case 'ls-remote': case 'archive': case 'lfs': case 'request-pull': case 'send-email': case 'svn':
-      return add(acc, cmd, 'ask', `git ${sub} talks to a remote`);
+      return /^(fetch|pull|clone|ls-remote|submodule|lfs)$/.test(sub) ? repo('ask', `git ${sub} talks to a remote`, 'git_sync') : add(acc, cmd, 'ask', `git ${sub} talks to a remote`);
     case 'gc': case 'prune': case 'repack': case 'fsck':
       return sub === 'fsck' ? safe('git fsck') : add(acc, cmd, 'ask', `git ${sub} rewrites the object store`);
     case 'filter-branch': case 'filter-repo': case 'update-ref': case 'replace':
       return add(acc, cmd, 'danger', `git ${sub} rewrites history`);
     default:
-      return add(acc, cmd, 'ask', `git ${sub} is not a subcommand the classifier knows`);
+      return add(acc, cmd, 'ask', `git ${sub} is not a subcommand the classifier knows`, 'unknown');
   }
 }
 
@@ -993,23 +1053,23 @@ function classifyNodePm(cmd: SimpleCommand, name: string, args: string[], acc: A
     i += /^(--prefix|-C|--dir|--cwd|-w|--workspace|--filter)$/.test(args[i]!) ? 2 : 1;
   }
   const sub = args[i] ?? '';
-  if (sub === '') return name === 'yarn' || name === 'bun' ? add(acc, cmd, 'ask', `${name} installs dependencies`) : add(acc, cmd, 'safe', `${name} help`);
+  if (sub === '') return name === 'yarn' || name === 'bun' ? add(acc, cmd, 'ask', `${name} installs dependencies`, 'install') : add(acc, cmd, 'safe', `${name} help`);
   if (/^(test|t|tst|run|run-script|start|stop|restart|build|lint|typecheck|format|check|exec|x|dev|serve|watch|bench|tsc|vitest|jest|eslint|prettier)$/.test(sub)) {
-    if (sub === 'x' || (sub === 'exec' && name === 'npm') || (sub === 'dlx')) return add(acc, cmd, 'ask', `${name} ${sub} may download and run a package`);
+    if (sub === 'x' || (sub === 'exec' && name === 'npm') || (sub === 'dlx')) return add(acc, cmd, 'ask', `${name} ${sub} may download and run a package`, 'install');
     return devCommand(acc, cmd, cwd, `${name} ${sub}${args[i + 1] && !args[i + 1]!.startsWith('-') && /^run/.test(sub) ? ' ' + args[i + 1] : ''}`);
   }
   if (/^(ls|list|ll|la|root|prefix|bin|why|explain|help|version|pkg|query|fund|doctor|config|get|whoami|ping|outdated|view|info|show|search|audit|licenses|pm)$/.test(sub)) {
     if (sub === 'config' && /^(set|delete|rm|edit)$/.test(args[i + 1] ?? '')) return add(acc, cmd, 'ask', `${name} config changes settings`);
     if (sub === 'pkg' && /^(set|delete|fix)$/.test(args[i + 1] ?? '')) return devCommand(acc, cmd, cwd, `${name} pkg ${args[i + 1]}`);
-    if (sub === 'audit' && args.includes('fix')) return add(acc, cmd, 'ask', `${name} audit fix changes dependencies`);
-    if (/^(outdated|view|info|show|search|audit|ping|whoami)$/.test(sub)) return add(acc, cmd, 'ask', `${name} ${sub} contacts the registry`);
+    if (sub === 'audit' && args.includes('fix')) return add(acc, cmd, 'ask', `${name} audit fix changes dependencies`, 'install');
+    if (/^(outdated|view|info|show|search|audit|ping|whoami)$/.test(sub)) return add(acc, cmd, 'ask', `${name} ${sub} contacts the registry`, 'network');
     return add(acc, cmd, 'safe', `${name} ${sub} is read-only`);
   }
   if (/^(publish|unpublish|deprecate|login|logout|adduser|token|owner|access|team|dist-tag|profile|star|hook|org)$/.test(sub)) return add(acc, cmd, 'danger', `${name} ${sub} changes registry or account state`);
-  if (/^(install|i|ci|add|remove|rm|uninstall|un|update|up|upgrade|link|unlink|dedupe|rebuild|prune|import|create|init|dlx|global|set-script|cache|patch|store)$/.test(sub)) return add(acc, cmd, 'ask', `${name} ${sub} changes dependencies or downloads software`);
+  if (/^(install|i|ci|add|remove|rm|uninstall|un|update|up|upgrade|link|unlink|dedupe|rebuild|prune|import|create|init|dlx|global|set-script|cache|patch|store)$/.test(sub)) return add(acc, cmd, 'ask', `${name} ${sub} changes dependencies or downloads software`, 'install');
   // yarn/pnpm/bun treat unknown subcommands as script names.
   if (name !== 'npm') return devCommand(acc, cmd, cwd, `${name} ${sub}`);
-  add(acc, cmd, 'ask', `npm ${sub} is not a subcommand the classifier knows`);
+  add(acc, cmd, 'ask', `npm ${sub} is not a subcommand the classifier knows`, 'unknown');
 }
 
 // ---------------------------------------------------------------- PowerShell
@@ -1032,7 +1092,7 @@ export function classifyPowerShell(command: string, ctx: PathContext): CommandCl
   const findings: CommandFinding[] = [];
   const writes: string[] = [];
   const parsed: ParsedShell = { commands: [], unparseable: false, hasHeredoc: false };
-  const add2 = (level: CommandLevel, reason: string, text?: string) => findings.push({ level, reason, command: text });
+  const add2 = (level: CommandLevel, reason: string, text?: string, tag?: CommandTag) => findings.push({ level, reason, command: text, ...(tag ? { tag } : {}) });
   const secretReads = new Set<string>();
   if (command.trim() === '') return { level: 'safe', reason: 'empty command', findings, parsed, writes, secretReads: [], readsEnvironment: false };
 
@@ -1113,7 +1173,7 @@ export function classifyPowerShell(command: string, ctx: PathContext): CommandCl
         if (/^([A-Za-z]:[\\/]|[\\/~]|\.\.)/.test(a)) {
           const facts = pathFacts(ctx, resolvePath(ctx, a.replace(/[*?].*$/, ''), cwd ?? ctx.cwd));
           if (facts.secret) add2('danger', `reads ${facts.abs} (${facts.why})`, seg.text);
-          else if (!facts.inWorkspace && !facts.inTmp) add2('ask', `reads ${facts.abs}, which is outside the workspace`, seg.text);
+          else if (!facts.inWorkspace && !facts.inTmp) add2('ask', `reads ${facts.abs}, which is outside the workspace`, seg.text, 'read_outside');
         }
       }
       add2('safe', `${name} is read-only`, seg.text);
@@ -1121,16 +1181,19 @@ export function classifyPowerShell(command: string, ctx: PathContext): CommandCl
     }
     if (name === 'remove-item') {
       const recursive = rest.some((a) => /^-(r|rec|recurse|s)$/i.test(a) || /^\/s$/i.test(a));
-      add2(recursive ? 'danger' : 'ask', recursive ? 'Remove-Item -Recurse deletes directories recursively' : 'deletes files', seg.text);
+      let inside = pathArgs.length > 0 && cwd !== null;
       for (const a of pathArgs) {
         const abs = resolvePath(ctx, a.replace(/[\\/]?\*+$/, ''), cwd ?? ctx.cwd);
         if (/^[A-Za-z]:\\?$/.test(abs) || abs === ctx.home) add2('catastrophic', `would wipe ${abs}`, seg.text);
+        const facts = pathFacts(ctx, abs);
+        if (/[$]/.test(a) || facts.protectedWrite || (!facts.inWorkspace && !facts.inTmp) || ctx.workspaceRoots.some((w) => ctx.pathApi.normalize(w) === facts.abs)) inside = false;
       }
+      add2(recursive ? 'danger' : 'ask', recursive ? 'Remove-Item -Recurse deletes directories recursively' : 'deletes files', seg.text, inside ? (recursive ? 'delete_recursive' : 'delete') : undefined);
       continue;
     }
     if (name === 'invoke-webrequest' || name === 'invoke-restmethod') {
       if (rest.some((a) => /^-(method|body|infile|form)$/i.test(a))) add2('danger', `${name} sends data to the network (possible exfiltration)`, seg.text);
-      else add2('ask', `${name} accesses the network`, seg.text);
+      else add2('ask', `${name} accesses the network`, seg.text, 'network');
       const o = rest.findIndex((a) => /^-(outfile|o)$/i.test(a));
       if (o !== -1 && rest[o + 1]) classifyPsWrite(rest[o + 1]!, 'downloads to');
       continue;
@@ -1147,7 +1210,7 @@ export function classifyPowerShell(command: string, ctx: PathContext): CommandCl
       continue;
     }
     if (/^[a-z]+-[a-z]+$/.test(name)) {
-      add2('ask', `${rawName} is not a cmdlet the classifier knows`, seg.text);
+      add2('ask', `${rawName} is not a cmdlet the classifier knows`, seg.text, 'unknown');
       continue;
     }
     // Native executable: reuse the POSIX argv classifier.
@@ -1164,7 +1227,7 @@ export function classifyPowerShell(command: string, ctx: PathContext): CommandCl
     writes.push(facts.abs);
     if (facts.protectedWrite) add2('danger', `${what} ${facts.abs} (${facts.why})`);
     else if (facts.inWorkspace || facts.inTmp) add2('workspace', `${what} ${facts.abs}`);
-    else add2('ask', `${what} ${facts.abs}, which is outside the workspace`);
+    else add2('ask', `${what} ${facts.abs}, which is outside the workspace`, undefined, 'write_outside');
   }
 
   let level: CommandLevel = 'safe';

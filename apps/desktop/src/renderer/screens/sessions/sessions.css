@@ -38,6 +38,7 @@
 .chat__scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 22px 26px 8px; scroll-padding-bottom: 20px; }
 .chat__col { width: min(860px, 100%); margin: 0 auto; }
 .chat__dock { position: relative; padding: 6px 26px 18px; }
+.chat__follow { position: absolute; top: -32px; right: 30px; z-index: 2; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--mp-line-1); background: var(--mp-surface-3); box-shadow: var(--mp-shadow-1); }
 .chat__jump { position: absolute; top: -40px; left: 50%; margin-left: -17px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--mp-line-2); background: var(--mp-surface-3); color: var(--mp-ink-1); box-shadow: var(--mp-shadow-2); z-index: 2; }
 
 .newsession { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 20px; }
@@ -91,6 +92,7 @@
 .thinking__tail { font-weight: 400; color: var(--mp-ink-4); font-style: italic; max-width: 520px; direction: rtl; text-align: left; }
 .thinking__pulse { color: var(--mp-aurora-3); animation: think 1.3s ease-in-out infinite; }
 @keyframes think { 50% { opacity: 0.35; transform: scale(0.88); } }
+.thinking__tools { display: flex; justify-content: flex-end; margin-top: 4px; }
 .thinking__body { margin-top: 6px; padding: 10px 12px; border-radius: var(--mp-r-sm); background: var(--mp-surface-inset); color: var(--mp-ink-2); font-size: var(--mp-text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; cursor: text; }
 
 .notice { display: flex; align-items: center; gap: 12px; color: var(--mp-ink-3); font-size: var(--mp-text-xs); margin: 4px 0; }
@@ -297,3 +299,9 @@ button.toolcard__head:hover { background: var(--mp-surface-2); }
 
 /* Find in this session (UI-F06): above the transcript. */
 .chat__find { padding-top: 8px; flex: none; }
+
+/* Usage section charts (UsageCharts.tsx) */
+.usage-charts { display: grid; gap: 12px; margin-top: 12px; }
+.usage-charts__fig { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.usage-charts__fig > figcaption { font-size: 11.5px; color: var(--mp-ink-3); }
+.usage-charts__note { margin: 0; font-size: 11px; color: var(--mp-ink-3); }

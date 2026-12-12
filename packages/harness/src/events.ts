@@ -128,6 +128,22 @@ export type HarnessEventPayload =
       /** The run stopped while the request was open; nobody answered it. */
       cancelled?: boolean;
     }
+  | {
+      /**
+       * Auto mode's reviewer decided a call that would have asked (`AgentConfig.permissionReviewer`). `allow`: it ran
+       * without a prompt. `ask`: a normal `permission_requested` follows, with the reviewer's reason in it.
+       */
+      type: 'permission_reviewed';
+      toolCallId: string;
+      tool: string;
+      summary: string;
+      decision: 'allow' | 'ask';
+      reason: string;
+      /** Model that reviewed. */
+      model: string;
+      /** Auto policy kind the call falls under, when known. */
+      category?: string;
+    }
   | ({ type: 'ask_user' } & AskUserRequest)
   | { type: 'ask_user_resolved'; requestId: string; toolCallId: string; answer: string | string[]; cancelled: boolean; timedOut?: boolean }
   | { type: 'todo_updated'; todos: TodoItem[] }

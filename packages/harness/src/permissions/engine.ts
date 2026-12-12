@@ -3,7 +3,7 @@ import type { Environment, OsName } from '../env/types.js';
 import type { PermissionMode, Risk } from '../types.js';
 import { makePathContext, pathFacts, resolvePath, type PathContext, type PathFacts } from './paths.js';
 import { parseRule, ruleMatches, tryParseRules, type PermissionRule, type RuleSubject } from './rules.js';
-import { classifyCommand, classifyPowerShell, hasDangerousAssignment, type CommandClassification } from './shell-classify.js';
+import { classifyCommand, classifyPowerShell, hasDangerousAssignment, type CommandClassification, type CommandTag } from './shell-classify.js';
 import type { PermissionStore } from './store.js';
 
 export interface PermissionRuleSet {
@@ -11,6 +11,38 @@ export interface PermissionRuleSet {
   deny?: string[];
   ask?: string[];
 }
+
+/**
+ * The kinds of action Auto mode's policy covers. Shell-command kinds are the classifier's tags (`CommandTag`); the
+ * rest are tool calls: `edit_workspace` (edit/write inside the workspace), `workspace_commands` (builds, tests and
+ * other commands confined to the workspace), `web_fetch`, `web_search`, `notify` (`notify_me`), `mcp_write` (MCP
+ * tools that may change data) and `computer` (mouse and keyboard). `read_outside` and `write_outside` cover the file
+ * tools as well as shell commands.
+ */
+export type AutoCategory = CommandTag | 'edit_workspace' | 'workspace_commands' | 'web_fetch' | 'web_search' | 'notify' | 'mcp_write' | 'computer';
+
+/** Per kind of action: in Auto mode, run it without asking (`allow`) or ask first (`ask`). */
+export type AutoPolicy = Partial<Record<AutoCategory, 'allow' | 'ask'>>;
+
+/** Every kind, in a stable order. */
+export const AUTO_CATEGORIES: readonly AutoCategory[] = [
+  'read_outside', 'edit_workspace', 'write_outside', 'delete', 'delete_recursive', 'workspace_commands', 'run_outside', 'install', 'network',
+  'remote_read', 'remote_exec', 'git_sync', 'git_push', 'git_branches', 'containers', 'processes', 'unknown', 'web_fetch', 'web_search', 'notify',
+  'mcp_write', 'computer',
+];
+
+/** What Auto mode does when the host sets no policy: the behaviour before the policy existed. */
+export const DEFAULT_AUTO_POLICY: Readonly<Record<AutoCategory, 'allow' | 'ask'>> = Object.freeze({
+  read_outside: 'ask', edit_workspace: 'allow', write_outside: 'ask', delete: 'ask', delete_recursive: 'ask', workspace_commands: 'allow',
+  run_outside: 'ask', install: 'ask', network: 'ask', remote_read: 'ask', remote_exec: 'ask', git_sync: 'ask', git_push: 'ask', git_branches: 'ask',
+  containers: 'ask', processes: 'ask', unknown: 'ask', web_fetch: 'ask', web_search: 'allow', notify: 'allow', mcp_write: 'ask', computer: 'ask',
+});
+
+/**
+ * Danger-level findings a policy may lift. Everything else on the danger list (sudo, force pushes, `git reset --hard`,
+ * data sent to the network, ...) always asks in Auto mode, and catastrophic commands and protected paths are refused.
+ */
+const LIFTABLE_DANGER: ReadonlySet<CommandTag> = new Set(['delete_recursive']);
 
 export interface PermissionEngineOptions {
   mode?: PermissionMode;
@@ -49,6 +81,12 @@ export interface PermissionEngineOptions {
    * agent runs with the user's own environment (tokens included) and no sandbox.
    */
   envReadsAsk?: boolean;
+  /**
+   * Auto mode's per-kind policy (see {@link AutoCategory}); kinds left out keep {@link DEFAULT_AUTO_POLICY}, except
+   * `workspace_commands`, `web_fetch`, `web_search` and `notify`, which fall back to the older `autoApprove*` options.
+   * Deny rules, ask rules and protected paths still win over it.
+   */
+  autoPolicy?: AutoPolicy;
 }
 
 /**
@@ -144,6 +182,13 @@ export interface PermissionVerdict {
   suggestedRule: string | null;
   /** Rule that decided the outcome, if any. */
   matchedRule?: string;
+  /**
+   * An `ask` that came from Auto mode's defaults or policy, not from an ask rule, a tool that always asks or a
+   * protected path: a host's automatic reviewer (`AgentConfig.permissionReviewer`) may decide it instead of a person.
+   */
+  reviewable?: boolean;
+  /** The Auto policy kind that let the call run (or that it falls under), when there is one. */
+  autoCategory?: AutoCategory;
   classification?: CommandClassification;
 }
 
@@ -368,19 +413,22 @@ export class PermissionEngine {
     }
 
     // 6. Mode defaults.
-    const ask = (reason: string): PermissionVerdict => ({ ...base, behavior: 'ask', suggestedRule, reason });
-    const allow = (reason: string): PermissionVerdict => ({ ...base, behavior: 'allow', suggestedRule: null, reason });
+    const auto = mode === 'auto';
+    const ask = (reason: string, autoCategory?: AutoCategory): PermissionVerdict => ({ ...base, behavior: 'ask', suggestedRule, reason, ...(auto ? { reviewable: true } : {}), ...(autoCategory ? { autoCategory } : {}) });
+    const allow = (reason: string, autoCategory?: AutoCategory): PermissionVerdict => ({ ...base, behavior: 'allow', suggestedRule: null, reason, ...(autoCategory ? { autoCategory } : {}) });
+    /** Allowed by an Auto policy kind that differs from the built-in default: say so in the reason. */
+    const byPolicy = (category: AutoCategory, what: string) => allow(DEFAULT_AUTO_POLICY[category] === 'allow' ? what : `${what} (allowed by your Auto mode settings)`, category);
     // Harness-internal tools have no effect outside the harness. Their writes (the `memory` tool's write, update and
     // delete) follow the mode like any other change: they ask in ask mode and run in auto.
     if (q.internal) {
       // Global memory goes into the system prompt of every later session of this owner, in every project: text an
       // agent read (a cloned repository, a web page) must not plant standing instructions there unasked (SEC-26).
-      if (isWrite && q.tool === 'memory' && q.key === 'global') return ask('Changes global memory, which every later session reads.');
+      if (isWrite && q.tool === 'memory' && q.key === 'global') return { ...ask('Changes global memory, which every later session reads.'), reviewable: false };
       if (isWrite && mode !== 'auto') return ask('Changes saved data (memory).');
       return allow('harness-internal tool');
     }
 
-    if (alwaysAsk) return ask('Creates a scheduled task: an agent will run it later by itself, without you watching.');
+    if (alwaysAsk) return { ...ask('Creates a scheduled task: an agent will run it later by itself, without you watching.'), reviewable: false };
 
     switch (q.risk) {
       case 'read': {
@@ -388,40 +436,61 @@ export class PermissionEngine {
         if (!facts) return allow('read-only');
         if (facts.secret) return ask(`Reads ${facts.abs} (${facts.why}).`);
         if (facts.inWorkspace || facts.inTmp || facts.harmlessDevice || this.inReadRoots(facts.abs)) return allow('read inside the workspace');
-        return ask(`Reads ${facts.abs}, which is outside the workspace.`);
+        if (auto && this.autoAllows('read_outside')) return byPolicy('read_outside', 'read outside the workspace');
+        return ask(`Reads ${facts.abs}, which is outside the workspace.`, 'read_outside');
       }
       case 'write': {
-        if (q.external) return ask('Calls an external (MCP) tool that may change data.');
+        if (q.external) {
+          if (auto && this.autoAllows('mcp_write')) return byPolicy('mcp_write', 'external (MCP) tool');
+          return ask('Calls an external (MCP) tool that may change data.', 'mcp_write');
+        }
         if (mode === 'ask') return ask(facts ? `Writes ${facts.abs}.` : 'Changes files.');
         if (!facts) return ask('Changes files.');
-        if (facts.protectedWrite) return ask(`Writes ${facts.abs} (${facts.why}).`);
-        if (facts.inWorkspace) return allow('edit inside the workspace');
-        return ask(`Writes ${facts.abs}, which is outside the workspace.`);
+        if (facts.protectedWrite) return { ...ask(`Writes ${facts.abs} (${facts.why}).`), reviewable: false };
+        if (facts.inWorkspace) {
+          if (this.autoAllows('edit_workspace')) return allow('edit inside the workspace', 'edit_workspace');
+          return ask(`Writes ${facts.abs}. Your Auto mode settings ask before file edits.`, 'edit_workspace');
+        }
+        if (auto && this.autoAllows('write_outside')) return byPolicy('write_outside', 'write outside the workspace');
+        return ask(`Writes ${facts.abs}, which is outside the workspace.`, 'write_outside');
       }
       case 'exec': {
-        if (!cls) return ask(q.external ? 'Calls an external (MCP) tool.' : 'Runs a command.');
+        if (!cls) {
+          if (q.external && auto && this.autoAllows('mcp_write')) return byPolicy('mcp_write', 'external (MCP) tool');
+          return ask(q.external ? 'Calls an external (MCP) tool.' : 'Runs a command.', q.external ? 'mcp_write' : undefined);
+        }
         if (cls.level === 'safe') {
-          if (cls.readsEnvironment && this.options.envReadsAsk) return ask('Prints the environment variables (they may hold tokens) into the conversation.');
+          if (cls.readsEnvironment && this.options.envReadsAsk) return { ...ask('Prints the environment variables (they may hold tokens) into the conversation.'), reviewable: false };
           if (mode === 'auto' || this.options.askModeAllowsReadOnlyCommands !== false) return allow('read-only command');
           return ask('Runs a command.');
         }
         if (cls.level === 'workspace') {
-          if (mode === 'auto' && this.options.autoApproveWorkspaceCommands !== false) return allow('command confined to the workspace');
-          return ask(`Runs a command: ${cls.reason}.`);
+          if (auto && this.autoAllows('workspace_commands')) return allow('command confined to the workspace', 'workspace_commands');
+          return ask(`Runs a command: ${cls.reason}.`, 'workspace_commands');
         }
-        return ask(cls.level === 'ask' ? `Needs approval: ${cls.reason}.` : `Dangerous: ${cls.reason}.`);
+        if (auto) {
+          const covered = this.policyCoversCommand(cls);
+          if (covered) {
+            const named = covered.filter((c) => DEFAULT_AUTO_POLICY[c] !== 'allow');
+            return allow(`${cls.reason} (allowed by your Auto mode settings${named.length ? `: ${named.join(', ')}` : ''})`, named[0] ?? covered[0]);
+          }
+        }
+        const tag = cls.findings.find((f) => f.level === cls.level && f.tag)?.tag;
+        const verdict = ask(cls.level === 'ask' ? `Needs approval: ${cls.reason}.` : `Dangerous: ${cls.reason}.`, tag);
+        return cls.level === 'catastrophic' ? { ...verdict, reviewable: false } : verdict;
       }
       case 'network': {
-        if (mode === 'auto') {
-          if (q.tool === 'web_search' && this.options.autoApproveWebSearch !== false) return allow('web search');
-          if (q.tool === 'web_fetch' && this.options.autoApproveWebFetch) return allow('web fetch');
-          if (q.tool === 'notify_me' && this.options.autoApproveNotify !== false) return allow('message to your own chats');
+        if (auto) {
+          if (q.tool === 'web_search' && this.autoAllows('web_search')) return allow('web search', 'web_search');
+          if (q.tool === 'web_fetch' && this.autoAllows('web_fetch')) return allow('web fetch', 'web_fetch');
+          if (q.tool === 'notify_me' && this.autoAllows('notify')) return allow('message to your own chats', 'notify');
         }
-        if (q.tool === 'notify_me') return ask('Sends you a message on your linked chat apps.');
-        return ask(q.url ? `Fetches ${q.url}.` : 'Uses the network.');
+        if (q.tool === 'notify_me') return ask('Sends you a message on your linked chat apps.', 'notify');
+        return ask(q.url ? `Fetches ${q.url}.` : 'Uses the network.', q.tool === 'web_fetch' ? 'web_fetch' : q.tool === 'web_search' ? 'web_search' : undefined);
       }
       case 'computer':
-        return ask('Controls the mouse and keyboard.');
+        if (auto && this.autoAllows('computer')) return byPolicy('computer', 'computer control');
+        return ask('Controls the mouse and keyboard.', 'computer');
     }
   }
 
@@ -446,6 +515,47 @@ export class PermissionEngine {
       case 'computer':
         return `Controlling the mouse and keyboard is not allowed. ${tail}`;
     }
+  }
+
+  /** Auto mode's answer for one kind of action. */
+  autoAllows(category: AutoCategory): boolean {
+    const set = this.options.autoPolicy?.[category];
+    if (set) return set === 'allow';
+    switch (category) {
+      case 'workspace_commands':
+        return this.options.autoApproveWorkspaceCommands !== false;
+      case 'web_fetch':
+        return !!this.options.autoApproveWebFetch;
+      case 'web_search':
+        return this.options.autoApproveWebSearch !== false;
+      case 'notify':
+        return this.options.autoApproveNotify !== false;
+      default:
+        return DEFAULT_AUTO_POLICY[category] === 'allow';
+    }
+  }
+
+  /**
+   * In Auto mode, may a command the classifier would ask about run under the policy? Every finding above `safe` must
+   * be covered: workspace-level ones by `workspace_commands`, ask-level ones by their tag, danger-level ones only by a
+   * liftable tag. Returns the kinds that cover it, or null.
+   */
+  private policyCoversCommand(cls: CommandClassification): AutoCategory[] | null {
+    if (cls.level === 'catastrophic' || cls.parsed.unparseable) return null;
+    const used = new Set<AutoCategory>();
+    for (const f of cls.findings) {
+      if (f.level === 'safe') continue;
+      if (f.level === 'workspace') {
+        if (!this.autoAllows('workspace_commands')) return null;
+        used.add('workspace_commands');
+        continue;
+      }
+      if (!f.tag || f.level === 'catastrophic') return null;
+      if (f.level === 'danger' && !LIFTABLE_DANGER.has(f.tag)) return null;
+      if (!this.autoAllows(f.tag)) return null;
+      used.add(f.tag);
+    }
+    return [...used];
   }
 
   private matchesExtraProtected(abs: string): boolean {

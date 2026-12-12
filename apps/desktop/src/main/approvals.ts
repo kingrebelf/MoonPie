@@ -87,6 +87,27 @@ export class ApprovalsHub {
     this.changed();
   }
 
+  /** Auto mode's reviewer let a call run without a prompt: log it next to the person's own decisions. */
+  logReviewed(info: { source: 'session' | 'fleet'; label: string; workspace: string; tool: string; summary: string; reason: string; mode: PermissionMode; incognito?: boolean }): void {
+    if (info.incognito) return;
+    const entry: PermissionLogEntry = {
+      ts: Date.now(),
+      source: info.source,
+      label: info.label,
+      workspace: info.workspace,
+      tool: info.tool,
+      summary: info.summary,
+      risk: '',
+      dangerous: false,
+      decision: 'reviewer_allow',
+      scope: null,
+      rule: null,
+      feedback: info.reason,
+      mode: info.mode,
+    };
+    this.log.append(entry);
+  }
+
   /** Drop requests that can no longer be answered (the run ended). */
   dropPrefix(prefix: string): void {
     let any = false;

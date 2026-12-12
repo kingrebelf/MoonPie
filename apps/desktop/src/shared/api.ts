@@ -47,6 +47,7 @@ import type {
   UpdateStatus,
   PreviousVersion,
 } from './types.js';
+import { AutoModeInputSchema } from './auto-mode.js';
 import { scheduleChannels } from './schedules-api.js';
 import { webhookChannels } from './webhooks-api.js';
 import { trainingChannels } from './training-api.js';
@@ -166,7 +167,7 @@ export const SettingsPatchSchema = z
         model: z.string().min(1).max(200),
         permissionMode: PermissionModeSchema,
         contextWindow: z.number().int().min(2048).max(2_000_000),
-        maxTurns: z.number().int().min(1).max(5000),
+        maxTurns: z.number().int().min(0).max(100_000),
       })
       .partial(),
     /** Global sampling: every field of a sampling layer (shared/agent-prefs.ts). */
@@ -528,6 +529,7 @@ export const api = {
   'permissions.setProtected': ch<PermissionsState>()(
     z.object({ enabled: z.boolean(), extra: z.array(text(500)).max(200), autoApproveWebFetch: z.boolean().optional() }),
   ),
+  'permissions.setAuto': ch<PermissionsState>()(AutoModeInputSchema),
   'permissions.checkRule': ch<{ ok: boolean; error?: string }>()(z.object({ rule: text(500) })),
   'permissions.log': ch<{ entries: PermissionLogEntry[] }>()(z.object({ limit: z.number().int().min(1).max(2000).optional() })),
   'permissions.clearLog': ch<void>()(none),

@@ -37,8 +37,8 @@ export const AgentProfileSchema = z.object({
   permission_mode: z.enum(AGENT_PROFILE_PERMISSION_MODES).default('inherit').describe("`inherit`, `read-only` (no file changes, read-only commands only), `ask` or `auto`; never above the session's mode."),
   /** Added to the sub-agent's system prompt. */
   system_prompt: z.string().max(AGENT_PROFILE_LIMITS.maxPromptChars).optional().describe("Instructions added to the sub-agent's system prompt."),
-  /** Turn limit of one sub-agent run. Missing: the harness default (half the parent's, at least 10). */
-  max_turns: z.number().int().min(1).max(AGENT_PROFILE_LIMITS.maxTurns).optional().describe("Turn limit of one run. Unset: half the session's limit, at least 10."),
+  /** Turn limit of one sub-agent run. Missing: half the parent's, at least 10; none when the parent has none. */
+  max_turns: z.number().int().min(1).max(AGENT_PROFILE_LIMITS.maxTurns).optional().describe("Turn limit of one run. Unset: half the session's limit, at least 10; none when the session has none."),
 });
 export type AgentProfile = z.infer<typeof AgentProfileSchema>;
 export type AgentProfileInput = z.input<typeof AgentProfileSchema>;

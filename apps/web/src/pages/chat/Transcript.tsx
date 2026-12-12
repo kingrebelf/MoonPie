@@ -6,6 +6,7 @@ import { AnimatedNumber, Button, ErrorBoundary, IconButton, IconThinking, IconTi
 import { Sparkline } from '@moonpie/ui/charts';
 import { Markdown as MarkdownView } from '@moonpie/ui/markdown';
 import { TranscriptFind, argsText, type FindEntry } from '@moonpie/ui/transcript-find';
+import { FollowToggle, useFollow, useFollowBox } from '@moonpie/ui/follow';
 import type { LiveRun } from './lib/engine';
 
 /**
@@ -83,10 +84,9 @@ function ThinkingBlock({ text, live, ms, autoOpen }: { text: string; live: boole
     const t = window.setInterval(() => setTick((n) => n + 1), 1000);
     return () => window.clearInterval(t);
   }, [live]);
-  useLayoutEffect(() => {
-    const el = body.current;
-    if (live && open && el) el.scrollTop = el.scrollHeight;
-  }, [text, live, open]);
+  // Keeps the newest thinking in view as it streams, unless the "Auto-scroll" box is unticked.
+  const [follow] = useFollow('thinking');
+  const { onScroll } = useFollowBox(body, `${text.length}:${open}`, live && open, follow);
   const secs = live ? Math.max(0, Math.round((Date.now() - started.current) / 1000)) : ms !== null ? Math.max(1, Math.round(ms / 1000)) : null;
   void tick;
   return (
@@ -102,7 +102,8 @@ function ThinkingBlock({ text, live, ms, autoOpen }: { text: string; live: boole
       <AnimatePresence initial={false}>
         {open && (
           <motion.div key="b" className="chat-think__wrap" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="chat-think__body" ref={body} tabIndex={0} role="region" aria-label="Thinking">
+            {live && <div className="chat-think__tools"><FollowToggle kind="thinking" /></div>}
+            <div className="chat-think__body" ref={body} onScroll={onScroll} tabIndex={0} role="region" aria-label="Thinking">
               {text}
             </div>
           </motion.div>
@@ -257,19 +258,22 @@ function LiveStats({ run }: { run: LiveRun }) {
   if (run.firstTokenAt === null) return null;
   const secs = Math.max(0, Math.round((Date.now() - run.firstTokenAt) / 1000));
   return (
-    <div className="chat-live" aria-hidden>
-      <span className="chat-live__icon"><IconTokens size={16} /></span>
-      <span className="chat-live__rate mp-num">
-        <AnimatedNumber value={run.rate ?? 0} duration={380} format={(v) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1))} />
-        <span className="chat-live__unit">tok/s</span>
+    <div className="chat-live">
+      <span className="chat-live__stats" aria-hidden>
+        <span className="chat-live__icon"><IconTokens size={16} /></span>
+        <span className="chat-live__rate mp-num">
+          <AnimatedNumber value={run.rate ?? 0} duration={380} format={(v) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1))} />
+          <span className="chat-live__unit">tok/s</span>
+        </span>
+        <span className="chat-live__spark">
+          <Sparkline data={run.rateHistory} version={run.rateVersion} height={20} width={72} color="var(--mp-violet)" area dot pulse min={0} />
+        </span>
+        <span className="chat-live__sep" />
+        <span className="mp-num">{run.tokens.toLocaleString('en-US')} tokens</span>
+        <span className="chat-live__sep" />
+        <span className="mp-num">{secs} s</span>
       </span>
-      <span className="chat-live__spark">
-        <Sparkline data={run.rateHistory} version={run.rateVersion} height={20} width={72} color="var(--mp-violet)" area dot pulse min={0} />
-      </span>
-      <span className="chat-live__sep" />
-      <span className="mp-num">{run.tokens.toLocaleString('en-US')} tokens</span>
-      <span className="chat-live__sep" />
-      <span className="mp-num">{secs} s</span>
+      <FollowToggle kind="answer" className="chat-live__follow" />
     </div>
   );
 }
@@ -569,6 +573,8 @@ export function Transcript({ convId, messages, forks, run, busy, showThinking, m
   const [away, setAway] = useState(false);
   const [preview, setPreview] = useState<ChatAttachment | null>(null);
   const reduce = useReducedMotionConfig();
+  // "Auto-scroll" beside the live stats: off, the answer streams in without moving the view.
+  const [followAnswer] = useFollow('answer');
 
   const toBottom = (smooth: boolean) => {
     const el = scroller.current;
@@ -582,9 +588,9 @@ export function Transcript({ convId, messages, forks, run, busy, showThinking, m
     toBottom(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convId]);
-  // Follow the stream while the reader is at the bottom.
+  // Follow the stream while the reader is at the bottom (and has not turned auto-scroll off).
   useLayoutEffect(() => {
-    if (stuck.current) toBottom(false);
+    if (stuck.current && followAnswer) toBottom(false);
   });
   const lastCount = useRef(messages.length);
   useEffect(() => {

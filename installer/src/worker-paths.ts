@@ -18,6 +18,7 @@ export const WORKER_PATH_DEFAULTS: Readonly<Record<string, string>> = {
   MOONPIE_TORCH_HOME: '${HOME}/.cache/torch',
   MOONPIE_VIDEO_SOURCE: '${MOONPIE_RUNTIME}/models/video-source',
   MOONPIE_IMAGE_TORCH_SITE: '${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages',
+  MOONPIE_ZIMAGE_MODEL: '${MOONPIE_HF_HOME}/hub/models--Tongyi-MAI--Z-Image-Turbo/snapshots/f332072aa78be7aecdf3ee76d5c247082da564a6',
   MOONPIE_VOICE_ENVS: '${MOONPIE_RUNTIME}/envs',
   MOONPIE_VOICE_MODELS: '${MOONPIE_RUNTIME}/models/voice',
   MOONPIE_MUSIC_ENVS: '${MOONPIE_RUNTIME}/envs',

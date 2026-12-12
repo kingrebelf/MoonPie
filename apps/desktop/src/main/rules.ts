@@ -1,6 +1,7 @@
 /** Permission rules editor: global rules (the harness's permissions.json) and per-workspace rules (settings). */
 import { parseRule, type FilePermissionStore } from '@moonpie/harness';
 import type { PermissionsState, RuleSet } from '../shared/types.js';
+import { splitPolicy, type AutoModeInput } from '../shared/auto-mode.js';
 import { AppError, type AppContext } from './context.js';
 
 export function checkRule(rule: string): { ok: boolean; error?: string } {
@@ -38,6 +39,8 @@ export class RulesService {
       workspaces: p.workspaces,
       protectedPaths: p.protectedPaths,
       autoApproveWebFetch: p.autoApproveWebFetch,
+      auto: p.auto,
+      autoSubmit: this.ctx.settings.value.browser.autoSubmit,
     };
   }
 
@@ -68,6 +71,17 @@ export class RulesService {
   async removeWorkspace(scope: string): Promise<PermissionsState> {
     this.ctx.settings.update((s) => {
       delete s.permissions.workspaces[scope];
+    });
+    return this.get();
+  }
+
+  /** Settings > Permissions > Auto mode: the per-kind policy (both extras included) and the reviewer. */
+  async setAuto(input: AutoModeInput): Promise<PermissionsState> {
+    const split = splitPolicy(input.policy);
+    this.ctx.settings.update((s) => {
+      s.permissions.auto = { policy: split.policy, reviewer: { ...input.reviewer, model: input.reviewer.model?.trim() || null, instructions: input.reviewer.instructions.trim() } };
+      s.permissions.autoApproveWebFetch = split.autoApproveWebFetch;
+      s.browser.autoSubmit = split.autoSubmit;
     });
     return this.get();
   }

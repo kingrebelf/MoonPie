@@ -415,7 +415,7 @@ export const POOL_HELP: HelpTable = {
   },
   'pool.models': {
     title: 'Generator models',
-    summary: 'One entry per generator worker, by worker id (`image`, `cutout`, `3d`, `3d-post`, `sound`, `sound-sa3`, `sound-post`, `video`, `avatar`, `voice`).',
+    summary: 'One entry per generator worker, by worker id (`image`, `image-zimage`, `cutout`, `3d`, `3d-post`, `sound`, `sound-sa3`, `sound-post`, `video`, `avatar`, `voice`).',
     details:
       'The key is the worker id. Every field you leave out comes from the worker\'s `manifest.json`. A model that cannot be registered (missing manifest, no existing GPU) is listed under problems on the pool page. Most fields are placement and sizing; `spawn` and `manifest` decide what program runs.',
     when: 'Review homes and eligible GPUs on a machine that is not the 4-GPU reference layout, and adjust VRAM numbers if your measurements differ.',

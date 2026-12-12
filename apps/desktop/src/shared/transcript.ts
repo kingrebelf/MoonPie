@@ -90,6 +90,8 @@ export interface ToolItem {
   durationMs: number | null;
   imageCount: number;
   permission: PermissionView | null;
+  /** Auto mode's reviewer decided this call (`permission_reviewed`). */
+  reviewed?: { decision: 'allow' | 'ask'; reason: string; model: string } | null;
   question: QuestionView | null;
   subagents: SubagentView[];
 }
@@ -109,6 +111,18 @@ export interface NoticeItem {
 
 export type TranscriptItem = UserItem | AssistantItem | ToolItem | NoticeItem;
 
+/** One model request of this agent, from its `usage` event (for the Usage charts). */
+export interface RequestUsage {
+  ts: number;
+  /** Prompt tokens, cached part included. */
+  prompt: number;
+  cached: number;
+  output: number;
+}
+
+/** Requests kept per transcript for the charts; older ones fall off the front. */
+export const REQUEST_LOG_MAX = 400;
+
 export interface Transcript {
   rootAgentId: string | null;
   items: TranscriptItem[];
@@ -116,6 +130,8 @@ export interface Transcript {
   statusDetail: string;
   todos: TodoItem[];
   usage: { last: Usage; total: Usage; totalWithSubagents: Usage } | null;
+  /** This agent's own requests, oldest first (sub-agents keep theirs in their own transcript). */
+  requestLog: RequestUsage[];
   contextTokens: number;
   contextWindow: number;
   /** Position in the model queue while waiting; null when not waiting. */
@@ -141,6 +157,7 @@ export function emptyTranscript(): Transcript {
     statusDetail: '',
     todos: [],
     usage: null,
+    requestLog: [],
     contextTokens: 0,
     contextWindow: 0,
     queuePosition: null,
@@ -324,6 +341,8 @@ function reduce(t: Transcript, e: HarnessEvent): Transcript {
       const next = upsertTool(t, e.toolCallId, e.ts, (tool) => ({ ...tool, permission: { request, decision: null } }), { name: e.tool, args: e.args, summary: e.summary, risk: e.risk });
       return { ...next, pendingPermissions: [...t.pendingPermissions.filter((p) => p.requestId !== e.requestId), request] };
     }
+    case 'permission_reviewed':
+      return upsertTool(t, e.toolCallId, e.ts, (tool) => ({ ...tool, reviewed: { decision: e.decision, reason: e.reason, model: e.model } }), { name: e.tool, summary: e.summary });
     case 'permission_resolved': {
       const next = upsertTool(t, e.toolCallId, e.ts, (tool) =>
         tool.permission
@@ -343,8 +362,11 @@ function reduce(t: Transcript, e: HarnessEvent): Transcript {
     }
     case 'todo_updated':
       return { ...t, todos: e.todos };
-    case 'usage':
-      return { ...t, usage: { last: e.last, total: e.total, totalWithSubagents: e.totalWithSubagents }, contextTokens: e.contextTokens, contextWindow: e.contextWindow };
+    case 'usage': {
+      const req: RequestUsage = { ts: e.ts, prompt: e.last.promptTokens, cached: e.last.cachedTokens, output: e.last.completionTokens };
+      const log = t.requestLog.length >= REQUEST_LOG_MAX ? [...t.requestLog.slice(1 - REQUEST_LOG_MAX), req] : [...t.requestLog, req];
+      return { ...t, usage: { last: e.last, total: e.total, totalWithSubagents: e.totalWithSubagents }, requestLog: log, contextTokens: e.contextTokens, contextWindow: e.contextWindow };
+    }
     case 'queue_position':
       return { ...t, queuePosition: e.position > 0 ? e.position : null, queueSource: e.position > 0 ? e.source : null };
     case 'llm_retry':

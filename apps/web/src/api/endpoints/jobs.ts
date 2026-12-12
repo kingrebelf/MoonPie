@@ -6,6 +6,7 @@
  * Every path starts with `/v1/`, so `configureTransport({ prefix })` moves the whole module under `/api/studio` for
  * the focused studio entry.
  */
+import type { CapabilitiesResponse } from '@moonpie/shared';
 import type { JobCallbackRedeliver, OwnerView, TranslateOptions, TranslatePreview, TranslateRequest, MusicMix, MusicMixView, CoverRequest, SongCover } from '@moonpie/shared';
 import type {
   AssetRequest, CutoutRequest, EngineList, ImageLibrary, ImageRequest, JobCreated, JobDeleted, JobKind, JobList,
@@ -169,6 +170,8 @@ export const studio = {
   imageDerive: (id: string, body: ImageDeriveRequest, o?: CallOptions) => post<JobView>(path(ROUTES.imageDerive, { id }), body, o),
   asset3d: (body: AssetRequest, o?: CallOptions) => post<JobCreated>(ROUTES.assets, body, o),
   engines: (o?: CallOptions) => get<EngineList>(ROUTES.engines, o),
+  /** `GET /v1/capabilities`: installed generators and their engines (the Image Studio's model picker). */
+  capabilities: (o?: CallOptions) => get<CapabilitiesResponse>('/v1/capabilities', o),
   sound: (body: SoundRequest, o?: CallOptions) => post<JobCreated>(ROUTES.sounds, body, o),
   video: (body: VideoRequest, o?: CallOptions) => post<JobCreated>(ROUTES.videos, body, o),
   music: (body: MusicRequest, o?: CallOptions) => post<JobCreated>(ROUTES.music, body, o),

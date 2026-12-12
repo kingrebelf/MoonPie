@@ -76,7 +76,7 @@ export const AgentSessionSchema = mirror<AgentSession>()(
     created_at: seconds, updated_at: seconds, owner: actorId, permission_mode: mode, archived: z.boolean(), message_count: count, usage: AgentUsageSchema, turns: count, tool_calls: count, error: z.string().nullable(),
     last_seq: count, loaded: z.boolean(), pending_permissions: z.array(AgentPermissionRequestSchema), pending_questions: z.array(AgentQuestionSchema),
     sandbox: z.strictObject({ backend, secure: z.boolean(), network }),
-    options: z.strictObject({ system_prompt: z.string().nullable(), tools: z.array(z.string()).nullable(), max_turns: z.number().int().min(1), max_tokens: z.number().int().nullable(), token_budget: z.number().int().nullable() }),
+    options: z.strictObject({ system_prompt: z.string().nullable(), tools: z.array(z.string()).nullable(), max_turns: z.number().int().min(0), turns_v2: z.boolean().optional(), max_tokens: z.number().int().nullable(), token_budget: z.number().int().nullable() }),
   }),
 );
 
@@ -199,7 +199,7 @@ export const AgentsInfoSchema = mirror<AgentsInfo>()(
   z.strictObject({
     sandbox: SandboxInfoSchema,
     policy: z.strictObject({
-      max_mode: mode, default_mode: mode, max_turns: z.number().int().min(1), max_concurrent: z.number().int().min(1), max_projects: count, project_max_bytes: count, project_max_files: count, max_file_bytes: count,
+      max_mode: mode, default_mode: mode, max_turns: z.number().int().min(0), max_concurrent: z.number().int().min(1), max_projects: count, project_max_bytes: count, project_max_files: count, max_file_bytes: count,
       fleet_max_tasks: z.number().int().min(1), fleet_max_concurrency: z.number().int().min(1), git_clone: z.boolean(), web_tools: z.boolean(),
     }),
     tools: z.array(z.string().min(1)), templates: z.array(ProjectTemplateInfoSchema), running: z.strictObject({ mine: count, server: count }),

@@ -144,6 +144,13 @@
 .mp-check input:checked + .mp-check__box { background: var(--mp-violet-strong); border-color: transparent; color: var(--mp-on-strong, #fff); transform: scale(1.04); }
 .mp-check input:focus-visible + .mp-check__box { outline: 2px solid var(--mp-focus); outline-offset: 2px; }
 
+/* Auto-scroll checkbox (follow/index.tsx): a small one that sits in a header or beside live stats. */
+.mp-follow { display: inline-flex; flex: none; font-size: var(--mp-text-xs); font-weight: 500; color: var(--mp-ink-3); }
+.mp-follow .mp-check { gap: 6px; }
+.mp-follow .mp-check__box { width: 14px; height: 14px; border-radius: 4px; }
+.mp-follow .mp-check__box svg { width: 10px; height: 10px; }
+.mp-follow:hover { color: var(--mp-ink-1); }
+
 /* Slider */
 .mp-slider { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mp-slider__head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--mp-text-sm); color: var(--mp-ink-2); font-weight: 600; }

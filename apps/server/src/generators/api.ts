@@ -17,7 +17,7 @@ import { minAlpha } from './media.js';
 import { sseEvent } from '../util/sse.js';
 import { mimeFor, safeStem, sendFile, type GeneratorsConfig } from './files.js';
 import { TERMINAL, type JobRecord, type JobService } from './jobs.js';
-import { ENGINES_3D, KOKORO_FALLBACK, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, VIDEO_FPS, VIDEO_QUALITY, VIDEO_SIZES, voiceSwapOptions, type Caller, type Generators, type VoiceSwapOptions, type VoiceSwapVoice } from './kinds.js';
+import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, VIDEO_FPS, VIDEO_QUALITY, VIDEO_SIZES, voiceSwapOptions, type Caller, type Generators, type VoiceSwapOptions, type VoiceSwapVoice } from './kinds.js';
 import { lyricsMessages, parseLyrics, type LyricsAsk } from './music.js';
 import { sniff } from './uploads.js';
 import { EXPORT_FORMATS_3D, callerBuildOptions, callerSegmentOptions, listedExportFormats } from './build-options.js';
@@ -191,7 +191,8 @@ export class Api {
     if (record.kind === 'image' || record.kind === 'cutout') {
       return {
         ...common,
-        model: this.pool.worker('image')?.manifest.model_id ?? 'black-forest-labs/FLUX.2-klein-4B',
+        model: this.pool.worker(record.kind === 'image' ? record.model : 'image')?.manifest.model_id ?? (record.model === 'image-zimage' ? 'Tongyi-MAI/Z-Image-Turbo' : 'black-forest-labs/FLUX.2-klein-4B'),
+        engine: pub.engine ?? 'klein',
         prompt: pub.prompt ?? null,
         width: result.width ?? pub.width ?? null,
         height: result.height ?? pub.height ?? null,
@@ -1470,7 +1471,14 @@ export class Api {
     if (studio === 'images') {
       const image = this.modelState('image');
       const ok = image.state !== 'failed' && image.state !== 'offline';
-      return { ok, model: this.pool.worker('image')?.manifest.model_id ?? 'black-forest-labs/FLUX.2-klein-4B', visible_gpu: image.gpu === null ? null : (this.pool.snapshot().gpus.find((gpu) => gpu.index === image.gpu)?.name ?? null), gpu: image.gpu, queued: this.activeCount(['image', 'cutout']), model_state: image.state };
+      // Each picture engine and its state (`engines`), as for sound; the top-level fields stay Klein's (the default).
+      const engines: Record<string, unknown> = {};
+      for (const [id, engine] of Object.entries(IMAGE_ENGINES)) {
+        if (id !== 'klein' && !this.pool.hasGenerator(engine.model)) continue;
+        const state = this.modelState(engine.model);
+        engines[id] = { state: state.state === 'standby' ? 'ready' : state.state, error: state.error, label: engine.label, license: engine.license, steps: engine.steps, max_references: engine.max_references, loaded: state.state === 'ready', gpu: state.gpu };
+      }
+      return { ok, model: this.pool.worker('image')?.manifest.model_id ?? 'black-forest-labs/FLUX.2-klein-4B', visible_gpu: image.gpu === null ? null : (this.pool.snapshot().gpus.find((gpu) => gpu.index === image.gpu)?.name ?? null), gpu: image.gpu, queued: this.activeCount(['image', 'cutout']), model_state: image.state, engines };
     }
     if (studio === '3d') {
       const state = this.engines().engines as { id: string; available: boolean; queued: number; reason: string | null; eligible_gpus: number[] }[];
@@ -1508,7 +1516,12 @@ export class Api {
 
   /** `GET /v1/models` of a legacy service. */
   models(studio: Studio): Record<string, unknown> {
-    if (studio === 'images') return { data: [{ id: this.pool.worker('image')?.manifest.model_id ?? 'black-forest-labs/FLUX.2-klein-4B', object: 'model', license: 'Apache-2.0', max_size: 1536, max_references: 4 }] };
+    if (studio === 'images') {
+      const extra = Object.entries(IMAGE_ENGINES).filter(([id, engine]) => id !== 'klein' && this.pool.hasGenerator(engine.model))
+        .map(([id, engine]) => ({ id: this.pool.worker(engine.model)?.manifest.model_id ?? engine.label, object: 'model', engine: id, name: engine.label, license: engine.license, max_size: 1536, max_references: engine.max_references, default_steps: engine.steps }));
+      // Klein's entry keeps the legacy service's shape; other engines follow it with their `engine` id.
+      return { data: [{ id: this.pool.worker('image')?.manifest.model_id ?? 'black-forest-labs/FLUX.2-klein-4B', object: 'model', license: 'Apache-2.0', max_size: 1536, max_references: 4 }, ...extra] };
+    }
     if (studio === '3d') return { data: (this.engines().engines as { name: string; available: boolean }[]).filter((engine) => engine.available).map((engine) => ({ id: engine.name, object: 'model' })) };
     if (studio === 'sound') {
       return {

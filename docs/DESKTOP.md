@@ -648,7 +648,7 @@ Onboarding offers the two presets from the code:
 Later you can pick any model id the server lists. Per session: the model button under the message
 box, or `/model <name>`. Default for new sessions and fleets: Settings, "Models and sampling".
 Context size and image support reported by the server are remembered per model; values you set by
-hand win. The default context window is 32768 tokens and the default limit is 2000 turns per run.
+hand win. The default context window is 32768 tokens and runs have no turn limit by default (Settings, "Turns per run"; 0 = no limit).
 
 The last onboarding step before "Ready" chooses the default permission mode
 ([section 5](#5-permission-modes)).
@@ -904,8 +904,24 @@ the window is not in front, and the tray icon counts waiting approvals.
 | In this workspace | `settings.json`, under `permissions.workspaces`, keyed by `local:<folder>`, `container:<folder>`, `ssh:<hostId>:<folder>` or `project:<serverId>:<projectId>` | Permanent |
 | Everywhere | `harness/permissions.json` in the data folder | Permanent |
 
-The Rules screen has four tabs: Modes, Rules, Protected paths, Decision log.
+The Rules screen has five tabs: Modes, Auto mode, Rules, Protected paths, Decision log.
 
+- Auto mode (also Settings → Permissions → "Choose what Auto mode may do without asking"): one
+  switch per kind of action, saying whether Auto mode runs it without asking. Files (read anywhere,
+  edit in the workspace, write elsewhere), deleting (single files, folders recursively; only targets
+  inside the workspace), commands (builds and tests, installs, downloads, scripts elsewhere, Docker,
+  stopping a process, unknown commands), git (fetch and pull, push, branches and rebase), other
+  computers (`ssh host <read-only command>`, or any command), web (pages, search, browser forms,
+  `notify_me`), MCP tools that change data, and computer control. Three presets set the switches:
+  Careful (the built-in default), Fewer prompts and Hands-off. A command runs only when every part of
+  it is switched on; `sudo`, force pushes, discarding git work and sending data to the network always
+  ask, and protected paths, deny rules and ask rules still win. Stored in `settings.json` under
+  `permissions.auto`.
+  The Auto mode reviewer (off by default) lets a model decide what would still ask: it reads the
+  action and your last request and either lets it run or passes it to you with its reason. Pick the
+  model, how strict it is (Cautious, Balanced, Relaxed), whether it may judge danger-list actions,
+  and your own guidance in plain words. Each action it lets through is in the Decision log as
+  "Reviewer allowed" and on the tool card in the session.
 - Rules: edit the global lists and the lists of each workspace. There are three lists: Allow, Ask,
   Deny. Deny wins over ask, ask wins over allow. Rule syntax is `tool(pattern)`, for example
   `bash(npm test:*)`, `edit(src/**)`, `web_fetch(domain:docs.example.com)`, `computer(screenshot)`,
@@ -916,7 +932,8 @@ The Rules screen has four tabs: Modes, Rules, Protected paths, Decision log.
   (`~/.ssh`, `~/.aws`, `~/.gnupg`, key files, another project's `.env`), by a file tool or by a
   command that names them (`cat ~/.ssh/id_rsa`, `curl -d @~/.aws/credentials`). `ssh -i <key>` and
   the workspace's own `.env` are not affected. You can add your own globs (they block writes).
-- "Web pages in Auto mode": lets `web_fetch` run without asking in Auto. Off by default.
+- "Web pages in Auto mode": lets `web_fetch` run without asking in Auto. Off by default. The same
+  switch is on the Auto mode tab.
 - Decision log: every answer you gave, in `logs/permissions.jsonl`. It can be cleared.
 
 ### Hooks
@@ -1664,7 +1681,7 @@ The Server screen's **Manage models** opens this screen; the icon next to it ope
 | Section | What it holds | Defaults |
 | --- | --- | --- |
 | Servers and keys | Server profiles, the active server, how keys are stored | none |
-| Models and sampling | Default model; context size, image input and sampling ("Tune") per model; default context window; turns per run; thinking, temperature, top-p, top-k, min-p, max output tokens, repeat, presence and frequency penalty, seed | `qwen3.8-27b`, 32768 tokens, 2000 turns, sampling left to the server |
+| Models and sampling | Default model; context size, image input and sampling ("Tune") per model; default context window; turns per run; thinking, temperature, top-p, top-k, min-p, max output tokens, repeat, presence and frequency penalty, seed | `qwen3.8-27b`, 32768 tokens, no turn limit (0), sampling left to the server |
 | Agent tuning | Limits of the agent loop: compaction, loop detection, tool limits, sub-agents, `web_fetch`, ask-mode shortcuts, model retries. See [Agent tuning](#agent-tuning) | the harness defaults |
 | Custom instructions | Text added to every agent's system prompt: one for every session, and one per workspace | none |
 | Appearance | Mode (dark, light, follow the system), palette (14 built in, or one you build), background effects, motion, density, corner radius, text size; import and export of theme files. See [THEMES.md](THEMES.md) | dark, the `moonpie` palette, full background, motion follows the system, comfortable, soft corners, 100 % |

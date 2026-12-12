@@ -313,7 +313,7 @@ export function ScheduleEditor({ open, onClose, target, schedule, info, projects
 
             <div className="sc-grid2">
               <Field label="Max turns" optional error={shown('maxTurns')}>
-                <Input type="number" inputMode="numeric" min={1} placeholder={isLocal ? `default (${settings.defaults.maxTurns})` : 'server default'} value={t.maxTurns} onChange={(e) => setTask({ maxTurns: e.target.value })} />
+                <Input type="number" inputMode="numeric" min={1} placeholder={isLocal ? `default (${settings.defaults.maxTurns || "no limit"})` : 'server default'} value={t.maxTurns} onChange={(e) => setTask({ maxTurns: e.target.value })} />
               </Field>
               <Field label="Token budget" optional error={shown('tokenBudget')} hint="The run stops when the session has used this many.">
                 <Input type="number" inputMode="numeric" min={1} placeholder="no budget" value={t.tokenBudget} onChange={(e) => setTask({ tokenBudget: e.target.value })} suffix={<span className="sc-suffix">tokens</span>} />

@@ -10,6 +10,7 @@ import type {
   AgentHarnessEvent, AgentPermissionMode, AgentPermissionRequest, AgentQuestion, AgentRunSummary, AgentSession, AgentSessionState,
   AgentSessionContext, AgentStreamEvent, AgentTranscript, AgentUsage, AgentsConfig, ContextConnector, PriorityClass, ProjectMcpServer,
 } from '@moonpie/shared';
+import { effectiveMaxTurns } from '@moonpie/shared';
 import type { Principal } from '../auth/principal.js';
 import type { AppContext } from '../context.js';
 import { ApiError, badRequest, notFound } from '../http/errors.js';
@@ -726,7 +727,9 @@ export class SessionManager {
       options: {
         system_prompt: input.system_prompt?.trim() || null,
         tools: input.tools ?? null,
-        max_turns: Math.min(input.max_turns ?? config.sessions.default_max_turns, config.sessions.max_turns),
+        // What the client asked for (0: none). The limit itself is worked out per run (effectiveMaxTurns).
+        max_turns: input.max_turns ?? 0,
+        turns_v2: true,
         max_tokens: input.max_tokens ?? null,
         token_budget: input.token_budget ?? null,
         ...this.resolveTeam(principal, input),
@@ -1019,7 +1022,7 @@ export class SessionManager {
         ...agentToolHooks(ctx).build({ principal: () => this.principalOf(identity), priority: options.priority, unattended: options.unattended === true }).filter((tool) => row.options.tools === null || row.options.tools.includes(tool.name)),
       ],
       appendSystemPrompt: notes.join('\n\n'),
-      maxTurns: row.options.max_turns,
+      maxTurns: effectiveMaxTurns(row.options.max_turns, config.sessions),
       contextWindow: this.contextWindow(row.model),
       // Sub-agent profiles (docs/AGENT-PROFILES.md): a profile's model goes through the same gateway and credential.
       agentProfiles: config.sessions.profiles,
@@ -1284,7 +1287,7 @@ export class SessionManager {
       error = live.interruptReason ?? 'interrupted';
     } else if (result.status === 'max_turns') {
       state = 'interrupted';
-      error = `stopped at the limit of ${row.options.max_turns} turns; send a message to continue`;
+      error = `stopped at the limit of ${result.turns} turns; send a message to continue`;
     } else {
       state = 'failed';
       error = result.error?.message ?? 'the run failed';

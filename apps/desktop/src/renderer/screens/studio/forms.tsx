@@ -148,7 +148,17 @@ const SIZE_PRESETS = [
 ] as const;
 type PresetId = (typeof SIZE_PRESETS)[number]['id'];
 
-export function ImageForm({ ctx }: { ctx: FormCtx }) {
+/** Picture engines (`IMAGE_ENGINES` of the server, generators/kinds.ts). Klein is the default and the only one that edits. */
+type ImageEngineId = 'klein' | 'zimage';
+const IMAGE_ENGINES: Record<ImageEngineId, { label: string; sub: string; steps: number; refs: boolean }> = {
+  klein: { label: 'FLUX.2 Klein 4B', sub: 'Fast · edits with reference pictures', steps: 4, refs: true },
+  zimage: { label: 'Z-Image-Turbo', sub: 'Clearer text in pictures · slower · no editing', steps: 8, refs: false },
+};
+
+export function ImageForm({ ctx, engines = [] }: { ctx: FormCtx; engines?: { id: string; label: string; state: string }[] }) {
+  // Only Klein unless the server lists another engine (an older server lists none: Klein alone, as before).
+  const available = (Object.keys(IMAGE_ENGINES) as ImageEngineId[]).filter((k) => k === 'klein' || engines.some((e) => e.id === k));
+  const [engine, setEngine] = useState<ImageEngineId>('klein');
   const [mode, setMode] = useState<'generate' | 'cutout'>('generate');
   const [prompt, setPrompt] = useState('');
   const [preset, setPreset] = useState<PresetId>('square');
@@ -164,11 +174,18 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   const { error, send, clear } = useSubmit(ctx);
   const compare = useCompareMode('image', ctx);
   const [smin, smax] = range(ctx.limits, 'steps', [1, 12]);
-  const maxRefs = num(ctx.limits.max_references, 4);
+  const maxRefs = IMAGE_ENGINES[engine].refs ? num(ctx.limits.max_references, 4) : 0;
+  const pickEngine = (e: ImageEngineId) => {
+    // Steps follow the engine's default unless they were changed by hand.
+    if (steps === IMAGE_ENGINES[engine].steps) setSteps(IMAGE_ENGINES[e].steps);
+    setEngine(e);
+    clear();
+  };
 
   useHandoff(ctx.handoff, (h) => {
     if (h.action === 'reference') {
       setMode('generate');
+      setEngine('klein');
       setRefs((r) => [...r.filter((x) => x.key !== h.job.id), sourceOfJob(h.job)].slice(-maxRefs));
     } else if (h.action === 'source') {
       setMode('cutout');
@@ -181,7 +198,9 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
       setWidth(w);
       setHeight(hh);
       setPreset(SIZE_PRESETS.find((p) => p.w === w && p.h === hh)?.id ?? 'custom');
-      setSteps(num(h.job.params.steps, 4));
+      const e: ImageEngineId = h.job.params.engine === 'zimage' && available.includes('zimage') ? 'zimage' : 'klein';
+      setEngine(e);
+      setSteps(num(h.job.params.steps, IMAGE_ENGINES[e].steps));
       setSeed(seedText(h.job.params.seed));
     }
   });
@@ -210,11 +229,13 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
       return;
     }
     if (!prompt.trim() || prompt.length > 8000) return;
-    const uploads = refs.flatMap((r) => (r.dataUrl ? [r.dataUrl] : []));
-    const ids = refs.flatMap((r) => (r.jobId ? [r.jobId] : []));
+    const usable = IMAGE_ENGINES[engine].refs ? refs : [];
+    const uploads = usable.flatMap((r) => (r.dataUrl ? [r.dataUrl] : []));
+    const ids = usable.flatMap((r) => (r.jobId ? [r.jobId] : []));
     // An omitted seed means 42 on the server; `null` asks for a random one.
     const body = () => ({
       prompt: prompt.trim(),
+      ...(engine === 'klein' ? {} : { engine }),
       width,
       height,
       steps,
@@ -244,6 +265,25 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
       />
       {mode === 'generate' ? (
         <>
+          {available.length > 1 && (
+            <Field label="Model">
+              <div className="sd-models" role="radiogroup" aria-label="Image model">
+                {available.map((m) => {
+                  const st = engines.find((x) => x.id === m)?.state;
+                  return (
+                    <button key={m} type="button" role="radio" aria-checked={m === engine} className={`sd-model sd-model--logo${m === engine ? ' is-on' : ''}`} onClick={() => pickEngine(m)} data-testid={`studio-image-engine-${m}`}>
+                      <GeneratorAvatar kind="image" id={m} name={IMAGE_ENGINES[m].label} size={28} kindBadge={false} className="sd-model__logo" />
+                      <b>{IMAGE_ENGINES[m].label}</b>
+                      <small>
+                        {IMAGE_ENGINES[m].sub}
+                        {st && st !== 'ready' ? ` · ${st === 'failed' ? 'failed' : 'loads on first use'}` : ''}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+          )}
           <PromptField value={prompt} onChange={setPrompt} error={promptErr} placeholder="A ringed gas giant rising over a frozen moon, volumetric light" ideas={IMAGE_IDEAS} />
           <Field label="Size">
             <ShapeTiles label="Size" value={preset} onChange={pick} options={SIZE_PRESETS.map((p) => ({ ...p, sub: p.w ? `${p.w}×${p.h}` : `${width}×${height}` }))} />
@@ -256,12 +296,16 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
           )}
           {!compare.on && <VariationsField value={variations} onChange={setVariations} noun="image" />}
           {compare.panel({ prompt, seed, noun: 'image' })}
-          <Field label="Reference images" optional hint={`Steer subject and style with up to ${maxRefs} pictures.`}>
-            <ImageDrop value={refs} onChange={setRefs} max={maxRefs} compact prompt="Drop reference pictures" testId="studio-refs" />
-          </Field>
+          {maxRefs > 0 ? (
+            <Field label="Reference images" optional hint={`Steer subject and style with up to ${maxRefs} pictures.`}>
+              <ImageDrop value={refs} onChange={setRefs} max={maxRefs} compact prompt="Drop reference pictures" testId="studio-refs" />
+            </Field>
+          ) : (
+            <p className="sd-hint">{IMAGE_ENGINES[engine].label} makes pictures from text only: pick FLUX.2 Klein to edit or use reference pictures.</p>
+          )}
           <Disclosure summary={`${steps} steps · seed ${seed || 'random'}`}>
             <Slider label="Steps" value={steps} onChange={setSteps} min={smin} max={smax} format={(v) => `${v}`} />
-            <p className="sd-hint">The model is distilled: 4 steps is the sweet spot. More steps trade time for detail.</p>
+            <p className="sd-hint">{engine === 'zimage' ? 'Z-Image-Turbo is tuned for 8 steps; 4 is about twice as fast and looks nearly as good.' : 'The model is distilled: 4 steps is the sweet spot. More steps trade time for detail.'}</p>
             <SeedField value={seed} onChange={setSeed} />
             <NameField value={name} onChange={setName} />
           </Disclosure>
