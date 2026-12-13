@@ -154,6 +154,54 @@ jobs:
           MOONPIE_GITHUB_REPO: ${{ github.repository }}
         run: npm run ${{ matrix.script }} -w @moonpie/desktop 2>&1 | tee "$RUNNER_TEMP/package.log"
 
+      # ---- macOS: check the built apps without a Mac to hand: CPU types, code signature, the disk images open, and
+      # both apps start and stay up (the Intel one under Rosetta when the runner has it). A screenshot of each
+      # running app is uploaded as the "mac-smoke" artifact.
+      - name: macOS smoke test
+        if: runner.os == 'macOS'
+        run: |
+          set -u
+          cd apps/desktop/release
+          shots="$RUNNER_TEMP/mac-smoke"; mkdir -p "$shots"
+          fail=0
+          for pair in "mac-arm64:arm64" "mac:x86_64"; do
+            dir="${pair%%:*}"; want="${pair##*:}"
+            bin="$dir/Moon-Pie.app/Contents/MacOS/Moon-Pie"
+            [ -x "$bin" ] || { echo "::error::$bin is missing"; fail=1; continue; }
+            archs="$(lipo -archs "$bin")"; echo "$bin: $archs"
+            [ "$archs" = "$want" ] || { echo "::error::$bin is $archs, expected $want"; fail=1; }
+            codesign --verify --deep --strict "$dir/Moon-Pie.app" && echo "$dir: signature OK ($(codesign -dv "$dir/Moon-Pie.app" 2>&1 | grep -E '^Signature=' || true))" \
+              || { echo "::error::$dir/Moon-Pie.app fails codesign --verify"; fail=1; }
+          done
+          for dmg in Moon-Pie-*-mac-*.dmg; do
+            mnt="$(mktemp -d)"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null || { echo "::error::$dmg does not open"; fail=1; continue; }
+            if [ -x "$mnt/Moon-Pie.app/Contents/MacOS/Moon-Pie" ] && [ -L "$mnt/Applications" ]; then echo "$dmg: holds Moon-Pie.app and the Applications link"; else echo "::error::$dmg lacks the app or the Applications link"; fail=1; fi
+            hdiutil detach "$mnt" >/dev/null || true
+          done
+          run_app() { # name, arch prefix (empty or "arch -x86_64"), app dir
+            local name="$1" prefix="$2" app="$3" data; data="$(mktemp -d)"
+            MOONPIE_DESKTOP_NO_UPDATE_CHECK=1 $prefix "$app/Contents/MacOS/Moon-Pie" --user-data-dir="$data" >"$shots/$name.log" 2>&1 &
+            local pid=$!
+            sleep 25
+            screencapture -x "$shots/$name.png" || true
+            if kill -0 "$pid" 2>/dev/null; then echo "$name: running after 25 s"; kill "$pid"; sleep 2; kill -9 "$pid" 2>/dev/null || true
+            else echo "::error::$name exited early"; tail -40 "$shots/$name.log"; fail=1; fi
+          }
+          run_app arm64 "" mac-arm64/Moon-Pie.app
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then run_app x64-rosetta "arch -x86_64" mac/Moon-Pie.app; else echo "No Rosetta on this runner: the Intel app was not started."; fi
+          ls -la "$shots"
+          exit "$fail"
+
+      - name: macOS smoke test (screenshots)
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-smoke
+          path: ${{ runner.temp }}/mac-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
       # ---- Windows: SignPath signing of the finished installers (tag builds, only when it is configured) ----
       # electron-builder has already written latest.yml and the blockmaps from the UNSIGNED files. The signed files
       # replace them in apps/desktop/release, then rehash-desktop-feed.mjs recomputes sha512/size and the blockmaps.
