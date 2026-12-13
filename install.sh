@@ -369,10 +369,23 @@ if [ -z "$LLAMA" ] && [ "$LLAMA_BACKEND" = cuda ] && [ -z "$NVCC" ] && { [ "$LLA
 fi
 SUDO=""
 APT_UPDATED=0
+# apt or dpkg may be busy (an unattended upgrade, a package manager window). Wait for the lock instead of
+# failing the whole install; the default of 180s is plenty for those to finish.
+APT_LOCK_TIMEOUT="${APT_LOCK_TIMEOUT:-180}"
 PLANNED=" "   # dry run: what a real run would install here, so the llama.cpp plan below matches a real run
 apt_install() { # apt_install <package>...
-  if [ "$APT_UPDATED" -eq 0 ]; then run "update the package lists" $SUDO apt-get update || return 1; APT_UPDATED=1; fi
-  run "install $*" $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+  local failed=0
+  if [ "$APT_UPDATED" -eq 0 ]; then
+    run "update the package lists" $SUDO apt-get -o DPkg::Lock::Timeout="$APT_LOCK_TIMEOUT" update || failed=1
+    APT_UPDATED=1
+  fi
+  [ "$failed" -eq 0 ] || return 1
+  run "install $*" $SUDO env DEBIAN_FRONTEND=noninteractive \
+    apt-get -o DPkg::Lock::Timeout="$APT_LOCK_TIMEOUT" install -y --no-install-recommends "$@" || failed=1
+  if [ "$failed" -eq 1 ]; then
+    hint "if another package manager (unattended-upgrades, a GUI update window) holds the apt lock, wait for it to finish and run ./install.sh again."
+  fi
+  return "$failed"
 }
 if [ ${#APT_WANT[@]} -eq 0 ] && [ "$WANT_CUDA" -eq 0 ]; then ok "the system packages Moon-Pie uses are installed"
 elif [ "$APT" -eq 1 ]; then
@@ -555,6 +568,11 @@ else
     fi
     local cuda_args=()
     [ "$CUDA_FLAG" = ON ] && [ -n "$NVCC" ] && cuda_args=("-DCMAKE_CUDA_COMPILER=$NVCC")
+    # nvcc refuses a host gcc newer than its CUDA version supports (CUDA 12.4: gcc 13). Ubuntu 26.04's
+    # default gcc is 15, so prefer g++-13 when the toolkit brought it in.
+    if [ "$CUDA_FLAG" = ON ] && [ -n "$NVCC" ] && have gcc && [ "$(gcc -dumpversion 2>/dev/null | cut -d. -f1)" -gt 13 ] 2>/dev/null && have g++-13; then
+      cuda_args+=("-DCMAKE_CUDA_HOST_COMPILER=$(command -v g++-13)")
+    fi
     # ROCm: hipcc's clang, for the targets rocminfo listed.
     [ "$HIP_FLAG" = ON ] && cuda_args=("-DGGML_HIP=ON" "-DAMDGPU_TARGETS=$ROCM_TARGETS" "-DCMAKE_HIP_COMPILER=$(dirname "$HIPCC")/../llvm/bin/clang")
     run "configure" cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" "-DGGML_CUDA=$CUDA_FLAG" ${cuda_args[@]+"${cuda_args[@]}"} -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \

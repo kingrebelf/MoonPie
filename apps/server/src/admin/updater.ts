@@ -169,7 +169,9 @@ export class Updater {
     const branch = await this.git(['rev-parse', '--abbrev-ref', 'HEAD'], 10_000);
     const dirty = await this.git(['status', '--porcelain', '--untracked-files=no'], 30_000);
     const name = branch.stdout.trim();
-    return { dir: this.dir, commit: head.stdout.trim(), branch: name && name !== 'HEAD' ? name : null, dirty: dirty.stdout.split('\n').filter((line) => line.trim()).length };
+    // Porcelain lines are "XY path" (or "XY old -> new" for a rename): keep the path so the card can say which file.
+    const files = dirty.stdout.split('\n').filter((line) => line.trim()).map((line) => line.slice(3).split(' -> ').pop()!.trim());
+    return { dir: this.dir, commit: head.stdout.trim(), branch: name && name !== 'HEAD' ? name : null, dirty: files.length, dirty_files: files.slice(0, 10) };
   }
 
   /** What the last check found (never calls out). */
@@ -209,7 +211,10 @@ export class Updater {
     if (c.error) return `The last check failed: ${c.error}`;
     if ((c.ahead ?? 0) > 0) return `This checkout has ${c.ahead} commit(s) that ${this.settings.branch} does not have, so it cannot move forward to it. Update it by hand, or follow the branch it came from.`;
     if ((c.behind ?? 0) === 0) return 'Already up to date.';
-    if (checkout.dirty > 0) return `The checkout has local changes in ${checkout.dirty} file(s); commit or stash them on the machine first.`;
+    if (checkout.dirty > 0) {
+      const names = checkout.dirty_files?.length ? `: ${checkout.dirty_files.join(', ')}${checkout.dirty > checkout.dirty_files.length ? ', …' : ''}` : '';
+      return `The checkout has local changes in ${checkout.dirty} file(s)${names}. Commit them, or run "git stash" (or "git checkout -- <file>") in ${checkout.dir} on the machine, then press "Check now".`;
+    }
     return null;
   }
 

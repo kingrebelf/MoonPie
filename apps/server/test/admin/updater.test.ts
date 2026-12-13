@@ -151,7 +151,7 @@ describe('Updater', () => {
     r.commit('new upstream');
     writeFileSync(join(r.checkout, 'notes.txt'), 'local edit\n');
     const updater = new Updater(fakeCtx(home, { enabled: true }), { dir: r.checkout, run: runner(r.upstream, npm), backup: async () => 'b.tar.gz' });
-    await expect(updater.begin({ restart: false })).rejects.toThrow(/local changes/);
+    await expect(updater.begin({ restart: false })).rejects.toThrow(/local changes in 1 file\(s\): notes\.txt/);
     git(r.checkout, 'commit', '-q', '-am', 'local commit');
     await updater.check();
     expect(await updater.status()).toMatchObject({ ahead: 1, behind: 1, can_update: false });
