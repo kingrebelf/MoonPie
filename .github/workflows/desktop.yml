@@ -154,6 +154,67 @@ jobs:
           MOONPIE_GITHUB_REPO: ${{ github.repository }}
         run: npm run ${{ matrix.script }} -w @moonpie/desktop 2>&1 | tee "$RUNNER_TEMP/package.log"
 
+      # ---- macOS: check the built apps without a Mac to hand: CPU types, code signature, the disk images open, and
+      # both apps start and stay up (the Intel one under Rosetta when the runner has it). A screenshot of each
+      # running app is uploaded as the "mac-smoke" artifact.
+      - name: macOS smoke test
+        if: runner.os == 'macOS'
+        run: |
+          set -u
+          cd apps/desktop/release
+          shots="$RUNNER_TEMP/mac-smoke"; mkdir -p "$shots"
+          fail=0
+          for pair in "mac-arm64:arm64" "mac:x86_64"; do
+            dir="${pair%%:*}"; want="${pair##*:}"
+            bin="$dir/Moon-Pie.app/Contents/MacOS/Moon-Pie"
+            [ -x "$bin" ] || { echo "::error::$bin is missing"; fail=1; continue; }
+            archs="$(lipo -archs "$bin")"; echo "$bin: $archs"
+            [ "$archs" = "$want" ] || { echo "::error::$bin is $archs, expected $want"; fail=1; }
+            codesign --verify --deep --strict "$dir/Moon-Pie.app" && echo "$dir: signature OK ($(codesign -dv "$dir/Moon-Pie.app" 2>&1 | grep -E '^Signature=' || true))" \
+              || { echo "::error::$dir/Moon-Pie.app fails codesign --verify"; fail=1; }
+          done
+          for dmg in Moon-Pie-*-mac-*.dmg; do
+            mnt="$(mktemp -d)"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null || { echo "::error::$dmg does not open"; fail=1; continue; }
+            if [ -x "$mnt/Moon-Pie.app/Contents/MacOS/Moon-Pie" ] && [ -L "$mnt/Applications" ]; then echo "$dmg: holds Moon-Pie.app and the Applications link"; else echo "::error::$dmg lacks the app or the Applications link"; fail=1; fi
+            hdiutil detach "$mnt" >/dev/null || true
+          done
+          run_app() { # name, arch prefix (empty or "arch -x86_64"), app dir, seconds to wait
+            local name="$1" prefix="$2" app="$3" wait="$4" data; data="$(mktemp -d)"
+            MOONPIE_DESKTOP_NO_UPDATE_CHECK=1 $prefix "$app/Contents/MacOS/Moon-Pie" --user-data-dir="$data" >"$shots/$name.log" 2>&1 &
+            local pid=$!
+            sleep "$wait"
+            screencapture -x "$shots/$name.png" || true
+            if kill -0 "$pid" 2>/dev/null; then echo "$name: running after $wait s"; kill "$pid"; sleep 2; kill -9 "$pid" 2>/dev/null || true
+            else echo "::error::$name exited early"; tail -40 "$shots/$name.log"; fail=1; fi
+          }
+          run_app arm64 "" mac-arm64/Moon-Pie.app 25
+          # The Intel app runs under Rosetta, which translates the whole app on its first start: wait longer.
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then run_app x64-rosetta "arch -x86_64" mac/Moon-Pie.app 90; else echo "No Rosetta on this runner: the Intel app was not started."; fi
+          ls -la "$shots"
+          exit "$fail"
+
+      - name: macOS smoke test (screenshots)
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-smoke
+          path: ${{ runner.temp }}/mac-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Hand-started builds without a tag also push the screenshots (made smaller) to the ci-results branch, so they
+      # can be looked at with plain git.
+      - name: macOS smoke test (screenshots to ci-results)
+        if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/mac-smoke" 2>/dev/null || exit 0
+          for f in *.png; do [ -f "$f" ] && sips -Z 1600 "$f" >/dev/null; done
+          ls *.png *.log >/dev/null 2>&1 || exit 0
+          "$GITHUB_WORKSPACE/.github/scripts/report.sh" mac-smoke *.png *.log
+
       # ---- Windows: SignPath signing of the finished installers (tag builds, only when it is configured) ----
       # electron-builder has already written latest.yml and the blockmaps from the UNSIGNED files. The signed files
       # replace them in apps/desktop/release, then rehash-desktop-feed.mjs recomputes sha512/size and the blockmaps.
@@ -278,6 +339,47 @@ jobs:
             echo; echo '## package log (tail)'; echo '```'; tail -80 "$RUNNER_TEMP/package.log" 2>/dev/null; echo '```'
           } > "$RUNNER_TEMP/build-${{ runner.os }}.md"
           .github/scripts/report.sh "desktop-build-${{ runner.os }}" "$RUNNER_TEMP/build-${{ runner.os }}.md"
+
+  # The Intel Mac app on a real Intel Mac runner (under Rosetta on the Apple silicon runner the window may not draw).
+  # Informational: it never blocks the release.
+  mac-intel-smoke:
+    name: macOS Intel smoke test
+    needs: build
+    if: ${{ !cancelled() }}
+    continue-on-error: true
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-macOS
+          path: dist
+      - name: Start the Intel app
+        run: |
+          set -u
+          shots="$RUNNER_TEMP/mac-smoke"; mkdir -p "$shots"
+          zip="$(ls dist/Moon-Pie-*-mac-x64.zip | head -1)"
+          ditto -x -k "$zip" "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/Moon-Pie.app"
+          echo "$(uname -m): $(lipo -archs "$app/Contents/MacOS/Moon-Pie")"
+          data="$(mktemp -d)"
+          MOONPIE_DESKTOP_NO_UPDATE_CHECK=1 "$app/Contents/MacOS/Moon-Pie" --user-data-dir="$data" >"$shots/x64-intel.log" 2>&1 &
+          pid=$!
+          sleep 30
+          screencapture -x "$shots/x64-intel.png" || true
+          if kill -0 "$pid" 2>/dev/null; then echo "x64-intel: running after 30 s"; kill "$pid"
+          else echo "::error::the Intel app exited early"; tail -40 "$shots/x64-intel.log"; exit 1; fi
+      - name: Screenshot to ci-results (hand-started builds without a tag)
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/mac-smoke" 2>/dev/null || exit 0
+          for f in *.png; do [ -f "$f" ] && sips -Z 1600 "$f" >/dev/null; done
+          "$GITHUB_WORKSPACE/.github/scripts/report.sh" mac-smoke *.png *.log
 
   release:
     name: release
