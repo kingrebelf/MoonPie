@@ -114,7 +114,7 @@ describe('applySettingsPatch', () => {
     expect(next.tools.disabled).toEqual(['bash']);
     expect(next.models).toEqual({ b: { vision: true } });
     expect(next.onboarded).toBe(true);
-    expect(base.defaults.model).toBe('qwen3.8-27b');
+    expect(base.defaults.model).toBe(defaultSettings().defaults.model); // the base is not changed
   });
   it('re-validates: an invalid value falls back instead of being stored', () => {
     const next = applySettingsPatch(defaultSettings(), { defaults: { permissionMode: 'nope' }, computer: { maxWidth: 1 } });
