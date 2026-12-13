@@ -1,0 +1,14 @@
+[2855:1213/012231.269827:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2855:1213/012231.270342:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2855:1213/012231.270366:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2855:1213/012231.270389:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2855:1213/012231.315286:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+[2867:1213/012231.619846:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2867:1213/012231.620291:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[2867:1213/012231.620310:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[2867:1213/012231.620333:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+2026-12-13 01:22:31.646 Moon-Pie Helper[2866:12085] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-13 01:22:31.646 Moon-Pie Helper[2866:12082] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2026-12-13 01:22:31.649 Moon-Pie Helper[2866:12082] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+[2867:1213/012231.675668:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+[2747:1213/012232.485961:ERROR:electron/shell/common/platform_util_mac.mm:221] Unable to set login item: The operation couldn’t be completed. Operation not permitted
