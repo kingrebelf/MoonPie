@@ -96,8 +96,10 @@ once the project is accepted there ([CODE-SIGNING.md](CODE-SIGNING.md) is the po
 
 ### macOS
 
-**Not published yet.** Mac builds need a Mac to build on and are not on any server yet; everything below describes
-how the Mac app works once a build exists ([How new versions get onto your server](#how-new-versions-get-onto-your-server)).
+Built by GitHub Actions on its Mac runners (`.github/workflows/desktop.yml`; no Mac of your own needed), for Apple
+silicon (`arm64`) and Intel (`x64`). Each build is smoke-tested there: CPU type, ad-hoc signature, both disk images
+open, and both apps start (the Intel one under Rosetta) and are screenshotted. Not yet tried by a person on a real
+Mac. Publish the files to a server like the others ([How new versions get onto your server](#how-new-versions-get-onto-your-server)).
 
 - Disk image: open the `.dmg` and drag Moon-Pie to Applications. Zip: unpack it and move `Moon-Pie.app` to
   Applications. macOS 12 (Monterey) or newer.
@@ -156,10 +158,11 @@ and the update feeds `latest.yml` (Windows, both processors), `latest-linux.yml`
 The server keeps the newest two versions (so you can go back), merges `SHA256SUMS` from all of them, and records
 every publish in the audit log. `moonpie-server publish-desktop --dir <folder>` publishes a folder by hand.
 
-**macOS: not published yet.** A Mac build has to be made on a Mac (or by GitHub Actions' macOS runners once they
-run for this repository). `scripts/build-desktop-mac.sh` is the script for that, written but not yet tried on a Mac.
-Until then the Downloads page shows macOS as "Coming later". The Mac support in the app itself (menu, Keychain,
-computer control) is in the code and waits for that first build.
+**macOS:** run the "Desktop app" workflow on GitHub (Actions → Desktop app → Run workflow, "Also build for macOS"
+ticked). The run's `desktop-macOS` artifact holds the `.dmg`, `.zip`, blockmaps and `latest-mac.yml`; unzip it on the
+server and `moonpie-server publish-desktop --dir <folder> --keep 6` (keep enough that the Windows and Linux files
+stay). A tag build attaches them to the GitHub Release as well. `scripts/build-desktop-mac.sh` does the same on a
+Mac. Until Mac files are published, the Downloads page shows macOS as "Coming later".
 
 ### Opened from your server: `moonpie://connect`
 

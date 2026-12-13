@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { maskedTail, redact, redactString, tailOf } from '../src/shared/redact';
 import { fuzzyRank, fuzzyScore } from '../src/main/fuzzy';
@@ -201,7 +201,7 @@ describe('shell helpers', () => {
       'moonpie-app://other/index.html', 'file:///etc/passwd', 'https://app/index.html', 'not a url',
     ]) {
       const r = resolveAppFile(root, url);
-      expect(r === null || r.startsWith(`${root}/`), url).toBe(true);
+      expect(r === null || r.startsWith(`${resolve(root)}${sep}`), url).toBe(true);
     }
     expect(resolveAppFile(root, 'moonpie-app://other/index.html')).toBeNull();
     expect(resolveAppFile(root, 'file:///etc/passwd')).toBeNull();

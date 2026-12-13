@@ -179,17 +179,18 @@ jobs:
             if [ -x "$mnt/Moon-Pie.app/Contents/MacOS/Moon-Pie" ] && [ -L "$mnt/Applications" ]; then echo "$dmg: holds Moon-Pie.app and the Applications link"; else echo "::error::$dmg lacks the app or the Applications link"; fail=1; fi
             hdiutil detach "$mnt" >/dev/null || true
           done
-          run_app() { # name, arch prefix (empty or "arch -x86_64"), app dir
-            local name="$1" prefix="$2" app="$3" data; data="$(mktemp -d)"
+          run_app() { # name, arch prefix (empty or "arch -x86_64"), app dir, seconds to wait
+            local name="$1" prefix="$2" app="$3" wait="$4" data; data="$(mktemp -d)"
             MOONPIE_DESKTOP_NO_UPDATE_CHECK=1 $prefix "$app/Contents/MacOS/Moon-Pie" --user-data-dir="$data" >"$shots/$name.log" 2>&1 &
             local pid=$!
-            sleep 25
+            sleep "$wait"
             screencapture -x "$shots/$name.png" || true
-            if kill -0 "$pid" 2>/dev/null; then echo "$name: running after 25 s"; kill "$pid"; sleep 2; kill -9 "$pid" 2>/dev/null || true
+            if kill -0 "$pid" 2>/dev/null; then echo "$name: running after $wait s"; kill "$pid"; sleep 2; kill -9 "$pid" 2>/dev/null || true
             else echo "::error::$name exited early"; tail -40 "$shots/$name.log"; fail=1; fi
           }
-          run_app arm64 "" mac-arm64/Moon-Pie.app
-          if arch -x86_64 /usr/bin/true 2>/dev/null; then run_app x64-rosetta "arch -x86_64" mac/Moon-Pie.app; else echo "No Rosetta on this runner: the Intel app was not started."; fi
+          run_app arm64 "" mac-arm64/Moon-Pie.app 25
+          # The Intel app runs under Rosetta, which translates the whole app on its first start: wait longer.
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then run_app x64-rosetta "arch -x86_64" mac/Moon-Pie.app 90; else echo "No Rosetta on this runner: the Intel app was not started."; fi
           ls -la "$shots"
           exit "$fail"
 
