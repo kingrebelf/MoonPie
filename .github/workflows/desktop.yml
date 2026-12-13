@@ -340,6 +340,47 @@ jobs:
           } > "$RUNNER_TEMP/build-${{ runner.os }}.md"
           .github/scripts/report.sh "desktop-build-${{ runner.os }}" "$RUNNER_TEMP/build-${{ runner.os }}.md"
 
+  # The Intel Mac app on a real Intel Mac runner (under Rosetta on the Apple silicon runner the window may not draw).
+  # Informational: it never blocks the release.
+  mac-intel-smoke:
+    name: macOS Intel smoke test
+    needs: build
+    if: ${{ !cancelled() }}
+    continue-on-error: true
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-macOS
+          path: dist
+      - name: Start the Intel app
+        run: |
+          set -u
+          shots="$RUNNER_TEMP/mac-smoke"; mkdir -p "$shots"
+          zip="$(ls dist/Moon-Pie-*-mac-x64.zip | head -1)"
+          ditto -x -k "$zip" "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/Moon-Pie.app"
+          echo "$(uname -m): $(lipo -archs "$app/Contents/MacOS/Moon-Pie")"
+          data="$(mktemp -d)"
+          MOONPIE_DESKTOP_NO_UPDATE_CHECK=1 "$app/Contents/MacOS/Moon-Pie" --user-data-dir="$data" >"$shots/x64-intel.log" 2>&1 &
+          pid=$!
+          sleep 30
+          screencapture -x "$shots/x64-intel.png" || true
+          if kill -0 "$pid" 2>/dev/null; then echo "x64-intel: running after 30 s"; kill "$pid"
+          else echo "::error::the Intel app exited early"; tail -40 "$shots/x64-intel.log"; exit 1; fi
+      - name: Screenshot to ci-results (hand-started builds without a tag)
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/mac-smoke" 2>/dev/null || exit 0
+          for f in *.png; do [ -f "$f" ] && sips -Z 1600 "$f" >/dev/null; done
+          "$GITHUB_WORKSPACE/.github/scripts/report.sh" mac-smoke *.png *.log
+
   release:
     name: release
     needs: build
