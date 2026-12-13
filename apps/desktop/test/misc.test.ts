@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { maskedTail, redact, redactString, tailOf } from '../src/shared/redact';
 import { fuzzyRank, fuzzyScore } from '../src/main/fuzzy';
@@ -193,8 +193,9 @@ describe('shell helpers', () => {
   it('maps app URLs to files inside the renderer folder only', async () => {
     const { resolveAppFile, APP_ORIGIN } = await import('../src/main/shell');
     const root = '/opt/app/renderer';
-    expect(resolveAppFile(root, `${APP_ORIGIN}/`)).toBe('/opt/app/renderer/index.html');
-    expect(resolveAppFile(root, `${APP_ORIGIN}/assets/a.js?x=1#h`)).toBe('/opt/app/renderer/assets/a.js');
+    // resolve(): on Windows the folder gains the current drive letter (D:\opt\app\renderer\index.html).
+    expect(resolveAppFile(root, `${APP_ORIGIN}/`)).toBe(resolve(root, 'index.html'));
+    expect(resolveAppFile(root, `${APP_ORIGIN}/assets/a.js?x=1#h`)).toBe(resolve(root, 'assets/a.js'));
     for (const url of [
       `${APP_ORIGIN}/../secret`, `${APP_ORIGIN}/%2e%2e/%2e%2e/etc/passwd`, `${APP_ORIGIN}/..%2f..%2fetc/passwd`, `${APP_ORIGIN}/a/%00`, `${APP_ORIGIN}/%E0%A4%A`,
       'moonpie-app://other/index.html', 'file:///etc/passwd', 'https://app/index.html', 'not a url',

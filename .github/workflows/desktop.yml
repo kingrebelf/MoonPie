@@ -202,6 +202,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Hand-started builds without a tag also push the screenshots (made smaller) to the ci-results branch, so they
+      # can be looked at with plain git.
+      - name: macOS smoke test (screenshots to ci-results)
+        if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/mac-smoke" 2>/dev/null || exit 0
+          for f in *.png; do [ -f "$f" ] && sips -Z 1600 "$f" >/dev/null; done
+          ls *.png *.log >/dev/null 2>&1 || exit 0
+          "$GITHUB_WORKSPACE/.github/scripts/report.sh" mac-smoke *.png *.log
+
       # ---- Windows: SignPath signing of the finished installers (tag builds, only when it is configured) ----
       # electron-builder has already written latest.yml and the blockmaps from the UNSIGNED files. The signed files
       # replace them in apps/desktop/release, then rehash-desktop-feed.mjs recomputes sha512/size and the blockmaps.
