@@ -228,7 +228,7 @@ export const UpdateCheckSchema = z.object({
   /** Where updates come from. */
   source: z.object({ repo_url: z.string(), branch: z.string(), official: z.boolean() }).nullable().optional(),
   /** The checkout the server runs from: its folder and commit, or null when it is not a git checkout. */
-  checkout: z.object({ dir: z.string(), commit: z.string(), branch: z.string().nullable(), dirty: z.number() }).nullable().optional(),
+  checkout: z.object({ dir: z.string(), commit: z.string(), branch: z.string().nullable(), dirty: z.number(), dirty_files: z.array(z.string()).optional() }).nullable().optional(),
   /** Newest commit of the followed branch, once checked. */
   latest_commit: z.string().nullable().optional(),
   /** Commits the branch has that this checkout lacks; null until checked. */
