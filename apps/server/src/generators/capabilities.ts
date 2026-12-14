@@ -6,7 +6,7 @@ import { ApiError } from '../http/errors.js';
 import { API_PROFILES, type RouteDef } from '../http/registry.js';
 import type { PoolScheduler } from '../pool/scheduler.js';
 import type { DecisionsService } from '../decisions/service.js';
-import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, MUSIC_ENGINES, VOICE_SWAP_MODEL, MUSIC_QUALITY, MUSIC_VOCALS, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, SPEECH_FORMATS, VIDEO_SIZES } from './kinds.js';
+import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, MUSIC_ENGINES, VOICE_SWAP_MODEL, MUSIC_QUALITY, MUSIC_VOCALS, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, SPEECH_FORMATS, UPSCALE_MAX_SIDE, UPSCALE_MAX_SOURCE, UPSCALE_MODEL, VIDEO_SIZES } from './kinds.js';
 
 /**
  * `GET /v1/capabilities`: the generators this server has installed (registered in the pool), each with the create
@@ -24,6 +24,7 @@ const GENERATOR_SCOPES: Scope[] = ['images', '3d', 'sound', 'video', 'voice', 'a
 const ESTIMATES: Record<string, { load: number; run: number }> = {
   image: { load: 40, run: 8 },
   'image-zimage': { load: 60, run: 15 },
+  'image-upscale': { load: 10, run: 20 },
   cutout: { load: 15, run: 3 },
   '3d': { load: 90, run: 60 },
   sound: { load: 45, run: 20 },
@@ -150,6 +151,23 @@ export class Capabilities {
           job_schema: { type: 'object', properties: { image: { type: 'string', description: 'base64 or data: URL' }, image_id: { type: 'string', description: 'an image job id' }, name: { type: 'string', maxLength: 80 } } },
           defaults: {},
           limits: { max_bytes: 16 * 1024 * 1024 },
+        }),
+      );
+    }
+    if (has(UPSCALE_MODEL)) {
+      out.push(
+        this.entry('upscale', 'images', UPSCALE_MODEL, principal, 'Upscaler (Real-ESRGAN)', {
+          job_schema: {
+            type: 'object',
+            required: ['image_id'],
+            properties: {
+              image_id: { type: 'string', description: 'a finished image job id (image or cutout)' },
+              scale: { type: 'number', exclusiveMinimum: 1, maximum: 8, default: 4, description: `2: 1024 -> 2048, 4: -> 4096, 8: -> 8192. The long side is capped at ${UPSCALE_MAX_SIDE} px.` },
+              name: { type: 'string', maxLength: 80 },
+            },
+          },
+          defaults: { scale: 4 },
+          limits: { scale: [1, 8], max_side: UPSCALE_MAX_SIDE, max_source_side: UPSCALE_MAX_SOURCE },
         }),
       );
     }

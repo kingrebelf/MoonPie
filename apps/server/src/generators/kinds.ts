@@ -17,6 +17,7 @@ import { ImageRuleError, inspect3dImage } from './media.js';
 import { decodeBlob, storeBlob, type Blob } from './uploads.js';
 import { SONG_UPLOAD_LICENSE, SONG_UPLOAD_LICENSE_NOTE, type SongUpload } from './song-upload.js';
 import { engineInfo, type VoiceEngine } from '@moonpie/shared';
+import { UPSCALE_MAX_SIDE, UPSCALE_MAX_SOURCE, upscaleSize } from '@moonpie/shared';
 import { engineModel, speechSpec, type ResolvedVoice, type SpeechSpecOptions } from './voices.js';
 import { wantsStems } from './stems.js';
 import { resolveImageLoras } from './training/image-loras.js';
@@ -46,6 +47,10 @@ export const IMAGE_ENGINES = {
   zimage: { model: 'image-zimage', label: 'Z-Image-Turbo', steps: 8, max_references: 0, license: 'Apache-2.0' },
 } as const;
 export type ImageEngine = keyof typeof IMAGE_ENGINES;
+
+/** The upscaler (`POST /v1/images/upscale`): worker id and the size rules its worker applies too. */
+export const UPSCALE_MODEL = 'image-upscale';
+export { UPSCALE_MAX_SIDE, UPSCALE_MAX_SOURCE, upscaleSize };
 
 export const SOUND_ENGINES = {
   moss: { model: 'sound', label: 'MOSS-SoundEffect v2.0', steps: 40, cfg_scale: 4.0, max_seconds: 30, sample_rate: 48000, channels: 1, license: 'Apache-2.0' },
@@ -383,6 +388,34 @@ export class Generators {
       made.push(this.submit(caller, id, 'image', engine.model, 'generate', spec, body, publicParams, meta));
     }
     return made;
+  }
+
+  /**
+   * `POST /v1/images/upscale`: a new library image, `scale` times the size of a finished one (Real-ESRGAN, worker
+   * `image-upscale`). The long side of the result is capped at UPSCALE_MAX_SIDE; a bigger ask is shrunk to fit.
+   */
+  upscale(caller: Caller, record: JobRecord, body: Record<string, unknown>): JobRecord {
+    if (!this.pool.hasGenerator(UPSCALE_MODEL)) throw new ApiError(503, 'model_unavailable', 'The upscaler is not installed on this server');
+    const unhealthy = this.pool.unhealthyReason(UPSCALE_MODEL);
+    if (unhealthy) throw new ApiError(503, 'model_unavailable', `The upscaler is not available: ${unhealthy}`);
+    const raw = body.scale ?? 4;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 1 || raw > 8) throw unprocessable('scale must be a number more than 1 and at most 8');
+    const file = this.jobs.file(record, 'image.png');
+    if (!file || record.state !== 'succeeded') throw new ApiError(409, 'conflict', 'Result is not ready');
+    const own = { width: Number(record.params.result.width ?? record.params.public.width) || 0, height: Number(record.params.result.height ?? record.params.public.height) || 0 };
+    const size = upscaleSize(own.width, own.height, raw);
+    if (size && size.scale <= 1) throw unprocessable(`This picture is already ${own.width} × ${own.height}: the largest upscale is ${UPSCALE_MAX_SIDE} px on the long side`);
+    if (Math.max(own.width, own.height) > UPSCALE_MAX_SOURCE) throw unprocessable(`This picture is ${own.width} × ${own.height}: pictures up to ${UPSCALE_MAX_SOURCE} px on the long side can be upscaled`);
+    this.jobs.admit(caller.principal, 'image', UPSCALE_MODEL, 1, 'Generation queue is full; poll an existing job');
+    const id = this.jobs.newId('image');
+    const pub = record.params.public;
+    const label = Number.isInteger(raw) ? `${raw}x` : `${raw.toFixed(1)}x`;
+    const parentName = record.params.meta.name;
+    const name = name80(body.name) ?? (typeof parentName === 'string' && parentName ? `${parentName} (${label})`.slice(0, 80) : null);
+    // The source's prompt is kept so the library still says what the picture is; the size is the result's.
+    const publicParams = { ...(typeof pub.prompt === 'string' ? { prompt: pub.prompt } : {}), scale: size?.scale ?? raw, source_id: record.id, ...(size ? { width: size.width, height: size.height } : {}) };
+    const meta = { name, favorite: false, parent_id: record.id, kind: 'upscale', ...(record.params.meta.has_alpha === true ? { has_alpha: true } : {}) };
+    return this.submit(caller, id, 'image', UPSCALE_MODEL, 'upscale', { source: { path: file }, scale: raw }, {}, publicParams, meta);
   }
 
   /** Background removal of an upload or of a library image (`POST /v1/images/cutout`, legacy `/v1/images/{id}/cutout`). */

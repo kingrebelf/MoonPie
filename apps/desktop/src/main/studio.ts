@@ -513,6 +513,11 @@ export class StudioService {
     return genJson<{ cover: unknown; job: unknown }>(this.auth(), `/v1/music/${encodeURIComponent(req.job_id)}/cover`, { json: { action: req.action }, timeoutMs: 60_000 });
   }
 
+  /** `POST /v1/images/upscale`: a bigger copy of a finished picture (Real-ESRGAN), queued like any job. */
+  upscale(req: { job_id: string; scale: number }): Promise<JobCreated> {
+    return genJson<JobCreated>(this.auth(), '/v1/images/upscale', { json: { image_id: req.job_id, scale: req.scale }, timeoutMs: 60_000 });
+  }
+
   musicStems(req: z.output<typeof MusicStemsRequestSchema>): Promise<JobCreated> {
     return genJson<JobCreated>(this.auth(), '/v1/music/stems', { json: { ...req }, timeoutMs: 180_000 });
   }
@@ -835,6 +840,7 @@ export class StudioService {
       'studio.musicEngines': () => this.musicEngines(),
       'studio.musicLyrics': (req) => this.musicLyrics(req),
       'studio.musicStems': (req) => this.musicStems(req),
+      'studio.upscale': (req) => this.upscale(req),
       'studio.translateOptions': ({ jobId }) => this.translateOptions(jobId),
       'studio.translatePreview': (req) => this.translatePreview(req),
       'studio.translate': (req) => this.translate(req),

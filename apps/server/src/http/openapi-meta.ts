@@ -198,6 +198,7 @@ export const ROUTE_META: Record<string, RouteMeta> = {
 export const KIND_CREATE_ROUTES: Partial<Record<CapabilityKind, string>> = {
   image: 'POST /v1/images/generations',
   cutout: 'POST /v1/images/cutout',
+  upscale: 'POST /v1/images/upscale',
   '3d': 'POST /v1/assets',
   sound: 'POST /v1/sounds',
   music: 'POST /v1/music',

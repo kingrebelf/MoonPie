@@ -20,6 +20,7 @@ export const INSTALL_HEALTH_ROUTES = {
 export const OPTIONAL_WORKERS: Readonly<Record<string, { label: string; adds: string }>> = {
   'voice-cosyvoice': { label: 'CosyVoice 3', adds: 'Speech whose emotion and style you describe in words, vocal tags such as [laughter], 9 languages.' },
   'voice-indextts': { label: 'IndexTTS-2', adds: 'Speech with eight emotion sliders, for cloned voices (non-commercial licence).' },
+  'image-upscale': { label: 'Upscaler (Real-ESRGAN)', adds: 'An Upscale button in Image Studio: makes a finished picture 2x, 4x or 8x bigger (up to 8192 px) in seconds.' },
   'image-zimage': { label: 'Z-Image-Turbo', adds: 'A second picture model with clearer text in pictures (posters, signs, menus); slower than FLUX.2 Klein, no editing.' },
   'sound-sa3': { label: 'Stable Audio 3 SFX', adds: 'A second sound-effects engine, up to 47 seconds of stereo audio.' },
   'music-levo': { label: 'LeVo 2', adds: 'Full songs with sung lyrics (research licence only).' },

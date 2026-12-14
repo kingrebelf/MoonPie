@@ -44,6 +44,7 @@ import {
   PencilLine,
   Printer,
   RotateCcw,
+  Maximize2,
   Scissors,
   Search,
   ShieldAlert,
@@ -94,6 +95,7 @@ function sizeOfJob(j: JobView): { width: number; height: number } | null {
   return width && height ? { width, height } : null;
 }
 import { exportMenuFormats } from '../../../shared/export3d';
+import { upscaleChoices } from '@moonpie/shared';
 
 /** One icon per 3D export format in the "Export as …" menu (the same set as the web Studio's workbench). */
 const FORMAT_ICONS: Record<string, LucideIcon> = { gltf: FileCode, fbx: Gamepad2, obj: Layers3, usdz: Smartphone, blend: Blend, stl: Printer, ply: ChartScatter, npz: Binary };
@@ -342,6 +344,8 @@ export interface GalleryProps {
   onHandoff: (action: 'reference' | 'source' | 'load' | 'edit', job: JobView, tab?: string) => void;
   /** New jobs made from the gallery (Run again, Sing in a library voice): into the queue. */
   onAdopt?: (jobs: JobView[]) => void;
+  /** The server has the upscaler (`upscale` in GET /v1/capabilities): pictures get Upscale 2x / 4x / 8x. */
+  canUpscale?: boolean;
   exportFormats: string[];
   emptyTitle: string;
   emptyText: string;
@@ -380,7 +384,7 @@ const SORT_OPTIONS: { value: GallerySort; label: string }[] = [
 ];
 const SORT_ICON: Record<GallerySort, ReactNode> = { newest: <ArrowDownWideNarrow size={13} />, oldest: <ArrowUpNarrowWide size={13} />, name: <ArrowDownAZ size={13} /> };
 
-export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onHandoff, onAdopt, exportFormats, emptyTitle, emptyText, emptyScene = 'no-media', owner }: GalleryProps) {
+export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onHandoff, onAdopt, canUpscale = false, exportFormats, emptyTitle, emptyText, emptyScene = 'no-media', owner }: GalleryProps) {
   const confirm = useConfirm();
   const toast = useApp((s) => s.toast);
   const incognitoOn = useApp((s) => s.studioIncognito.on);
@@ -465,6 +469,14 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
       toast('ok', seed ? 'New take queued' : 'Running it again', `${titleOf(j)} · same inputs, nothing to upload`);
       onChanged();
     }, 'Could not run it again');
+  /** A bigger copy of a picture (POST /v1/images/upscale): a new image job beside it. */
+  const upscale = (j: JobView, scale: number) =>
+    void act(async () => {
+      const res = await call('studio.upscale', { job_id: j.id, scale });
+      onAdopt?.(res.jobs);
+      toast('ok', `Upscaling ${scale}x`, `${titleOf(j)} · the bigger copy appears beside it`);
+      onChanged();
+    }, 'Could not upscale');
   const favorite = (j: JobView) => {
     const next = !(favs[j.id] ?? j.favorite);
     setFavs((f) => ({ ...f, [j.id]: next }));
@@ -752,6 +764,7 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
               ...(ok && j.kind === 'music' ? [{ id: 'edit-song', label: 'Edit song…', hint: 'Repaint a part, make a cover or extend it', icon: <WandSparkles size={15} />, onSelect: () => onHandoff('edit', j, 'music') }] : []),
               ...(ok && isPic ? [{ id: 'ref', label: 'Use as reference', icon: <ImagePlus size={15} />, onSelect: () => onHandoff('reference', j, 'images') }] : []),
               ...(ok && j.kind === 'image' ? [{ id: 'cut', label: 'Cut out', icon: <Scissors size={15} />, onSelect: () => onHandoff('source', j, 'images') }] : []),
+              ...(ok && isPic && canUpscale ? upscaleChoices(sizeOfJob(j)?.width ?? null, sizeOfJob(j)?.height ?? null).map((c) => ({ id: `upscale-${c.scale}`, label: `Upscale ${c.label}`, hint: c.hint, icon: <Maximize2 size={15} />, onSelect: () => upscale(j, c.scale) })) : []),
               ...(ok && (isPic || j.kind === 'video') ? [{ heading: 'Send to' }] : []),
               ...(ok && isPic ? [{ id: '3d', label: 'Make 3D', hint: 'Turn the picture into a 3D model', icon: <Box size={15} />, onSelect: () => onHandoff('source', j, '3d') }] : []),
               ...(ok && isPic ? [{ id: 'video', label: 'Animate (video)', hint: 'The clip begins on this picture', icon: <Layers size={15} />, onSelect: () => onHandoff('source', j, 'video') }] : []),
@@ -760,7 +773,7 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
               ...(ok && j.kind === 'video' && !incognitoOn && chainOf(j, done).length > 1 ? [{ id: 'join', label: `Join parts 1-${chainOf(j, done).length} into one video`, icon: <Combine size={15} />, onSelect: () => void joinChain(chainOf(j, done), (tone, title, body) => toast(tone, title, body), onChanged) }] : []),
               { separator: true as const },
               ...(canRerun ? [{ id: 'rerun', label: 'Run again', icon: <RotateCcw size={15} />, hint: 'Same settings and inputs, nothing to upload', onSelect: () => again(j) }] : []),
-              ...(canRerun && j.kind !== 'cutout' ? [{ id: 'again-seed', label: 'Run with a new seed', hint: 'Same inputs, a different take', icon: <Dices size={15} />, onSelect: () => again(j, 'random') }] : []),
+              ...(canRerun && j.kind !== 'cutout' && j.model !== 'image-upscale' ? [{ id: 'again-seed', label: 'Run with a new seed', hint: 'Same inputs, a different take', icon: <Dices size={15} />, onSelect: () => again(j, 'random') }] : []),
               { id: 'load', label: 'Load settings', icon: <Sparkles size={15} />, onSelect: () => onHandoff('load', j) },
               { id: 'rename', label: 'Rename…', icon: <PencilLine size={15} />, onSelect: () => setRenaming(j) },
               { id: 'select', label: on ? 'Unselect' : 'Select', icon: <ListChecks size={15} />, onSelect: () => startSelecting(j.id) },

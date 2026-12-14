@@ -452,6 +452,8 @@ export const mediaApi = {
   'studio.translatePreview': ch<TranslatePreview>()(TranslatePreviewSchema),
   /** A new clip or song in another language, linked to the original. */
   'studio.translate': ch<JobCreated>()(TranslateSchema),
+  /** A bigger copy of a finished picture (2x to 8x, long side up to 8192 px): a new image job. */
+  'studio.upscale': ch<JobCreated>()(z.object({ job_id: jobId, scale: z.number().gt(1).max(8) })),
   /** Split a song or a recording into vocals and backing track: a new song job with both stems. */
   'studio.musicStems': ch<JobCreated>()(MusicStemsRequestSchema),
   /** Upgrade a song's cover, or paint a new one (docs/MUSIC.md "Cover art"; the web Studio has the full cover studio). */
@@ -620,7 +622,7 @@ export function mediaCardFor(tool: { name: string; state: string; meta: Record<s
 
 export type ChipKind = 'image' | '3d' | 'sound' | 'music' | 'video' | 'voice';
 export const CHIP_LABEL: Record<ChipKind, string> = { image: 'Image', '3d': '3D', sound: 'Sound', music: 'Music', video: 'Video', voice: 'Voice' };
-const CHIP_OF: Partial<Record<CapabilityKind, ChipKind>> = { image: 'image', cutout: 'image', '3d': '3d', sound: 'sound', music: 'music', video: 'video', voice: 'voice' };
+const CHIP_OF: Partial<Record<CapabilityKind, ChipKind>> = { image: 'image', cutout: 'image', upscale: 'image', '3d': '3d', sound: 'sound', music: 'music', video: 'video', voice: 'voice' };
 const CHIP_ORDER: ChipKind[] = ['image', '3d', 'sound', 'music', 'video', 'voice'];
 
 export interface MediaChip {
@@ -675,7 +677,7 @@ export const STUDIO_TAB_SCOPE: Record<StudioTab, string> = { images: 'images', '
 /** Job kinds listed under each tab. */
 export const STUDIO_TAB_KINDS: Record<StudioTab, string[]> = { images: ['image', 'cutout'], '3d': ['3d'], sound: ['sound'], music: ['music'], video: ['video'], voice: ['voice'], avatar: ['avatar'], decisions: [], train: [] };
 /** The Studio tab of a generator kind. */
-const TAB_OF_CAP: Partial<Record<CapabilityKind, StudioTab>> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
+const TAB_OF_CAP: Partial<Record<CapabilityKind, StudioTab>> = { image: 'images', cutout: 'images', upscale: 'images', '3d': '3d', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
 
 /**
  * Tabs for the installed kinds the key may use, in order. Training is not a generator in the capabilities list: the

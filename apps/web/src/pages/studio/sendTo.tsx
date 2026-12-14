@@ -56,7 +56,7 @@ export function sendToEntries(job: Job, reachable: ReadonlySet<SendTarget>, send
 
 /** Menu entries to run a job again: the same seed, or a new one (a variation). */
 export function againEntries(job: Job, again: (job: Job, change?: RerunRequest) => void): MenuEntry[] {
-  const hasSeed = job.kind !== 'cutout' && job.kind !== 'voice' && job.kind !== 'avatar';
+  const hasSeed = job.kind !== 'cutout' && job.kind !== 'voice' && job.kind !== 'avatar' && job.model !== 'image-upscale';
   return [
     { id: 'again', label: 'Run again', hint: 'Same settings and inputs, nothing to upload', icon: <RotateCcw size={15} />, onSelect: () => again(job) },
     ...(hasSeed ? [{ id: 'again-new-seed', label: 'Run with a new seed', hint: 'Same inputs, a different take', icon: <Dices size={15} />, onSelect: () => again(job, { seed: 'random' as const }) }] : []),

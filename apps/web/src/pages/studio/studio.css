@@ -383,6 +383,9 @@
 .st-lb__mock { align-self: flex-start; }
 .st-lb__acts { gap: 8px !important; }
 .st-lb__row { display: flex; justify-content: space-between; gap: 8px; }
+.st-lb__upscale { display: grid; gap: 6px; }
+.st-lb__upscale .mp-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.st-lb__upscale .st-lb__row > * { flex: 1; }
 .st-lb__keys { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 20px; border-top: 1px solid var(--mp-line-1); font-size: var(--mp-text-xs); color: var(--mp-ink-3); }
 .st-lb__keys span { display: inline-flex; align-items: center; gap: 4px; }
 .st-dl { font-size: var(--mp-text-sm); }

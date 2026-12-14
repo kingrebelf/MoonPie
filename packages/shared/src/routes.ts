@@ -168,6 +168,7 @@ export const ROUTES = {
   jobFile: '/v1/jobs/:id/files/*',
   imageGenerations: '/v1/images/generations',
   imageCutout: '/v1/images/cutout',
+  imageUpscale: '/v1/images/upscale',
   images: '/v1/images',
   image: '/v1/images/:id',
   imageThumb: '/v1/images/:id/thumb',

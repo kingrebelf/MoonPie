@@ -1,0 +1,153 @@
+{
+  "id": "image-upscale",
+  "kind": "image",
+  "title": "Upscaler (Real-ESRGAN)",
+  "description": "Enlarges a finished picture 2x to 8x (up to 8192 px, \"8K\") with Real-ESRGAN x4plus and x2plus, tile by tile: about 2 GB of VRAM whatever the size. Keeps the picture as it is and sharpens it; it does not repaint or invent new detail.",
+  "license": "BSD-3-Clause",
+  "version": "1.0.0",
+  "gpu_support": {
+    "backends": [
+      "cuda"
+    ],
+    "min_compute_capability": "7.0",
+    "max_compute_capability": null,
+    "note": "Any NVIDIA card from the V100 on; about 2 GB of VRAM (fp16)."
+  },
+  "model_id": "xinntao/Real-ESRGAN",
+  "python_env": "${MOONPIE_RUNTIME}/envs/flux2-api",
+  "python_version": "3.14.4",
+  "entry": "workers/image-upscale/worker.py",
+  "spawn": {
+    "cwd": null,
+    "env": {
+      "PYTHONPATH": "${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages:${MOONPIE_IMAGE_TORCH_SITE}",
+      "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+      "UPSCALE_MODELS": "${MOONPIE_UPSCALE_MODELS}"
+    },
+    "args": []
+  },
+  "model_paths": [
+    "${MOONPIE_UPSCALE_MODELS}/RealESRGAN_x4plus.pth",
+    {
+      "path": "${MOONPIE_UPSCALE_MODELS}/RealESRGAN_x2plus.pth",
+      "required": false,
+      "note": "2x network: 8x is 4x then 2x with it; without it the last 2x of an 8x is a plain Lanczos resize (softer)"
+    }
+  ],
+  "downloads": [
+    {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+      "dest": "${MOONPIE_UPSCALE_MODELS}",
+      "size_bytes": 67040989,
+      "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
+    },
+    {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+      "dest": "${MOONPIE_UPSCALE_MODELS}",
+      "size_bytes": 67061725,
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb"
+    }
+  ],
+  "vram_mb": 3000,
+  "host_ram_mb": 4000,
+  "gpus_per_replica": 1,
+  "home_gpu_default": 1,
+  "eligible_gpus_default": [
+    1,
+    2,
+    0,
+    3
+  ],
+  "idle_ttl_s": 600,
+  "priority": 1,
+  "capacity": 1,
+  "cpu_capacity": 1,
+  "startup_timeout_s": 300,
+  "shutdown_grace_s": 30,
+  "supports_park": true,
+  "unload_exits": false,
+  "default_op": "upscale",
+  "job_schema": {
+    "$ref": "#/ops/upscale/job_schema"
+  },
+  "outputs": [
+    {
+      "name": "image.png",
+      "kind": "image",
+      "mime": "image/png"
+    }
+  ],
+  "limits": {
+    "max_side": 8192,
+    "max_source_side": 4096
+  },
+  "ops": {
+    "upscale": {
+      "description": "Enlarge a picture by `scale` (more than 1, at most 8). The result's long side is capped at 8192 px: a bigger ask is shrunk to fit, same proportions.",
+      "requires_model": true,
+      "job_schema": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "description": "The picture to enlarge (a job output of this server), up to 4096 px on its long side"
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 4,
+            "description": "2: 1024 -> 2048. 4: 1024 -> 4096. 8: 1024 -> 8192 (\"8K\")"
+          }
+        }
+      },
+      "outputs": [
+        {
+          "name": "image.png",
+          "kind": "image",
+          "mime": "image/png"
+        }
+      ],
+      "result_metadata": [
+        "model",
+        "kind",
+        "width",
+        "height",
+        "source_width",
+        "source_height",
+        "scale",
+        "passes",
+        "has_alpha",
+        "peak_allocated_gib",
+        "elapsed_seconds",
+        "image_pixels"
+      ]
+    }
+  },
+  "self_check": {
+    "imports": [
+      "torch",
+      "numpy",
+      "PIL",
+      "starlette",
+      "uvicorn"
+    ],
+    "binaries": []
+  },
+  "installer_notes": [
+    "Shares the image worker's Python environment (envs/flux2-api: torch, numpy, Pillow); no environment of its own. The network (RRDBNet) is written out in rrdbnet.py, so basicsr / realesrgan are not needed.",
+    "Two 64 MB checkpoints in MOONPIE_UPSCALE_MODELS (default ${MOONPIE_RUNTIME}/models/upscale).",
+    "Used by POST /v1/images/{id}/upscale and the Upscale button in Image Studio."
+  ]
+}

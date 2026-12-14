@@ -18,6 +18,7 @@ import type { Job, ResultFile } from './util';
 import type { StudioKind } from './kinds';
 import { SequenceTag, canExtend } from './videoExtend';
 import { SendToButton, againEntries, sendToEntries } from './sendTo';
+import { UpscaleButton } from './upscale';
 import type { SendTarget } from './sendTo';
 import type { RerunRequest } from '../../api';
 import { SongEditButton, songEditEntries } from './music-edit';
@@ -37,6 +38,8 @@ export interface GalleryActions {
   download(job: Job, file?: ResultFile): void | Promise<unknown>;
   to3d(job: Job): void;
   cutout(job: Job): void;
+  /** A bigger copy of a finished picture (upscale.tsx); absent when the server has no upscaler. */
+  upscale?(job: Job, scale: number): void;
   /** Crop, turn, flip or resize a picture into a new one (the image editor). */
   edit?(job: Job): void;
   reference(job: Job): void;
@@ -185,6 +188,7 @@ const ImageTile = memo(function ImageTile({ job, i, fresh, a }: { job: Job; i: n
             <JobThumb job={job} />
           </button>
           {job.kind === 'cutout' && <span className="st-img__tag"><Scissors size={11} aria-hidden /> Cutout</span>}
+          {job.model === 'image-upscale' && <span className="st-img__tag" data-testid="upscaled-tag"><Expand size={11} aria-hidden /> Upscaled</span>}
           {(a.canWrite || starred) && (
             <button type="button" className={`st-img__star${starred ? ' is-on' : ''}`} aria-pressed={starred} disabled={!a.canWrite} aria-label={starred ? `Remove ${title} from favourites` : `Add ${title} to favourites`} onClick={() => a.favorite(job, !starred)}>
               <Star size={14} fill={starred ? 'currentColor' : 'none'} aria-hidden />
@@ -199,6 +203,7 @@ const ImageTile = memo(function ImageTile({ job, i, fresh, a }: { job: Job; i: n
             {a.canWrite && a.has3d && <Tooltip content="Send to 3D"><button type="button" aria-label={`Send ${title} to 3D`} onClick={() => a.to3d(job)}><Box size={14} /></button></Tooltip>}
             {a.canWrite && a.edit && <Tooltip content="Crop, turn or resize"><button type="button" data-testid="image-edit" aria-label={`Crop, turn or resize ${title}`} onClick={() => a.edit?.(job)}><Crop size={14} /></button></Tooltip>}
             {a.canWrite && job.kind === 'image' && <Tooltip content="Remove background"><button type="button" aria-label={`Remove the background of ${title}`} onClick={() => a.cutout(job)}><Scissors size={14} /></button></Tooltip>}
+            {a.canWrite && a.upscale && <UpscaleButton job={job} upscale={a.upscale} />}
             {a.canWrite && <Tooltip content="Use as reference"><button type="button" aria-label={`Use ${title} as a reference`} onClick={() => a.reference(job)}><ImagePlus size={14} /></button></Tooltip>}
             {a.canWrite && a.sendTo && a.reachable && <SendToButton job={job} reachable={a.reachable} send={a.sendTo} />}
             <Tooltip content="Details"><button type="button" aria-label={`Details of ${title}`} onClick={() => a.details(job)}><Info size={14} /></button></Tooltip>
