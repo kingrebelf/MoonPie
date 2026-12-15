@@ -48,7 +48,7 @@ const EXT: Record<string, string> = {
 };
 const MIME_OF_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' };
 const SPEECH_MIME: Record<string, string> = { mp3: 'audio/mpeg', opus: 'audio/opus', aac: 'audio/aac', flac: 'audio/flac', wav: 'audio/wav', pcm: 'audio/pcm' };
-const KIND_LABEL: Record<CapabilityKind, string> = { image: 'image', cutout: 'background-removal', '3d': '3D', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
+const KIND_LABEL: Record<CapabilityKind, string> = { image: 'image', cutout: 'background-removal', upscale: 'upscale', '3d': '3D', sound: 'sound', music: 'music', video: 'video', voice: 'voice', avatar: 'avatar', decisions: 'decisions' };
 
 /* ------------------------------------------------------------------ helpers */
 

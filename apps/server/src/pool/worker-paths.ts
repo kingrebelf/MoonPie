@@ -33,6 +33,8 @@ export const WORKER_PATH_DEFAULTS: Readonly<Record<string, string>> = {
   MOONPIE_IMAGE_TORCH_SITE: '${MOONPIE_RUNTIME}/envs/flux2-api/lib/python3.14/site-packages',
   /** Z-Image-Turbo weights (the optional `image-zimage` worker): a diffusers folder, about 33 GB. */
   MOONPIE_ZIMAGE_MODEL: '${MOONPIE_HF_HOME}/hub/models--Tongyi-MAI--Z-Image-Turbo/snapshots/f332072aa78be7aecdf3ee76d5c247082da564a6',
+  /** Upscaler checkpoints (the optional `image-upscale` worker): RealESRGAN_x4plus.pth and x2plus.pth, 128 MB. */
+  MOONPIE_UPSCALE_MODELS: '${MOONPIE_RUNTIME}/models/upscale',
   /** Environments of the extra speech engines (CosyVoice, IndexTTS-2), which an install may keep on a bigger disk. */
   MOONPIE_VOICE_ENVS: '${MOONPIE_RUNTIME}/envs',
   /** Source trees and weights of the extra speech engines (`<engine>/src`, `<engine>/<weights>`). */

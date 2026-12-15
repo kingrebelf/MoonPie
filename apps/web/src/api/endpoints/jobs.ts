@@ -9,7 +9,7 @@
 import type { CapabilitiesResponse } from '@moonpie/shared';
 import type { JobCallbackRedeliver, OwnerView, TranslateOptions, TranslatePreview, TranslateRequest, MusicMix, MusicMixView, CoverRequest, SongCover } from '@moonpie/shared';
 import type {
-  AssetRequest, CutoutRequest, EngineList, ImageLibrary, ImageRequest, JobCreated, JobDeleted, JobKind, JobList,
+  AssetRequest, CutoutRequest, UpscaleRequest, EngineList, ImageLibrary, ImageRequest, JobCreated, JobDeleted, JobKind, JobList,
   JobPatch, JobState, JobStreamEvent, JobView, MusicEditRequest, MusicEngineList, MusicLyrics, MusicLyricsRequest, MusicRequest, MusicStemsRequest, MusicVoiceRequest, SoundPeaks, SoundRequest, SpeechRequest, StudioInfo, VideoRequest, NarrationRequest, SpeechStreamEvent,
 } from '@moonpie/shared';
 import { parseSSE } from '../sse';
@@ -154,6 +154,8 @@ export const studio = {
   image: (body: ImageRequest, o?: CallOptions) => post<JobCreated>(ROUTES.imageGenerations, body, o),
   /** Background removal of an uploaded picture (`image`: base64 or a data URL) or of a library image (`image_id`). */
   cutout: (body: CutoutRequest, o?: CallOptions) => post<JobCreated>(ROUTES.imageCutout, body, o),
+  /** A bigger copy of a finished image (2x to 8x, up to 8192 px), queued like any job. */
+  upscale: (body: UpscaleRequest, o?: CallOptions) => post<JobCreated>(ROUTES.imageUpscale, body, o),
   /**
    * A 3D model from a library image: the server removes the background first (unless told not to, or the image is
    * already a cutout) and hands its own file to the 3D engine. Answers 202 once the 3D job is queued, which can take

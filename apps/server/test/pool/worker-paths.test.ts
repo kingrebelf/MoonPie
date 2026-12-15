@@ -37,6 +37,7 @@ describe('worker manifest path roots', () => {
       MOONPIE_VIDEO_SOURCE: '/data/mp/runtime/models/video-source',
       MOONPIE_IMAGE_TORCH_SITE: '/data/mp/runtime/envs/flux2-api/lib/python3.14/site-packages',
       MOONPIE_ZIMAGE_MODEL: '/data/mp/models/hf/hub/models--Tongyi-MAI--Z-Image-Turbo/snapshots/f332072aa78be7aecdf3ee76d5c247082da564a6',
+      MOONPIE_UPSCALE_MODELS: '/data/mp/runtime/models/upscale',
       MOONPIE_VOICE_ENVS: '/data/mp/runtime/envs',
       MOONPIE_VOICE_MODELS: '/data/mp/runtime/models/voice',
       MOONPIE_MUSIC_ENVS: '/data/mp/runtime/envs',

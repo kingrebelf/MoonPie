@@ -141,6 +141,19 @@ export interface CutoutRequest {
   name?: string;
 }
 
+/**
+ * `POST /v1/images/upscale`: a new library image, `scale` times bigger (Real-ESRGAN, optional worker `image-upscale`).
+ * The long side of the result is capped at 8192 px (a bigger ask is shrunk to fit); sources up to 4096 px.
+ */
+export interface UpscaleRequest {
+  /** A finished image or cutout. */
+  image_id: string;
+  /** More than 1, at most 8. Default 4. 2: 1024 -> 2048, 4: -> 4096, 8: -> 8192. */
+  scale?: number;
+  /** Default: "<source name> (<scale>x)" when the source has a name. */
+  name?: string;
+}
+
 export type AssetEngineId = 'trellis2' | 'pixal3d';
 
 /** `POST /v1/assets`. */

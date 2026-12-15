@@ -151,6 +151,7 @@ export function rerunJob(api: Api, rc: RouteContext, principal: Principal, kinds
   const refusal = rerunRefusal(record);
   if (refusal) throw notAgain(refusal);
   const overrides = rerunOverrides(body, record.kind);
+  if ((record.params.meta.logical_op ?? record.params.op) === 'upscale' && (overrides.seed !== undefined || overrides.prompt !== undefined)) throw unprocessable('An upscale has no seed or prompt to change: run it again as it is', overrides.seed !== undefined ? 'seed' : 'prompt');
   const jobs = api.jobs;
   const caller = api.caller(rc, principal);
   if (!api.pool.hasGenerator(record.model)) throw new ApiError(503, 'model_unavailable', `${record.model} is not installed on this server any more`);

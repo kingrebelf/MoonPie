@@ -2,6 +2,7 @@ import type { Scope } from '@moonpie/shared';
 import type { Principal } from '../auth/principal.js';
 import { API_PROFILES, type ProfileSelector, type RouteContext, type RouteDef } from '../http/registry.js';
 import { isRecord } from '../util/misc.js';
+import { ApiError } from '../http/errors.js';
 import { STUDIO_KINDS, STUDIO_SCOPE, type Api, type Studio } from './api.js';
 import { transcribe } from './transcriptions.js';
 import { rerunJob } from './rerun.js';
@@ -69,6 +70,11 @@ export function unifiedRoutes(api: Api, only: Studio | null = null, profiles: re
     const source = typeof input.image_id === 'string' ? { record: api.job(who, input.image_id, ['image', 'cutout'], 'Unknown image id') } : { image: input.image ?? input.image_base64 ?? input.file };
     return api.created(rc, null, [api.gen.cutout(api.caller(rc, who), source, { name: typeof input.name === 'string' ? input.name.slice(0, 80) : null })]);
   }, create);
+  add('POST', '/v1/images/upscale', ['images'], (rc, who) => {
+    const input = body(rc);
+    if (typeof input.image_id !== 'string') throw new ApiError(422, 'invalid_request', 'image_id is required');
+    return api.created(rc, null, [api.gen.upscale(api.caller(rc, who), api.job(who, input.image_id, ['image', 'cutout'], 'Unknown image id'), input)]);
+  }, { generation: true });
   add('POST', '/v1/assets', ['3d'], (rc, who) => api.assetsCreate(rc, who, null), create);
   add('POST', '/v1/sounds', ['sound'], (rc, who) => api.created(rc, null, api.gen.sounds(api.caller(rc, who), body(rc))), { generation: true });
   add('POST', '/v1/music', ['sound'], (rc, who) => api.created(rc, null, api.music(rc, who)), create);

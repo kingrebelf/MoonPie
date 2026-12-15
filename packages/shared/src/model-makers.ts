@@ -123,6 +123,7 @@ export function makerOf(input: { id: string; family?: string | null; baseModels?
  */
 export const GENERATOR_WORKER_MAKERS: Readonly<Record<string, string | null>> = {
   image: 'black-forest-labs', // FLUX.2 Klein
+  'image-upscale': 'xinntao', // Real-ESRGAN (Xintao Wang et al.)
   'image-zimage': 'Tongyi-MAI', // Z-Image-Turbo (Alibaba Tongyi Lab)
   cutout: 'ZhengPeng7', // BiRefNet
   '3d': 'microsoft', // TRELLIS.2

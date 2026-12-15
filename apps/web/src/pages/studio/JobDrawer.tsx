@@ -281,9 +281,9 @@ function DrawerBody({ job, apiPrefix, actions, onClose }: { job: Job; apiPrefix:
           ) : (
             <>
               {canRerun && <Button variant="primary" icon={<RotateCcw size={15} />} title="Same settings and inputs: nothing to upload" onClick={() => actions.retry(job)}>Run again</Button>}
-              {canRerun && actions.again && job.kind !== 'cutout' && <Button variant="outline" icon={<Dices size={15} />} title="Same inputs, a different seed" onClick={() => actions.again?.(job, { seed: 'random' })}>New seed</Button>}
+              {canRerun && actions.again && job.kind !== 'cutout' && job.model !== 'image-upscale' && <Button variant="outline" icon={<Dices size={15} />} title="Same inputs, a different seed" onClick={() => actions.again?.(job, { seed: 'random' })}>New seed</Button>}
               {actions.sendTo && actions.reachable && <SendToButton job={job} reachable={actions.reachable} send={actions.sendTo} size={15} />}
-              {canRerun && job.kind !== 'cutout' && <Button variant="outline" icon={<PencilLine size={15} />} onClick={() => { actions.load(job); onClose(); }}>Edit in form</Button>}
+              {canRerun && job.kind !== 'cutout' && job.model !== 'image-upscale' && <Button variant="outline" icon={<PencilLine size={15} />} onClick={() => { actions.load(job); onClose(); }}>Edit in form</Button>}
               {actions.translate && canTranslate(job) && <Button variant="outline" icon={<Languages size={15} />} onClick={() => actions.translate?.(job)} data-testid="drawer-translate">Translate…</Button>}
               <Button variant="outline" onClick={() => actions.rename(job)}>Rename</Button>
               {/* The chain behind this result, and Save as recipe (the main API only: not on a studio listener). */}

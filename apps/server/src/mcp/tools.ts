@@ -57,6 +57,7 @@ const MAX_WAIT_S = 600;
 const KIND_TOOL: Partial<Record<CapabilityKind, string>> = {
   image: 'generate_image',
   cutout: 'remove_background',
+  upscale: 'upscale_image',
   '3d': 'image_to_3d',
   sound: 'generate_sound',
   music: 'generate_music',
@@ -286,7 +287,7 @@ function generatorTool(entry: CapabilityEntry, route: string): McpTool {
   return {
     name,
     title: `${entry.kind === 'voice' ? 'Speak' : 'Generate'}: ${entry.title}`,
-    description: `${({ image: 'Make a picture from a text prompt.', cutout: 'Remove the background of an image (transparent PNG).', '3d': 'Turn an image into a textured 3D model (GLB).', sound: 'Make a sound effect from a text description.', music: 'Make a piece of music (with or without lyrics).', video: 'Make a short video clip from a prompt (and optionally a start image).', voice: 'Turn text into speech.' } as Partial<Record<CapabilityKind, string>>)[entry.kind] ?? `Run the ${entry.kind} generator.`} ${how} The arguments are the generator's own request fields (${method} ${path}); leave out what you do not need, the defaults are good. ${facts.join(' ')}`,
+    description: `${({ image: 'Make a picture from a text prompt.', cutout: 'Remove the background of an image (transparent PNG).', upscale: 'Enlarge a finished image 2x to 8x (up to 8192 px) as a new image; pass image_id.', '3d': 'Turn an image into a textured 3D model (GLB).', sound: 'Make a sound effect from a text description.', music: 'Make a piece of music (with or without lyrics).', video: 'Make a short video clip from a prompt (and optionally a start image).', voice: 'Turn text into speech.' } as Partial<Record<CapabilityKind, string>>)[entry.kind] ?? `Run the ${entry.kind} generator.`} ${how} The arguments are the generator's own request fields (${method} ${path}); leave out what you do not need, the defaults are good. ${facts.join(' ')}`,
     inputSchema: schema,
     annotations: { title: `${entry.title}`, readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: async (raw, caller) => {

@@ -172,7 +172,7 @@ request schema (the `job_schema` of `GET /v1/capabilities`).
 | `chat` | Ask a local language model (`prompt` or `messages`, optional `model`, `system`, `json`) | `POST /v1/chat/completions` |
 | `list_models` | The chat models this key may use | `GET /v1/models` |
 | `list_generators` | Installed generators: loaded or cold (`wait_s`), run time, defaults, limits, presets, engines | `GET /v1/capabilities` |
-| `generate_image`, `remove_background`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_video` | Create a job and wait up to `wait_seconds` (default 45) for it; answer with the job, links to its files and a preview picture | the generator's create route |
+| `generate_image`, `remove_background`, `upscale_image`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_video` | Create a job and wait up to `wait_seconds` (default 45) for it; answer with the job, links to its files and a preview picture | the generator's create route |
 | `generate_speech` | Text to speech; the audio comes back inline | `POST /v1/audio/speech` |
 | `get_job` | A job's state, progress, queue position, files and preview; `wait_seconds` waits for it to finish | `GET /v1/jobs/{id}` |
 | `list_jobs` | Recent jobs, one line each; filters `kind`, `state`, `q`, `favorites` | `GET /v1/jobs` |

@@ -334,7 +334,16 @@ export function StudioView({ tabId, host, chrome }: { tabId: StudioTabId; host: 
   const goTab = host.goTab;
 
   // What the gallery, the drawer and the lightbox can do with a job (useStudioActions.ts).
-  const actions = useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, tabId, refetch, video, forget, drawerId, lightbox });
+  // Upscale (upscale.tsx): offered when the server lists the upscaler and this credential may make images.
+  const caps = useQuery('studio-capabilities', (signal) => api.studio.capabilities({ signal }), { refreshMs: 30_000, enabled: tabId === 'images' });
+  const canUpscale = allowed && tabId === 'images' && !!caps.data?.generators.some((g) => g.kind === 'upscale' && g.allowed && g.state !== 'failed');
+  const upscale = useCallback((job: Job, scale: number) => {
+    void adopt(async () => (await api.studio.upscale({ image_id: job.id, scale }, { incognito: session })).jobs).then((failure) => {
+      if (failure) toast.toast({ tone: 'danger', title: 'Could not upscale', description: failure });
+      else toast.toast({ tone: 'ok', title: `Upscaling ${scale}x`, description: `${titleOf(job)} · the bigger copy appears beside it` });
+    });
+  }, [adopt, session, toast]);
+  const actions = useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale: canUpscale ? upscale : null, tabId, refetch, video, forget, drawerId, lightbox });
 
   const removeNow = async () => {
     const job = confirm;

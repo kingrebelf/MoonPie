@@ -16,6 +16,7 @@ interface Seed { id: string; title: string; kind: string; configured: boolean; i
 
 const SEEDS: Seed[] = [
   { id: 'image', title: 'Image: FLUX.2 Klein', kind: 'image', configured: true, installed: true, gb: 31 },
+  { id: 'image-upscale', title: 'Upscaler (Real-ESRGAN)', kind: 'image', configured: false, installed: false, gb: 0.13, missing: [`Weight file: RealESRGAN_x4plus.pth at ${RUNTIME}/models/upscale`] },
   { id: 'image-zimage', title: 'Image: Z-Image-Turbo', kind: 'image', configured: false, installed: false, gb: 33, missing: [`Weight file: diffusion_pytorch_model-00001-of-00003.safetensors at ${RUNTIME}/hf/hub/models--Tongyi-MAI--Z-Image-Turbo/…/transformer`] },
   { id: 'cutout', title: 'Cutout: background removal', kind: 'cutout', configured: true, installed: true, gb: 1 },
   { id: '3d', title: '3D: TRELLIS.2', kind: '3d', configured: true, installed: true, gb: 16 },

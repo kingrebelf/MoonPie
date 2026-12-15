@@ -7,8 +7,8 @@
  * (the harness does not depend on this package); `packages/shared/test` and the harness tests pin both.
  */
 
-/** A generator family the media tools know. `cutout` and `3d` share the image upload rules; `voice` is speech; `music` is songs. */
-export type CapabilityKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'voice' | 'avatar' | 'decisions';
+/** A generator family the media tools know. `cutout`, `upscale` and `3d` work on images; `voice` is speech; `music` is songs. */
+export type CapabilityKind = 'image' | 'cutout' | 'upscale' | '3d' | 'sound' | 'music' | 'video' | 'voice' | 'avatar' | 'decisions';
 
 /** Readiness of a generator model right now. `cold`: installed, not loaded; the first job loads it (see `wait_s`). */
 export type CapabilityState = 'ready' | 'loading' | 'cold' | 'failed';

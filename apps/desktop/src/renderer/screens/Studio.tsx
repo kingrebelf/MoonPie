@@ -448,6 +448,7 @@ function StudioTabView({ tab, entry, caps, switchTab }: { tab: Exclude<StudioTab
             onChanged={jobs.refresh}
             onHandoff={onHandoff}
             onAdopt={jobs.adopt}
+            canUpscale={tab === 'images' && !!capOf(caps, 'upscale')?.allowed && capOf(caps, 'upscale')?.state !== 'failed'}
             exportFormats={formats}
             emptyTitle={emptyTitle}
             emptyText={emptyText}

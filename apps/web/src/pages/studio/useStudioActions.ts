@@ -39,6 +39,8 @@ export interface StudioActionsInput {
   goTab: (tab: StudioTabId) => void;
   give: (target: StudioTabId, action: Handoff['action'], job: Job, mode?: string) => void;
   submit: (kind: JobKind, body: Body) => Promise<string | null>;
+  /** A bigger copy of a picture; null when the server has no upscaler (GET /v1/capabilities). */
+  upscale: ((job: Job, scale: number) => void) | null;
   tabId: StudioTabId;
   refetch: () => Promise<unknown> | void;
   video: ReturnType<typeof useVideoExtend>;
@@ -47,7 +49,7 @@ export interface StudioActionsInput {
   lightbox: string | null;
 }
 
-export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, tabId, refetch, video, forget, drawerId, lightbox }: StudioActionsInput): StudioActions {
+export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale, tabId, refetch, video, forget, drawerId, lightbox }: StudioActionsInput): StudioActions {
   const toast = useToast();
   return useMemo<StudioActions>(() => ({
     canWrite: allowed,
@@ -109,6 +111,7 @@ export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLigh
       give('3d', 'source', job);
     },
     cutout: (job) => void submit('cutout', { image_id: job.id }).then((failure) => { if (failure) toast.toast({ tone: 'danger', title: 'Could not remove the background', description: failure }); }),
+    ...(upscale ? { upscale } : {}),
     reference: (job) => {
       if (job.kind === 'music' || job.kind === 'sound') {
         if (tabId !== 'music') goTab('music');
@@ -155,5 +158,5 @@ export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLigh
     },
     patch,
     refresh: () => void refetch(),
-  }), [allowed, has3d, favorites, setDrawer, toast, tabId, goTab, give, submit, adopt, patch, refetch, again, sendTo, reachable, video.extend, video.join, forget, drawerId, lightbox]);
+  }), [allowed, has3d, favorites, setDrawer, toast, tabId, goTab, give, submit, upscale, adopt, patch, refetch, again, sendTo, reachable, video.extend, video.join, forget, drawerId, lightbox]);
 }

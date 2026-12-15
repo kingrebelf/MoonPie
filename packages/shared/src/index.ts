@@ -11,6 +11,7 @@ export * from './client.js';
 export * from './agents.js';
 export * from './agent-profiles.js';
 export * from './generators.js';
+export * from './upscale.js';
 export * from './assets3d.js';
 export * from './music-edit.js';
 export * from './models.js';

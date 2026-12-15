@@ -17,7 +17,7 @@ import { minAlpha } from './media.js';
 import { sseEvent } from '../util/sse.js';
 import { mimeFor, safeStem, sendFile, type GeneratorsConfig } from './files.js';
 import { TERMINAL, type JobRecord, type JobService } from './jobs.js';
-import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, VIDEO_FPS, VIDEO_QUALITY, VIDEO_SIZES, voiceSwapOptions, type Caller, type Generators, type VoiceSwapOptions, type VoiceSwapVoice } from './kinds.js';
+import { ENGINES_3D, IMAGE_ENGINES, KOKORO_FALLBACK, OPENAI_VOICES, PARAMS_3D, SOUND_ENGINES, UPSCALE_MODEL, VIDEO_FPS, VIDEO_QUALITY, VIDEO_SIZES, voiceSwapOptions, type Caller, type Generators, type VoiceSwapOptions, type VoiceSwapVoice } from './kinds.js';
 import { lyricsMessages, parseLyrics, type LyricsAsk } from './music.js';
 import { sniff } from './uploads.js';
 import { EXPORT_FORMATS_3D, callerBuildOptions, callerSegmentOptions, listedExportFormats } from './build-options.js';
@@ -192,7 +192,8 @@ export class Api {
       return {
         ...common,
         model: this.pool.worker(record.kind === 'image' ? record.model : 'image')?.manifest.model_id ?? (record.model === 'image-zimage' ? 'Tongyi-MAI/Z-Image-Turbo' : 'black-forest-labs/FLUX.2-klein-4B'),
-        engine: pub.engine ?? 'klein',
+        engine: record.model === UPSCALE_MODEL ? 'upscale' : (pub.engine ?? 'klein'),
+        ...(record.model === UPSCALE_MODEL ? { scale: pub.scale ?? null, source_id: pub.source_id ?? null } : {}),
         prompt: pub.prompt ?? null,
         width: result.width ?? pub.width ?? null,
         height: result.height ?? pub.height ?? null,
