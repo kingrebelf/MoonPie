@@ -594,6 +594,61 @@ describe('managed llama-server replicas', () => {
     expect(replicas.listReplicas()).toEqual([]);
     await expect(replicas.ensureReplica('ghost', 0)).rejects.toMatchObject({ code: 'model_not_found' });
   });
+
+  it('a failed replica gives up its port and child: a retry never takes the port another replica was given since', async () => {
+    // Seen on 2026-12-14 (release a85977c): a replica failed at start, a second model was given its port, and the retry
+    // of the first was given that port again (the drop of the failed record freed the second model's reservation while
+    // it was still loading and not yet listening). The retry could not bind, and both were listed on one port.
+    const { chmodSync, writeFileSync } = await import('node:fs');
+    const dir = tempHome();
+    const marker = join(dir, 'failed-once');
+    // Fails its first start (a bad flag), starts normally after that.
+    const flaky = join(dir, 'flaky-llama.sh');
+    writeFileSync(flaky, `#!/bin/sh\nif [ ! -e ${JSON.stringify(marker)} ]; then : > ${JSON.stringify(marker)}; echo "error: invalid argument: --bogus" >&2; exit 1; fi\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_BIN)} "$@"\n`);
+    // Binds its port only after 1.5 s, as a large model that reads its weights first.
+    const late = join(dir, 'late-bind-llama.sh');
+    writeFileSync(late, `#!/bin/sh\nsleep 1.5\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_BIN)} "$@"\n`);
+    chmodSync(flaky, 0o755);
+    chmodSync(late, 0o755);
+    server = await startTestServer({
+      config: { models: { llm: [managed('flaky', { binary: flaky }), managed('late', { binary: late })] }, settings: { llm: { autostart: false, port_base: 7890 } } },
+      app: { schedulerPolicy: { start: () => undefined, onDemand: () => undefined, stop: () => undefined } },
+    });
+    const replicas = server.app.ctx.replicas;
+    const supervisor = server.app.ctx.supervisor;
+    const ports = new Map<string, number>();
+    replicas.on('state', (snapshot) => {
+      if (snapshot.port !== null && !ports.has(snapshot.id)) ports.set(snapshot.id, snapshot.port);
+    });
+
+    await expect(replicas.ensureReplica('flaky', null, 'test')).rejects.toMatchObject({ code: 'model_unavailable' });
+    const failedPort = ports.get('flaky@cpu')!;
+    expect(failedPort).toBe(7890);
+    const failed = replicas.listReplicas().find((replica) => replica.id === 'flaky@cpu')!;
+    // Still listed, with its error, but holding neither the port nor a child that could be restarted on it.
+    expect(failed).toMatchObject({ state: 'failed', port: null, pid: null });
+    expect(failed.last_error).toMatch(/did not stay up|did not start/);
+    await waitFor(() => supervisor.get('llm-flaky-cpu') === undefined, 3000, 'the failed child to be removed');
+
+    // Another model is given the freed port, and is still loading (not listening) when the retry comes.
+    const lateReady = replicas.ensureReplica('late', null, 'test');
+    await waitFor(() => replicas.listReplicas().some((replica) => replica.id === 'late@cpu'), 3000, 'the second replica to start');
+    expect(replicas.listReplicas().find((replica) => replica.id === 'late@cpu')).toMatchObject({ state: 'starting', port: failedPort });
+
+    const retried = await replicas.ensureReplica('flaky', null, 'retry');
+    expect(retried.state).toBe('ready');
+    expect(retried.port).not.toBe(failedPort);
+    const second = await lateReady;
+    expect(second).toMatchObject({ state: 'ready', port: failedPort });
+    const listed = replicas.listReplicas();
+    expect(listed.map((replica) => replica.state).sort()).toEqual(['ready', 'ready']);
+    expect(new Set(listed.map((replica) => replica.port)).size).toBe(2);
+
+    await replicas.stopReplica('flaky@cpu');
+    await replicas.stopReplica('late@cpu');
+    expect(replicas.listReplicas()).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 describe('external models', () => {
