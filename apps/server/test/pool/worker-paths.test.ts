@@ -225,7 +225,8 @@ describe('worker manifest path roots', () => {
         delete now[key];
       }
       // Ops added since (2026-11-29: voice profiles' check_sample, CPU only): the ops that existed must still match.
-      const addedOps: Record<string, string[]> = { 'workers/voice/manifest.json': ['check_sample'] };
+      // And 2026-12-16: the image worker's ascii op (photorealistic ASCII art, CPU only).
+      const addedOps: Record<string, string[]> = { 'workers/voice/manifest.json': ['check_sample'], 'workers/image/manifest.json': ['ascii'] };
       for (const op of addedOps[rel] ?? []) delete (now.ops as Record<string, unknown> | undefined)?.[op];
       for (const manifest of [old, now]) {
         for (const op of Object.values((manifest.ops ?? {}) as Record<string, Record<string, unknown>>)) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vad, base64, pickFrames, rms, toPcm16 } from '../../src/pages/avatar/lib/vad';
 import type { VadConfig, VadEvent } from '../../src/pages/avatar/lib/vad';
-import { formatRange, mergeSettings, pictureStyle, timingParts, visible } from '../../src/pages/avatar/lib/settings';
+import { adoptAsciiDefault, formatRange, mergeSettings, pictureStyle, timingParts, visible } from '../../src/pages/avatar/lib/settings';
 
 const chunk = (level: number): Float32Array => new Float32Array(320).fill(level);
 const cfg = (over: Partial<VadConfig> = {}): VadConfig => ({ mode: 'handsfree', muted: false, busy: false, sensitivity: 50, endPause: 700, interrupt: true, ...over });
@@ -90,7 +90,16 @@ describe('avatar settings helpers', () => {
       transform: 'translateY(-5%) scale(-1.5, 1.5)',
       vignette: 0.4,
       scanlines: false,
+      ascii: null,
     });
+    // The ASCII feel (the default): the palette and detail for the drawing layer, an unknown palette is cyan.
+    expect(pictureStyle({ feel: 'ascii', ascii_palette: 'amber', ascii_detail: 150 }).ascii).toEqual({ palette: 'amber', columns: 150 });
+    expect(pictureStyle({ feel: 'ascii', ascii_palette: 'pink' }).ascii).toEqual({ palette: 'cyan', columns: 120 });
+    // Settings saved before the ASCII feel: the old default switches once, a chosen feel stays.
+    expect(adoptAsciiDefault({ feel: 'natural', zoom: 120 })).toEqual({ feel: 'ascii', zoom: 120 });
+    expect(adoptAsciiDefault({ zoom: 120 })).toEqual({ feel: 'ascii', zoom: 120 });
+    expect(adoptAsciiDefault({ feel: 'noir' })).toEqual({ feel: 'noir' });
+    expect(adoptAsciiDefault({ feel: 'natural', ascii_detail: 120 })).toEqual({ feel: 'natural', ascii_detail: 120 });
     expect(timingParts({ thought: 0.4, voiced: 0.7, seen: 1.1, done: 2 }).map((p) => `${p.label} ${p.seconds}`)).toEqual(['thought 0.4', 'voice 0.7', 'face 1.1']);
   });
 });

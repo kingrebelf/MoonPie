@@ -19,7 +19,7 @@ import { endIncognito, incognitoAuth, IncognitoArea } from './incognito.js';
 import type { SweepAxis, SweepCreated, SweepKind, SweepSummary, SweepTidyResult, SweepView } from '@moonpie/shared';
 import type { MusicMixView, VoiceGuideStep, VoiceModelInfo, VoiceProfile, VoiceProfileLimits, VoiceSample } from '@moonpie/shared';
 import type { AvatarState, BuiltinVoice, DecisionsResponse, DecisionsStatus, EngineList, JobCreated, JobList, JobView, MusicEngineList, MusicLyrics, TranslateOptions, TranslatePreview, VoiceCreated, VoiceLibraryEntry, VoiceList } from '@moonpie/shared';
-import { jobFileStem, mainExt, mediaDirOf, type BulkRemoveResult, type JobFileWhich, type MediaBytes, type MediaChannel, type MusicLyricsRequestSchema, type MusicStemsRequestSchema, type StudioDecision, type StudioDecisionsStatus, type StudioIncognito, type StudioRerun, type SpeechRequestSchema, type StudioCreateKind, type StudioDeriveSchema, type StudioVoices, type TranslatePreviewSchema, type TranslateSchema, type VoiceBlendSchema, type VoiceCreateSchema, type VoiceOption, type VoiceUpdateSchema, type MusicMixRenderSchema, type MusicMixSaveSchema, type VoiceProfileCreateSchema, type VoiceSampleAddSchema, type VoiceSamplePatchSchema, type VoiceTrainSchema } from '../shared/media.js';
+import { jobFileStem, mainExt, mediaDirOf, type BulkRemoveResult, type JobFileWhich, type MediaBytes, type MediaChannel, type MusicLyricsRequestSchema, type MusicStemsRequestSchema, type StudioDecision, type StudioDecisionsStatus, type StudioIncognito, type StudioRerun, type SpeechRequestSchema, type StudioCreateKind, type StudioDeriveSchema, type StudioAsciiSchema, type StudioVoices, type TranslatePreviewSchema, type TranslateSchema, type VoiceBlendSchema, type VoiceCreateSchema, type VoiceOption, type VoiceUpdateSchema, type MusicMixRenderSchema, type MusicMixSaveSchema, type VoiceProfileCreateSchema, type VoiceSampleAddSchema, type VoiceSamplePatchSchema, type VoiceTrainSchema } from '../shared/media.js';
 import { exportFileExt } from '../shared/export3d.js';
 import { AppError, type AppContext } from './context.js';
 import type { Handlers } from './ipc.js';
@@ -567,6 +567,12 @@ export class StudioService {
     return { job, path: await this.saveAs(`${jobFileStem(job)}.${download.format}`, file.data) };
   }
 
+  /** "ASCII art": `POST /v1/images/{id}/ascii`, a new library image made on the server's CPU (201, already finished). */
+  ascii(req: z.output<typeof StudioAsciiSchema>): Promise<JobView> {
+    const { jobId, ...body } = req;
+    return genJson<JobView>(this.auth(), `/v1/images/${encodeURIComponent(jobId)}/ascii`, { json: body, timeoutMs: 150_000 });
+  }
+
   /** A trimmed / faded copy of a finished sound or song, saved by the server as a new job (201, already finished). */
   clip(jobId: string, body: Record<string, unknown>): Promise<JobView> {
     return genJson<JobView>(this.auth(), `/v1/jobs/${encodeURIComponent(jobId)}/clip`, { method: 'POST', json: body, timeoutMs: 150_000 });
@@ -857,6 +863,7 @@ export class StudioService {
       'studio.rename': ({ jobId, name }) => this.rename(jobId, name),
       'studio.musicVoice': (req) => this.musicVoice(req),
       'studio.derive': (req) => this.derive(req),
+      'studio.ascii': (req) => this.ascii(req),
       'studio.clip': ({ jobId, ...body }) => this.clip(jobId, body),
       'studio.videoExtend': (req) => this.videoExtend(req),
       'studio.videoJoin': (req) => this.videoJoin(req),

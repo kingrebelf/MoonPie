@@ -175,6 +175,7 @@ export const ROUTES = {
   imageFile: '/v1/images/:id/file',
   imageTo3d: '/v1/images/:id/to-3d',
   imageDerive: '/v1/images/:id/derive',
+  imageAscii: '/v1/images/:id/ascii',
   assets: '/v1/assets',
   engines: '/v1/engines',
   jobGlb: '/v1/jobs/:id/glb',

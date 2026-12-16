@@ -1,6 +1,6 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Box, Cpu, Crop, Download, Expand, FastForward, Film, ImagePlus, Info, KeyRound, Languages, Mic, MoreHorizontal, Music2, PencilLine, Ratio, RotateCcw, Scissors, Search, ShieldAlert, ShieldCheck, Split, Star, Timer, Trash2, Triangle, Wand2, X, SlidersHorizontal } from 'lucide-react';
+import { Activity, Box, Cpu, Crop, Download, Expand, FastForward, Film, ImagePlus, Info, KeyRound, Languages, Mic, MoreHorizontal, Music2, PencilLine, Ratio, RotateCcw, Scissors, Search, ShieldAlert, ShieldCheck, Split, Star, Terminal, Timer, Trash2, Triangle, Wand2, X, SlidersHorizontal } from 'lucide-react';
 import { StemsBadge, StemsPlayers, canSplit, isStemsJob } from './stems';
 import {
   Badge, Button, EmptyScene, EmptySearch, EmptyState, ErrorCrumbs, IconButton, Input, JobStateIcon, JobStateTag, KindIcon, Menu, Segmented, Select, Skeleton, Tooltip,
@@ -42,6 +42,8 @@ export interface GalleryActions {
   upscale?(job: Job, scale: number): void;
   /** Crop, turn, flip or resize a picture into a new one (the image editor). */
   edit?(job: Job): void;
+  /** Redraw a picture as photorealistic ASCII art, a new image (AsciiArt.tsx). */
+  ascii?(job: Job): void;
   reference(job: Job): void;
   /** Sing a finished song again in a voice of the caller's library. */
   voice?(job: Job): void;
@@ -189,6 +191,7 @@ const ImageTile = memo(function ImageTile({ job, i, fresh, a }: { job: Job; i: n
           </button>
           {job.kind === 'cutout' && <span className="st-img__tag"><Scissors size={11} aria-hidden /> Cutout</span>}
           {job.model === 'image-upscale' && <span className="st-img__tag" data-testid="upscaled-tag"><Expand size={11} aria-hidden /> Upscaled</span>}
+          {job.op === 'ascii' && <span className="st-img__tag" data-testid="ascii-tag"><Terminal size={11} aria-hidden /> ASCII</span>}
           {(a.canWrite || starred) && (
             <button type="button" className={`st-img__star${starred ? ' is-on' : ''}`} aria-pressed={starred} disabled={!a.canWrite} aria-label={starred ? `Remove ${title} from favourites` : `Add ${title} to favourites`} onClick={() => a.favorite(job, !starred)}>
               <Star size={14} fill={starred ? 'currentColor' : 'none'} aria-hidden />
@@ -202,6 +205,7 @@ const ImageTile = memo(function ImageTile({ job, i, fresh, a }: { job: Job; i: n
             <Tooltip content="Download"><button type="button" aria-label={`Download ${title}`} onClick={() => a.download(job)}><Download size={14} /></button></Tooltip>
             {a.canWrite && a.has3d && <Tooltip content="Send to 3D"><button type="button" aria-label={`Send ${title} to 3D`} onClick={() => a.to3d(job)}><Box size={14} /></button></Tooltip>}
             {a.canWrite && a.edit && <Tooltip content="Crop, turn or resize"><button type="button" data-testid="image-edit" aria-label={`Crop, turn or resize ${title}`} onClick={() => a.edit?.(job)}><Crop size={14} /></button></Tooltip>}
+            {a.canWrite && a.ascii && <Tooltip content="ASCII art"><button type="button" data-testid="image-ascii" aria-label={`Redraw ${title} as ASCII art`} onClick={() => a.ascii?.(job)}><Terminal size={14} /></button></Tooltip>}
             {a.canWrite && job.kind === 'image' && <Tooltip content="Remove background"><button type="button" aria-label={`Remove the background of ${title}`} onClick={() => a.cutout(job)}><Scissors size={14} /></button></Tooltip>}
             {a.canWrite && a.upscale && <UpscaleButton job={job} upscale={a.upscale} />}
             {a.canWrite && <Tooltip content="Use as reference"><button type="button" aria-label={`Use ${title} as a reference`} onClick={() => a.reference(job)}><ImagePlus size={14} /></button></Tooltip>}

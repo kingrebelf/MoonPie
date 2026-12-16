@@ -117,6 +117,28 @@ const CASES: { settings: Record<string, unknown>; looks?: [string, boolean][]; t
   ...S.PRESETS.map((preset) => ({ settings: preset.settings })),
 ];
 
+/** The port without its deliberate additions (the ASCII feel), to compare with the legacy source. */
+const ASCII_KEYS = new Set(['ascii_palette', 'ascii_detail']);
+const withoutAscii = {
+  schema(schema: typeof S.SCHEMA): unknown {
+    const fields = (list: Record<string, unknown>[]): Record<string, unknown>[] => list
+      .filter((f) => !ASCII_KEYS.has(String(f.key)))
+      .map((f) => {
+        if (Array.isArray(f.fields)) return { ...f, fields: fields(f.fields as Record<string, unknown>[]) };
+        if (f.key !== 'feel') return f;
+        const { help: _help, ...rest } = f;
+        return { ...rest, default: 'natural', options: (f.options as [string, string][]).filter(([v]) => v !== 'ascii') };
+      });
+    return schema.map((group) => ({ ...group, fields: fields(group.fields as Record<string, unknown>[]) }));
+  },
+  /** Settings without the ASCII keys; a feel that only came from the new default is the legacy default again. */
+  settings(values: Record<string, unknown>, asked: Record<string, unknown> = {}): Record<string, unknown> {
+    const out = Object.fromEntries(Object.entries(values).filter(([k]) => !ASCII_KEYS.has(k)));
+    if (out.feel === 'ascii' && asked.feel !== 'ascii') out.feel = 'natural';
+    return out;
+  },
+};
+
 const split = (text: string, sizes: number[]): string[] => {
   const out: string[] = [];
   let offset = 0;
@@ -140,15 +162,16 @@ const REPLIES = [
 describe.skipIf(!haveLegacy)('avatar: the ported settings and helpers equal the legacy source', () => {
   it('avatar_settings.py: schema, defaults, presets, clean, build_prompt, observe_prompt, tts_params, wants_careful_look, describe_tone', () => {
     const legacy = python(SETTINGS_PY, CASES);
-    // The page is drawn from these: every key, label, help text, option and range.
-    expect(S.SCHEMA).toEqual(legacy.schema);
-    expect(S.DEFAULTS).toEqual(legacy.defaults);
+    // The page is drawn from these: every key, label, help text, option and range. The ASCII feel (the default since
+    // 2026-12-16) and its two settings are deliberate additions: left out here, everything else must match.
+    expect(withoutAscii.schema(S.SCHEMA)).toEqual(legacy.schema);
+    expect(withoutAscii.settings(S.DEFAULTS)).toEqual(legacy.defaults);
     expect(S.PRESETS).toEqual(legacy.presets);
     expect(S.LOOK_WORDS).toEqual(legacy.look_words);
     for (const [index, test] of CASES.entries()) {
       const want = legacy.cases[index];
       const cleaned = S.clean(test.settings);
-      expect(cleaned, `clean, case ${index}`).toEqual(want.clean);
+      expect(withoutAscii.settings(cleaned, test.settings), `clean, case ${index}`).toEqual(want.clean);
       const [prompt, budget] = S.buildPrompt(cleaned);
       // The system prompt, character for character.
       expect(prompt, `build_prompt, case ${index}`).toBe(want.prompt);

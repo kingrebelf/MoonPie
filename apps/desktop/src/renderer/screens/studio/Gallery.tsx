@@ -57,6 +57,7 @@ import {
   SquareDashedMousePointer,
   Star,
   StarOff,
+  Terminal,
   Trash2,
   WandSparkles,
   X,
@@ -66,7 +67,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Badge, Button, Dialog, EmptyScene, EmptyState, IconButton, IconTile, Input, JobStateIcon, KindIcon, Menu, Segmented, Select, Skeleton, Tooltip, useConfirm, type EmptySceneName, type ModelKind } from '@moonpie/ui';
-import { ImageEditor, ImageLightbox, LazyGlbViewer, VideoPlayer, WaveformPlayer, type ImageEditSave, type LightboxImage } from '@moonpie/ui/media';
+import { AsciiArtDialog, ImageEditor, ImageLightbox, LazyGlbViewer, VideoPlayer, WaveformPlayer, type ImageEditSave, type LightboxImage } from '@moonpie/ui/media';
 import { formatRelativeTime } from '@moonpie/ui/format';
 import type { JobView } from '../../../shared/media';
 import { MEDIA_DRAG_TYPE, canSplitSong, isActiveJob, songCommercialUse, songExtraFiles } from '../../../shared/media';
@@ -96,6 +97,7 @@ function sizeOfJob(j: JobView): { width: number; height: number } | null {
 }
 import { exportMenuFormats } from '../../../shared/export3d';
 import { upscaleChoices } from '@moonpie/shared';
+import type { AsciiRequest } from '@moonpie/shared';
 
 /** One icon per 3D export format in the "Export as …" menu (the same set as the web Studio's workbench). */
 const FORMAT_ICONS: Record<string, LucideIcon> = { gltf: FileCode, fbx: Gamepad2, obj: Layers3, usdz: Smartphone, blend: Blend, stl: Printer, ply: ChartScatter, npz: Binary };
@@ -398,6 +400,7 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
   // The stem mixer of a song (music-mixer.tsx).
   const [mixing, setMixing] = useState<JobView | null>(null);
   const [editing, setEditing] = useState<JobView | null>(null);
+  const [asciiOf, setAsciiOf] = useState<JobView | null>(null);
   const [extending, setExtending] = useState<JobView | null>(null);
   const [dragging, setDragging] = useState(false);
   const [favs, setFavs] = useState<Record<string, boolean>>({});
@@ -606,6 +609,14 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
     toast('ok', 'Saved as a new image', res.path ?? titleOf(res.job));
   };
 
+  // "ASCII art" saves a new library image made on the server (`studio.ascii`); the original stays.
+  const saveAscii = async (body: AsciiRequest): Promise<void> => {
+    if (!asciiOf) return;
+    const job = await call('studio.ascii', { jobId: asciiOf.id, ...body });
+    onChanged();
+    toast('ok', 'Saved as a new image', titleOf(job));
+  };
+
   const kindOptions = [{ value: '', label: kinds.length > 1 ? 'All kinds here' : KIND_LABEL[kinds[0] ?? ''] ?? 'All' }, ...(kinds.length > 1 ? kinds.map((k) => ({ value: k, label: KIND_LABEL[k] ?? k })) : []), { value: '*', label: 'Every kind' }];
   const filtered = !!(filters.q || filters.favorites || filters.show !== 'all');
   const failedCount = shown.filter((j) => j.state === 'failed' || j.state === 'cancelled').length;
@@ -750,6 +761,7 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
               ...(ok && j.kind === 'music' ? [{ id: 'mix', label: 'Mix stems…', icon: <SlidersHorizontal size={15} />, hint: 'Levels, EQ, balance; save as a new take', onSelect: () => setMixing(j) }] : []),
               ...(ok && j.kind === 'music' ? [{ id: 'style-ref', label: 'Use as style reference', icon: <AudioLines size={15} />, onSelect: () => onHandoff('reference', j, 'music') }] : []),
               ...(ok && isPic ? [{ id: 'edit', label: 'Crop, turn & resize…', icon: <Crop size={15} />, onSelect: () => setEditing(j) }] : []),
+              ...(ok && isPic ? [{ id: 'ascii', label: 'ASCII art…', hint: 'Redraw it with characters', icon: <Terminal size={15} />, onSelect: () => setAsciiOf(j) }] : []),
               ...(ok && canSplitSong(j)
                 ? [{ id: 'stems', label: 'Split vocals / backing', hint: 'Two files: the voice alone and the music alone', icon: <Split size={15} />, onSelect: () => void act(async () => {
                   await call('studio.musicStems', { job_id: j.id });
@@ -869,6 +881,15 @@ export function Gallery({ jobs, error, kinds, filters, onFilters, onChanged, onH
         transparent={editing?.kind === 'cutout'}
         sourceName={editing ? titleOf(editing) : ''}
         onSave={saveEdit}
+        errorText={errorMessage}
+      />
+      <AsciiArtDialog
+        open={!!asciiOf}
+        onClose={() => setAsciiOf(null)}
+        src={asciiOf ? (urls[asciiOf.id] ?? null) : null}
+        size={asciiOf ? sizeOfJob(asciiOf) : null}
+        sourceName={asciiOf ? titleOf(asciiOf) : ''}
+        onSave={saveAscii}
         errorText={errorMessage}
       />
       <ImageLightbox

@@ -20,6 +20,7 @@ import { JobDrawer } from './JobDrawer';
 import { JobQueue } from './JobQueue';
 import { Lightbox } from './Lightbox';
 import { ImageEditor } from './ImageEditor';
+import { AsciiArt } from './AsciiArt';
 import { VoiceStudioForm, VoiceTakes } from './voice';
 import { useVideoExtend } from './videoExtend';
 import { StudioForm } from './forms';
@@ -195,6 +196,7 @@ export function StudioView({ tabId, host, chrome }: { tabId: StudioTabId; host: 
   // The stem mixer of a song (music-mixer.tsx).
   const [mixing, setMixing] = useState<Job | null>(null);
   const [editing, setEditing] = useState<Job | null>(null);
+  const [asciiOf, setAscii] = useState<Job | null>(null);
   const [handoff, setHandoff] = useState<(Handoff & { target: StudioTabId }) | null>(null);
   const [visited, setVisited] = useState<StudioTabId[]>([tabId]);
   const nonce = useRef(0);
@@ -343,7 +345,7 @@ export function StudioView({ tabId, host, chrome }: { tabId: StudioTabId; host: 
       else toast.toast({ tone: 'ok', title: `Upscaling ${scale}x`, description: `${titleOf(job)} · the bigger copy appears beside it` });
     });
   }, [adopt, session, toast]);
-  const actions = useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale: canUpscale ? upscale : null, tabId, refetch, video, forget, drawerId, lightbox });
+  const actions = useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setAscii, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale: canUpscale ? upscale : null, tabId, refetch, video, forget, drawerId, lightbox });
 
   const removeNow = async () => {
     const job = confirm;
@@ -494,6 +496,7 @@ export function StudioView({ tabId, host, chrome }: { tabId: StudioTabId; host: 
           onSplit={mixing ? () => { const job = mixing; setMixing(null); actions.stems?.(job); } : undefined}
           onRendered={(id) => { void api.jobs.get(id).then((j) => track([j as Job])).catch(() => void refetch()); }} />
         <ImageEditor job={editing} onClose={() => setEditing(null)} onSaved={savedEdit} />
+        <AsciiArt job={asciiOf} onClose={() => setAscii(null)} onSaved={savedEdit} />
         <StudioTranslate onMade={() => void refetch()} />
         {host.apiPrefix === '' && <WorkflowDialogs onMade={(job) => { track([job as Job]); void refetch(); }} />}
         {video.dialog}

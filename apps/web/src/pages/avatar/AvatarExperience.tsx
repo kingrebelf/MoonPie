@@ -13,7 +13,8 @@ import { DevicePicker } from '@moonpie/ui/studio/recording-kit';
 import { useBlobUrl } from '../studio/blobs';
 import { AvatarCall, FPS, policyAllows } from './call';
 import type { CallHost, CallState, TranscriptLine } from './call';
-import { mergeSettings, newSessionId, pictureStyle, timingParts } from './lib/settings';
+import { adoptAsciiDefault, mergeSettings, newSessionId, pictureStyle, timingParts } from './lib/settings';
+import { AsciiLayer } from './AsciiLayer';
 import type { AvatarSchema, AvatarSettings } from './lib/settings';
 import { HoldPair, InterpreterBar, InterpreterTranscript, SecondsCard } from './interpreter';
 import { cleanPrefs, interpretRequest, ownVoice } from './lib/interpreter';
@@ -124,7 +125,7 @@ export function AvatarExperience({ canUse, incognito = null }: AvatarExperienceP
   const schema = schemaQ.data ?? null;
   const [settings, setSettings] = useState<AvatarSettings | null>(null);
   useEffect(() => {
-    if (schema && settings === null) setSettings(mergeSettings(schema.defaults, store.get('settings', {})));
+    if (schema && settings === null) setSettings(mergeSettings(schema.defaults, adoptAsciiDefault(store.get('settings', {}))));
   }, [schema, settings]);
   const [presetId, setPresetId] = useState<string>(() => store.get('preset', ''));
   const [session, setSession] = useState<string>(() => {
@@ -473,6 +474,7 @@ export function AvatarExperience({ canUse, incognito = null }: AvatarExperienceP
   const variant = look?.variants.includes(idleVariant) ? idleVariant : 'neutral';
   const idle = useBlobUrl(lookReady && look ? api.studio.avatar.idleUrl(look.id, variant) : null);
   const [idleOk, setIdleOk] = useState(false);
+  const mediaBox = useRef<HTMLDivElement>(null);
   useEffect(() => setIdleOk(false), [idle.src]);
   const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -518,7 +520,7 @@ export function AvatarExperience({ canUse, incognito = null }: AvatarExperienceP
         )}
         <section className="av-card av-callcard" aria-label="Avatar call">
           <div className={`av-stage av-stage--${frame}`} style={{ aspectRatio: aspect } as CSSProperties} data-testid="avatar-stage">
-            <div className="av-stage__media" style={{ filter: pic.filter, transform: pic.transform }}>
+            <div ref={mediaBox} className={`av-stage__media${pic.ascii ? ' av-stage__media--ascii' : ''}`} style={{ filter: pic.filter, transform: pic.transform }}>
               {poster.src && !posterBroken
                 ? <img className="av-stage__poster" src={poster.src} alt={look ? `${look.name}, the avatar's face` : ''} onError={() => setPosterBroken(true)} />
                 : <div className="av-stage__blank" aria-hidden><KindBadge kind="avatar" size={72} title="" /></div>}
@@ -548,6 +550,7 @@ export function AvatarExperience({ canUse, incognito = null }: AvatarExperienceP
                 />
               )}
               <canvas ref={(el) => { call.canvas = el; }} className="av-stage__talk" aria-hidden data-testid="avatar-canvas" />
+              {pic.ascii && <AsciiLayer look={pic.ascii} media={mediaBox} />}
             </div>
             <div className="av-stage__vignette" style={{ opacity: pic.vignette }} aria-hidden />
             {pic.scanlines && <div className="av-stage__scan" aria-hidden />}

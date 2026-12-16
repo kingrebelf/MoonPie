@@ -116,6 +116,7 @@ export function unifiedRoutes(api: Api, only: Studio | null = null, profiles: re
   add('GET', '/v1/images/:id/file', ['images'], (rc, who) => api.imageFileRoute(rc, who));
   add('POST', '/v1/images/:id/cutout', ['images'], (rc, who) => api.imageCutout(rc, who, null), { generation: true });
   add('POST', '/v1/images/:id/derive', ['images'], (rc, who) => api.imageDerive(rc, who, null));
+  add('POST', '/v1/images/:id/ascii', ['images'], (rc, who) => api.imageAscii(rc, who, null));
   add('POST', '/v1/images/:id/to-3d', ['images'], (rc, who) => api.imageTo3d(rc, who, null), { generation: true });
 
   // 3D

@@ -290,6 +290,7 @@
       "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}],
       "result_metadata": ["kind", "width", "height", "has_alpha"]
     },
+    "ascii": {"description": "POST /v1/images/{id}/ascii: the picture redrawn as photorealistic ASCII art (ascii_art.py): each character picked by its shape (a 2 x 3 sample of the cell), its ink as bright as the cell, on a dark background. Writes image.png (columns x 8 by rows x 14 px) and ascii.txt (the characters). CPU only, under a second for 160 columns.", "requires_model": false, "job_schema": {"type": "object", "required": ["source"], "properties": {"source": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "object"}]}, "columns": {"type": "integer", "minimum": 40, "maximum": 400, "default": 160, "description": "Characters across; rows follow the picture's shape"}, "palette": {"type": "string", "default": "cyan", "description": "cyan, green, amber, white, paper (dark on light) or color (the picture's own colours)"}, "contrast": {"type": "number", "minimum": 1, "maximum": 3, "default": 1.6, "description": "How hard edges inside a character cell are sharpened"}}}, "outputs": [{"name": "image.png", "kind": "image", "mime": "image/png"}, {"name": "ascii.txt", "kind": "text", "mime": "text/plain"}], "result_metadata": ["kind", "width", "height", "columns", "rows", "palette"]},
     "thumb": {
       "description": "Legacy GET /v1/images/{id}/thumb: 512-px JPEG (quality 84), alpha composited on (46,51,60). CPU only.",
       "requires_model": false,

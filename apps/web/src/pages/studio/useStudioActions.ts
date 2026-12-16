@@ -30,6 +30,8 @@ export interface StudioActionsInput {
   setConfirm: (job: Job | null) => void;
   setRenaming: (job: Job | null) => void;
   setEditing: (job: Job | null) => void;
+  /** Open "ASCII art" for a picture (AsciiArt.tsx). */
+  setAscii: (job: Job | null) => void;
   setMixing: (job: Job | null) => void;
   patch: (job: Job) => void;
   adopt: (make: () => Promise<Job[]>) => Promise<string | null>;
@@ -49,7 +51,7 @@ export interface StudioActionsInput {
   lightbox: string | null;
 }
 
-export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale, tabId, refetch, video, forget, drawerId, lightbox }: StudioActionsInput): StudioActions {
+export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLightbox, setConfirm, setRenaming, setEditing, setAscii, setMixing, patch, adopt, again, sendTo, reachable, goTab, give, submit, upscale, tabId, refetch, video, forget, drawerId, lightbox }: StudioActionsInput): StudioActions {
   const toast = useToast();
   return useMemo<StudioActions>(() => ({
     canWrite: allowed,
@@ -60,6 +62,7 @@ export function useStudioActions({ allowed, has3d, favorites, setDrawer, setLigh
     remove: (job) => setConfirm(job),
     rename: (job) => setRenaming(job),
     edit: (job) => { setLightbox(null); setEditing(job); },
+    ascii: (job) => { setLightbox(null); setAscii(job); },
     favorite: (job, on) => {
       // Shown at once; the server's answer (or its refusal) settles it.
       patch({ ...job, favorite: on });

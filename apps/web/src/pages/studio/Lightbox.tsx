@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
-import { Box, ChevronLeft, ChevronRight, Crop, Download, ImagePlus, Info, Maximize2, Minus, PencilLine, Plus, Scissors, Star, Trash2, X } from 'lucide-react';
+import { Box, ChevronLeft, ChevronRight, Crop, Download, ImagePlus, Info, Maximize2, Minus, PencilLine, Plus, Scissors, Star, Terminal, Trash2, X } from 'lucide-react';
 import { Badge, Button, DescriptionList, IconButton, Kbd, LogoLoader, formatBytes, formatDateTime } from '@moonpie/ui';
 import { useBlobUrl } from './blobs';
 import type { GalleryActions } from './Gallery';
@@ -237,6 +237,7 @@ export function Lightbox({ jobs, id, onChange, actions, tools = true }: Lightbox
                   <>
                     {actions.has3d && <Button block icon={<Box size={15} />} onClick={() => { onChange(null); actions.to3d(job); }}>Send to 3D</Button>}
                     {actions.edit && <Button block icon={<Crop size={15} />} data-testid="lightbox-edit" onClick={() => { onChange(null); actions.edit?.(job); }}>Crop, turn &amp; resize</Button>}
+                    {actions.ascii && <Button block icon={<Terminal size={15} />} data-testid="lightbox-ascii" onClick={() => { onChange(null); actions.ascii?.(job); }}>ASCII art</Button>}
                     {job.kind === 'image' && <Button block icon={<Scissors size={15} />} onClick={() => { onChange(null); actions.cutout(job); }}>Remove background</Button>}
                     {actions.upscale && choicesFor(job).length > 0 && (
                       <div className="st-lb__upscale" role="group" aria-label="Upscale">
