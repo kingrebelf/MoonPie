@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import clsx from 'clsx';
 import {
   AlertTriangle, Brain, CheckCircle2, Circle, Clapperboard, Eye, EyeOff, Hand, HelpCircle, Loader2, MessageSquareText, Mic, MicOff, Phone, PhoneOff, Send, ShieldQuestion,
-  Square, Users, Wrench, XCircle,
+  Plus, Square, Trash2, Users, Wrench, XCircle,
 } from 'lucide-react';
 import { Button, Callout, Input, Segmented, StatusPill } from '../components/core';
 import type { CallSummary, SavedCall } from './calls';

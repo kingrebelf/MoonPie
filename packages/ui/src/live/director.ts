@@ -8,7 +8,7 @@
  * words at a time, word whiskers ("mm", "hmm, let me think") fill every wait so there is no dead air, and an interruption stops the voice at once
  * and cancels everything in flight.
  */
-import { MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { MEMORY_KEEPER_SYSTEM, hello, vocalText, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
 import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
 import { TalkParser, parseNarration, type DirectiveOp, type TalkOut } from './protocol';
 import { WorkLog, shouldNarrate, type WorkItem, type WorkerEvent } from './work';
@@ -501,7 +501,7 @@ export class LiveDirector {
           this.speakingLine = { id: ++this.lineSeq, who: 'them', text: '', mood: o.mood };
           this.lines.push(this.speakingLine);
         }
-        this.voice.say(o.text, o.mood);
+        this.voice.say(o.vocal ? vocalText(this.persona, o.vocal) : o.text, o.mood);
       } else void this.direct(o.op, o.arg);
     }
   }

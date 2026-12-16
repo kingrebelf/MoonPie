@@ -26,9 +26,26 @@ export const FRAME = {
   angry: 13,
   excited: 14,
   sideEye: 15,
+  // The second sheet.
+  skeptical: 16,
+  disgusted: 17,
+  scared: 18,
+  embarrassed: 19,
+  proud: 20,
+  confused: 21,
+  pensive: 22,
+  eyeroll: 23,
+  smug: 24,
+  tender: 25,
+  determined: 26,
+  tired: 27,
+  shocked: 28,
+  giggle: 29,
+  sigh: 30,
+  wink: 31,
 } as const;
 
-export const SHEET = { columns: 4, rows: 4, cellW: 240, cellH: 292 } as const;
+export const SHEET = { columns: 4, rows: 8, cellW: 240, cellH: 292 } as const;
 
 /** The photo each mood rests on (mouth closed or as the mood has it). */
 export const MOOD_FRAME: Record<Mood, number> = {
@@ -45,21 +62,46 @@ export const MOOD_FRAME: Record<Mood, number> = {
   worried: FRAME.sad,
   bored: FRAME.sideEye,
   listening: FRAME.listening,
+  skeptical: FRAME.skeptical,
+  disgusted: FRAME.disgusted,
+  scared: FRAME.scared,
+  embarrassed: FRAME.embarrassed,
+  proud: FRAME.proud,
+  confused: FRAME.confused,
+  pensive: FRAME.pensive,
+  eyeroll: FRAME.eyeroll,
+  smug: FRAME.smug,
+  tender: FRAME.tender,
+  determined: FRAME.determined,
+  tired: FRAME.tired,
+  shocked: FRAME.shocked,
+  giggle: FRAME.giggle,
+  weary: FRAME.sigh,
+  wink: FRAME.wink,
+  sarcastic: FRAME.smug,
 };
 
 /** Moods whose own photo already has the mouth open: while talking they mostly keep their own mouth. */
-const OPEN_MOODS = new Set<Mood>(['laugh', 'excited', 'surprised']);
+const OPEN_MOODS = new Set<Mood>(['laugh', 'excited', 'surprised', 'shocked', 'scared', 'giggle']);
 /** Photos with the eyes shut or nearly (a blink on top would show nothing). */
-const EYES_SHUT = new Set<number>([FRAME.blink, FRAME.laugh]);
+const EYES_SHUT = new Set<number>([FRAME.blink, FRAME.laugh, FRAME.giggle, FRAME.wink, FRAME.sigh, FRAME.eyeroll]);
 
 /** Mouth shapes blended inside the mouth area, in this order in `visemes`. */
 export const VISEMES = [FRAME.mid, FRAME.ee, FRAME.oo, FRAME.ah] as const;
 
 /** Small expressions that pass over a resting face now and then (a hint of a smile, a thought), so it never freezes. */
 const MICRO: Partial<Record<Mood, number[]>> = {
-  neutral: [FRAME.listening, FRAME.smile, FRAME.thinking],
-  listening: [FRAME.neutral, FRAME.smile, FRAME.thinking],
-  bored: [FRAME.neutral, FRAME.smirk],
+  neutral: [FRAME.listening, FRAME.smile, FRAME.thinking, FRAME.pensive, FRAME.skeptical],
+  listening: [FRAME.neutral, FRAME.smile, FRAME.thinking, FRAME.confused, FRAME.tender],
+  bored: [FRAME.neutral, FRAME.smirk, FRAME.tired, FRAME.eyeroll],
+  smug: [FRAME.smirk, FRAME.proud],
+  proud: [FRAME.smile, FRAME.smug],
+  tender: [FRAME.smile, FRAME.listening],
+  determined: [FRAME.neutral, FRAME.angry],
+  pensive: [FRAME.thinking, FRAME.neutral],
+  tired: [FRAME.sigh, FRAME.neutral],
+  skeptical: [FRAME.smirk, FRAME.neutral],
+  sarcastic: [FRAME.smirk, FRAME.eyeroll],
   happy: [FRAME.neutral, FRAME.listening],
   smirk: [FRAME.neutral, FRAME.smile],
   thinking: [FRAME.neutral, FRAME.sideEye],
