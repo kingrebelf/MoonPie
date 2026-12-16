@@ -42,8 +42,15 @@ export interface CallStore {
 /** Call ids: also the chat-history ids on the server, where this prefix keeps them out of the chat list. */
 export const CALL_ID_PREFIX = 'live_';
 
-export function newCallId(): string {
-  return `${CALL_ID_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+/** A new call id. It names the character it started with, so a list of bare ids can show who it was with. */
+export function newCallId(persona?: string): string {
+  const who = persona && /^[a-z0-9]{1,20}$/.test(persona) ? `${persona}-` : '';
+  return `${CALL_ID_PREFIX}${who}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** The character a call id names (`newCallId`), if any. */
+export function callPersona(id: string): string | null {
+  return new RegExp(`^${CALL_ID_PREFIX}([a-z0-9]{1,20})-`).exec(id)?.[1] ?? null;
 }
 
 /** A title from what the user first asked for, or the character's name. */

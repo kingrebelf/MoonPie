@@ -61,22 +61,52 @@ detective), **Nana Ruth** (retired mission-control flight director), **Glitch** 
 **Sage** (quiet ex-monk founder). You can switch character mid-call; the new one picks up the same conversation and
 work.
 
-Each face is a real-looking person: a sprite of 16 photos of the same person, drawn with ChatGPT image
-(`packages/ui/assets-src/live-faces/`, made into `packages/ui/src/live/faces/*.webp` by `scripts/gen-live-faces.py`,
-which crops them, lines up the eyes and tones them for ASCII). The photos are: neutral, listening, blink, the mouth
-shapes "ah", "oo", "ee" and mid-word, smile, laugh, smirk, surprised, thinking, sad, angry, excited and side-eye.
-`photo.ts` (`PhotoRig`) picks and cross-fades them every frame and `@moonpie/ui/ascii` turns the result into ASCII art
-about 30 times a second:
+Each character's attitude defaults come from its backstory (Rook: blunt 90, sarcasm 70, warmth 25; Pip: energy 95,
+warmth 95; and so on) and so does its voice: a Kokoro voice, a speed and a pitch shift in cents (Rook is am_michael
+pitched down 190 cents, deep and rough; Glitch is pitched up).
 
-- Each sentence of the talker starts with a mood tag (`[happy]`, `[smirk]`, `[worried]` ...) that switches the face to
-  that photo when the sentence starts playing (140 ms cross-fade).
-- While the voice plays, its loudness (an analyser on the output, so the lips cannot drift from the voice) picks the
-  mouth photo: lips parted, a vowel ("ee", "oo", mid-word, alternating) or wide "ah"; each is held at least 75 ms and
-  cross-fades in 50 ms. Laughing, excited and surprised faces keep their own open-mouthed photo.
-- Blinks every few seconds, breathing, a slow sway and a small nod on loud syllables keep it alive.
+Each face is a real-looking person: a sprite of 32 photos of the same person, drawn with ChatGPT image as two 4x4
+sheets (`packages/ui/assets-src/live-faces/<id>.jpg` and `<id>-2.jpg`, made into `packages/ui/src/live/faces/*.webp`
+by `scripts/gen-live-faces.py`, which crops them, lines up the eyes, tones them for ASCII and finds the mouth and eye
+areas). Sheet 1: neutral, listening, blink, the mouth shapes "ah", "oo", "ee" and mid-word, smile, laugh, smirk,
+surprised, thinking, sad, angry, excited, side-eye. Sheet 2: skeptical, disgusted, scared, embarrassed, proud,
+confused, pensive, eye-roll, smug, tender, determined, exhausted, shocked, giggle, sigh, wink.
 
-No GPU is needed for the face. To add or redraw a character, put a new 4x4 sheet in the same order in
-`assets-src/live-faces/<id>.jpg` and run the script.
+`photo.ts` (`PhotoRig`) blends them continuously, every animation frame, and `@moonpie/ui/ascii` turns the result into
+ASCII art (frames are only skipped on a slow computer):
+
+- Each sentence starts with a mood tag (`[happy]`, `[skeptical]`, `[sarcastic]` ...); the face cross-fades to that
+  expression over about 220 ms instead of cutting.
+- The mouth is its own layer: a soft oval patch over the mouth blends the vowel photos by the voice's loudness (an
+  analyser on the output, so the lips cannot drift from the voice). The opening follows the loudness smoothly and the
+  vowel changes on each syllable, so speech flows instead of stepping. Laughing and shocked faces keep their own
+  open mouth.
+- Eyes blink as a patch too (close 65 ms, open 110 ms) on any expression. While resting, faint passing expressions
+  (a hint of a smile, a thought) come and go, with breathing, sway and small nods.
+
+## Sounding human
+
+What makes speech sound like a person rather than a reader, and what Live mode does about it:
+
+- **Timing.** People answer within about 200 ms of a pause and fill a slow answer with noises. The character acks the
+  moment you stop ("mm"), says a thinking line at 1.3 s ("let me think") and a holding line every few seconds; it
+  backchannels ("mm-hm") on your breathing pauses but never more than every 5 seconds.
+- **Words.** Contractions, discourse markers ("look", "right, so"), the odd restart, mirroring your words, one question
+  at a time and then stop; no assistant phrases. Length follows the "talk" dial.
+- **Sounds.** The talker can put `[chuckle]`, `[haha]`, `[hehe]`, `[sigh]`, `[groan]`, `[scoff]`, `[hmm]`, `[gasp]`,
+  `[tsk]`, `[phew]`, `[aww]`, `[ooh]`, `[ugh]` and `[yawn]` in its speech (or `*sighs*`); each is spoken as its own
+  piece with a matching face. Sarcasm has its own mood (`[sarcastic]`: smug face, slower, flatter delivery).
+- **Prosody.** Every mood changes the voice's speed, pitch and loudness (excited is faster and higher, weary slower and
+  lower), with a small random wobble so no two lines sound the same. Pauses between sentences and after commas vary.
+- **Breath.** A soft in-breath before a longer sentence after a pause.
+- **Silence.** After its last line the character stays quiet until something new happens; if it asked a question it
+  waits for the answer.
+
+The voice is still Kokoro, which has no real laughs or sighs; a voice engine with sound tags (Chatterbox Turbo) is
+the next step for those.
+
+No GPU is needed for the face. To add or redraw a character, put new sheets in the same order in
+`assets-src/live-faces/` and run the script.
 
 ## Settings on the screen
 
@@ -86,6 +116,13 @@ No GPU is needed for the face. To add or redraw a character, put a new 4x4 sheet
   own voice when the server cannot speak.
 - **Behind the scenes**: shows the briefs sent to the agent, the narrator's speak/skip decisions and answers.
 - **Open the agent**: the worker's own session, with its full transcript.
+- **Keep working without asking**: approves the agent's ordinary steps itself; anything risky is still put to you.
+  Saying "just keep going, don't ask" turns it on (`@@auto on`), "ask me first" turns it off.
+- **Attitude**: sliders for humour, bluntness, seriousness, energy, warmth, talk and sarcasm. You can also say "turn
+  humour up 10%", "polite filter down 20%" (bluntness up), "15% more serious" or "back to normal" (`@@tune`).
+  Settings are kept per character.
+- **Calls**: past calls are listed like chats; open one to read it or carry on. The web app keeps them with your chat
+  history on the server (ids `live_...`, left out of the chat list); the desktop app keeps them on the computer.
 
 ## Not done yet
 

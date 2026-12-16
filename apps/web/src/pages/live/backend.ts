@@ -4,10 +4,12 @@
  * memory through `/api/agents/memory` (the same per-user memory every agent session of this user reads). Speech is
  * `POST /v1/audio/speech` as raw PCM; hearing is `POST /v1/audio/transcriptions`.
  */
-import { WORKER_BRIEF, pcmFrom, type LiveBackend, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
+import { CALL_ID_PREFIX, WORKER_BRIEF, callPersona, localCallStore, pcmFrom, type CallStore, type LiveBackend, type SavedCall, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
 import type { AgentStreamEvent } from '@moonpie/shared';
 import { api, isAbortError } from '../../api';
 import { memoryApi } from '../memory/memory-api';
+import { historyApi } from '../chat/lib/history-api';
+import type { Conversation } from '../chat/lib/model';
 
 const PROJECT_NAME = 'Live mode';
 
@@ -165,6 +167,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
         return n;
       },
     },
+    calls: serverCallStore(opts.userKey),
     user: async () => opts.userName,
     sessionId: () => session,
     close: () => stream?.abort(),
@@ -182,3 +185,64 @@ export async function webTranscribe(wav: Blob, signal: AbortSignal): Promise<str
   const { text } = await api.studio.transcribe(wav, { filename: 'live.wav' }, { signal });
   return text.trim();
 }
+
+/**
+ * Live calls kept with the user's chat history on the server (ids `live_...`, which the chat list leaves out), so they
+ * follow the user to every browser. A server without chat history keeps them in this browser instead.
+ */
+export function serverCallStore(userKey: string): CallStore {
+  const local = localCallStore(`moonpie.live.calls.${userKey}`);
+  let off = false;
+  const offline = (e: unknown): boolean => {
+    const status = (e as { status?: number } | null)?.status;
+    if (status === 404 || status === 405) off = true;
+    return off;
+  };
+  return {
+    async list() {
+      if (off) return local.list();
+      try {
+        const { conversations } = await historyApi.list();
+        return conversations
+          .filter((c) => c.id.startsWith(CALL_ID_PREFIX) && !c.deleted)
+          .sort((a, b) => b.updated_at - a.updated_at)
+          .map((c) => ({ id: c.id, title: c.title, persona: callPersona(c.id) ?? 'rook', createdAt: c.created_at, updatedAt: c.updated_at, lines: c.messages }));
+      } catch (e) {
+        if (offline(e)) return local.list();
+        throw e;
+      }
+    },
+    async load(id) {
+      if (off) return local.load(id);
+      try {
+        const { conversation } = await historyApi.get(id);
+        const c = conversation as unknown as { id: string; title: string; createdAt: number; updatedAt: number; messages: SavedCall['lines']; live?: { persona?: string; attitude?: SavedCall['attitude'] } };
+        return { id: c.id, title: c.title, persona: c.live?.persona ?? callPersona(c.id) ?? 'rook', ...(c.live?.attitude ? { attitude: c.live.attitude } : {}), createdAt: c.createdAt, updatedAt: c.updatedAt, lines: Array.isArray(c.messages) ? c.messages : [] };
+      } catch (e) {
+        if (offline(e)) return local.load(id);
+        if ((e as { status?: number } | null)?.status === 404) return null;
+        throw e;
+      }
+    },
+    async save(call) {
+      if (off) return local.save(call);
+      const body = { id: call.id, title: call.title, createdAt: call.createdAt, updatedAt: call.updatedAt, messages: call.lines, live: { persona: call.persona, attitude: call.attitude } };
+      try {
+        await historyApi.put(body as unknown as Conversation, true);
+      } catch (e) {
+        if (offline(e)) return local.save(call);
+        throw e;
+      }
+    },
+    async remove(id) {
+      if (off) return local.remove(id);
+      try {
+        await historyApi.remove([id]);
+      } catch (e) {
+        if (offline(e)) return local.remove(id);
+        throw e;
+      }
+    },
+  };
+}
+

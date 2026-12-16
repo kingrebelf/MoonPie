@@ -5,6 +5,8 @@ import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/
 import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
 import { SpeechGate, pcmFrom, toWav } from '../src/live/voice';
 import { WorkLog, shouldNarrate } from '../src/live/work';
+import { callPersona, callTitle, localCallStore, newCallId } from '../src/live/calls';
+import { tuneAttitude } from '../src/live/personas';
 
 describe('talk protocol', () => {
   it('cuts the first words off early so the voice can start', () => {
@@ -466,5 +468,29 @@ describe('director', () => {
   it('reads the memory keeper JSON', () => {
     expect(parseFacts('```json\n{"facts":[{"name":"role","fact":"Ben builds AI servers"}]}\n```')).toEqual([{ name: 'live-role', fact: 'Ben builds AI servers' }]);
     expect(parseFacts('nothing')).toEqual([]);
+  });
+});
+
+describe('live calls', () => {
+  it('names the character in the id and keeps calls newest first', async () => {
+    const id = newCallId('rook');
+    expect(id.startsWith('live_rook-')).toBe(true);
+    expect(callPersona(id)).toBe('rook');
+    expect(callPersona('live_abc')).toBeNull();
+    const mem = new Map<string, string>();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) } as unknown as Storage;
+    const store = localCallStore('k', storage);
+    await store.save({ id: 'a', title: 't', persona: 'pip', createdAt: 1, updatedAt: 1, lines: [] });
+    await store.save({ id: 'b', title: callTitle([{ who: 'you', text: 'fix the build' }], 'Pip'), persona: 'pip', createdAt: 2, updatedAt: 2, lines: [{ who: 'you', text: 'fix the build' }] });
+    expect((await store.list()).map((c) => c.id)).toEqual(['b', 'a']);
+    expect((await store.load('b'))?.title).toBe('fix the build');
+    await store.remove('a');
+    expect((await store.list()).length).toBe(1);
+  });
+
+  it('turns attitude dials from spoken words', () => {
+    const rook = personaById('rook').attitude;
+    expect(tuneAttitude(rook, 'humour up 10%', rook).humour).toBe(Math.min(100, rook.humour + 10));
+    expect(tuneAttitude(rook, 'polite filter down 20%', rook).bluntness).toBe(Math.min(100, rook.bluntness + 20));
   });
 });

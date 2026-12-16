@@ -210,7 +210,7 @@ export class LiveDirector {
     this.mood = o.persona.resting;
     this.chattiness = o.chattiness ?? 1;
     this.autoApprove = o.autoApprove ?? false;
-    this.callId = o.resume?.id ?? newCallId();
+    this.callId = o.resume?.id ?? newCallId(o.persona.id);
     this.callCreated = o.resume?.createdAt ?? this.now();
     this.keepCall = o.keepCall ?? true;
     this.onSaved = o.onSaved;
