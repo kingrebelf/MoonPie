@@ -118,6 +118,12 @@ export interface AsciiOptions {
   palette?: AsciiPalette;
   /** 1..3: how hard edges inside a cell are sharpened. */
   contrast?: number;
+  /**
+   * For moving pictures: a cell keeps the character it showed in the frame before unless another fits better by more
+   * than this (squared distance of the shapes; about 0.05). Without it a slowly moving picture makes characters
+   * flicker between two that fit nearly as well. 0 or absent: every frame stands alone (still pictures).
+   */
+  steady?: number;
 }
 
 /** Reusable state of one picture being redrawn again and again (the shape cache, the buffers). */
@@ -125,6 +131,8 @@ export class AsciiFrame {
   private cache = new Int16Array(STEPS ** DIMS).fill(-1);
   private cacheContrast = Number.NaN;
   private sharpen = powTable(ASCII_CONTRAST.default);
+  private lum = new Float32Array(0);
+  private readonly hist = new Uint32Array(256);
   picks = new Uint8Array(0);
 
   /**
@@ -144,8 +152,10 @@ export class AsciiFrame {
     const sh = rows * GY;
     const count = sw * sh;
     // Luminance and auto levels (1 % and 99 % of a 256-bin histogram).
-    const lum = new Float32Array(count);
-    const hist = new Uint32Array(256);
+    if (this.lum.length !== count) this.lum = new Float32Array(count);
+    const lum = this.lum;
+    const hist = this.hist;
+    hist.fill(0);
     for (let i = 0; i < count; i++) {
       const v = (0.2126 * (sample[i * 4] as number) + 0.7152 * (sample[i * 4 + 1] as number) + 0.0722 * (sample[i * 4 + 2] as number)) / 255;
       lum[i] = v;
@@ -170,6 +180,7 @@ export class AsciiFrame {
       lum[i] = light ? 1 - v : v;
     }
 
+    const steady = options.steady && options.steady > 0 && this.picks.length === columns * rows ? options.steady : 0;
     if (this.picks.length !== columns * rows) this.picks = new Uint8Array(columns * rows);
     const out32 = new Uint32Array(out.buffer, out.byteOffset, out.length >> 2);
     const steps = coverageSteps(a);
@@ -210,6 +221,21 @@ export class AsciiFrame {
             if (dist < best) { best = dist; pick = g; }
           }
           this.cache[key] = pick;
+        }
+        if (steady) {
+          const before = this.picks[r * columns + c] as number;
+          if (before !== pick) {
+            let now = 0;
+            let was = 0;
+            for (let d = 0; d < DIMS; d++) {
+              const v = cell[d] as number;
+              const dn = (a.shapes[pick * DIMS + d] as number) - v;
+              const dw = (a.shapes[before * DIMS + d] as number) - v;
+              now += dn * dn;
+              was += dw * dw;
+            }
+            if (was - now < steady) pick = before;
+          }
         }
         this.picks[r * columns + c] = pick;
         // The ink: as bright as the cell (the palette's ink, or the picture's own colour).
@@ -269,8 +295,13 @@ export class AsciiPainter {
   private frame = new AsciiFrame();
   private sample: HTMLCanvasElement | null = null;
   private image: ImageData | null = null;
+  private fresh: HTMLCanvasElement | null = null;
 
-  paint(source: CanvasImageSource, sourceWidth: number, sourceHeight: number, target: HTMLCanvasElement, options: AsciiOptions & { columns?: number; aspect?: number }): { columns: number; rows: number } | null {
+  /**
+   * `dissolve` (0..1, for moving pictures): how much of the new frame shows over the one before. Below 1 a character
+   * that changes melts into the next over a few frames instead of popping; 1 or absent draws the frame as it is.
+   */
+  paint(source: CanvasImageSource, sourceWidth: number, sourceHeight: number, target: HTMLCanvasElement, options: AsciiOptions & { columns?: number; aspect?: number; dissolve?: number }): { columns: number; rows: number } | null {
     if (!(sourceWidth > 0 && sourceHeight > 0)) return null;
     const aspect = options.aspect && options.aspect > 0 ? options.aspect : sourceWidth / sourceHeight;
     const a = glyphAtlas();
@@ -299,13 +330,28 @@ export class AsciiPainter {
     const pixels = ctx.getImageData(0, 0, sample.width, sample.height).data;
     const ow = columns * a.width;
     const oh = rows * a.height;
+    let resized = false;
     if (target.width !== ow || target.height !== oh) {
       target.width = ow;
       target.height = oh;
+      resized = true;
     }
     if (!this.image || this.image.width !== ow || this.image.height !== oh) this.image = new ImageData(ow, oh);
     this.frame.draw(pixels, columns, rows, this.image.data, options);
-    target.getContext('2d')?.putImageData(this.image, 0, 0);
+    const out = target.getContext('2d');
+    const dissolve = options.dissolve ?? 1;
+    if (!out || dissolve >= 1 || resized) out?.putImageData(this.image, 0, 0);
+    else {
+      const fresh = (this.fresh ??= document.createElement('canvas'));
+      if (fresh.width !== ow || fresh.height !== oh) {
+        fresh.width = ow;
+        fresh.height = oh;
+      }
+      fresh.getContext('2d')?.putImageData(this.image, 0, 0);
+      out.globalAlpha = Math.max(0.05, dissolve);
+      out.drawImage(fresh, 0, 0);
+      out.globalAlpha = 1;
+    }
     return { columns, rows };
   }
 

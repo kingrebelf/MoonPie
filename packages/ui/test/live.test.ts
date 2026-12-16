@@ -50,8 +50,17 @@ describe('talk protocol', () => {
 
   it('cuts a long run of words without punctuation', () => {
     const p = new TalkParser();
-    const out = p.feed('one two three four five six seven eight nine ');
-    expect(out.length).toBe(1);
+    const out = [...p.feed('one two three four five six seven eight nine ten eleven '), ...p.end()];
+    expect(out.length).toBeGreaterThanOrEqual(1);
+    expect(out.map((o) => (o.type === 'say' ? o.text : '')).join(' ')).toBe('one two three four five six seven eight nine ten eleven');
+  });
+
+  it('cuts a run of words in front of a joining word, and never at "e.g."', () => {
+    const p = new TalkParser();
+    const out = p.feed('I think we should probably go with the dark theme ');
+    expect(out[0]).toMatchObject({ type: 'say', text: 'I think we should probably go' });
+    const says = parseTalk('[neutral] Okay. Use a format, e.g. a PNG file, for that.').filter((o) => o.type === 'say').map((o) => (o.type === 'say' ? o.text : ''));
+    expect(says.some((t) => /e\.g\.$/.test(t))).toBe(false);
   });
 
   it('narration: SKIP is silence', () => {
@@ -113,7 +122,10 @@ describe('personas', () => {
       expect(p.phrases.length).toBeGreaterThan(0);
       // Whiskers are cached as audio, so they must be short.
       for (const w of allWhiskers(p)) expect(w.split(/\s+/).length).toBeLessThanOrEqual(6);
-      expect(p.backstory.length).toBeGreaterThan(100);
+      // Tone only: no life story anywhere a model could pick it up and run with it.
+      expect(Object.keys(p)).not.toContain('backstory');
+      // The "I heard you" sounds are said before the words are known, so none of them agrees or disagrees.
+      for (const w of p.whiskers.ack) expect(w).toMatch(/^(Mm|Hm|Huh|Ooh|Oh|Heh|Mm-hm)[.!]$/);
     }
     expect(personaById('nope').id).toBe(PERSONAS[0]?.id);
     expect(Object.keys(MOOD_FRAME).sort()).toEqual([...MOODS].sort());
@@ -125,6 +137,8 @@ describe('personas', () => {
     expect(s).toContain('talking with Ben');
     expect(s).toContain('GPU server called Max');
     expect(s).toContain('@@start:');
+    expect(s).toContain('Never invent facts');
+    expect(s).not.toMatch(/demolition|monastery|detective|mission-control|Kaboom|gremlin/i);
   });
 });
 
@@ -140,10 +154,72 @@ describe('photo face', () => {
       f.step(1 / 60, 0);
       seen.push(f.weights[FRAME.smile] as number);
     }
-    // Every frame moves a little (no step bigger than ~8 %), and it arrives in about a quarter second.
-    for (let i = 1; i < seen.length; i++) expect((seen[i] as number) - (seen[i - 1] as number)).toBeLessThan(0.09);
+    // Every frame moves a little (eased: slow, quicker, slow), and it arrives in about a fifth of a second.
+    for (let i = 1; i < seen.length; i++) expect((seen[i] as number) - (seen[i - 1] as number)).toBeLessThan(0.14);
+    expect((seen[1] as number) - (seen[0] as number)).toBeLessThan(0.06);
     expect(top(f)).toBe(FRAME.smile);
     expect(f.weights[FRAME.smile]).toBeCloseTo(1, 2);
+  });
+
+  it('holds an expression: a flurry of mood changes does not make the face flicker', () => {
+    const f = rig(0.99);
+    f.settle('neutral');
+    f.setMood('happy');
+    for (let i = 0; i < 6; i++) f.step(1 / 60, 0);
+    // Asked for other faces a tenth of a second later: happy stays until it has been held a while.
+    f.setMood('sad');
+    for (let i = 0; i < 12; i++) f.step(1 / 60, 0);
+    expect(f.weights[FRAME.sad]).toBe(0);
+    for (let i = 0; i < 60; i++) f.step(1 / 60, 0);
+    expect(top(f)).toBe(FRAME.sad);
+    // "Thinking" for a moment only (a quick answer) never shows at all.
+    f.setMood('thinking');
+    for (let i = 0; i < 18; i++) f.step(1 / 60, 0);
+    f.setMood('sad');
+    for (let i = 0; i < 30; i++) f.step(1 / 60, 0);
+    expect(f.weights[FRAME.thinking]).toBe(0);
+    // A laugh is sudden: at once.
+    f.setMood('laugh');
+    f.step(1 / 60, 0);
+    expect(f.weights[FRAME.laugh]).toBeGreaterThan(0);
+  });
+
+  it('the head does not shake with the syllables, the jaw follows them, and it nods when asked', () => {
+    const f = rig(0.5);
+    f.settle('neutral');
+    let headStep = 0;
+    let jawRange = [1, 0];
+    let lastY = 0;
+    for (let i = 0; i < 240; i++) {
+      // Syllables at 5 a second.
+      f.step(1 / 60, i % 12 < 6 ? 0.8 : 0.05);
+      if (i > 60) {
+        headStep = Math.max(headStep, Math.abs(f.head.y - lastY));
+        jawRange = [Math.min(jawRange[0] as number, f.jaw), Math.max(jawRange[1] as number, f.jaw)];
+      }
+      lastY = f.head.y;
+    }
+    // Under a twentieth of a character row per frame (the face is ~97 rows tall).
+    expect(headStep * 97).toBeLessThan(0.05);
+    expect((jawRange[1] as number) - (jawRange[0] as number)).toBeGreaterThan(0.5);
+    for (let i = 0; i < 120; i++) f.step(1 / 60, 0);
+    const rest = f.head.y;
+    f.nod();
+    let dip = 0;
+    for (let i = 0; i < 30; i++) {
+      f.step(1 / 60, 0);
+      dip = Math.max(dip, f.head.y - rest);
+    }
+    expect(dip).toBeGreaterThan(0.004);
+  });
+
+  it('takes the mouth shape from the sound when it is known', () => {
+    const f = rig(0.5);
+    f.settle('neutral');
+    for (let i = 0; i < 20; i++) f.step(1 / 60, 0.6, { vowel: 3 });
+    expect(f.visemes[3]).toBeGreaterThan(0.9);
+    for (let i = 0; i < 20; i++) f.step(1 / 60, 0.6, { vowel: 2 });
+    expect(f.visemes[2]).toBeGreaterThan(0.9);
   });
 
   it('shows one mouth shape at a time while talking, changes it per syllable, and closes after', () => {
@@ -166,7 +242,7 @@ describe('photo face', () => {
       shapes.add([0, 1, 2, 3].reduce((best, v) => ((f.visemes[v] as number) > (f.visemes[best] as number) ? v : best), 0));
     }
     expect(shapes.size).toBeGreaterThan(1);
-    for (let i = 0; i < 60; i++) f.step(1 / 60, 0);
+    for (let i = 0; i < 90; i++) f.step(1 / 60, 0);
     expect(f.mouth).toBeLessThan(0.02);
   });
 
@@ -179,20 +255,21 @@ describe('photo face', () => {
   });
 
   it('blinks every few seconds, closing and opening over several frames', () => {
-    const f = rig(0.5);
+    let n = 7;
+    const f = new PhotoRig(undefined, () => ((n = (n * 9301 + 49297) % 233280) / 233280));
     f.settle('neutral');
     let blinks = 0;
     let partial = 0;
     let was = false;
-    for (let i = 0; i < 60 * 12; i++) {
+    for (let i = 0; i < 60 * 30; i++) {
       f.step(1 / 60, 0);
       const shut = f.blink > 0.9;
       if (shut && !was) blinks += 1;
       if (f.blink > 0.05 && f.blink < 0.95) partial += 1;
       was = shut;
     }
-    expect(blinks).toBeGreaterThanOrEqual(2);
-    expect(blinks).toBeLessThanOrEqual(6);
+    expect(blinks).toBeGreaterThanOrEqual(4);
+    expect(blinks).toBeLessThanOrEqual(20);
     expect(partial).toBeGreaterThan(blinks * 3);
   });
 
@@ -201,7 +278,7 @@ describe('photo face', () => {
     const f = new PhotoRig(undefined, () => ((n = (n * 9301 + 49297) % 233280) / 233280));
     f.settle('neutral');
     let mixed = 0;
-    for (let i = 0; i < 60 * 20; i++) {
+    for (let i = 0; i < 60 * 40; i++) {
       f.step(1 / 60, 0);
       if ((f.weights[FRAME.neutral] as number) < 0.95) mixed += 1;
     }
@@ -219,9 +296,39 @@ describe('ears', () => {
     for (let i = 0; i < 20 && started < 0; i++) if (g.feed(0.1, 20, false) === 'start') started = i;
     expect(started).toBeGreaterThanOrEqual(0);
     expect(started * 20).toBeLessThanOrEqual(200);
+    // A whole sentence ends after the full pause.
+    for (let i = 0; i < 100; i++) g.feed(0.1, 20, false);
     let ended = -1;
     for (let i = 0; i < 60 && ended < 0; i++) if (g.feed(0.003, 20, false) === 'end') ended = i;
     expect(ended * 20).toBeGreaterThanOrEqual(580);
+    expect(g.noise).toBe(false);
+  });
+
+  it('tells talk from a cough, and answers a short answer sooner', () => {
+    const g = new SpeechGate(750);
+    for (let i = 0; i < 50; i++) g.feed(0.003, 20, false);
+    // A cough: 200 ms of sound. It starts (the character turns its voice down) but is never "speech".
+    const seen: string[] = [];
+    for (let i = 0; i < 10; i++) seen.push(g.feed(0.2, 20, false) ?? '');
+    let ended = -1;
+    for (let i = 0; i < 60 && ended < 0; i++) {
+      const c = g.feed(0.003, 20, false);
+      if (c) seen.push(c);
+      if (c === 'end') ended = i;
+    }
+    expect(seen.filter(Boolean)).toEqual(['start', 'end']);
+    expect(ended * 20).toBeLessThanOrEqual(420);
+    // How long there was sound, not sound plus the silence after it.
+    expect(g.voicedMs).toBeLessThan(260);
+    // "Yes, do that": 0.6 s. It is speech, and it ends sooner than a long sentence would.
+    for (let i = 0; i < 20; i++) g.feed(0.003, 20, false);
+    const said: string[] = [];
+    for (let i = 0; i < 30; i++) said.push(g.feed(0.2, 20, false) ?? '');
+    expect(said.filter(Boolean)).toEqual(['start', 'speech']);
+    ended = -1;
+    for (let i = 0; i < 60 && ended < 0; i++) if (g.feed(0.003, 20, false) === 'end') ended = i;
+    expect(ended * 20).toBeGreaterThanOrEqual(500);
+    expect(ended * 20).toBeLessThan(600);
   });
 
   it('needs a louder voice while the character talks (echo guard)', () => {
@@ -246,7 +353,7 @@ describe('ears', () => {
     run(0.003, 25); // pause
     run(0.1, 20);
     run(0.003, 40); // a breath, then the end
-    expect(seen.join(',')).toBe('start,pause,pause,end');
+    expect(seen.join(',')).toBe('start,speech,pause,pause,end');
   });
 
   it('writes a 16 kHz WAV and reads raw PCM', () => {
@@ -265,6 +372,10 @@ class FakeVoice implements LiveVoice {
   speaking = false;
   whiskering = false;
   stops = 0;
+  ducked = false;
+  duck(on: boolean): void {
+    this.ducked = on;
+  }
   private l = new Set<(e: VoiceEvent) => void>();
   say(text: string, mood: never): void {
     this.said.push({ text, mood });
@@ -360,13 +471,21 @@ describe('director', () => {
     await vi.advanceTimersByTimeAsync(350);
     expect(rook.whiskers.ack).toContain(voice.fillers[0]);
     await vi.advanceTimersByTimeAsync(1000);
+    // Never two sounds on top of each other: the next comes only after a proper wait.
+    expect(voice.fillers.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(500);
     expect(rook.whiskers.think).toContain(voice.fillers[1]);
-    await vi.advanceTimersByTimeAsync(2800);
+    await vi.advanceTimersByTimeAsync(3200);
     expect(rook.whiskers.hold).toContain(voice.fillers[2]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(voice.fillers.length).toBe(4);
+    // After two "still on it"s it waits quietly.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(voice.fillers.length).toBe(4);
     (release as unknown as () => void)();
     await vi.advanceTimersByTimeAsync(10_000);
     // Once the answer speaks, the whiskers stop.
-    expect(voice.fillers.length).toBe(3);
+    expect(voice.fillers.length).toBe(4);
     expect(voice.said.at(-1)?.text).toBe('Got it.');
     backend.chat = async () => 'SKIP';
     await d.stop();
@@ -389,7 +508,8 @@ describe('director', () => {
     expect(d.getState().phase).toBe('hearing');
     d.heard();
     expect(pip.whiskers.ack).toContain(voice.fillers[1]);
-    d.userSaid('hello');
+    expect(d.getState().nods).toBe(2);
+    d.heardWords('hello');
     await vi.advanceTimersByTimeAsync(400);
     // The ack was already said while the words were being transcribed: no second one.
     expect(voice.fillers.length).toBe(2);
@@ -442,6 +562,98 @@ describe('director', () => {
     expect(voice.stops).toBeGreaterThan(0);
     expect(d.getState().phase).toBe('hearing');
     expect(d.getState().lines[0]?.cut).toBe(true);
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('a cough does not cancel the answer; real talk does', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend } = fakeBackend([]);
+    const d = new LiveDirector({ persona: personaById('sage'), backend, voice });
+    await d.start();
+    voice.flush();
+    let release: (() => void) | null = null;
+    backend.chat = (req) =>
+      new Promise((resolve) => {
+        release = () => {
+          req.onDelta?.('[neutral] Blue it is.');
+          resolve('[neutral] Blue it is.');
+        };
+      });
+    d.userSaid('make it blue');
+    await vi.advanceTimersByTimeAsync(100);
+    const stops = voice.stops;
+    // A cough while it thinks: the voice is turned down, nothing is cancelled.
+    d.stir();
+    expect(voice.ducked).toBe(true);
+    d.heardNothing();
+    expect(voice.ducked).toBe(false);
+    expect(voice.stops).toBe(stops);
+    (release as unknown as () => void)();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(voice.said.at(-1)?.text).toBe('Blue it is.');
+    // Real talk stops it.
+    d.stir();
+    d.bargeIn();
+    expect(voice.stops).toBeGreaterThan(stops);
+    expect(d.getState().lines.at(-1)?.cut).toBe(true);
+    backend.chat = async () => 'SKIP';
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('does not answer half a sentence: words heard while the user is talking again wait for the rest', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, calls } = fakeBackend(['[happy] Done.']);
+    const d = new LiveDirector({ persona: personaById('pip'), backend, voice });
+    await d.start();
+    voice.flush();
+    d.stir();
+    d.bargeIn();
+    d.heard(2);
+    // They only paused: they are talking again when the first half comes back as text.
+    d.stir();
+    d.bargeIn();
+    d.heardWords('I want a website');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(calls.length).toBe(0);
+    expect(d.getState().phase).toBe('hearing');
+    d.heard(2);
+    d.heardWords('with a dark theme');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(calls.length).toBe(1);
+    expect(d.getState().lines.filter((l) => l.who === 'you').map((l) => l.text)).toEqual(['I want a website with a dark theme']);
+    backend.chat = async () => 'SKIP';
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('asks one question and stops, and leaves no empty line when cut off before a word', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, worker } = fakeBackend(['[thinking] Really? Okay. What colour do you want it? And how big should it be? I can also add a logo.\n@@start: a poster\n']);
+    const d = new LiveDirector({ persona: personaById('vesper'), backend, voice });
+    await d.start();
+    voice.flush();
+    d.userSaid('make a poster');
+    await vi.advanceTimersByTimeAsync(50);
+    const said = voice.said.map((x) => x.text).join(' ');
+    expect(said).toContain('Really?');
+    expect(said).toContain('What colour do you want it?');
+    expect(said).not.toContain('how big');
+    expect(said).not.toContain('logo');
+    // The brief still goes to the worker.
+    expect(worker.started).toEqual(['a poster']);
+    voice.flush();
+    // Cut off while thinking, before any word: no empty line is left for the model to see.
+    backend.chat = () => new Promise(() => undefined);
+    d.userSaid('blue');
+    await vi.advanceTimersByTimeAsync(20);
+    d.bargeIn();
+    expect(d.getState().lines.every((l) => l.text.trim().length > 0)).toBe(true);
+    backend.chat = async () => 'SKIP';
     await d.stop();
     vi.useRealTimers();
   });

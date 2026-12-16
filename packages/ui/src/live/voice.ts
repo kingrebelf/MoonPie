@@ -68,6 +68,12 @@ export class LiveSpeaker implements LiveVoice {
   private ctx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private gain: GainNode | null = null;
+  /** What is playing now goes through this; `stop` fades it out and makes a new one, so a cut never clicks. */
+  private bus: GainNode | null = null;
+  private freq: Uint8Array<ArrayBuffer> = new Uint8Array(512);
+  /** One small pitch offset per reply (cents): a voice does not change between sentences. */
+  private wobble = 0;
+  private lastFiller = false;
   private buf: Float32Array<ArrayBuffer> = new Float32Array(1024);
   private queue: Piece[] = [];
   private playing = new Set<AudioBufferSourceNode>();
@@ -102,24 +108,52 @@ export class LiveSpeaker implements LiveVoice {
       this.analyser.smoothingTimeConstant = 0.2;
       this.gain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
+      this.bus = this.ctx.createGain();
+      this.bus.connect(this.gain);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  /** Say these short sounds once now so `filler` can play them with no wait later. */
+  /** Close the audio output (the screen is going away). */
+  close(): void {
+    this.stop();
+    void this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+    this.gain = null;
+    this.bus = null;
+    this.analyser = null;
+  }
+
+  /** Turn the voice down at once (someone may be starting to talk), or back up. */
+  duck(on: boolean): void {
+    const g = this.gain;
+    const ctx = this.ctx;
+    if (!g || !ctx) return;
+    g.gain.cancelScheduledValues(ctx.currentTime);
+    g.gain.setTargetAtTime(on ? 0.22 : 1, ctx.currentTime, on ? 0.015 : 0.05);
+  }
+
+  /**
+   * Say these short sounds once now so `filler` can play them with no wait later. Two at a time, in the order given
+   * (the most needed first), so the first real sentence is never stuck in a queue behind them.
+   */
   async prime(texts: readonly string[]): Promise<void> {
     if (this.browserOnly) return;
-    await Promise.all(
-      texts.map(async (t) => {
-        if (this.fillers.has(t)) return;
+    const persona = this.persona;
+    const todo = texts.filter((t) => !this.fillers.has(t));
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const t = todo.shift();
+        if (t === undefined || this.persona !== persona) return;
         try {
-          const pcm = await this.fetchSpeech(t, this.persona.voice, AbortSignal.timeout(20_000));
-          if (pcm) this.fillers.set(t, pcm);
+          const pcm = await this.fetchSpeech(t, persona.voice, AbortSignal.timeout(20_000));
+          if (pcm && this.persona === persona) this.fillers.set(t, pcm);
         } catch {
           /* fillers are optional */
         }
-      }),
-    );
+      }
+    };
+    await Promise.all([worker(), worker()]);
   }
 
   clearFillers(): void {
@@ -153,6 +187,7 @@ export class LiveSpeaker implements LiveVoice {
     // Sounds ([chuckle], [sigh] ...) and other short pieces said before are ready at once.
     const cached = this.fillers.get(text);
     const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(text, voice, signal).catch(() => null);
+    if (this.real === 0) this.wobble = (Math.random() - 0.5) * 16;
     this.queue.push({ text, mood, filler: false, pcm });
     this.real += 1;
     this.active = true;
@@ -173,14 +208,27 @@ export class LiveSpeaker implements LiveVoice {
     this.abort.abort();
     this.abort = new AbortController();
     this.queue = [];
+    // Fade what is playing out over about 30 ms (a hard cut clicks), on its own bus; what comes next gets a new one.
+    const ctx = this.ctx;
+    const old = this.bus;
+    const stopAt = ctx && old ? ctx.currentTime + 0.035 : 0;
+    if (ctx && old && this.gain) {
+      old.gain.cancelScheduledValues(ctx.currentTime);
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
+      this.bus = ctx.createGain();
+      this.bus.connect(this.gain);
+      setTimeout(() => old.disconnect(), 120);
+    }
     for (const s of this.playing) {
       try {
-        s.stop();
+        s.onended = null;
+        s.stop(stopAt);
       } catch {
         /* already stopped */
       }
     }
     this.playing.clear();
+    this.lastFiller = false;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
@@ -202,6 +250,33 @@ export class LiveSpeaker implements LiveVoice {
     for (let i = 0; i < this.buf.length; i++) sum += (this.buf[i] as number) ** 2;
     const rms = Math.sqrt(sum / this.buf.length);
     return Math.min(1, rms * 5.5);
+  }
+
+  /**
+   * The mouth shape the sound playing now suggests: 1 a middling open mouth, 2 spread lips ("ee", bright sounds),
+   * 3 rounded lips ("oo", dark sounds); 0 when there is nothing to go by.
+   */
+  vowel(): number {
+    const a = this.analyser;
+    const ctx = this.ctx;
+    if (!a || !ctx || this.playing.size === 0 || this.browserLevel > 0) return 0;
+    if (this.freq.length !== a.frequencyBinCount) this.freq = new Uint8Array(a.frequencyBinCount);
+    a.getByteFrequencyData(this.freq);
+    const hz = ctx.sampleRate / a.fftSize;
+    let low = 0, mid = 0, high = 0;
+    for (let i = Math.max(1, Math.floor(150 / hz)); i < this.freq.length; i++) {
+      const f = i * hz;
+      if (f > 4000) break;
+      const v = this.freq[i] as number;
+      if (f < 700) low += v;
+      else if (f < 1800) mid += v;
+      else high += v;
+    }
+    const total = low + mid + high;
+    if (total < 200) return 0;
+    if (high / total > 0.34) return 2;
+    if (low / total > 0.62) return 3;
+    return 1;
   }
 
   private later(ms: number, fn: () => void): void {
@@ -243,21 +318,24 @@ export class LiveSpeaker implements LiveVoice {
     // The character's pitch (deeper for a gruff voice); it changes the length by the same ratio.
     const tone = piece.filler ? undefined : MOOD_PROSODY[piece.mood];
     // ... and a touch of natural wobble in pitch and pace from one phrase to the next.
-    const wobble = piece.filler ? 0 : (Math.random() - 0.5) * 30;
-    const rate = 2 ** (((this.persona.voice.detune ?? 0) + (tone?.cents ?? 0) + wobble) / 1200);
+    const wobble = piece.filler ? 0 : this.wobble;
+    // The mood colours the pitch only a little: a big shift between sentences sounds like a different person.
+    const cents = Math.max(-35, Math.min(35, tone?.cents ?? 0));
+    const rate = 2 ** (((this.persona.voice.detune ?? 0) + cents + wobble) / 1200);
     src.playbackRate.value = rate;
     if (tone && tone.gain !== 1 && this.ctx) {
       const g = this.ctx.createGain();
       g.gain.value = tone.gain;
       src.connect(g);
-      g.connect(this.gain as GainNode);
-    } else src.connect(this.gain as GainNode);
+      g.connect(this.bus as GainNode);
+    } else src.connect(this.bus as GainNode);
     // Back to back on the audio clock, with the small irregular pauses of real speech: a varying beat after a full
     // sentence, a shorter one after a comma; never in the past.
-    const gap = this.endsAt <= 0 ? 0 : SENTENCE_END.test(this.lastText) ? 0.08 + Math.random() * 0.2 : /[,;:—]$/.test(this.lastText.trim()) ? 0.03 + Math.random() * 0.06 : 0;
+    // Nothing is added after a word whisker ("Mm."): the answer follows it straight away.
+    const gap = this.endsAt <= 0 || this.lastFiller ? 0 : SENTENCE_END.test(this.lastText) ? 0.08 + Math.random() * 0.2 : /[,;:—]$/.test(this.lastText.trim()) ? 0.03 + Math.random() * 0.06 : 0;
     let at = Math.max(ctx.currentTime + 0.02, this.endsAt + gap);
     // A soft in-breath before a longer stretch of speech after a pause, as people do (not before sounds and whiskers).
-    if (!piece.filler && this.breaths && (this.endsAt <= 0 || gap > 0.15) && piece.text.split(/\s+/).length >= 6) {
+    if (!piece.filler && !this.lastFiller && this.breaths && (this.endsAt <= 0 || gap > 0.15) && piece.text.split(/\s+/).length >= 6) {
       this.breathe(at);
       at += 0.22;
     }
@@ -265,6 +343,7 @@ export class LiveSpeaker implements LiveVoice {
     this.playing.add(src);
     this.endsAt = at + buffer.duration / rate;
     this.lastText = piece.text;
+    this.lastFiller = piece.filler;
     this.later((at - ctx.currentTime) * 1000, () => gen === this.generation && this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: piece.filler }));
     src.onended = () => {
       this.playing.delete(src);
@@ -301,7 +380,7 @@ export class LiveSpeaker implements LiveVoice {
     env.gain.linearRampToValueAtTime(0, at + 0.25);
     src.connect(band);
     band.connect(env);
-    env.connect(this.gain);
+    env.connect(this.bus ?? this.gain);
     src.start(at);
     this.playing.add(src);
     src.onended = () => this.playing.delete(src);
@@ -313,6 +392,7 @@ export class LiveSpeaker implements LiveVoice {
     this.active = false;
     this.real = 0;
     this.endsAt = 0;
+    this.lastFiller = false;
     this.emit({ type: 'idle' });
   }
 
@@ -330,11 +410,16 @@ export class LiveSpeaker implements LiveVoice {
         u.pitch = b.pitch;
         u.rate = b.rate;
         let flap: ReturnType<typeof setInterval> | null = null;
+        let finished = false;
         const done = (): void => {
+          if (finished) return;
+          finished = true;
           if (flap) clearInterval(flap);
           this.browserLevel = 0;
           resolve();
         };
+        // Some browsers never say a voice ended: without this the character would "talk" for ever.
+        this.later(piece.text.split(/\s+/).length * 600 + 3000, done);
         u.onstart = () => {
           if (gen !== this.generation) return;
           this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: false });
@@ -361,7 +446,9 @@ export class LiveSpeaker implements LiveVoice {
 export interface MicHandlers {
   /** Someone started talking. */
   onStart(): void;
-  /** They stopped; the sentence as a WAV (16 kHz mono). */
+  /** The sound has gone on long enough to be words, not a cough: they really are talking. */
+  onSpeech?(): void;
+  /** They stopped; the sentence as a WAV (16 kHz mono), and how long they actually made sound. */
   onSentence(wav: Blob, seconds: number): void;
   /** It was only a noise (too short to be words). */
   onNoise(): void;
@@ -418,21 +505,42 @@ const PAUSE_MS = 450;
 /** Only after this much talking does a listener say "mm-hm". */
 const PAUSE_AFTER_MS = 5000;
 
+/** Sound for this long is talk, not a cough or a throat clear. */
+const SPEECH_MS = 400;
+/** Less sound than this in the whole stretch: a noise, not words. */
+const NOISE_MS = 200;
+
+export type GateChange = 'start' | 'speech' | 'end' | 'pause' | null;
+
 export class SpeechGate {
   floor = 0.004;
   talking = false;
   private loudMs = 0;
   private quietMs = 0;
+  /** From the first sound to now, silences included. */
   speechMs = 0;
-  constructor(private readonly endSilenceMs = 850) {}
+  /** How long there actually was sound (the silences inside and after do not count). */
+  voicedMs = 0;
+  private spoke = false;
+  /**
+   * `endSilenceMs`: the silence that ends a sentence. After only a word or two ("Yes.", "The blue one.") the end
+   * comes a little sooner (`shortEndMs`), like a person answering a short answer quickly.
+   */
+  constructor(private readonly endSilenceMs = 750, private readonly shortEndMs = Math.min(endSilenceMs, 550)) {}
 
   private paused = false;
 
+  /** The stretch that just ended was only a noise. */
+  get noise(): boolean {
+    return this.voicedMs < NOISE_MS;
+  }
+
   /**
-   * One block of `ms` with loudness `rms`. `pause` comes once per breath-length gap inside a longer stretch of speech
-   * (the moment a listener says "mm-hm").
+   * One block of `ms` with loudness `rms`. `start`: a sound began (maybe talk). `speech`: it has gone on long enough
+   * to be talk. `pause` comes once per breath-length gap inside a longer stretch of speech (the moment a listener
+   * says "mm-hm"). `end`: silence.
    */
-  feed(rms: number, ms: number, guard: boolean): 'start' | 'end' | 'pause' | null {
+  feed(rms: number, ms: number, guard: boolean): GateChange {
     // The echo guard only matters for starting: once someone talks, the character is quiet (or only says "mm-hm").
     const guarded = guard && !this.talking;
     const factor = guarded ? 5 : 2.8;
@@ -447,14 +555,23 @@ export class SpeechGate {
         this.talking = true;
         this.quietMs = 0;
         this.speechMs = this.loudMs;
+        this.voicedMs = this.loudMs;
+        this.spoke = false;
         return 'start';
       }
       return null;
     }
     this.speechMs += ms;
+    if (loud) this.voicedMs += ms;
     this.quietMs = loud ? 0 : this.quietMs + ms;
     if (loud) this.paused = false;
-    if (this.quietMs >= this.endSilenceMs || this.speechMs > 30_000) {
+    if (!this.spoke && this.voicedMs >= SPEECH_MS) {
+      this.spoke = true;
+      return 'speech';
+    }
+    // A noise is over quickly; a short answer a little sooner than a long sentence.
+    const end = !this.spoke ? Math.min(this.shortEndMs, 400) : this.voicedMs < 1200 ? this.shortEndMs : this.endSilenceMs;
+    if (this.quietMs >= end || this.speechMs > 30_000) {
       this.talking = false;
       this.loudMs = 0;
       this.paused = false;
@@ -479,7 +596,7 @@ export class LiveMic {
   muted = false;
 
   constructor(private readonly h: MicHandlers, private readonly o: MicOptions = {}) {
-    this.gate = new SpeechGate(o.endSilenceMs ?? 850);
+    this.gate = new SpeechGate(o.endSilenceMs ?? 750);
   }
 
   get on(): boolean {
@@ -517,14 +634,15 @@ export class LiveMic {
         this.chunks = [...this.preroll];
         this.preroll = [];
         this.h.onStart();
+      } else if (change === 'speech') {
+        this.h.onSpeech?.();
       } else if (change === 'pause') {
         this.h.onPause?.();
       } else if (change === 'end') {
-        const speech = this.gate.speechMs;
         const chunks = this.chunks;
         this.chunks = [];
-        if (speech < 450) this.h.onNoise();
-        else this.h.onSentence(toWav(chunks, rate), speech / 1000);
+        if (this.gate.noise) this.h.onNoise();
+        else this.h.onSentence(toWav(chunks, rate), this.gate.voicedMs / 1000);
       }
     };
     this.source.connect(this.node);

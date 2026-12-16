@@ -93,35 +93,53 @@ const EYES_SHUT = new Set<number>([FRAME.blink, FRAME.laugh, FRAME.giggle, FRAME
  */
 export const VISEMES = [FRAME.neutral, FRAME.mid, FRAME.ee, FRAME.oo] as const;
 
-/** Small expressions that pass over a resting face now and then (a hint of a smile, a thought), so it never freezes. */
+/**
+ * Small expressions that pass over a resting face now and then, so it never freezes. Only near neighbours of the mood
+ * (a hint of attention, a hint of a smile): an unrelated face passing by reads as a glitch, not as life.
+ */
 const MICRO: Partial<Record<Mood, number[]>> = {
-  neutral: [FRAME.listening, FRAME.smile, FRAME.thinking, FRAME.pensive, FRAME.skeptical],
-  listening: [FRAME.neutral, FRAME.smile, FRAME.thinking, FRAME.confused, FRAME.tender],
-  bored: [FRAME.neutral, FRAME.smirk, FRAME.tired, FRAME.eyeroll],
-  smug: [FRAME.smirk, FRAME.proud],
-  proud: [FRAME.smile, FRAME.smug],
-  tender: [FRAME.smile, FRAME.listening],
-  determined: [FRAME.neutral, FRAME.angry],
-  pensive: [FRAME.thinking, FRAME.neutral],
-  tired: [FRAME.sigh, FRAME.neutral],
-  skeptical: [FRAME.smirk, FRAME.neutral],
-  sarcastic: [FRAME.smirk, FRAME.eyeroll],
-  happy: [FRAME.neutral, FRAME.listening],
-  smirk: [FRAME.neutral, FRAME.smile],
-  thinking: [FRAME.neutral, FRAME.sideEye],
-  worried: [FRAME.neutral, FRAME.thinking],
-  sad: [FRAME.neutral],
-  angry: [FRAME.neutral],
-  annoyed: [FRAME.neutral, FRAME.sideEye],
+  neutral: [FRAME.listening],
+  listening: [FRAME.neutral, FRAME.smile],
+  happy: [FRAME.listening],
+  bored: [FRAME.neutral],
+  smirk: [FRAME.neutral],
+  smug: [FRAME.smirk],
+  proud: [FRAME.smile],
+  tender: [FRAME.smile],
+  pensive: [FRAME.thinking],
+  thinking: [FRAME.pensive],
 };
 
-const MOOD_RATE = 1 / 0.22; // a mood change takes about 220 ms
-const VISEME_RATE = 1 / 0.045;
-/** The mouth area stays on this long after the voice drops (between words), so it does not flicker off. */
-const MOUTH_HOLD = 0.3;
+/** A mood change takes this long, eased in and out. */
+const MOOD_FADE = 0.2;
+const MOOD_RATE = 1 / MOOD_FADE;
+/** A face holds an expression at least this long: people do not change face several times a second. */
+const MOOD_DWELL = 0.7;
+/** "Thinking" only shows once the wait has lasted this long (a quick answer goes straight from listening to talking). */
+const THINK_AFTER = 0.45;
+/** Sudden feelings show at once. */
+const QUICK_MOODS = new Set<Mood>(['laugh', 'giggle', 'surprised', 'shocked', 'scared']);
+const VISEME_RATE = 1 / 0.05;
+/** A mouth shape lasts at least this long (lips do not flutter). */
+const VISEME_DWELL = 0.07;
+/** The mouth area stays on this long after the voice drops (between words and sentences), so it does not flicker off. */
+const MOUTH_HOLD = 0.6;
 const BLINK_CLOSE = 0.065;
 const BLINK_HOLD = 0.04;
 const BLINK_OPEN = 0.11;
+const BLINK = BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN;
+
+const smooth = (x: number): number => x * x * (3 - 2 * x);
+
+/** What the face can react to, besides the voice's loudness. */
+export interface FaceCue {
+  /** The mouth shape the sound suggests: 1 mid, 2 "ee", 3 "oo"; 0 or absent: not known. */
+  vowel?: number;
+  /** The user is talking: lean in a little and pay attention. */
+  attentive?: boolean;
+  /** How loud the user is, 0..1 (the listener's face follows it a little). */
+  heard?: number;
+}
 
 export interface Ellipse {
   x: number;
@@ -138,30 +156,46 @@ const DEFAULT_REGIONS: FaceRegions = { mouth: { x: 0.5, y: 0.78, rx: 0.2, ry: 0.
 const approach = (v: number, goal: number, step: number): number => (goal > v ? Math.min(goal, v + step) : Math.max(goal, v - step));
 
 /**
- * Everything moves continuously, every frame: the mood photos cross-fade, the mouth area blends between closed (the
- * mood's own photo) and the mouth-shape photos by how loud the voice is right now, the eye area fades to the blink
- * photo and back, and the head breathes, sways and nods. Nothing ever switches from one picture to another in a step.
+ * Everything moves continuously, every frame: the mood photos cross-fade (eased, with a blink over the change, as
+ * people blink when their expression shifts), the mouth area shows one mouth shape at a time and opens and closes with
+ * how loud the voice is right now, the eye area fades to the blink photo and back, and the head breathes, sways, leans
+ * in to listen and nods. Nothing ever switches from one picture to another in a step, and nothing moves with every
+ * syllable except the mouth: in ASCII a head that shakes with the voice makes every character of the face flicker.
  */
 export class PhotoRig {
   /** How strongly each photo shows as the whole face (they add up to 1). */
   readonly weights = new Float32Array(SHEET.columns * SHEET.rows);
+  /** The same before easing: straight-line fades, which `weights` rounds off at both ends. */
+  private readonly lin = new Float32Array(SHEET.columns * SHEET.rows);
   /** The mouth shapes' share of the mouth area (`VISEMES` order; they add up to 1). */
   readonly visemes = new Float32Array(VISEMES.length);
-  /** How open the mouth is, 0..1 (how much of the mouth area shows the mouth shapes). */
+  /** How much of the mouth area shows the mouth shapes, 0..1 (on for a whole stretch of talk). */
   mouth = 0;
+  /** How far the jaw is open right now, 0..1: it follows the loudness of the voice, continuously. */
+  jaw = 0;
   /** How shut the eyes are, 0..1. */
   blink = 0;
   readonly head = { x: 0, y: 0, scale: 1, turn: 0 };
   private mood: Mood = 'neutral';
+  private wanted: Mood = 'neutral';
+  private wantedAt = 0;
+  private moodAt = -10;
   private level = 0;
+  /** The voice's loudness over about a third of a second: what the head follows (never the syllables). */
+  private env = 0;
   private dip = 1;
   private vowel = 1;
+  private vowelAt = -1;
   private lastVoice = -10;
+  private wasTalking = false;
   private time = 0;
   private nextBlink: number;
   private blinkAt = -1;
   private nextMicro: number;
   private micro: { frame: number; until: number; amount: number } | null = null;
+  private nodAt = -10;
+  private nodSize = 0;
+  private lean = 0;
   private masks = new Map<string, HTMLCanvasElement>();
   private comp: HTMLCanvasElement | null = null;
   private part: HTMLCanvasElement | null = null;
@@ -171,61 +205,119 @@ export class PhotoRig {
     private readonly random: () => number = Math.random,
   ) {
     this.weights[FRAME.neutral] = 1;
+    this.lin[FRAME.neutral] = 1;
     this.visemes[0] = 1;
     this.nextBlink = 1.2 + random() * 2.5;
-    this.nextMicro = 3 + random() * 4;
+    this.nextMicro = 5 + random() * 6;
   }
 
+  /** The expression to move to. It shows as soon as the face has held its present one long enough. */
   setMood(mood: Mood): void {
-    if (mood !== this.mood) this.micro = null;
-    this.mood = mood;
+    if (mood === this.wanted) return;
+    this.wanted = mood;
+    this.wantedAt = this.time;
   }
 
   /** Jump straight to the mood (previews). */
   settle(mood: Mood): void {
     this.mood = mood;
+    this.wanted = mood;
+    this.moodAt = -10;
     this.micro = null;
+    this.lin.fill(0);
+    this.lin[MOOD_FRAME[mood]] = 1;
     this.weights.fill(0);
     this.weights[MOOD_FRAME[mood]] = 1;
   }
 
+  /** A small nod ("mm-hm", "I heard you"). `size` 1 is a plain nod. */
+  nod(size = 1): void {
+    this.nodAt = this.time;
+    this.nodSize = size;
+  }
+
+  /** Blink now, unless one is under way. */
+  private blinkNow(): void {
+    if (this.time - this.blinkAt < BLINK + 0.25) return;
+    this.blinkAt = this.time;
+    this.nextBlink = this.time + this.blinkGap();
+  }
+
+  /** Time to the next blink: mostly 2 to 5 s, now and then much sooner or later, as with real eyes. */
+  private blinkGap(): number {
+    const u = Math.max(1e-6, this.random());
+    const v = this.random();
+    const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    return Math.max(0.9, Math.min(9, Math.exp(Math.log(3.2) + 0.45 * z)));
+  }
+
   /** Advance `dt` seconds with the voice at loudness `level` (0..1). */
-  step(dt: number, level: number): void {
+  step(dt: number, level: number, cue: FaceCue = {}): void {
     const d = Math.min(Math.max(dt, 0), 0.1);
     this.time += d;
     const t = this.time;
     // Loudness, smoothed: quick to open, a little slower to close, like a jaw.
     this.level += (level - this.level) * Math.min(1, d * (level > this.level ? 30 : 14));
+    this.env += (this.level - this.env) * Math.min(1, d * 3);
     const talking = this.level > 0.04;
+
+    // The expression asked for shows once the present one has been held long enough; sudden feelings at once.
+    if (this.wanted !== this.mood) {
+      const waited = t - this.wantedAt;
+      const ready = QUICK_MOODS.has(this.wanted) || (t - this.moodAt >= MOOD_DWELL && (this.wanted !== 'thinking' || waited >= THINK_AFTER));
+      if (ready) {
+        const changes = MOOD_FRAME[this.wanted] !== MOOD_FRAME[this.mood];
+        this.mood = this.wanted;
+        this.moodAt = t;
+        this.micro = null;
+        // People blink as their expression shifts; it also carries the eye over the change.
+        if (changes && !EYES_SHUT.has(MOOD_FRAME[this.mood])) this.blinkNow();
+      }
+    }
 
     // The whole face: the mood's photo, with now and then a faint passing expression while not talking.
     const base = MOOD_FRAME[this.mood];
     if (!talking && t >= this.nextMicro) {
       const options = MICRO[this.mood];
       // A whole passing expression, never half of one: two faces half-blended show double features.
-      if (options?.length) this.micro = { frame: options[Math.floor(this.random() * options.length)] as number, until: t + 1.2 + this.random() * 1.6, amount: 1 };
-      this.nextMicro = t + 4 + this.random() * 5;
+      if (options?.length && t - this.moodAt > 3) this.micro = { frame: options[Math.floor(this.random() * options.length)] as number, until: t + 1.6 + this.random() * 1.8, amount: 1 };
+      this.nextMicro = t + 7 + this.random() * 8;
     }
     if (this.micro && (talking || t >= this.micro.until)) this.micro = null;
     const step = d * MOOD_RATE;
     let sum = 0;
-    for (let i = 0; i < this.weights.length; i++) {
+    for (let i = 0; i < this.lin.length; i++) {
       let goal = i === base ? 1 : 0;
       if (this.micro) goal = i === this.micro.frame ? this.micro.amount : i === base ? 1 - this.micro.amount : 0;
       // Passing expressions drift in slowly; real mood changes are quick.
-      this.weights[i] = approach(this.weights[i] as number, goal, this.micro ? step * 0.5 : step);
-      sum += this.weights[i] as number;
+      this.lin[i] = approach(this.lin[i] as number, goal, this.micro ? step * 0.4 : step);
+      sum += this.lin[i] as number;
     }
-    if (sum > 0) for (let i = 0; i < this.weights.length; i++) this.weights[i] = (this.weights[i] as number) / sum;
+    let eased = 0;
+    for (let i = 0; i < this.lin.length; i++) {
+      if (sum > 0) this.lin[i] = (this.lin[i] as number) / sum;
+      this.weights[i] = smooth(this.lin[i] as number);
+      eased += this.weights[i] as number;
+    }
+    if (eased > 0) for (let i = 0; i < this.weights.length; i++) this.weights[i] = (this.weights[i] as number) / eased;
 
-    // The mouth: closed between sounds, a vowel shape on each syllable (the sound rising again after a dip). One shape
-    // at a time with a ~45 ms cross-fade, the mouth area itself on for the whole stretch of talk.
+    // The mouth: closed between sounds, a vowel shape on each syllable. One shape at a time with a ~50 ms cross-fade,
+    // the mouth area itself on for the whole stretch of talk; the shape comes from the sound when it is known (bright:
+    // spread lips, dark: rounded), and the jaw follows the loudness all the time, so the mouth is never still in speech.
     const open = Math.max(0, Math.min(1, (this.level - 0.04) / 0.42));
+    this.jaw = open;
     if (this.level < this.dip) this.dip = this.level;
-    if (this.level > this.dip + 0.12) {
+    const heardVowel = cue.vowel && cue.vowel >= 1 && cue.vowel <= 3 ? Math.round(cue.vowel) : 0;
+    if (heardVowel) {
+      if (heardVowel !== this.vowel && t - this.vowelAt >= VISEME_DWELL) {
+        this.vowel = heardVowel;
+        this.vowelAt = t;
+      }
+    } else if (this.level > this.dip + 0.12) {
       this.vowel = 1 + ((this.vowel + Math.floor(this.random() * 2)) % 3);
-      this.dip = this.level;
+      this.vowelAt = t;
     }
+    if (this.level > this.dip + 0.12) this.dip = this.level;
     const shape = open < 0.1 ? 0 : this.vowel;
     const vstep = d * VISEME_RATE;
     let vsum = 0;
@@ -237,28 +329,43 @@ export class PhotoRig {
     if (talking) this.lastVoice = t;
     // Open-mouthed moods (laughing, shocked) keep their own mouth: a talking mouth on top would be a second one.
     const goalMouth = !OPEN_MOODS.has(this.mood) && t - this.lastVoice < MOUTH_HOLD ? 1 : 0;
-    this.mouth = approach(this.mouth, goalMouth, d * (goalMouth > this.mouth ? 1 / 0.06 : 1 / 0.15));
+    this.mouth = approach(this.mouth, goalMouth, d * (goalMouth > this.mouth ? 1 / 0.06 : 1 / 0.22));
 
-    // Blinks: close fast, open a little slower, every few seconds.
+    // Blinks: close fast, open a little slower; every few seconds at uneven intervals, sometimes two in a row, and
+    // often as a stretch of talk starts or ends.
+    if (talking !== this.wasTalking) {
+      if (t - this.lastTalkEdge > 1.2 && this.random() < 0.5) this.blinkNow();
+      this.lastTalkEdge = t;
+      this.wasTalking = talking;
+    }
     if (t >= this.nextBlink) {
       this.blinkAt = t;
-      this.nextBlink = t + 2.2 + this.random() * 3.8 + (this.random() < 0.15 ? -1.8 : 0);
+      this.nextBlink = t + (this.random() < 0.12 ? BLINK + 0.07 : this.blinkGap());
     }
     const since = t - this.blinkAt;
     let shut = 0;
-    if (this.blinkAt >= 0 && since < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) {
+    if (this.blinkAt >= 0 && since < BLINK) {
       if (since < BLINK_CLOSE) shut = since / BLINK_CLOSE;
       else if (since < BLINK_CLOSE + BLINK_HOLD) shut = 1;
       else shut = 1 - (since - BLINK_CLOSE - BLINK_HOLD) / BLINK_OPEN;
     }
-    this.blink = EYES_SHUT.has(base) ? 0 : shut;
+    this.blink = EYES_SHUT.has(base) || (this.micro !== null && EYES_SHUT.has(this.micro.frame)) ? 0 : smooth(shut);
 
-    // Breathing, a slow sway, and a small nod with the syllables.
-    this.head.x = Math.sin(t * 0.53) * 0.008 + Math.sin(t * 1.31) * 0.003;
-    this.head.y = Math.sin(t * 0.87) * 0.006 + this.level * 0.014;
-    this.head.scale = 1.0 + Math.sin(t * 0.41) * 0.006;
-    this.head.turn = Math.sin(t * 0.37) * 0.008 + (this.level - 0.2) * 0.012;
+    // The head: breathing and a slow sway all the time; a lean toward the user while they talk; a slow lift while it
+    // talks itself (by the phrase, never by the syllable); and nods, each a quick dip that settles.
+    this.lean = approach(this.lean, cue.attentive ? 1 : 0, d / 0.5);
+    const u = t - this.nodAt;
+    const nod = u >= 0 && u < 0.9 ? this.nodSize * 0.011 * Math.exp(-u / 0.2) * Math.sin((2 * Math.PI * u) / 0.42) : 0;
+    const heard = Math.max(0, Math.min(1, cue.heard ?? 0));
+    this.heardEnv += (heard - this.heardEnv) * Math.min(1, d * 2);
+    this.head.x = Math.sin(t * 0.53) * 0.006 + Math.sin(t * 1.31) * 0.002;
+    this.head.y = Math.sin(t * 0.87) * 0.004 + this.env * 0.005 + nod;
+    this.head.scale = 1.0 + Math.sin(t * 0.41) * 0.004 + smooth(this.lean) * (0.012 + this.heardEnv * 0.004);
+    this.head.turn = Math.sin(t * 0.37) * 0.008 + Math.sin(t * 1.7) * 0.006 * this.env;
   }
+
+  private lastTalkEdge = -10;
+  private heardEnv = 0;
 
   /** The whole-face photos to draw, back to front, each with the alpha to draw it at over what is below. */
   layers(): { frame: number; alpha: number }[] {
@@ -278,8 +385,8 @@ export class PhotoRig {
       c.globalAlpha = l.alpha;
       cell(c, sprite, l.frame, w, h);
     }
-    if (this.mouth > 0.01) this.patch(c, sprite, stack(this.visemes).map((l) => ({ frame: VISEMES[l.frame] as number, alpha: l.alpha })), 'mouth', this.mouth, w, h);
-    if (this.blink > 0.01) this.patch(c, sprite, [{ frame: FRAME.blink, alpha: 1 }], 'eyes', this.blink, w, h);
+    if (this.mouth > 0.01) this.patch(c, sprite, stack(this.visemes).map((l) => ({ frame: VISEMES[l.frame] as number, alpha: l.alpha })), 'mouth', this.mouth, w, h, this.jaw);
+    if (this.blink > 0.01) this.patch(c, sprite, [{ frame: FRAME.blink, alpha: 1 }], 'eyes', this.blink, w, h, 0);
     // Fade the photo's left, right and bottom edges into the background, so the shoulders end softly, not in a line.
     c.globalAlpha = 1;
     const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number): void => {
@@ -313,7 +420,7 @@ export class PhotoRig {
   }
 
   /** Blend photos into one area of the face (soft-edged ellipse) at `amount`. */
-  private patch(c: CanvasRenderingContext2D, sprite: CanvasImageSource, layers: { frame: number; alpha: number }[], area: keyof FaceRegions, amount: number, w: number, h: number): void {
+  private patch(c: CanvasRenderingContext2D, sprite: CanvasImageSource, layers: { frame: number; alpha: number }[], area: keyof FaceRegions, amount: number, w: number, h: number, jaw: number): void {
     const part = (this.part = sized(this.part, w, h));
     const p = part.getContext('2d');
     if (!p) return;
@@ -329,7 +436,19 @@ export class PhotoRig {
     p.drawImage(this.mask(area, w, h), 0, 0);
     p.globalCompositeOperation = 'source-over';
     c.globalAlpha = Math.min(1, amount);
-    c.drawImage(part, 0, 0);
+    if (jaw > 0.01) {
+      // The jaw: the mouth area stretched downward from the upper lip by how loud the voice is, so the mouth opens and
+      // closes smoothly with the sound instead of only swapping between a few photos.
+      const e = this.regions[area];
+      const cx = e.x * w;
+      const top = (e.y - e.ry * 0.45) * h;
+      c.save();
+      c.translate(cx, top);
+      c.scale(1 + 0.03 * jaw, 1 + 0.2 * jaw);
+      c.translate(-cx, -top);
+      c.drawImage(part, 0, 0);
+      c.restore();
+    } else c.drawImage(part, 0, 0);
     c.globalAlpha = 1;
   }
 

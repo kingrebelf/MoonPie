@@ -36,6 +36,8 @@ export const VOCALS = {
 export type Vocal = keyof typeof VOCALS;
 export const isVocal = (s: string): s is Vocal => Object.prototype.hasOwnProperty.call(VOCALS, s);
 
+/** Words a spoken phrase can be cut in front of without sounding chopped. */
+const JOINERS = new Set(['and', 'but', 'or', 'so', 'because', 'with', 'to', 'for', 'in', 'on', 'at', 'of', 'that', 'which', 'when', 'if', 'then', 'while', 'from', 'by', 'about']);
 const WORD = /\S+/g;
 const words = (s: string): number => (s.match(WORD) ?? []).length;
 
@@ -178,13 +180,28 @@ export class TalkParser {
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
       const end = m.index + 1;
+      // "e.g." and "i.e." are not the end of anything.
+      if (m[0] === '.' && /(?:^|[\s(])(?:e\.g|i\.e|e|i|vs|etc|mr|mrs|dr)\.$/i.test(text.slice(0, end))) continue;
       const n = words(text.slice(0, end));
       const sentence = /[.!?]/.test(m[0]);
       if (first ? n >= 3 || (sentence && n >= 1) : sentence ? n >= 2 : n >= 9) return end;
     }
-    // Nothing to cut at: a long run of words is cut at a space so the voice never waits for long.
+    // Nothing to cut at: a long run of words is cut so the voice never waits for long, before a joining word when
+    // there is one ("I think we should go | with the dark theme"), never in the middle of a phrase when it can be helped.
     const limit = first ? 7 : 22;
-    if (words(text) > limit && /\s$/.test(text)) return text.length;
+    if (words(text) > limit && /\s$/.test(text)) {
+      if (!first) return text.length;
+      let at = 0;
+      let seen = 0;
+      const word = /\S+/g;
+      let w: RegExpExecArray | null;
+      while ((w = word.exec(text))) {
+        seen += 1;
+        if (seen >= 4 && JOINERS.has(w[0].toLowerCase())) at = w.index;
+      }
+      if (at > 0) return at;
+      if (words(text) > 10) return text.length;
+    }
     return 0;
   }
 
