@@ -89,10 +89,23 @@ export function encodeFlow(flow: Float32Array): { bytes: Uint8Array; scale: numb
   return { bytes, scale };
 }
 
+/**
+ * The stretch of a change of expression (0..1 of the way) over which the picture itself goes from one photo to the
+ * other. Before and after, a single photo is shown, moved into shape.
+ */
+export const TEXTURE_FROM = 0.4;
+export const TEXTURE_TO = 0.6;
+
 interface Layer {
   frame: number;
   /** Share of this photo at each grid point (in the neutral photo's own geometry). */
   share: Float32Array;
+  /**
+   * How much of this photo's own picture (skin, hair, eyes) shows at each grid point. Not the same as `share`: the
+   * shape changes all the way through, but the picture changes over only a short stretch in the middle. Two photos'
+   * textures mixed for long show as ghosting wherever they do not line up exactly (hairline, stubble, the irises).
+   */
+  tex: Float32Array;
   /** Per grid point of the output: where to read this photo (px), and its share there. */
   sx: Float32Array;
   sy: Float32Array;
@@ -125,7 +138,7 @@ export class FaceMorph {
   private layer(i: number, frame: number): Layer {
     let l = this.layers[i];
     if (!l) {
-      l = { frame, share: new Float32Array(this.n), sx: new Float32Array(this.n), sy: new Float32Array(this.n), sw: new Float32Array(this.n) };
+      l = { frame, share: new Float32Array(this.n), tex: new Float32Array(this.n), sx: new Float32Array(this.n), sy: new Float32Array(this.n), sw: new Float32Array(this.n) };
       this.layers[i] = l;
     }
     l.frame = frame;
@@ -192,14 +205,21 @@ export class FaceMorph {
           for (let k = 0; k < mouthLayers.length; k++) {
             const s = mask * Math.min(1, (mouths[k] as { amount: number }).amount);
             (mouthLayers[k] as Layer).share[i] = s;
+            (mouthLayers[k] as Layer).tex[i] = s;
             rest -= s;
           }
           if (rest < 0) rest = 0;
-        } else for (const l of mouthLayers) l.share[i] = 0;
+        } else for (const l of mouthLayers) { l.share[i] = 0; l.tex[i] = 0; }
         if (b) {
           a.share[i] = rest * (1 - local);
           b.share[i] = rest * local;
-        } else a.share[i] = rest;
+          const t = smooth(Math.max(0, Math.min(1, (local - TEXTURE_FROM) / (TEXTURE_TO - TEXTURE_FROM))));
+          a.tex[i] = rest * (1 - t);
+          b.tex[i] = rest * t;
+        } else {
+          a.share[i] = rest;
+          a.tex[i] = rest;
+        }
       }
     }
 
@@ -224,11 +244,13 @@ export class FaceMorph {
         const i = gy * gw + gx;
         let x = gx;
         let y = gy;
-        for (let k = 0; k < 3; k++) {
+        // Damped, and enough rounds to settle where the move changes quickly from point to point (the jaw line of a
+        // tilted head): three undamped rounds left swirls there.
+        for (let k = 0; k < 10; k++) {
           const mx = this.at(this.dx, x, y) / cw;
           const my = this.at(this.dy, x, y) / ch;
-          x = gx - mx;
-          y = gy - my;
+          x += (gx - mx - x) * 0.7;
+          y += (gy - my - y) * 0.7;
         }
         this.nx[i] = x;
         this.ny[i] = y;
@@ -242,7 +264,7 @@ export class FaceMorph {
         // Grid position -> pixel position of the same point: the middle of grid cell g is pixel (g + 0.5) * cw - 0.5.
         l.sx[i] = (x + 0.5) * cw - 0.5 + (l.frame === 0 ? 0 : this.at(f, x, y, 2, 0));
         l.sy[i] = (y + 0.5) * ch - 0.5 + (l.frame === 0 ? 0 : this.at(f, x, y, 2, 1));
-        l.sw[i] = this.at(l.share, x, y);
+        l.sw[i] = this.at(l.tex, x, y);
       }
     }
     // The blink photo's own position of each output point (for the eyelids).

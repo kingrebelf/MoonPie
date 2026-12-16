@@ -283,6 +283,7 @@ export class PhotoRig {
   /** Time to the next blink: mostly 2 to 5 s, now and then much sooner or later, as with real eyes. */
   /** How far this blink closes: about a third of real blinks stop short of fully shut. */
   private blinkDepth = 1;
+  private blinkDue = -1;
 
   private blinkGap(): number {
     const u = Math.max(1e-6, this.random());
@@ -311,8 +312,14 @@ export class PhotoRig {
         this.moodAt = t;
         this.micro = null;
         // People blink as their expression shifts; it also carries the eye over the change.
-        if (changes && !EYES_SHUT.has(MOOD_FRAME[this.mood])) this.blinkNow();
+        // It is timed so the lids are shut as the picture of the eyes goes from one photo to the other.
+        if (changes && !EYES_SHUT.has(MOOD_FRAME[this.mood])) this.blinkDue = t + MOOD_FADE * 0.36 - BLINK_CLOSE;
       }
+    }
+
+    if (this.blinkDue >= 0 && t >= this.blinkDue) {
+      this.blinkDue = -1;
+      this.blinkNow();
     }
 
     // The whole face: the mood's photo, with now and then a faint passing expression while not talking.
