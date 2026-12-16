@@ -9,6 +9,7 @@ import {
   CalendarClock,
   MessagesSquare,
   Palette as StudioIcon,
+  Radio,
   Moon,
   Sun,
   MonitorSmartphone,
@@ -35,6 +36,7 @@ import { ModelLoadingPill } from './components/ModelLoading';
 import Onboarding from './screens/Onboarding';
 import SessionsScreen from './screens/sessions/SessionsScreen';
 import StudioScreen from './screens/Studio';
+import LiveScreen from './screens/Live';
 import FleetScreen from './screens/Fleet';
 import SchedulesScreen from './screens/Schedules';
 import EnvironmentsScreen from './screens/Environments';
@@ -54,6 +56,7 @@ import { callOrToast, stopAll } from './lib/call-or-toast';
 /** The screens of the rail. `tone` colours the icon tile (docs/VISUAL-KIT.md, "Picking a tone"); the active one is solid. */
 const NAV: { id: Route; label: string; Icon: IconLike; icon: ReactNode; tone: AccentTone; hint: string }[] = [
   { id: 'sessions', label: 'Sessions', Icon: MessagesSquare, icon: <MessagesSquare size={20} />, tone: 'violet', hint: 'Work with an agent' },
+  { id: 'live', label: 'Live', Icon: Radio, icon: <Radio size={20} />, tone: 'rose', hint: 'Talk with a character while an agent works in the background' },
   { id: 'studio', label: 'Studio', Icon: StudioIcon, icon: <StudioIcon size={20} />, tone: 'rose', hint: 'Make pictures, 3D models, sounds, video and speech on the server' },
   { id: 'fleet', label: 'Fleet', Icon: LayoutGrid, icon: <LayoutGrid size={20} />, tone: 'orchid', hint: 'Run many agents at once' },
   { id: 'schedules', label: 'Schedules', Icon: CalendarClock, icon: <CalendarClock size={20} />, tone: 'gold', hint: 'Agent tasks that run at set times' },
@@ -70,6 +73,7 @@ const NAV: { id: Route; label: string; Icon: IconLike; icon: ReactNode; tone: Ac
 
 const SCREENS: Record<Route, () => ReactNode> = {
   sessions: () => <SessionsScreen />,
+  live: () => <LiveScreen />,
   studio: () => <StudioScreen />,
   fleet: () => <FleetScreen />,
   schedules: () => <SchedulesScreen />,

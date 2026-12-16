@@ -27,6 +27,7 @@ const SchedulesPage = page(() => import('../pages/schedules/SchedulesPage'));
 const StudioPage = page(() => import('../pages/studio/StudioPage'));
 const LibraryPage = page(() => import('../pages/library/LibraryPage'));
 const AvatarPage = page(() => import('../pages/avatar/AvatarPage'));
+const LivePage = page(() => import('../pages/live/LivePage'));
 const KeysPage = page(() => import('../pages/keys/KeysPage'));
 const SettingsPage = page(() => import('../pages/settings/SettingsPage'));
 const DocsPage = page(() => import('../pages/docs/DocsPage'));
@@ -198,6 +199,8 @@ const router = createBrowserRouter([
           { path: '/agents/schedules/:scheduleId', element: <SchedulesPage /> },
           { path: '/downloads', element: <DownloadsPage /> },
           { path: '/memory', element: <MemoryPage /> },
+          // Live mode (docs/LIVE-MODE.md): a character to talk with while an agent session works.
+          { path: '/live', element: <LivePage /> },
         ],
       },
       {

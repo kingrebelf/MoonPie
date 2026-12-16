@@ -1,0 +1,181 @@
+/**
+ * The talker's reply as it streams in, cut into what to say and what to do.
+ *
+ * Spoken text carries `[mood]` tags; it is cut into short pieces so the voice can start after the first few words
+ * (the first piece ends at the first comma or full stop after three words, later ones at sentence ends). Lines that
+ * start with `@@` are directives for the background agent and are never spoken; they come after the spoken part and
+ * are handed over when the reply ends (a brief may run over several lines). Pure: no timers, no I/O.
+ */
+import { isMood, type Mood } from './personas';
+
+export type DirectiveOp = 'start' | 'add' | 'answer' | 'allow' | 'deny' | 'stop' | 'remember';
+export const DIRECTIVE_OPS: readonly DirectiveOp[] = ['start', 'add', 'answer', 'allow', 'deny', 'stop', 'remember'];
+
+export type TalkOut = { type: 'say'; text: string; mood: Mood } | { type: 'directive'; op: DirectiveOp; arg: string };
+
+const WORD = /\S+/g;
+const words = (s: string): number => (s.match(WORD) ?? []).length;
+
+/** Cut a reply (or a narrator line) into spoken pieces and directives in one go. */
+export function parseTalk(text: string, mood: Mood = 'neutral'): TalkOut[] {
+  const p = new TalkParser(mood);
+  return [...p.feed(text), ...p.end()];
+}
+
+export function parseDirective(line: string): TalkOut | null {
+  const m = /^@@[ \t]*([a-z]+)[ \t]*:?[ \t]*([\s\S]*)$/i.exec(line.trim());
+  if (!m) return null;
+  const op = (m[1] ?? '').toLowerCase() as DirectiveOp;
+  if (!DIRECTIVE_OPS.includes(op)) return null;
+  const raw = m[2] ?? '';
+  // `@@allow` and `@@stop` take no text beyond their own line.
+  return { type: 'directive', op, arg: (op === 'allow' || op === 'stop' ? (raw.split('\n')[0] ?? '') : raw).trim() };
+}
+
+/** Remove markdown and other things that should not be read aloud. */
+export function speakable(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\*\*?([^*]+)\*\*?/g, '$1')
+    .replace(/https?:\/\/\S+/g, 'the link')
+    .replace(/^[#>\-*\s]+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export class TalkParser {
+  private buf = '';
+  /** Spoken text waiting for a place to cut, and the mood it started with. */
+  private pending = '';
+  private pendingMood: Mood;
+  private mood: Mood;
+  private directive: string | null = null;
+  private pieces = 0;
+
+  constructor(mood: Mood = 'neutral') {
+    this.mood = mood;
+    this.pendingMood = mood;
+  }
+
+  /** The mood the last tag set. */
+  get currentMood(): Mood {
+    return this.mood;
+  }
+
+  feed(delta: string): TalkOut[] {
+    const out: TalkOut[] = [];
+    // Everything from the first `@@` on is the directive block (said after the spoken part, so it can wait for the end).
+    if (this.directive !== null) {
+      this.directive += delta;
+      return out;
+    }
+    this.buf += delta;
+    const at = this.buf.indexOf('@@');
+    if (at >= 0) {
+      this.spoken(this.buf.slice(0, at), out);
+      this.flush(out);
+      this.directive = this.buf.slice(at);
+      this.buf = '';
+      return out;
+    }
+    // Hold back what may be the start of a tag or of `@@`.
+    let keep = 0;
+    if (this.buf.endsWith('@')) keep = 1;
+    const open = this.buf.lastIndexOf('[');
+    if (open >= 0 && this.buf.indexOf(']', open) < 0 && this.buf.length - open < 16) keep = Math.max(keep, this.buf.length - open);
+    this.spoken(this.buf.slice(0, this.buf.length - keep), out);
+    this.buf = this.buf.slice(this.buf.length - keep);
+    return out;
+  }
+
+  end(): TalkOut[] {
+    const out: TalkOut[] = [];
+    if (this.directive !== null) {
+      // Each `@@op: text` runs to the next `@@`; a brief may span several lines.
+      for (const part of this.directive.split(/(?=@@)/)) {
+        const d = parseDirective(part);
+        if (d) out.push(d);
+      }
+      this.directive = null;
+    } else {
+      this.spoken(this.buf, out);
+    }
+    this.buf = '';
+    this.flush(out);
+    return out;
+  }
+
+  private spoken(text: string, out: TalkOut[]): void {
+    let rest = text;
+    const tag = /\[([a-z]+)\]/i;
+    for (;;) {
+      const m = tag.exec(rest);
+      const before = m ? rest.slice(0, m.index) : rest;
+      this.add(before, out);
+      if (!m) break;
+      const name = (m[1] ?? '').toLowerCase();
+      if (isMood(name)) {
+        // A tag between pieces: the next piece starts in it.
+        if (!this.pending.trim()) this.pendingMood = name;
+        else {
+          // Mid-sentence change of mood: cut here so the face changes with the words.
+          this.flush(out);
+          this.pendingMood = name;
+        }
+        this.mood = name;
+      }
+      rest = rest.slice((m.index ?? 0) + m[0].length);
+    }
+  }
+
+  private add(text: string, out: TalkOut[]): void {
+    if (!text) return;
+    if (!this.pending.trim()) this.pendingMood = this.mood;
+    this.pending += text.replace(/\n+/g, ' ');
+    for (;;) {
+      const cut = this.cutAt(this.pending);
+      if (cut <= 0) break;
+      this.emit(this.pending.slice(0, cut), out);
+      this.pending = this.pending.slice(cut);
+      this.pendingMood = this.mood;
+    }
+  }
+
+  /** Where to cut the pending text (0: not yet). */
+  private cutAt(text: string): number {
+    const first = this.pieces === 0;
+    const re = first ? /[,;:.!?—](?=\s)/g : /[.!?](?=\s)|[,;:—](?=\s)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      const end = m.index + 1;
+      const n = words(text.slice(0, end));
+      const sentence = /[.!?]/.test(m[0]);
+      if (first ? n >= 3 || (sentence && n >= 1) : sentence ? n >= 2 : n >= 9) return end;
+    }
+    // Nothing to cut at: a long run of words is cut at a space so the voice never waits for long.
+    const limit = first ? 7 : 22;
+    if (words(text) > limit && /\s$/.test(text)) return text.length;
+    return 0;
+  }
+
+  private flush(out: TalkOut[]): void {
+    if (this.pending.trim()) this.emit(this.pending, out);
+    this.pending = '';
+  }
+
+  private emit(text: string, out: TalkOut[]): void {
+    const clean = speakable(text);
+    if (!clean || !/[\p{L}\p{N}]/u.test(clean)) return;
+    out.push({ type: 'say', text: clean, mood: this.pendingMood });
+    this.pieces += 1;
+  }
+}
+
+/** The narrator's answer: null to stay silent. */
+export function parseNarration(reply: string, mood: Mood): TalkOut[] | null {
+  const text = reply.trim();
+  if (!text || /^\W*skip\W*$/i.test(text) || /^skip\b/i.test(text)) return null;
+  const out = parseTalk(text, mood).filter((o) => o.type === 'say');
+  return out.length ? out : null;
+}
