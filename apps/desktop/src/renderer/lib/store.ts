@@ -31,8 +31,8 @@ import { forgetBlob } from '../screens/studio/blobs';
 import { call, errorMessage, onAppEvent } from './ipc';
 import { touchRecent, transcriptsToEvict } from './transcript-cache';
 
-export type Route = 'sessions' | 'studio' | 'fleet' | 'schedules' | 'environments' | 'permissions' | 'hooks' | 'memory' | 'skills' | 'mcp' | 'computer' | 'server' | 'models' | 'settings';
-export const ROUTES: Route[] = ['sessions', 'studio', 'fleet', 'schedules', 'environments', 'permissions', 'hooks', 'memory', 'skills', 'mcp', 'computer', 'server', 'models', 'settings'];
+export type Route = 'sessions' | 'live' | 'studio' | 'fleet' | 'schedules' | 'environments' | 'permissions' | 'hooks' | 'memory' | 'skills' | 'mcp' | 'computer' | 'server' | 'models' | 'settings';
+export const ROUTES: Route[] = ['sessions', 'live', 'studio', 'fleet', 'schedules', 'environments', 'permissions', 'hooks', 'memory', 'skills', 'mcp', 'computer', 'server', 'models', 'settings'];
 
 export interface ToastMessage {
   tone: 'info' | 'ok' | 'warn' | 'danger';

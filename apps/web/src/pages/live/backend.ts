@@ -1,0 +1,184 @@
+/**
+ * Live mode on the web: the talker and narrator through `POST /v1/chat/completions` (streamed, thinking off), the
+ * worker as an ordinary agent session in the user's "Live mode" project (`/api/projects/*`, `/api/sessions/*`), and
+ * memory through `/api/agents/memory` (the same per-user memory every agent session of this user reads). Speech is
+ * `POST /v1/audio/speech` as raw PCM; hearing is `POST /v1/audio/transcriptions`.
+ */
+import { WORKER_BRIEF, pcmFrom, type LiveBackend, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
+import type { AgentStreamEvent } from '@moonpie/shared';
+import { api, isAbortError } from '../../api';
+import { memoryApi } from '../memory/memory-api';
+
+const PROJECT_NAME = 'Live mode';
+
+export interface WebLiveBackend extends LiveBackend {
+  /** The worker's session, once there is one. */
+  sessionId(): string | null;
+  close(): void;
+}
+
+export function webLiveBackend(opts: { userName: string | null; model?: string; userKey: string }): WebLiveBackend {
+  const listeners = new Set<(e: WorkerEvent) => void>();
+  const emit = (e: WorkerEvent): void => listeners.forEach((l) => l(e));
+  let projectId: string | null = null;
+  let session: string | null = null;
+  let stream: AbortController | null = null;
+  let running = false;
+  const storeKey = `moonpie.live.project.${opts.userKey}`;
+  // The conversation model: the one asked for, else the server's default (`GET /v1/active-model`), else the first.
+  let model: Promise<string> | null = opts.model ? Promise.resolve(opts.model) : null;
+  const modelId = (): Promise<string> =>
+    (model ??= (async () => {
+      const active = await api.models.active().catch(() => null);
+      if (active?.name) return active.name;
+      const list = await api.models.list();
+      return list[0]?.id ?? 'default';
+    })().catch((e: unknown) => {
+      model = null;
+      throw e;
+    }));
+
+  const project = async (): Promise<string> => {
+    if (projectId) return projectId;
+    const remembered = localStorage.getItem(storeKey);
+    const list = await api.projects.list();
+    const found = list.find((p) => p.id === remembered) ?? list.find((p) => p.name === PROJECT_NAME);
+    const p = found ?? (await api.projects.create({ name: PROJECT_NAME, description: 'Work started from Live mode conversations.' }));
+    projectId = p.id;
+    try {
+      localStorage.setItem(storeKey, p.id);
+    } catch {
+      /* optional */
+    }
+    return p.id;
+  };
+
+  const follow = (id: string): void => {
+    stream?.abort();
+    const abort = new AbortController();
+    stream = abort;
+    let after: number | undefined;
+    const loop = async (): Promise<void> => {
+      for (let attempt = 0; !abort.signal.aborted && attempt < 30; attempt++) {
+        try {
+          for await (const ev of api.sessions.events(id, { signal: abort.signal, ...(after !== undefined ? { after } : {}) })) {
+            after = Math.max(after ?? 0, ev.seq);
+            onEvent(ev);
+            attempt = 0;
+          }
+        } catch (e) {
+          if (abort.signal.aborted || isAbortError(e)) return;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(8000, 500 * 2 ** attempt)));
+      }
+    };
+    void loop();
+  };
+
+  const onEvent = (ev: AgentStreamEvent): void => {
+    if (ev.kind === 'session') {
+      const busy = ev.session.state === 'running' || ev.session.state === 'queued' || ev.session.state === 'awaiting_permission' || ev.session.state === 'awaiting_input';
+      if (busy && !running) {
+        running = true;
+        emit({ type: 'run_started' });
+      }
+      return;
+    }
+    if (ev.kind === 'run') {
+      running = false;
+      emit({ type: 'run_finished', status: ev.run.status, final_text: ev.run.final_text });
+      return;
+    }
+    // Only the main agent's own events (a swarm's workers have a parent).
+    if (ev.event.parentAgentId) return;
+    emit(ev.event as WorkerEvent);
+  };
+
+  return {
+    async chat(req) {
+      const body = { model: await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, chat_template_kwargs: { enable_thinking: false } };
+      if (!req.onDelta) {
+        const answer = await api.chat.complete(body as never, { signal: req.signal });
+        const content = answer.choices?.[0]?.message?.content;
+        return typeof content === 'string' ? content : '';
+      }
+      let all = '';
+      for await (const ev of api.chat.stream(body as never, { signal: req.signal })) {
+        if (ev.type === 'content') {
+          all += ev.delta;
+          req.onDelta(ev.delta);
+        }
+      }
+      return all;
+    },
+    worker: {
+      async start(brief) {
+        if (!session) {
+          const pid = await project();
+          const s = await api.projects.createSession(pid, { title: `Live: ${brief.slice(0, 60)}`, system_prompt: WORKER_BRIEF, prompt: brief });
+          session = s.id;
+          follow(s.id);
+          return;
+        }
+        await api.sessions.postMessage(session, { text: brief });
+      },
+      async add(text) {
+        if (!session) return this.start(text);
+        await api.sessions.postMessage(session, { text: `More details from the user (fold these in, do not start over): ${text}` });
+      },
+      async stop() {
+        if (session) await api.sessions.interrupt(session);
+      },
+      async answer(requestId, answer) {
+        if (session) await api.sessions.answerQuestion(session, requestId, { answer });
+      },
+      async permission(requestId, allow, note) {
+        if (session) await api.sessions.answerPermission(session, requestId, { decision: allow ? 'allow_once' : 'deny', ...(note ? { feedback: note } : {}) });
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      place: () => `the "${PROJECT_NAME}" project on this Moon-Pie server`,
+      link: () => (session ? `/agents/sessions/${session}` : null),
+    },
+    memory: {
+      async recall() {
+        const list = await memoryApi.list();
+        const items = [...list.items].sort((a, b) => (a.type === 'user' ? 0 : 1) - (b.type === 'user' ? 0 : 1) || String(b.updated ?? '').localeCompare(String(a.updated ?? '')));
+        return items
+          .filter((m) => m.type === 'user' || m.type === 'feedback')
+          .slice(0, 24)
+          .map((m) => (m.content ?? m.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 300))
+          .filter(Boolean);
+      },
+      async save(facts) {
+        let n = 0;
+        for (const f of facts) {
+          try {
+            await memoryApi.put({ name: f.name, description: f.fact.slice(0, 200), type: 'user', content: f.fact });
+            n += 1;
+          } catch {
+            /* one refused memory (incognito, a limit) must not stop the rest */
+          }
+        }
+        return n;
+      },
+    },
+    user: async () => opts.userName,
+    sessionId: () => session,
+    close: () => stream?.abort(),
+  };
+}
+
+/** The server's voice: one piece as raw PCM (24 kHz). The speech job the server keeps is deleted once it arrived. */
+export const webSpeech: SpeechFetch = async (text, voice, signal) => {
+  const answer = await api.studio.speech({ input: text, voice: voice.voice, speed: voice.speed, response_format: 'pcm' } as never, { signal });
+  if (answer.jobId) void api.jobs.remove(answer.jobId).catch(() => undefined);
+  return pcmFrom(await answer.audio.arrayBuffer());
+};
+
+export async function webTranscribe(wav: Blob, signal: AbortSignal): Promise<string> {
+  const { text } = await api.studio.transcribe(wav, { filename: 'live.wav' }, { signal });
+  return text.trim();
+}

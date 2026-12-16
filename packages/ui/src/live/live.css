@@ -1,0 +1,59 @@
+/* Live mode (LiveStage.tsx). Colours are theme tokens; the stage is the ASCII drawing's own background. */
+.live { display: flex; flex-direction: column; gap: var(--grid-gap, 16px); min-width: 0; }
+.live-card { padding: 18px 20px; border-radius: var(--mp-r-xl); border: 1px solid var(--mp-line-2); background: var(--mp-grad-card); display: flex; flex-direction: column; gap: 12px; }
+.live-card h2 { margin: 0; font-size: var(--mp-text-md); font-weight: 650; }
+.live-muted { margin: 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); line-height: 1.5; }
+.live-personas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.live-persona { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); color: var(--mp-ink-1); text-align: left; cursor: pointer; font: inherit; transition: border-color var(--mp-dur-2) var(--mp-ease-out), transform var(--mp-dur-2) var(--mp-ease-out); }
+.live-persona:hover { border-color: var(--mp-line-3); transform: translateY(-1px); }
+.live-persona--on { border-color: var(--mp-accent); box-shadow: 0 0 0 1px var(--mp-accent); }
+.live-persona:focus-visible { outline: 2px solid var(--mp-focus); outline-offset: 2px; }
+.live-persona__face { width: 100%; aspect-ratio: 0.82; border-radius: var(--mp-r-md); image-rendering: auto; }
+.live-persona__name { font-weight: 650; }
+.live-persona__tag { font-size: var(--mp-text-xs, 12px); color: var(--mp-ink-3); line-height: 1.35; }
+.live-story summary { cursor: pointer; color: var(--mp-ink-2); font-size: var(--mp-text-sm); }
+.live-story p { margin: 6px 0 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); line-height: 1.5; max-width: 80ch; }
+
+.live-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.live-stage { position: relative; width: 100%; max-width: min(560px, 62vh); margin: 0 auto; border-radius: var(--mp-r-xl); overflow: hidden; border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); isolation: isolate; }
+.live-stage__face { display: block; width: 100%; height: auto; aspect-ratio: 0.82; }
+.live-stage__top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.live-stage__ms { margin-left: auto; padding: 2px 8px; border-radius: var(--mp-r-pill); font-family: var(--mp-font-mono); font-size: 11px; color: var(--mp-ink-2); background: var(--mp-overlay); }
+.live-stage__caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 90%; margin: 0; padding: 7px 14px; border-radius: var(--mp-r-md); background: var(--mp-overlay); color: var(--mp-ink-1); font-size: var(--mp-text-md); line-height: 1.4; text-align: center; text-wrap: balance; backdrop-filter: blur(4px); }
+.live-stage__start { position: absolute; inset: auto 0 18px 0; display: flex; justify-content: center; }
+.live[data-phase='hearing'] .live-stage { box-shadow: 0 0 0 2px var(--mp-ok); }
+.live[data-phase='speaking'] .live-stage { box-shadow: 0 0 0 2px var(--mp-accent); }
+
+.live-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.live-switch { height: var(--mp-control-h-sm, 30px); padding: 0 8px; border-radius: var(--mp-r-md); border: 1px solid var(--mp-line-2); background: var(--mp-surface-2, var(--mp-surface-inset)); color: var(--mp-ink-1); font: inherit; font-size: var(--mp-text-sm); }
+.live-type { display: flex; gap: 8px; max-width: 720px; width: 100%; margin: 0 auto; }
+.live-type > :first-child { flex: 1; }
+
+.live-talk { display: flex; flex-direction: column; gap: 4px; max-width: 720px; width: 100%; margin: 0 auto; }
+.live-line { margin: 0; font-size: var(--mp-text-sm); line-height: 1.45; color: var(--mp-ink-2); display: flex; gap: 8px; }
+.live-line__who { flex: none; min-width: 72px; font-weight: 650; color: var(--mp-ink-3); }
+.live-line--them .live-line__who { color: var(--mp-accent); }
+
+.live-feed { border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; }
+.live-feed__list { max-height: 260px; min-height: 120px; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-family: var(--mp-font-mono); font-size: 12px; }
+.live-feed__empty { margin: auto; color: var(--mp-ink-4); font-family: var(--mp-font-ui); font-size: var(--mp-text-sm); }
+.live-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 3px 4px; border-radius: var(--mp-r-sm); color: var(--mp-ink-2); animation: live-in var(--mp-dur-2) var(--mp-ease-out); }
+.live-item__icon { display: grid; place-items: center; height: 18px; color: var(--mp-ink-3); }
+.live-item__text { display: flex; flex-direction: column; min-width: 0; }
+.live-item__title { overflow-wrap: anywhere; }
+.live-item__detail { color: var(--mp-ink-3); overflow-wrap: anywhere; white-space: pre-wrap; }
+.live-item__time { color: var(--mp-ink-4); font-size: 11px; }
+.live-item--failed .live-item__icon, .live-item--error .live-item__icon { color: var(--mp-danger); }
+.live-item--done .live-item__icon, .live-item--ok.live-item--todo .live-item__icon { color: var(--mp-ok); }
+.live-item--waiting { background: var(--mp-gold-soft); }
+.live-item--waiting .live-item__icon { color: var(--mp-gold); }
+.live-item--memory .live-item__icon { color: var(--mp-accent); }
+.live-item--text { color: var(--mp-ink-1); font-family: var(--mp-font-ui); font-size: var(--mp-text-sm); }
+.live-item--backstage { opacity: 0.75; border-left: 2px solid var(--mp-accent); }
+.live-need { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--mp-line-2); background: var(--mp-gold-soft); font-size: var(--mp-text-sm); }
+.live-need > span { flex: 1; min-width: 180px; }
+.live-memo { display: flex; gap: 6px; align-items: center; justify-content: center; }
+.live-spin { animation: live-spin 1s linear infinite; }
+@keyframes live-spin { to { transform: rotate(360deg); } }
+@keyframes live-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .live-item, .live-spin { animation: none; } }

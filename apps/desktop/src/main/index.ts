@@ -32,6 +32,7 @@ import { admin, listModels, projects, serverOverview, serverSessions, testConnec
 import { serverCapacity } from './teams.js';
 import { MediaService, setModelLoadingReporter } from './media.js';
 import { VoiceIoService } from './voice-io.js';
+import { LiveService } from './live.js';
 import { StudioService } from './studio.js';
 import { ModelService } from './models.js';
 import { FileLinkService } from './file-links.js';
@@ -246,6 +247,8 @@ async function main(): Promise<void> {
   const studio = new StudioService({ ctx, servers, media, window: () => shell.window ?? null, incognito: incognitoArea, sessions: () => sessions.list() });
   runtime.mediaTools = (serverId, incognito) => media.toolsFor(serverId, incognito);
   // Dictation and read-aloud (main/voice-io.ts): a session's server, the Studio's, or the active one.
+  // Live mode (main/live.ts): the talker's model calls and its voice, on the active server.
+  const live = new LiveService({ auth: () => servers.auth(settings.value.activeServerId), emit });
   const voiceIo = new VoiceIoService({ serverAuth: (id) => servers.auth(id ?? settings.value.activeServerId), sessionAuth: (id) => sessions.serverAuthFor(id), studioAuth: () => studio.serverAuth() });
   // The agent browser: the `browser` tool of desktop sessions, one hidden Chromium window per session (main/browser/).
   const browsers = new BrowserService(ctx, { createPage: (o) => createElectronPage(o) });
@@ -872,6 +875,7 @@ async function main(): Promise<void> {
     ...models.handlers(),
     ...fileLinks.handlers(),
     ...voiceIo.handlers(),
+    ...live.handlers(),
     ...envs.containers.handlers(),
     ...browsers.handlers(),
     ...hooks.handlers(),

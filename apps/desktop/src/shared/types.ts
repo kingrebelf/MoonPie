@@ -827,6 +827,8 @@ export interface Bootstrap {
 /** Everything the main process pushes to the renderer. */
 export type AppEvent =
   | { type: 'session.event'; sessionId: string; event: HarnessEvent }
+  /** Live mode: a piece of a streamed chat answer (`live.chat` with `stream`). */
+  | { type: 'live.delta'; id: string; delta: string }
   | { type: 'session.updated'; session: SessionInfo }
   | { type: 'session.removed'; sessionId: string }
   | { type: 'session.speed'; sessionId: string; tokensPerSec: number }

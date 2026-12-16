@@ -1,0 +1,284 @@
+import { describe, expect, it, vi } from 'vitest';
+import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
+import { FaceRig, MOOD_POSE, moodPose } from '../src/live/face';
+import { MOODS, PERSONAS, personaById, talkerSystem } from '../src/live/personas';
+import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
+import { SpeechGate, pcmFrom, toWav } from '../src/live/voice';
+import { WorkLog, shouldNarrate } from '../src/live/work';
+
+describe('talk protocol', () => {
+  it('cuts the first words off early so the voice can start', () => {
+    const p = new TalkParser();
+    const out = [...p.feed('[happy] Oh nice, '), ...p.feed('a dragon game. Tell me'), ...p.feed(' more about the art style.')];
+    expect(out).toEqual([{ type: 'say', text: 'Oh nice, a dragon game.', mood: 'happy' }]);
+    const tail = p.end();
+    expect(tail).toEqual([{ type: 'say', text: 'Tell me more about the art style.', mood: 'happy' }]);
+  });
+
+  it('a tag split across deltas still sets the mood', () => {
+    const p = new TalkParser();
+    const out = [...p.feed('[sur'), ...p.feed('prised] What? '), ...p.end()];
+    expect(out).toEqual([{ type: 'say', text: 'What?', mood: 'surprised' }]);
+  });
+
+  it('changes mood mid-reply on a new piece', () => {
+    const out = parseTalk('[laugh] Ha, no way. [thinking] Okay, which engine?');
+    expect(out.map((o) => (o.type === 'say' ? `${o.mood}:${o.text}` : o.op))).toEqual(['laugh:Ha, no way.', 'thinking:Okay, which engine?']);
+  });
+
+  it('never speaks directives, and parses them', () => {
+    const out = parseTalk("[smirk] On it, boss.\n@@start: Build a snake game in one HTML file.\nUse arrows.\n@@remember: Ben likes retro games\n");
+    const said = out.filter((o) => o.type === 'say').map((o) => (o as { text: string }).text).join(' ');
+    expect(said).toBe('On it, boss.');
+    expect(out.filter((o) => o.type === 'directive')).toEqual([
+      { type: 'directive', op: 'start', arg: 'Build a snake game in one HTML file.\nUse arrows.' },
+      { type: 'directive', op: 'remember', arg: 'Ben likes retro games' },
+    ]);
+  });
+
+  it('handles @@ split over deltas and unknown ops', () => {
+    const p = new TalkParser();
+    const out = [...p.feed('[happy] Sure. @'), ...p.feed('@add: make it blue\n@@dance: no'), ...p.end()];
+    expect(out).toEqual([
+      { type: 'say', text: 'Sure.', mood: 'happy' },
+      { type: 'directive', op: 'add', arg: 'make it blue' },
+    ]);
+    expect(parseTalk('Done.\n@@stop\nthanks')).toContainEqual({ type: 'directive', op: 'stop', arg: '' });
+  });
+
+  it('cuts a long run of words without punctuation', () => {
+    const p = new TalkParser();
+    const out = p.feed('one two three four five six seven eight nine ');
+    expect(out.length).toBe(1);
+  });
+
+  it('narration: SKIP is silence', () => {
+    expect(parseNarration('SKIP', 'neutral')).toBeNull();
+    expect(parseNarration(' skip. ', 'neutral')).toBeNull();
+    expect(parseNarration('[excited] The logo is ready!', 'neutral')?.[0]).toEqual({ type: 'say', text: 'The logo is ready!', mood: 'excited' });
+  });
+});
+
+describe('work log and the decision gate', () => {
+  it('folds harness events into a feed and weighs them', () => {
+    const log = new WorkLog();
+    log.apply({ type: 'run_started' });
+    log.apply({ type: 'tool_call_started', toolCallId: 't1', name: 'write_file', summary: 'Write index.html', args: {} });
+    expect(log.items[0]?.state).toBe('running');
+    log.apply({ type: 'tool_call_finished', toolCallId: 't1', name: 'write_file', ok: true, output: '' });
+    expect(log.items[0]?.state).toBe('ok');
+    expect(log.unsaid).toBeGreaterThan(3);
+    log.apply({ type: 'todo_updated', todos: [{ content: 'Board', status: 'pending' }, { content: 'Snake', status: 'pending' }] });
+    log.apply({ type: 'todo_updated', todos: [{ content: 'Board', status: 'completed' }, { content: 'Snake', status: 'in_progress' }] });
+    expect(log.items.at(-1)?.title).toBe('Done: Board');
+    expect(log.summary()).toContain('[x] Board');
+  });
+
+  it('a question for the user makes the narrator speak at once', () => {
+    const log = new WorkLog();
+    log.apply({ type: 'run_started' });
+    log.apply({ type: 'ask_user', requestId: 'q1', question: 'Dark or light theme?', options: ['Dark', 'Light'] });
+    const g = shouldNarrate({ now: 10_000, busy: false, lastSpoke: 0, lastHeard: 0, running: true, unsaid: log.unsaid, finishedUnsaid: false, needsUserUnsaid: log.needsUserUnsaid, chattiness: 1 });
+    expect(g).toMatchObject({ ask: true, must: true });
+    expect(log.summary()).toContain('WAITING FOR THE USER');
+    log.apply({ type: 'ask_user_resolved', requestId: 'q1' });
+    expect(log.ask).toBeNull();
+  });
+
+  it('never talks over anyone, and waits for a quiet spell for routine progress', () => {
+    const base = { now: 100_000, busy: false, lastSpoke: 99_000, lastHeard: 0, running: true, unsaid: 5, finishedUnsaid: false, needsUserUnsaid: false, chattiness: 1 };
+    expect(shouldNarrate({ ...base, busy: true, finishedUnsaid: true }).ask).toBe(false);
+    expect(shouldNarrate(base).ask).toBe(false);
+    expect(shouldNarrate({ ...base, lastSpoke: 80_000 }).ask).toBe(true);
+    expect(shouldNarrate({ ...base, lastSpoke: 80_000, chattiness: 0 }).ask).toBe(false);
+    expect(shouldNarrate({ ...base, unsaid: 1, lastSpoke: 50_000 }).ask).toBe(true);
+    expect(shouldNarrate({ ...base, running: false, finishedUnsaid: true, lastSpoke: 90_000 })).toMatchObject({ ask: true, must: true });
+  });
+});
+
+describe('personas', () => {
+  it('are unique, complete and speak in moods the face knows', () => {
+    expect(new Set(PERSONAS.map((p) => p.id)).size).toBe(PERSONAS.length);
+    expect(PERSONAS.length).toBeGreaterThanOrEqual(5);
+    for (const p of PERSONAS) {
+      expect(MOODS).toContain(p.resting);
+      expect(p.fillers.length).toBeGreaterThan(0);
+      expect(p.backstory.length).toBeGreaterThan(100);
+    }
+    expect(personaById('nope').id).toBe(PERSONAS[0]?.id);
+    expect(Object.keys(MOOD_POSE).sort()).toEqual([...MOODS].sort());
+  });
+
+  it('the talker prompt carries who the user is, what is remembered and the work', () => {
+    const s = talkerSystem({ persona: personaById('rook'), userName: 'Ben', memories: ['Runs a GPU server called Max'], work: 'Status: idle.', place: 'project X', now: new Date(0) });
+    expect(s).toContain('You are Rook');
+    expect(s).toContain('talking with Ben');
+    expect(s).toContain('GPU server called Max');
+    expect(s).toContain('@@start:');
+  });
+});
+
+describe('face rig', () => {
+  it('eases toward a mood and opens the jaw with the voice', () => {
+    const rig = new FaceRig(personaById('pip').face);
+    rig.setMood('happy');
+    for (let i = 0; i < 30; i++) rig.step(1 / 60, 0);
+    expect(rig.pose.smile).toBeGreaterThan(moodPose('happy').smile - 0.05);
+    const closed = rig.pose.jaw;
+    for (let i = 0; i < 6; i++) rig.step(1 / 60, 0.8);
+    expect(rig.pose.jaw).toBeGreaterThan(closed + 0.3);
+    for (let i = 0; i < 30; i++) rig.step(1 / 60, 0);
+    expect(rig.pose.jaw).toBeLessThan(0.1);
+  });
+});
+
+describe('ears', () => {
+  it('starts on speech quickly, ignores a click and ends after a pause', () => {
+    const g = new SpeechGate(600);
+    for (let i = 0; i < 50; i++) expect(g.feed(0.003, 20, false)).toBeNull();
+    expect(g.feed(0.2, 20, false)).toBeNull(); // one click
+    for (let i = 0; i < 10; i++) g.feed(0.003, 20, false);
+    let started = -1;
+    for (let i = 0; i < 20 && started < 0; i++) if (g.feed(0.1, 20, false) === 'start') started = i;
+    expect(started).toBeGreaterThanOrEqual(0);
+    expect(started * 20).toBeLessThanOrEqual(200);
+    let ended = -1;
+    for (let i = 0; i < 60 && ended < 0; i++) if (g.feed(0.003, 20, false) === 'end') ended = i;
+    expect(ended * 20).toBeGreaterThanOrEqual(580);
+  });
+
+  it('needs a louder voice while the character talks (echo guard)', () => {
+    const g = new SpeechGate();
+    for (let i = 0; i < 50; i++) g.feed(0.004, 20, true);
+    for (let i = 0; i < 30; i++) expect(g.feed(0.018, 20, true)).toBeNull();
+  });
+
+  it('writes a 16 kHz WAV and reads raw PCM', () => {
+    const wav = toWav([new Float32Array(48000)], 48000);
+    expect(wav.size).toBe(44 + 16000 * 2);
+    const pcm = pcmFrom(new Int16Array([1, -2, 3]).buffer);
+    expect(Array.from(pcm.samples)).toEqual([1, -2, 3]);
+    expect(pcm.rate).toBe(24000);
+  });
+});
+
+/** A voice that "plays" each piece at once and reports idle on `flush`. */
+class FakeVoice implements LiveVoice {
+  said: { text: string; mood: string }[] = [];
+  fillers: string[] = [];
+  speaking = false;
+  stops = 0;
+  private l = new Set<(e: VoiceEvent) => void>();
+  say(text: string, mood: never): void {
+    this.said.push({ text, mood });
+    this.speaking = true;
+    this.l.forEach((f) => f({ type: 'start', text, mood, filler: false }));
+  }
+  filler(text: string): void {
+    this.fillers.push(text);
+  }
+  stop(): void {
+    this.stops += 1;
+    this.speaking = false;
+  }
+  flush(): void {
+    this.speaking = false;
+    this.l.forEach((f) => f({ type: 'idle' }));
+  }
+  onEvent(f: (e: VoiceEvent) => void): () => void {
+    this.l.add(f);
+    return () => this.l.delete(f);
+  }
+}
+
+function fakeBackend(replies: string[]) {
+  const calls: ChatRequest[] = [];
+  const worker = { started: [] as string[], added: [] as string[], answers: [] as string[], listener: null as null | ((e: never) => void) };
+  const saved: { name: string; fact: string }[] = [];
+  const backend: LiveBackend = {
+    async chat(req) {
+      calls.push(req);
+      const text = replies.shift() ?? 'SKIP';
+      if (req.onDelta) for (const piece of text.match(/.{1,7}/gs) ?? []) req.onDelta(piece);
+      return text;
+    },
+    worker: {
+      start: async (b) => void worker.started.push(b),
+      add: async (t) => void worker.added.push(t),
+      stop: async () => undefined,
+      answer: async (_id, a) => void worker.answers.push(a),
+      permission: async () => undefined,
+      subscribe: (l) => {
+        worker.listener = l as never;
+        return () => undefined;
+      },
+      place: () => 'test project',
+      link: () => null,
+    },
+    memory: { recall: async () => ['Likes dark themes'], save: async (f) => (saved.push(...f), f.length) },
+    user: async () => 'Ben',
+  };
+  return { backend, calls, worker, saved };
+}
+
+describe('director', () => {
+  it('greets, talks, starts the worker and keeps the conversation', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, worker, calls } = fakeBackend(['[smirk] A snake game. Fine. [thinking] Walls or wrap-around?\n@@start: Make a snake game in one HTML file.\n']);
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice });
+    await d.start();
+    expect(voice.said[0]?.text).toContain('Rook');
+    voice.flush();
+    d.userSaid('make me a snake game');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(worker.started).toEqual(['Make a snake game in one HTML file.']);
+    expect(voice.said.map((s) => s.text)).toContain('Walls or wrap-around?');
+    expect(calls[0]?.messages[0]?.content).toContain('talking with Ben');
+    expect(calls[0]?.messages[0]?.content).toContain('Likes dark themes');
+    const state = d.getState();
+    expect(state.lines.map((l) => l.who)).toEqual(['them', 'you', 'them']);
+    expect(state.work.some((w) => w.backstage && w.title.startsWith('Brief:'))).toBe(true);
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('stops at once when the user barges in and marks the line as cut off', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend } = fakeBackend([]);
+    const d = new LiveDirector({ persona: personaById('pip'), backend, voice });
+    await d.start();
+    expect(voice.speaking).toBe(true);
+    d.bargeIn();
+    expect(voice.stops).toBeGreaterThan(0);
+    expect(d.getState().phase).toBe('hearing');
+    expect(d.getState().lines[0]?.cut).toBe(true);
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('announces the finish through the narrator and updates memory', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, worker, saved } = fakeBackend(['[happy] Sure thing!\n@@start: do it\n', '{"facts":[{"name":"likes-snake","fact":"Ben likes snake games"}]}', '[excited] Your snake game is done, it is in index.html!']);
+    const d = new LiveDirector({ persona: personaById('pip'), backend, voice });
+    await d.start();
+    voice.flush();
+    d.userSaid('snake game please');
+    await vi.advanceTimersByTimeAsync(10);
+    voice.flush();
+    worker.listener?.({ type: 'run_started' } as never);
+    worker.listener?.({ type: 'run_finished', status: 'completed', final_text: 'Made index.html' } as never);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(saved.map((s) => s.fact)).toContain('Ben likes snake games');
+    expect(voice.said.map((s) => s.text).join(' ')).toContain('Your snake game is done');
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('reads the memory keeper JSON', () => {
+    expect(parseFacts('```json\n{"facts":[{"name":"role","fact":"Ben builds AI servers"}]}\n```')).toEqual([{ name: 'live-role', fact: 'Ben builds AI servers' }]);
+    expect(parseFacts('nothing')).toEqual([]);
+  });
+});

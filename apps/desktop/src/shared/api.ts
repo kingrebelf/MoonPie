@@ -56,6 +56,7 @@ import { AgentTuningPatchSchema, MAX_PRIORITY, MIN_PRIORITY } from './agent-tuni
 import { ServerSessionOptionsSchema, serverProjectChannels } from './server-projects-api.js';
 import { mediaApi } from './media.js';
 import { voiceIoApi } from './voice-io.js';
+import { liveApi } from './live-api.js';
 import { fileLinkApi } from './file-links.js';
 import { containerApi, ContainerImageSchema } from './container.js';
 import { browserApi } from './browser.js';
@@ -639,6 +640,8 @@ export const api = {
 
   /* dictation and read-aloud (./voice-io.ts) */
   ...voiceIoApi,
+  /* Live mode (./live-api.ts) */
+  ...liveApi,
   /* Docker/Podman container workspaces (./container.ts) */
   ...containerApi,
   /* the agent browser (./browser.ts) */
