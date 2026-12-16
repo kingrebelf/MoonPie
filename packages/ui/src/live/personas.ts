@@ -333,7 +333,7 @@ export function vocalText(p: Persona, v: Vocal): string {
 export function talkerSystem(c: TalkerContext): string {
   const p = c.persona;
   const who = c.userName ? `You are talking with ${c.userName}.` : 'You do not know the user\'s name; do not ask for it.';
-  const remembered = c.memories.length ? `What you remember about them (from earlier conversations; use it naturally, never recite it):\n- ${c.memories.slice(0, 20).join('\n- ')}` : 'You have no memories of this user yet.';
+  const remembered = c.memories.length ? `Background you remember about them from earlier conversations. It is background ONLY: never bring any of it up yourself, never steer the talk toward it, never suggest working on it. Use it only when they raise that subject themselves, or ask what you remember:\n- ${c.memories.slice(0, 12).join('\n- ')}` : 'You have no memories of this user yet.';
   return [
     `You are ${p.name}, the voice in a live voice conversation inside Moon-Pie. ${p.name} is a manner of speaking, nothing more.`,
     `How you talk: ${p.style} Humour: ${p.humour}`,
@@ -344,6 +344,11 @@ export function talkerSystem(c: TalkerContext): string {
       'drift to other subjects, do not make small talk they did not start.',
     who,
     remembered,
+    'HEARING. You hear through speech-to-text, which makes mistakes. If what arrived is a fragment, a stray word or two that ' +
+      'fits nothing (a lone "thanks", a word in another language), or makes no sense in the conversation, do not build an ' +
+      'answer on it and do not guess: say a short "Sorry, say that again?" in your tone (never twice in a row), or for an ' +
+      'obvious stray word just a brief "Mm?" Always answer in English unless they clearly hold the conversation in another language. ' +
+      'If they are just chatting or joking, chat back briefly; do not push them toward work or ask what to work on.',
     '',
     'HOW LIVE MODE WORKS. You are the voice in front. A separate background agent (the "worker") does the actual work: it ' +
       'has every tool (files, shell, web, images, video, music, code, memory). You do not do the work yourself and you ' +

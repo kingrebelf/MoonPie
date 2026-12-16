@@ -1,14 +1,15 @@
 /**
- * A live character's face as ASCII art: `PhotoRig` blends the character's photos (expressions and mouth shapes) on a
+ * A live character's face as ASCII art: `PhotoRig` morphs between the character's photos (expressions and mouth shapes) on a
  * hidden canvas every animation frame, and `AsciiPainter` turns that into characters. `level`
  * is read every frame (the loudness of the voice playing now), so the mouth follows the sound with no lag; mood
- * changes cross-fade within about 200 ms, and it is painted every screen frame. `still` draws one frame (the picker's previews).
+ * changes morph over about 0.4 s, and it is painted every screen frame. `still` draws one frame (the picker's previews).
  */
 import { useEffect, useRef } from 'react';
 import type { AsciiPalette } from '@moonpie/shared';
 import { AsciiPainter } from '../ascii';
 import { FACE_REGIONS } from './faces/regions';
-import { PhotoRig, loadSprite } from './photo';
+import type { FaceData } from './morph';
+import { PhotoRig, loadFace } from './photo';
 import type { Mood, Persona } from './personas';
 
 export interface LiveFaceProps {
@@ -70,7 +71,7 @@ export function LiveFace({ persona, mood, level, vowel, heard, attentive = false
     const painter = new AsciiPainter();
     const r = (rig.current ??= new PhotoRig(FACE_REGIONS[persona.id]));
     const pal = palette ?? persona.palette;
-    let sprite: HTMLImageElement | null = null;
+    let sprite: FaceData | null = null;
     let gone = false;
     const paint = (dissolve = 1): void => {
       try {
@@ -79,7 +80,7 @@ export function LiveFace({ persona, mood, level, vowel, heard, attentive = false
         /* a frame that cannot be drawn: the next one will be */
       }
     };
-    void loadSprite(persona.id)
+    void loadFace(persona.id)
       .then((img) => {
         sprite = img;
         if (gone || !still) return;

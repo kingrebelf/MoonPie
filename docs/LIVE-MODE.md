@@ -77,19 +77,29 @@ to 10 % larger or smaller from cell to cell), tones them for ASCII and finds the
 surprised, thinking, sad, angry, excited, side-eye. Sheet 2: skeptical, disgusted, scared, embarrassed, proud,
 confused, pensive, eye-roll, smug, tender, determined, exhausted, shocked, giggle, sigh, wink.
 
-`photo.ts` (`PhotoRig`) blends them continuously, every animation frame, and `@moonpie/ui/ascii` turns the result into
-ASCII art (frames are only skipped on a slow computer):
+`photo.ts` (`PhotoRig`) decides every animation frame which photos show and how strongly, `morph.ts` (`FaceMorph`)
+draws the in-between, and `@moonpie/ui/ascii` turns the result into ASCII art:
 
+- **A morphing flipbook, not a cross-fade.** Fading one photo into another shows both at once half-way: two mouths,
+  two sets of eyelids. Instead every photo comes with a flow (`faces/<id>.flow.png`, about 95 KB a character, made by
+  `gen-live-faces.py` with dense optical flow, OpenCV): where each point of the neutral photo is in that photo. An
+  in-between moves every point part of the way along its flows and only then mixes the photos, so they are lined up
+  where they mix: one face changing shape. Any share gives a frame, so there is a true in-between for every screen
+  frame at any frame rate. The whole face is between two photos at most; a new expression waits for the change under
+  way (hurried) rather than adding a third.
+- A change of expression takes about 0.4 s, eased, and the eyes and brows start a little before the mouth.
+- The mouth is not pasted on: inside a soft area round the lips the mood's own mouth is morphed toward a mouth-shape
+  photo, by how open the jaw is. Between sounds it is the mood's own mouth again.
+- A blink is the blink photo's eyelid sliding down over each eye (lashes leading, the lid skin unfolding from the
+  brow), about 100 ms down, 50 ms shut and 230 ms up.
 - The reply starts with a mood tag (`[happy]`, `[skeptical]`, `[sarcastic]` ...) and carries another only where the
-  feeling changes; the face cross-fades to that expression over about 200 ms, eased, with a blink over the change. An
+  feeling changes; the face morphs to that expression, with a blink over the change. An
   expression is held at least 0.7 s (no flicker of faces), "thinking" only shows when the wait lasts, and sudden
   feelings (a laugh, a shock) show at once.
-- The mouth is its own layer: a soft oval patch over the mouth shows one vowel photo at a time, chosen from the sound
-  itself (the output's spectrum: bright sounds spread the lips, dark ones round them), and the patch is stretched
-  downward by the voice's loudness, so the jaw opens and closes with every syllable instead of only swapping photos.
-  Laughing and shocked faces keep their own open mouth.
-- Eyes blink as a patch too (close 65 ms, open 110 ms) at uneven intervals, sometimes twice in a row, and often as a
-  stretch of talk starts or ends. While resting, a faint near-neighbour expression passes now and then.
+- The mouth shape is chosen from the sound itself (the output's spectrum: bright sounds spread the lips, dark ones
+  round them), one at a time. Laughing and shocked faces keep their own open mouth.
+- Blinks come at uneven intervals, sometimes twice in a row, and often as a stretch of talk starts or ends. While
+  resting, a faint near-neighbour expression passes now and then.
 - The head breathes and sways slowly, leans in a little while you talk, nods on "mm" and "mm-hm", and lifts slightly
   over a phrase. It never moves with the syllables: in ASCII that made every character of the face flicker.
 - Steady characters: a cell keeps its character unless another fits clearly better (`steady` in `AsciiFrame`), and a
@@ -97,6 +107,29 @@ ASCII art (frames are only skipped on a slow computer):
   the steadier head this cut frame-to-frame flicker to about a third while talking.
 
 ## Sounding human
+
+The numbers below come from the conversation research (Levinson & Torreira 2015 on turn gaps; Schegloff 2000 and
+Gervits & Scheutz 2018 on overlap; Ward on backchannels; Kwon 2013, Sforza 2008 and Hömke 2017/2018 on blinks;
+Schmidt 2009 on smile onsets) and from what production voice agents ship (LiveKit, Pipecat, Vapi, OpenAI Realtime).
+
+- **Talking over it.** People say "yeah", "uh-huh", "okay" while listening without wanting the floor. When you make
+  a sound over the character its voice turns down; after 0.5 s of sound it stops mid-word but keeps everything it was
+  going to say. If what you said turns out to be a backchannel or a cough (`isBackchannel`), it carries on from
+  exactly where it stopped. Only real words cancel it.
+- **Unfinished sentences.** A sentence that ends on "and", "so", "the", a comma ... is not answered yet
+  (`looksUnfinished`): the character waits up to 1.4 s for the rest and answers both parts together.
+- **No sound when you stop.** People answer within a few hundred ms and so does the character (about 0.5 s on Max),
+  so the old automatic "Mm." is gone: the face nods. A filler comes only when the answer is slow: "Mm." at 1.2 s,
+  a thinking line at 2.6 s, "still on it" at 6 s and 12 s.
+- **Hearing.** Speech-to-text is told the browser's language. Left to guess, it turned coughs and half words into
+  "Merci." or "Obrigado." and the character answered them. The talker is also told not to build an answer on a
+  fragment but to ask again.
+- **Memory.** What is remembered about the user is background only: the character never brings it up or steers
+  toward it unless the user raises it.
+- **Blinks.** About 380 ms: 100 ms closing (accelerating), 50 ms shut, 230 ms reopening (fast, then a slow tail). A
+  third of blinks close only part of the way, as real ones do.
+- **Expressions.** A change takes about 0.55 s, eased, eyes and brows leading the mouth, and is held at least 1 s.
+- **Voice warm-up.** The server's voice is woken while you pick a character, so the greeting is not lost to loading.
 
 What makes speech sound like a person rather than a reader, and what Live mode does about it:
 

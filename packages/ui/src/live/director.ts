@@ -19,10 +19,10 @@ function welcomeBack(p: Persona): string {
 }
 
 /** Word whisker timing (ms after the user's words arrive). */
-const WHISKER_ACK_MS = 300;
-const WHISKER_THINK_MS = 1800;
+const WHISKER_ACK_MS = 1200;
+const WHISKER_THINK_MS = 2600;
 /** "Still on it": once after this long, and once more after as long again. Then quiet. */
-const WHISKER_HOLD_MS = 5000;
+const WHISKER_HOLD_MS = 6000;
 /** No second sound this soon after one: fillers never stack. */
 const WHISKER_SPACING_MS = 1200;
 /** At most one "mm-hm" this often while the user talks. */
@@ -83,6 +83,8 @@ export interface LiveVoice {
   say(text: string, mood: Mood): void;
   /** A word whisker at once (from the cache when there is one); dropped when anything is already playing. */
   filler(text: string, mood?: Mood): void;
+  /** Stop mid-word keeping everything queued (true), or carry on from there (false). Optional. */
+  hold?(on: boolean): void;
   /** Turn the voice down (the user may be starting to talk) or back up. Optional. */
   duck?(on: boolean): void;
   /** Only whiskers are playing, no real answer: a new answer may start without cutting them. */
@@ -167,6 +169,27 @@ const ACK_MIN_SECONDS = 0.7;
  * ("[coughing]", "(clears throat)"), a lone "hm"/"uh"/"ahem", or the phrases Whisper invents for silence.
  */
 const NOISE_WORDS = new Set(['hm', 'hmm', 'hmmm', 'mm', 'mmm', 'uh', 'um', 'umm', 'er', 'erm', 'ah', 'ahem', 'eh', 'oh', 'huh', 'you', 'cough', 'ha', 'thank you', 'thanks for watching', 'thank you for watching', 'bye']);
+/**
+ * What a listener says while the other person is talking, without wanting the floor: "yeah", "uh-huh", "okay",
+ * "right" ... Said over the character, these do not stop it.
+ */
+const BACKCHANNEL = new Set(['yeah', 'yep', 'yes', 'yup', 'uh huh', 'uh-huh', 'mm hm', 'mm-hm', 'mhm', 'mm hmm', 'mm-hmm', 'right', 'okay', 'ok', 'sure', 'i see', 'got it', 'oh', 'wow', 'nice', 'cool', 'true', 'exactly', 'alright', 'all right', 'oh okay', 'oh yeah', 'yeah yeah', 'okay okay', 'haha', 'ha ha', 'no way', 'really', 'gotcha', 'makes sense', 'interesting']);
+export function isBackchannel(text: string): boolean {
+  const t = text.toLowerCase().replace(/[^a-z' -]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return isNoise(text) || BACKCHANNEL.has(t);
+}
+
+/** Words a sentence does not end on: the speaker has more to say ("I want it to be blue and"). */
+const TRAILING = new Set(['and', 'but', 'or', 'so', 'because', 'the', 'a', 'an', 'to', 'of', 'with', 'for', 'that', 'like', 'um', 'uh', 'if', 'when', 'then', 'my', 'your', 'is', 'are', 'was', 'i', 'in', 'on', 'at']);
+export function looksUnfinished(text: string): boolean {
+  const t = text.trim();
+  if (/[.!?]["')\]]?$/.test(t) && !/\.\.\.$/.test(t)) return false;
+  const last = t.toLowerCase().replace(/[^a-z' ]+/g, ' ').trim().split(' ').pop() ?? '';
+  return /(,|\.\.\.|…|-)$/.test(t) || TRAILING.has(last);
+}
+/** How long to wait for the rest of an unfinished sentence before answering what there is. */
+const UNFINISHED_WAIT_MS = 1400;
+
 export function isNoise(text: string): boolean {
   const t = text.toLowerCase().replace(/[\[(*][^\])*]*[\])*]/g, ' ').replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
   return !t || NOISE_WORDS.has(t);
@@ -213,6 +236,9 @@ export class LiveDirector {
   /** When the user stopped talking (for the time to the first spoken word). */
   private stoppedAt = 0;
   private awaitingFirstWord = false;
+  /** The voice was stopped mid-word because the user spoke over it; whether it carries on depends on what they said. */
+  private onHold = false;
+  private heldTimer: ReturnType<typeof setTimeout> | null = null;
   private nods = 0;
   private readonly recentWhiskers: string[] = [];
   chattiness: number;
@@ -346,6 +372,8 @@ export class LiveDirector {
   /** Leave: stop talking, keep what was learned. The worker keeps going on its own. */
   async stop(): Promise<void> {
     this.interrupt();
+    if (this.heldTimer) clearTimeout(this.heldTimer);
+    this.heldTimer = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const f of this.off.splice(0)) f();
@@ -376,13 +404,31 @@ export class LiveDirector {
     this.voice.duck?.(true);
   }
 
-  /** The user is talking: the character stops at once. */
+  /**
+   * The user is talking. A character in the middle of saying something stops mid-word but loses nothing yet: if it
+   * turns out they only said "yeah" or coughed, it carries on from where it stopped; real words cancel it (`heardWords`).
+   */
   bargeIn(): void {
     this.stirring = false;
     this.hearing = true;
-    this.interrupt();
+    if (this.heldTimer) clearTimeout(this.heldTimer);
+    this.heldTimer = null;
+    const talking = this.voice.speaking && !this.voice.whiskering;
+    if (talking && this.voice.hold) {
+      this.voice.hold(true);
+      this.onHold = true;
+    } else if (!this.onHold) this.interrupt();
     this.voice.duck?.(false);
     this.setPhase('hearing');
+  }
+
+  /** Carry on from where the voice was stopped: the user did not take the floor after all. */
+  private carryOn(): void {
+    if (!this.onHold) return;
+    this.onHold = false;
+    this.voice.hold?.(false);
+    this.phase = this.voice.speaking ? 'speaking' : this.turn ? 'thinking' : 'listening';
+    this.changed();
   }
 
   /** The user stopped talking without anything understood (a cough, noise): carry on as if nothing happened. */
@@ -390,7 +436,8 @@ export class LiveDirector {
     this.hearing = false;
     this.stirring = false;
     this.voice.duck?.(false);
-    if (this.held) {
+    if (this.onHold) return this.carryOn();
+    if (this.held && !this.heldTimer) {
       const said = this.held;
       this.held = '';
       return this.userSaid(said);
@@ -406,9 +453,12 @@ export class LiveDirector {
     if (this.phase === 'off') return;
     this.hearing = false;
     this.stoppedAt = this.now();
-    // A cough, a throat clear or a single "hm" is not a sentence: wait for the words before reacting at all.
-    if (seconds < ACK_MIN_SECONDS) return;
-    if (this.whisker('ack')) this.acked = true;
+    // No sound here: people answer within a few hundred ms, and so does the character. A sound to fill the gap comes
+    // only when the answer is slow (`reply`). The face nods instead, after a real sentence.
+    if (seconds >= ACK_MIN_SECONDS && !this.onHold) {
+      this.nods += 1;
+      this.changed();
+    }
   }
 
   /**
@@ -422,9 +472,37 @@ export class LiveDirector {
       return this.heardNothing();
     }
     if (this.hearing) {
-      this.held = this.held ? `${this.held} ${said}` : said;
+      // Still talking. Real words spoken over the character do cancel what it was saying.
+      if (this.onHold && !isBackchannel(said)) {
+        this.onHold = false;
+        this.interrupt();
+        this.setPhase('hearing');
+      }
+      if (!this.onHold || !isBackchannel(said)) this.held = this.held ? `${this.held} ${said}` : said;
       return;
     }
+    if (this.onHold) {
+      // Said over the character: "yeah" and the like are not a turn, it carries on. Anything else is an interruption.
+      if (isBackchannel(said) && !this.held) return this.carryOn();
+      this.onHold = false;
+      this.interrupt();
+    }
+    // "I want it blue and" is not finished: wait a moment for the rest instead of answering half a thought.
+    if (looksUnfinished(said)) {
+      this.held = this.held ? `${this.held} ${said}` : said;
+      if (this.heldTimer) clearTimeout(this.heldTimer);
+      this.setPhase('listening');
+      this.heldTimer = setTimeout(() => {
+        this.heldTimer = null;
+        if (this.hearing || !this.held) return;
+        const all = this.held;
+        this.held = '';
+        this.userSaid(all, true);
+      }, UNFINISHED_WAIT_MS);
+      return;
+    }
+    if (this.heldTimer) clearTimeout(this.heldTimer);
+    this.heldTimer = null;
     this.userSaid(said, true);
   }
 
@@ -456,6 +534,7 @@ export class LiveDirector {
 
   /** Stop the character now: its voice, its reply being written, its comment about the work. */
   interrupt(keepWhiskers = false): void {
+    this.onHold = false;
     this.turn?.abort();
     this.turn = null;
     this.narration?.abort();
@@ -757,7 +836,7 @@ export class LiveDirector {
 
   private tick(): void {
     if (this.phase === 'off' || this.narration) return;
-    const busy = this.voice.speaking || this.turn !== null || this.hearing || this.stirring || this.phase === 'hearing';
+    const busy = this.voice.speaking || this.turn !== null || this.hearing || this.stirring || this.onHold || this.held !== '' || this.phase === 'hearing';
     const gate = shouldNarrate({
       now: this.now(),
       busy,

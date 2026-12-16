@@ -138,7 +138,7 @@ const desktopSpeech: SpeechFetch = async (text, voice, signal) => {
 
 async function desktopTranscribe(wav: Blob): Promise<string> {
   const data = new Uint8Array(await wav.arrayBuffer());
-  const { text } = await call('voice.transcribe', { audio: { data, mime: 'audio/wav', name: 'live.wav' } });
+  const { text } = await call('voice.transcribe', { audio: { data, mime: 'audio/wav', name: 'live.wav' }, language: /^[A-Za-z]{2,3}/.exec(navigator.language ?? '')?.[0]?.toLowerCase() ?? 'en' });
   return text.trim();
 }
 

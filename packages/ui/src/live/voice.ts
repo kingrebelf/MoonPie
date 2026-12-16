@@ -124,6 +124,21 @@ export class LiveSpeaker implements LiveVoice {
     this.analyser = null;
   }
 
+  /**
+   * Stop mid-word without losing anything (`true`), or carry on from exactly there (`false`): the audio clock itself
+   * is stopped, so everything queued keeps its place. For when the user may be interrupting, or may only be saying
+   * "yeah".
+   */
+  hold(on: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.held = on;
+    if (on) void ctx.suspend().catch(() => undefined);
+    else void ctx.resume().catch(() => undefined);
+  }
+
+  private held = false;
+
   /** Turn the voice down at once (someone may be starting to talk), or back up. */
   duck(on: boolean): void {
     const g = this.gain;
@@ -204,6 +219,7 @@ export class LiveSpeaker implements LiveVoice {
   }
 
   stop(): void {
+    if (this.held) this.hold(false);
     this.generation += 1;
     this.abort.abort();
     this.abort = new AbortController();
@@ -506,7 +522,7 @@ const PAUSE_MS = 450;
 const PAUSE_AFTER_MS = 5000;
 
 /** Sound for this long is talk, not a cough or a throat clear. */
-const SPEECH_MS = 400;
+const SPEECH_MS = 500;
 /** Less sound than this in the whole stretch: a noise, not words. */
 const NOISE_MS = 200;
 
@@ -526,7 +542,7 @@ export class SpeechGate {
    * `endSilenceMs`: the silence that ends a sentence. After only a word or two ("Yes.", "The blue one.") the end
    * comes a little sooner (`shortEndMs`), like a person answering a short answer quickly.
    */
-  constructor(private readonly endSilenceMs = 750, private readonly shortEndMs = Math.min(endSilenceMs, 550)) {}
+  constructor(private readonly endSilenceMs = 650, private readonly shortEndMs = Math.min(endSilenceMs, 500)) {}
 
   private paused = false;
 
@@ -596,7 +612,7 @@ export class LiveMic {
   muted = false;
 
   constructor(private readonly h: MicHandlers, private readonly o: MicOptions = {}) {
-    this.gate = new SpeechGate(o.endSilenceMs ?? 750);
+    this.gate = new SpeechGate(o.endSilenceMs ?? 650);
   }
 
   get on(): boolean {

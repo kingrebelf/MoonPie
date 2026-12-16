@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
-import { FRAME, MOOD_FRAME, PhotoRig } from '../src/live/photo';
+import { BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN, FRAME, MOOD_FRAME, PhotoRig, blinkCurve } from '../src/live/photo';
+import { FaceMorph, decodeFlows, encodeFlow, type FaceData } from '../src/live/morph';
 import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/live/personas';
 import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
 import { SpeechGate, pcmFrom, toWav } from '../src/live/voice';
@@ -150,13 +151,16 @@ describe('photo face', () => {
     const f = rig(0.99);
     f.setMood('happy');
     const seen: number[] = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 40; i++) {
       f.step(1 / 60, 0);
       seen.push(f.weights[FRAME.smile] as number);
+      // Always between two photos at most, and their shares add up to 1.
+      expect(f.layers().length).toBeLessThanOrEqual(2);
+      expect(Array.from(f.weights).reduce((n, v) => n + v, 0)).toBeCloseTo(1, 5);
     }
-    // Every frame moves a little (eased: slow, quicker, slow), and it arrives in about a fifth of a second.
-    for (let i = 1; i < seen.length; i++) expect((seen[i] as number) - (seen[i - 1] as number)).toBeLessThan(0.14);
-    expect((seen[1] as number) - (seen[0] as number)).toBeLessThan(0.06);
+    // Every frame moves a little (eased: slow, quicker, slow), and it arrives in a little over half a second.
+    for (let i = 1; i < seen.length; i++) expect((seen[i] as number) - (seen[i - 1] as number)).toBeLessThan(0.08);
+    expect((seen[1] as number) - (seen[0] as number)).toBeLessThan(0.03);
     expect(top(f)).toBe(FRAME.smile);
     expect(f.weights[FRAME.smile]).toBeCloseTo(1, 2);
   });
@@ -168,7 +172,10 @@ describe('photo face', () => {
     for (let i = 0; i < 6; i++) f.step(1 / 60, 0);
     // Asked for other faces a tenth of a second later: happy stays until it has been held a while.
     f.setMood('sad');
-    for (let i = 0; i < 12; i++) f.step(1 / 60, 0);
+    for (let i = 0; i < 12; i++) {
+      f.step(1 / 60, 0);
+      expect(f.layers().length).toBeLessThanOrEqual(2);
+    }
     expect(f.weights[FRAME.sad]).toBe(0);
     for (let i = 0; i < 60; i++) f.step(1 / 60, 0);
     expect(top(f)).toBe(FRAME.sad);
@@ -178,10 +185,21 @@ describe('photo face', () => {
     f.setMood('sad');
     for (let i = 0; i < 30; i++) f.step(1 / 60, 0);
     expect(f.weights[FRAME.thinking]).toBe(0);
-    // A laugh is sudden: at once.
+    // A laugh is sudden: it starts at once (as soon as any change under way has been hurried to its end).
+    for (let i = 0; i < 40; i++) f.step(1 / 60, 0);
     f.setMood('laugh');
     f.step(1 / 60, 0);
+    f.step(1 / 60, 0);
     expect(f.weights[FRAME.laugh]).toBeGreaterThan(0);
+    // Wanted elsewhere mid-change: never a third face, the change is hurried and the next one follows.
+    f.setMood('angry');
+    let most = 0;
+    for (let i = 0; i < 120; i++) {
+      f.step(1 / 60, 0);
+      most = Math.max(most, f.layers().length);
+    }
+    expect(most).toBeLessThanOrEqual(2);
+    expect(top(f)).toBe(FRAME.angry);
   });
 
   it('the head does not shake with the syllables, the jaw follows them, and it nods when asked', () => {
@@ -286,6 +304,92 @@ describe('photo face', () => {
   });
 });
 
+describe('morphing in-betweens', () => {
+  // A tiny face: 16 x 16 photos on a 4 x 4 flow grid. Photo 1 is photo 0 moved 4 px to the right (a bright bar).
+  const w = 16;
+  const h = 16;
+  const bar = (at: number): Uint8Array => {
+    const c = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = at; x < at + 3; x++) c[y * w + x] = 200;
+    return c;
+  };
+  const flow = (dx: number): Float32Array => {
+    const f = new Float32Array(4 * 4 * 2);
+    for (let i = 0; i < 16; i++) f[i * 2] = dx;
+    return f;
+  };
+  const face: FaceData = { w, h, gw: 4, gh: 4, cells: [bar(4), bar(8), bar(4)], flows: [flow(0), flow(4), flow(0)] };
+  const row = (out: Uint8Array): number[] => Array.from(out.slice(8 * w, 9 * w));
+  const centre = (r: number[]): number => r.reduce((n, v, x) => n + v * x, 0) / r.reduce((n, v) => n + v, 0);
+
+  it('is the photo itself at either end, and one moved bar (not two faded ones) in between', () => {
+    const m = new FaceMorph(face);
+    const out = new Uint8Array(w * h);
+    m.render({ from: 0, to: 1, amount: 0 }, out);
+    expect(Array.from(out)).toEqual(Array.from(face.cells[0] as Uint8Array));
+    m.render({ from: 0, to: 1, amount: 1 }, out);
+    expect(Array.from(out)).toEqual(Array.from(face.cells[1] as Uint8Array));
+    m.render({ from: 0, to: 1, amount: 0.5 }, out);
+    const mid = row(out);
+    // Half-way the bar is half-way (x 6..8), at full brightness: a dissolve would show two bars at 100.
+    expect(centre(mid)).toBeCloseTo(7, 0);
+    expect(Math.max(...mid)).toBeGreaterThan(190);
+    expect(mid.filter((v) => v > 40).length).toBeLessThanOrEqual(4);
+    expect(m.lastFace).toEqual([0, 1]);
+  });
+
+  it('moves the mouth area only, toward the mouth-shape photo', () => {
+    const m = new FaceMorph(face);
+    const out = new Uint8Array(w * h);
+    m.render({ from: 0, to: 0, amount: 0, mouths: [{ frame: 1, amount: 1 }], mouth: { x: 0.5, y: 0.5, rx: 0.3, ry: 0.15 } }, out);
+    // In the middle rows the bar has moved right; at the top it has not.
+    expect(centre(row(out))).toBeGreaterThan(6.3);
+    expect(centre(Array.from(out.slice(0, w)))).toBeCloseTo(5, 0);
+    expect(m.lastFace).toEqual([0]);
+  });
+
+  it('slides the eyelid down with the blink', () => {
+    // Photo 2 is the "eyes shut" photo: dark everywhere. The lid covers more of the eye the more the eye is shut.
+    const shut: FaceData = { ...face, cells: [new Uint8Array(w * h).fill(200), bar(8), new Uint8Array(w * h).fill(20)] };
+    const m = new FaceMorph(shut);
+    const lids = [{ x: 0.5, rx: 0.3, top: 0.4, lash: 0.7 }];
+    const covered = (blink: number): number => {
+      const out = new Uint8Array(w * h);
+      m.render({ from: 0, to: 0, amount: 0, blink, blinkFrame: 2, lids }, out);
+      let n = 0;
+      for (let y = 0; y < h; y++) if ((out[y * w + 8] as number) < 110) n += 1;
+      return n;
+    };
+    expect(covered(0)).toBe(0);
+    expect(covered(0.5)).toBeGreaterThan(0);
+    expect(covered(1)).toBeGreaterThan(covered(0.5));
+  });
+
+  it('reads flows back from their picture', () => {
+    const f = new Float32Array(4 * 4 * 2);
+    for (let i = 0; i < f.length; i++) f[i] = Math.sin(i) * 9;
+    const { bytes, scale } = encodeFlow(f);
+    // As an atlas of two photos side by side (the first is the neutral one: no flow).
+    const rgba = new Uint8ClampedArray(8 * 4 * 4).fill(128);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      rgba[(y * 8 + 4 + x) * 4] = bytes[(y * 4 + x) * 2] as number;
+      rgba[(y * 8 + 4 + x) * 4 + 1] = bytes[(y * 4 + x) * 2 + 1] as number;
+    }
+    const back = decodeFlows(rgba, 8, 4, 4, [0, scale], 2);
+    expect(Array.from(back[0] as Float32Array).every((v) => v === 0)).toBe(true);
+    for (let i = 0; i < f.length; i++) expect(Math.abs((back[1] as Float32Array)[i]! - (f[i] as number))).toBeLessThan(scale / 127);
+  });
+
+  it('a blink takes about a third of a second: quick down, slower up', () => {
+    expect(BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN).toBeGreaterThan(0.3);
+    expect(BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN).toBeLessThan(0.5);
+    expect(BLINK_OPEN).toBeGreaterThan(BLINK_CLOSE * 1.5);
+    expect(blinkCurve(BLINK_CLOSE + BLINK_HOLD / 2)).toBe(1);
+    expect(blinkCurve(BLINK_CLOSE / 2)).toBeLessThan(0.5);
+    expect(blinkCurve(10)).toBe(0);
+  });
+});
+
 describe('ears', () => {
   it('starts on speech quickly, ignores a click and ends after a pause', () => {
     const g = new SpeechGate(600);
@@ -327,7 +431,7 @@ describe('ears', () => {
     expect(said.filter(Boolean)).toEqual(['start', 'speech']);
     ended = -1;
     for (let i = 0; i < 60 && ended < 0; i++) if (g.feed(0.003, 20, false) === 'end') ended = i;
-    expect(ended * 20).toBeGreaterThanOrEqual(500);
+    expect(ended * 20).toBeGreaterThanOrEqual(460);
     expect(ended * 20).toBeLessThan(600);
   });
 
@@ -372,6 +476,11 @@ class FakeVoice implements LiveVoice {
   speaking = false;
   whiskering = false;
   stops = 0;
+  holds: boolean[] = [];
+  canHold = false;
+  get hold(): ((on: boolean) => void) | undefined {
+    return this.canHold ? (on) => void this.holds.push(on) : undefined;
+  }
   ducked = false;
   duck(on: boolean): void {
     this.ducked = on;
@@ -468,16 +577,16 @@ describe('director', () => {
         };
       });
     d.userSaid('build me a thing');
-    await vi.advanceTimersByTimeAsync(350);
-    expect(rook.whiskers.ack).toContain(voice.fillers[0]);
+    // A normal answer arrives within a second: nothing is said to fill that.
     await vi.advanceTimersByTimeAsync(1000);
-    // Never two sounds on top of each other: the next comes only after a proper wait.
-    expect(voice.fillers.length).toBe(1);
-    await vi.advanceTimersByTimeAsync(500);
+    expect(voice.fillers.length).toBe(0);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(rook.whiskers.ack).toContain(voice.fillers[0]);
+    await vi.advanceTimersByTimeAsync(1400);
     expect(rook.whiskers.think).toContain(voice.fillers[1]);
-    await vi.advanceTimersByTimeAsync(3200);
+    await vi.advanceTimersByTimeAsync(3400);
     expect(rook.whiskers.hold).toContain(voice.fillers[2]);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(6000);
     expect(voice.fillers.length).toBe(4);
     // After two "still on it"s it waits quietly.
     await vi.advanceTimersByTimeAsync(20_000);
@@ -507,18 +616,18 @@ describe('director', () => {
     expect(voice.fillers.length).toBe(1);
     expect(d.getState().phase).toBe('hearing');
     d.heard();
-    expect(pip.whiskers.ack).toContain(voice.fillers[1]);
+    // No sound when you stop (the answer itself comes within a few hundred ms): a nod instead.
+    expect(voice.fillers.length).toBe(1);
     expect(d.getState().nods).toBe(2);
     d.heardWords('hello');
     await vi.advanceTimersByTimeAsync(400);
-    // The ack was already said while the words were being transcribed: no second one.
-    expect(voice.fillers.length).toBe(2);
+    expect(voice.fillers.length).toBe(1);
     d.chattiness = 0;
     await vi.advanceTimersByTimeAsync(6000);
     voice.flush();
     d.bargeIn();
     d.paused();
-    expect(voice.fillers.length).toBe(2);
+    expect(voice.fillers.length).toBe(1);
     await d.stop();
     vi.useRealTimers();
   });
@@ -625,6 +734,60 @@ describe('director', () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(calls.length).toBe(1);
     expect(d.getState().lines.filter((l) => l.who === 'you').map((l) => l.text)).toEqual(['I want a website with a dark theme']);
+    backend.chat = async () => 'SKIP';
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('"yeah" said over the character does not stop it; real words do; half a sentence waits for the rest', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    voice.canHold = true;
+    const { backend, calls } = fakeBackend(['[happy] Blue, got it.']);
+    const d = new LiveDirector({ persona: personaById('pip'), backend, voice });
+    await d.start();
+    // The greeting is playing. The user says "yeah" over it.
+    const stops = voice.stops;
+    d.stir();
+    d.bargeIn();
+    expect(voice.holds).toEqual([true]);
+    expect(voice.stops).toBe(stops);
+    d.heard(0.6);
+    d.heardWords('Yeah.');
+    expect(voice.holds).toEqual([true, false]);
+    expect(voice.stops).toBe(stops);
+    expect(calls.length).toBe(0);
+    expect(d.getState().lines[0]?.cut).toBeUndefined();
+    // A cough over it: the same.
+    d.stir();
+    d.bargeIn();
+    d.heardNothing();
+    expect(voice.holds).toEqual([true, false, true, false]);
+    // Real words: it stops for good and answers them.
+    d.stir();
+    d.bargeIn();
+    d.heard(1.5);
+    d.heardWords('Wait, make it blue and');
+    expect(voice.stops).toBeGreaterThan(stops);
+    expect(d.getState().lines[0]?.cut).toBe(true);
+    // ... but "and" is not the end of a sentence: no answer yet.
+    await vi.advanceTimersByTimeAsync(500);
+    expect(calls.length).toBe(0);
+    d.stir();
+    d.bargeIn();
+    d.heard(1);
+    d.heardWords('a bit bigger.');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(calls.length).toBe(1);
+    expect(d.getState().lines.filter((l) => l.who === 'you').map((l) => l.text)).toEqual(['Wait, make it blue and a bit bigger.']);
+    // Left hanging, it answers what there is after a moment.
+    voice.flush();
+    d.heard(1);
+    d.heardWords('and also the');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(calls.length).toBe(2);
     backend.chat = async () => 'SKIP';
     await d.stop();
     vi.useRealTimers();

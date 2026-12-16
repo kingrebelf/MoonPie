@@ -1,11 +1,14 @@
 /**
- * A live character's face from photographs: each character has a sprite of 16 photos of the same real person
- * (ChatGPT image, see scripts/gen-live-faces.py), one per expression or mouth shape. `PhotoRig` decides every frame
- * which photos show and how strongly, continuously: the mood cross-fades the whole face, the loudness of the voice opens
- * the mouth area toward the mouth-shape photos, the eye area fades to the blink photo, and the head breathes and
- * nods. The mouth and eye areas come from `faces/regions.ts`. Canvases are made only in `draw`, so the motion is
- * tested on its own.
+ * A live character's face from photographs: each character has a sprite of 32 photos of the same real person
+ * (ChatGPT image, see scripts/gen-live-faces.py), one per expression or mouth shape, and a flow for each: the map of
+ * where every point of the neutral photo is in that photo. `PhotoRig` decides every frame which photos show and how
+ * strongly, and `FaceMorph` (`morph.ts`) draws the in-between: points move along their flows and only then are the
+ * photos mixed, so a change of expression is one face changing shape, never two faces fading through each other. The
+ * mouth area is pulled toward a mouth-shape photo by how loud the voice is, the eyelids slide down from the blink
+ * photo, and the head breathes and nods. Canvases are made only in `draw`, so the motion is tested on its own.
  */
+import { FLOW_GRID, FACE_FLOWS } from './faces/flows';
+import { FaceMorph, decodeFlows, type FaceData, type Lid, type MorphState } from './morph';
 import type { Mood } from './personas';
 
 /** The sheet's cells, in the order the sheets were drawn. */
@@ -110,24 +113,49 @@ const MICRO: Partial<Record<Mood, number[]>> = {
   thinking: [FRAME.pensive],
 };
 
-/** A mood change takes this long, eased in and out. */
-const MOOD_FADE = 0.2;
-const MOOD_RATE = 1 / MOOD_FADE;
+/**
+ * A change of expression takes this long from start to full (eased in and out). Real expressions take about 0.3 to
+ * 0.5 s to form; faster reads as a cut.
+ */
+export const MOOD_FADE = 0.55;
+/** The eyes and brows start this share of the change before the mouth does, as in real faces. */
+export const MOOD_LEAD = 0.22;
+/** A passing expression drifts in and out this many times slower than a real change. */
+const MICRO_SLOW = 2.2;
+/** A change under way is hurried by this much when the face is already wanted somewhere else. */
+const MOOD_HURRY = 2.6;
 /** A face holds an expression at least this long: people do not change face several times a second. */
-const MOOD_DWELL = 0.7;
+const MOOD_DWELL = 1.0;
 /** "Thinking" only shows once the wait has lasted this long (a quick answer goes straight from listening to talking). */
 const THINK_AFTER = 0.45;
 /** Sudden feelings show at once. */
 const QUICK_MOODS = new Set<Mood>(['laugh', 'giggle', 'surprised', 'shocked', 'scared']);
-const VISEME_RATE = 1 / 0.05;
+const VISEME_RATE = 1 / 0.07;
 /** A mouth shape lasts at least this long (lips do not flutter). */
-const VISEME_DWELL = 0.07;
+const VISEME_DWELL = 0.09;
 /** The mouth area stays on this long after the voice drops (between words and sentences), so it does not flicker off. */
 const MOUTH_HOLD = 0.6;
-const BLINK_CLOSE = 0.065;
-const BLINK_HOLD = 0.04;
-const BLINK_OPEN = 0.11;
+/**
+ * A blink: the lid drops quickly (speeding up), rests shut a moment and comes up more slowly (slowing down). About a
+ * third of a second in all, as measured on people; shorter looks like a twitch.
+ */
+export const BLINK_CLOSE = 0.1;
+export const BLINK_HOLD = 0.05;
+export const BLINK_OPEN = 0.23;
 const BLINK = BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN;
+/** How far the mouth goes toward a mouth-shape photo for the quietest sound that still opens it. */
+const MOUTH_MIN = 0.28;
+/** ... and for the loudest: the mouth-shape photos are held poses, wider than anyone's mouth goes in ordinary talk. */
+const MOUTH_MAX = 0.72;
+
+/** How shut the eyes are `since` seconds into a blink. */
+export function blinkCurve(since: number): number {
+  if (since < 0 || since >= BLINK) return 0;
+  if (since < BLINK_CLOSE) return (since / BLINK_CLOSE) ** 1.7;
+  if (since < BLINK_CLOSE + BLINK_HOLD) return 1;
+  const u = (since - BLINK_CLOSE - BLINK_HOLD) / BLINK_OPEN;
+  return (1 - u) ** 2.2;
+}
 
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 
@@ -150,6 +178,8 @@ export interface Ellipse {
 export interface FaceRegions {
   mouth: Ellipse;
   eyes: Ellipse;
+  /** The two eyes, for the eyelids. */
+  lids?: Lid[];
 }
 const DEFAULT_REGIONS: FaceRegions = { mouth: { x: 0.5, y: 0.78, rx: 0.2, ry: 0.15 }, eyes: { x: 0.5, y: 0.44, rx: 0.3, ry: 0.085 } };
 
@@ -163,10 +193,15 @@ const approach = (v: number, goal: number, step: number): number => (goal > v ? 
  * syllable except the mouth: in ASCII a head that shakes with the voice makes every character of the face flicker.
  */
 export class PhotoRig {
-  /** How strongly each photo shows as the whole face (they add up to 1). */
+  /**
+   * How strongly each photo shows as the whole face (they add up to 1). Never more than two at once: the face is
+   * always between the photo it is leaving and the one it is going to.
+   */
   readonly weights = new Float32Array(SHEET.columns * SHEET.rows);
-  /** The same before easing: straight-line fades, which `weights` rounds off at both ends. */
-  private readonly lin = new Float32Array(SHEET.columns * SHEET.rows);
+  /** The change of expression under way: from one photo to another, and how far (0..1, before easing). */
+  private from: number = FRAME.neutral;
+  private to: number = FRAME.neutral;
+  private fade = 1;
   /** The mouth shapes' share of the mouth area (`VISEMES` order; they add up to 1). */
   readonly visemes = new Float32Array(VISEMES.length);
   /** How much of the mouth area shows the mouth shapes, 0..1 (on for a whole stretch of talk). */
@@ -196,16 +231,16 @@ export class PhotoRig {
   private nodAt = -10;
   private nodSize = 0;
   private lean = 0;
-  private masks = new Map<string, HTMLCanvasElement>();
   private comp: HTMLCanvasElement | null = null;
-  private part: HTMLCanvasElement | null = null;
+  private morph: FaceMorph | null = null;
+  private image: ImageData | null = null;
+  private drawn = '';
 
   constructor(
     readonly regions: FaceRegions = DEFAULT_REGIONS,
     private readonly random: () => number = Math.random,
   ) {
     this.weights[FRAME.neutral] = 1;
-    this.lin[FRAME.neutral] = 1;
     this.visemes[0] = 1;
     this.nextBlink = 1.2 + random() * 2.5;
     this.nextMicro = 5 + random() * 6;
@@ -224,8 +259,9 @@ export class PhotoRig {
     this.wanted = mood;
     this.moodAt = -10;
     this.micro = null;
-    this.lin.fill(0);
-    this.lin[MOOD_FRAME[mood]] = 1;
+    this.from = MOOD_FRAME[mood];
+    this.to = MOOD_FRAME[mood];
+    this.fade = 1;
     this.weights.fill(0);
     this.weights[MOOD_FRAME[mood]] = 1;
   }
@@ -240,10 +276,14 @@ export class PhotoRig {
   private blinkNow(): void {
     if (this.time - this.blinkAt < BLINK + 0.25) return;
     this.blinkAt = this.time;
+    this.blinkDepth = 1;
     this.nextBlink = this.time + this.blinkGap();
   }
 
   /** Time to the next blink: mostly 2 to 5 s, now and then much sooner or later, as with real eyes. */
+  /** How far this blink closes: about a third of real blinks stop short of fully shut. */
+  private blinkDepth = 1;
+
   private blinkGap(): number {
     const u = Math.max(1e-6, this.random());
     const v = this.random();
@@ -284,22 +324,27 @@ export class PhotoRig {
       this.nextMicro = t + 7 + this.random() * 8;
     }
     if (this.micro && (talking || t >= this.micro.until)) this.micro = null;
-    const step = d * MOOD_RATE;
-    let sum = 0;
-    for (let i = 0; i < this.lin.length; i++) {
-      let goal = i === base ? 1 : 0;
-      if (this.micro) goal = i === this.micro.frame ? this.micro.amount : i === base ? 1 - this.micro.amount : 0;
-      // Passing expressions drift in slowly; real mood changes are quick.
-      this.lin[i] = approach(this.lin[i] as number, goal, this.micro ? step * 0.4 : step);
-      sum += this.lin[i] as number;
+    // The face is always between two photos: the one it is leaving and the one it is going to. A new aim waits for
+    // the change under way to finish (hurried along), so there is never a third face in the mix and never a jump.
+    const aim = this.micro ? this.micro.frame : base;
+    if (this.fade >= 1 && this.to !== aim) {
+      this.from = this.to;
+      this.to = aim;
+      this.fade = 0;
+      this.slow = this.micro !== null || this.wasMicro;
     }
-    let eased = 0;
-    for (let i = 0; i < this.lin.length; i++) {
-      if (sum > 0) this.lin[i] = (this.lin[i] as number) / sum;
-      this.weights[i] = smooth(this.lin[i] as number);
-      eased += this.weights[i] as number;
+    this.wasMicro = this.micro !== null;
+    if (this.fade < 1) {
+      const rate = (1 / MOOD_FADE) * (this.to !== aim ? MOOD_HURRY : this.slow ? 1 / MICRO_SLOW : 1);
+      this.fade = Math.min(1, this.fade + d * rate);
     }
-    if (eased > 0) for (let i = 0; i < this.weights.length; i++) this.weights[i] = (this.weights[i] as number) / eased;
+    const eased = smooth(this.fade);
+    this.weights.fill(0);
+    if (this.from === this.to) this.weights[this.to] = 1;
+    else {
+      this.weights[this.from] = 1 - eased;
+      this.weights[this.to] = eased;
+    }
 
     // The mouth: closed between sounds, a vowel shape on each syllable. One shape at a time with a ~50 ms cross-fade,
     // the mouth area itself on for the whole stretch of talk; the shape comes from the sound when it is known (bright:
@@ -340,16 +385,15 @@ export class PhotoRig {
     }
     if (t >= this.nextBlink) {
       this.blinkAt = t;
-      this.nextBlink = t + (this.random() < 0.12 ? BLINK + 0.07 : this.blinkGap());
+      this.blinkDepth = this.random() < 0.35 ? 0.65 + this.random() * 0.2 : 1;
+      this.nextBlink = t + (this.random() < 0.1 ? BLINK + 0.12 : this.blinkGap());
     }
     const since = t - this.blinkAt;
     let shut = 0;
-    if (this.blinkAt >= 0 && since < BLINK) {
-      if (since < BLINK_CLOSE) shut = since / BLINK_CLOSE;
-      else if (since < BLINK_CLOSE + BLINK_HOLD) shut = 1;
-      else shut = 1 - (since - BLINK_CLOSE - BLINK_HOLD) / BLINK_OPEN;
-    }
-    this.blink = EYES_SHUT.has(base) || (this.micro !== null && EYES_SHUT.has(this.micro.frame)) ? 0 : smooth(shut);
+    if (this.blinkAt >= 0) shut = blinkCurve(since) * this.blinkDepth;
+    // Photos with the eyes already shut (a laugh, a wink) do not blink; while changing to or from one, less so.
+    const eyesOpen = (EYES_SHUT.has(this.from) ? 0 : (this.weights[this.from] as number)) + (this.from !== this.to && !EYES_SHUT.has(this.to) ? (this.weights[this.to] as number) : 0);
+    this.blink = shut * Math.max(0, Math.min(1, eyesOpen));
 
     // The head: breathing and a slow sway all the time; a lean toward the user while they talk; a slow lift while it
     // talks itself (by the phrase, never by the syllable); and nods, each a quick dip that settles.
@@ -364,31 +408,63 @@ export class PhotoRig {
     this.head.turn = Math.sin(t * 0.37) * 0.008 + Math.sin(t * 1.7) * 0.006 * this.env;
   }
 
+  private slow = false;
+  private wasMicro = false;
   private lastTalkEdge = -10;
   private heardEnv = 0;
 
-  /** The whole-face photos to draw, back to front, each with the alpha to draw it at over what is below. */
+  /** The whole-face photos showing, strongest first, with their share. */
   layers(): { frame: number; alpha: number }[] {
-    return stack(this.weights);
+    const out: { frame: number; alpha: number }[] = [];
+    for (let i = 0; i < this.weights.length; i++) if ((this.weights[i] as number) > 0.01) out.push({ frame: i, alpha: this.weights[i] as number });
+    return out.sort((a, b) => b.alpha - a.alpha);
   }
 
-  /** Draw the face into `ctx` (w x h) from the loaded sprite. */
-  draw(ctx: CanvasRenderingContext2D, sprite: CanvasImageSource, w: number, h: number): void {
-    const comp = (this.comp = sized(this.comp, w, h));
+  /** What `FaceMorph` is to draw now. */
+  state(): MorphState {
+    // The mouth goes toward a mouth-shape photo by how open the jaw is; between sounds it is the mood's own mouth.
+    const reach = this.mouth * (MOUTH_MIN + (MOUTH_MAX - MOUTH_MIN) * smooth(Math.min(1, this.jaw * 1.3)));
+    const mouths: { frame: number; amount: number }[] = [];
+    for (let i = 1; i < this.visemes.length; i++) {
+      const v = this.visemes[i] as number;
+      if (v > 0.01 && reach > 0.01) mouths.push({ frame: VISEMES[i] as number, amount: v * reach });
+    }
+    return {
+      from: this.from,
+      to: this.to,
+      amount: smooth(this.fade),
+      lead: MOOD_LEAD,
+      mouths,
+      mouth: this.regions.mouth,
+      blink: this.blink,
+      blinkFrame: FRAME.blink,
+      lids: this.regions.lids ?? defaultLids(this.regions.eyes),
+    };
+  }
+
+  /** Draw the face into `ctx` (w x h) from the character's photos and flows. */
+  draw(ctx: CanvasRenderingContext2D, face: FaceData, w: number, h: number): void {
+    if (!this.morph || this.morph.face !== face) {
+      this.morph = new FaceMorph(face);
+      this.drawn = '';
+    }
+    const comp = (this.comp = sized(this.comp, face.w, face.h));
     const c = comp.getContext('2d');
     if (!c) return;
+    if (!this.image || this.image.width !== face.w || this.image.height !== face.h) this.image = new ImageData(face.w, face.h);
+    // A face that has not changed since the last frame (resting, between blinks) is not drawn again; only the head moves.
+    const state = this.state();
+    const key = `${state.from}:${state.to}:${state.amount.toFixed(4)}:${(state.blink ?? 0).toFixed(3)}:${(state.mouths ?? []).map((m) => `${m.frame}=${m.amount.toFixed(3)}`).join(',')}`;
+    if (key !== this.drawn) {
+      this.morph.render(state, this.image.data);
+      this.drawn = key;
+    }
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
-    c.fillStyle = '#000'; // colour-ok: the photos' own background, turned into ASCII
-    c.fillRect(0, 0, w, h);
-    for (const l of this.layers()) {
-      c.globalAlpha = l.alpha;
-      cell(c, sprite, l.frame, w, h);
-    }
-    if (this.mouth > 0.01) this.patch(c, sprite, stack(this.visemes).map((l) => ({ frame: VISEMES[l.frame] as number, alpha: l.alpha })), 'mouth', this.mouth, w, h, this.jaw);
-    if (this.blink > 0.01) this.patch(c, sprite, [{ frame: FRAME.blink, alpha: 1 }], 'eyes', this.blink, w, h, 0);
+    c.putImageData(this.image, 0, 0);
     // Fade the photo's left, right and bottom edges into the background, so the shoulders end softly, not in a line.
-    c.globalAlpha = 1;
+    const fw = face.w;
+    const fh = face.h;
     const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number): void => {
       const g = c.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, 'rgba(0,0,0,1)'); // colour-ok: background
@@ -396,13 +472,13 @@ export class PhotoRig {
       c.fillStyle = g;
       c.fillRect(rx, ry, rw, rh);
     };
-    fade(0, 0, w * 0.1, 0, 0, 0, w * 0.1, h);
-    fade(w, 0, w * 0.9, 0, w * 0.9, 0, w * 0.1, h);
-    fade(0, h, 0, h * 0.88, 0, h * 0.88, w, h * 0.12);
+    fade(0, 0, fw * 0.1, 0, 0, 0, fw * 0.1, fh);
+    fade(fw, 0, fw * 0.9, 0, fw * 0.9, 0, fw * 0.1, fh);
+    fade(0, fh, 0, fh * 0.88, 0, fh * 0.88, fw, fh * 0.12);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#000'; // colour-ok: as above
+    ctx.fillStyle = '#000'; // colour-ok: the photos' own background, turned into ASCII
     ctx.fillRect(0, 0, w, h);
     const { x, y, scale, turn } = this.head;
     // A little room above the head: the photos crop at the hairline.
@@ -414,87 +490,17 @@ export class PhotoRig {
     // A touch of contrast sends the compressed background's near-black noise to pure black, so the ASCII background
     // stays empty instead of sprinkled with dots.
     ctx.filter = 'contrast(1.12)';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(comp, -w / 2, -h / 2, w, h);
     ctx.filter = 'none';
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-
-  /** Blend photos into one area of the face (soft-edged ellipse) at `amount`. */
-  private patch(c: CanvasRenderingContext2D, sprite: CanvasImageSource, layers: { frame: number; alpha: number }[], area: keyof FaceRegions, amount: number, w: number, h: number, jaw: number): void {
-    const part = (this.part = sized(this.part, w, h));
-    const p = part.getContext('2d');
-    if (!p) return;
-    p.globalCompositeOperation = 'source-over';
-    p.globalAlpha = 1;
-    p.clearRect(0, 0, w, h);
-    for (const l of layers) {
-      p.globalAlpha = l.alpha;
-      cell(p, sprite, l.frame, w, h);
-    }
-    p.globalAlpha = 1;
-    p.globalCompositeOperation = 'destination-in';
-    p.drawImage(this.mask(area, w, h), 0, 0);
-    p.globalCompositeOperation = 'source-over';
-    c.globalAlpha = Math.min(1, amount);
-    if (jaw > 0.01) {
-      // The jaw: the mouth area stretched downward from the upper lip by how loud the voice is, so the mouth opens and
-      // closes smoothly with the sound instead of only swapping between a few photos.
-      const e = this.regions[area];
-      const cx = e.x * w;
-      const top = (e.y - e.ry * 0.45) * h;
-      c.save();
-      c.translate(cx, top);
-      c.scale(1 + 0.03 * jaw, 1 + 0.2 * jaw);
-      c.translate(-cx, -top);
-      c.drawImage(part, 0, 0);
-      c.restore();
-    } else c.drawImage(part, 0, 0);
-    c.globalAlpha = 1;
-  }
-
-  private mask(area: keyof FaceRegions, w: number, h: number): HTMLCanvasElement {
-    const key = `${area}:${w}x${h}`;
-    let m = this.masks.get(key);
-    if (!m) {
-      m = sized(null, w, h);
-      const e = this.regions[area];
-      const g = m.getContext('2d');
-      if (g) {
-        // An ellipse: a circle gradient squashed to the ellipse, solid in the middle, feathered to the edge.
-        // The mouth area is made larger than the mouth itself and solid over most of it, so a mood's own mouth (a wide
-        // smile, a frown) is fully covered while talking instead of showing round the edges as a second mouth.
-        const grow = area === 'mouth' ? { x: 1.3, y: 1.35, solid: 0.72 } : { x: 1, y: 1, solid: 0.55 };
-        g.translate(e.x * w, e.y * h);
-        g.scale(1, (e.ry * grow.y * h) / (e.rx * grow.x * w));
-        const r = e.rx * grow.x * w;
-        const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
-        grad.addColorStop(0, '#000'); // colour-ok: alpha mask
-        grad.addColorStop(grow.solid, '#000'); // colour-ok: alpha mask
-        grad.addColorStop(1, 'rgba(0,0,0,0)'); // colour-ok: alpha mask
-        g.fillStyle = grad;
-        g.fillRect(-r, -r, 2 * r, 2 * r);
-      }
-      this.masks.set(key, m);
-    }
-    return m;
-  }
 }
 
-function stack(weights: Float32Array): { frame: number; alpha: number }[] {
-  const shown: { frame: number; w: number }[] = [];
-  for (let i = 0; i < weights.length; i++) if ((weights[i] as number) > 0.01) shown.push({ frame: i, w: weights[i] as number });
-  shown.sort((a, b) => b.w - a.w);
-  let total = 0;
-  return shown.map((s, i) => {
-    total += s.w;
-    return { frame: s.frame, alpha: i === 0 ? 1 : s.w / total };
-  });
-}
-
-function cell(c: CanvasRenderingContext2D, sprite: CanvasImageSource, frame: number, w: number, h: number): void {
-  const sx = (frame % SHEET.columns) * SHEET.cellW;
-  const sy = Math.floor(frame / SHEET.columns) * SHEET.cellH;
-  c.drawImage(sprite, sx, sy, SHEET.cellW, SHEET.cellH, 0, 0, w, h);
+/** Two eyes from the eye area, when a character's own were not measured. */
+function defaultLids(eyes: Ellipse): Lid[] {
+  return [-1, 1].map((side) => ({ x: eyes.x + side * eyes.rx * 0.52, rx: eyes.rx * 0.26, top: eyes.y - eyes.ry * 0.3, lash: eyes.y + eyes.ry * 0.32 }));
 }
 
 function sized(canvas: HTMLCanvasElement | null, w: number, h: number): HTMLCanvasElement {
@@ -518,24 +524,84 @@ export function spriteUrl(personaId: string): string {
   return SPRITES[personaId] ?? (SPRITES.rook as string);
 }
 
-const loaded = new Map<string, Promise<HTMLImageElement>>();
+const FLOWS: Record<string, string> = {
+  rook: new URL('./faces/rook.flow.png', import.meta.url).href,
+  pip: new URL('./faces/pip.flow.png', import.meta.url).href,
+  vesper: new URL('./faces/vesper.flow.png', import.meta.url).href,
+  ruth: new URL('./faces/ruth.flow.png', import.meta.url).href,
+  glitch: new URL('./faces/glitch.flow.png', import.meta.url).href,
+  sage: new URL('./faces/sage.flow.png', import.meta.url).href,
+};
 
-/** Load (once) and decode a character's sprite. */
-export function loadSprite(personaId: string): Promise<HTMLImageElement> {
-  const url = spriteUrl(personaId);
-  let p = loaded.get(url);
+const images = new Map<string, Promise<HTMLImageElement>>();
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  let p = images.get(url);
   if (!p) {
     p = new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => resolve(img);
       img.onerror = () => {
-        loaded.delete(url);
+        images.delete(url);
         reject(new Error(`Could not load ${url}`));
       };
       img.src = url;
     });
-    loaded.set(url, p);
+    images.set(url, p);
+  }
+  return p;
+}
+
+/** Load (once) and decode a character's sprite. */
+export function loadSprite(personaId: string): Promise<HTMLImageElement> {
+  return loadImage(spriteUrl(personaId));
+}
+
+function pixels(img: HTMLImageElement): ImageData | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+const faces = new Map<string, Promise<FaceData>>();
+
+/** Load (once) a character's photos and flows, ready for `PhotoRig.draw`. */
+export function loadFace(personaId: string): Promise<FaceData> {
+  const id = SPRITES[personaId] ? personaId : 'rook';
+  let p = faces.get(id);
+  if (!p) {
+    p = (async () => {
+      const [sprite, flow] = await Promise.all([loadImage(SPRITES[id] as string), loadImage(FLOWS[id] as string).catch(() => null)]);
+      const sp = pixels(sprite);
+      if (!sp) throw new Error('No canvas to read the face with');
+      const { cellW: w, cellH: h, columns } = SHEET;
+      const count = Math.min(columns * SHEET.rows, Math.floor(sp.height / h) * columns);
+      const cells: Uint8Array[] = [];
+      for (let i = 0; i < count; i++) {
+        const cell = new Uint8Array(w * h);
+        const ox = (i % columns) * w;
+        const oy = Math.floor(i / columns) * h;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const o = ((oy + y) * sp.width + ox + x) * 4;
+            cell[y * w + x] = 0.2126 * (sp.data[o] as number) + 0.7152 * (sp.data[o + 1] as number) + 0.0722 * (sp.data[o + 2] as number);
+          }
+        }
+        cells.push(cell);
+      }
+      // Without the flows (an old cache, a failed download) the face still works: in-betweens are plain dissolves.
+      const fp = flow ? pixels(flow) : null;
+      const scales = FACE_FLOWS[id]?.scale ?? [];
+      const flows = fp ? decodeFlows(fp.data, fp.width, FLOW_GRID.w, FLOW_GRID.h, cells.map((_, i) => scales[i] ?? 0), columns) : cells.map(() => new Float32Array(FLOW_GRID.w * FLOW_GRID.h * 2));
+      return { w, h, cells, gw: FLOW_GRID.w, gh: FLOW_GRID.h, flows };
+    })();
+    p.catch(() => faces.delete(id));
+    faces.set(id, p);
   }
   return p;
 }
