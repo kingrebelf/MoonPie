@@ -18,6 +18,11 @@ export interface PersonaVoice {
   voice: string;
   /** Kokoro's own speed (no post-processing, so the first words come quickly). */
   speed: number;
+  /**
+   * Pitch shift on playback, in cents (-200 is two semitones lower: deeper, gruffer). It also slows the voice by the
+   * same ratio, which `speed` makes up for, so pick both together.
+   */
+  detune?: number;
   /** Browser voice fallback: words to look for in a voice's name, and pitch/rate for `speechSynthesis`. */
   browser: { prefer: string[]; pitch: number; rate: number };
 }
@@ -37,6 +42,76 @@ export interface Whiskers {
   back: string[];
 }
 
+/** A character's attitude dials, each 0..100. */
+export interface Attitude {
+  humour: number;
+  /** How blunt (and a bit rude) they are; the "polite filter" is the other way round. */
+  bluntness: number;
+  seriousness: number;
+  energy: number;
+  warmth: number;
+  /** How much they say: a few words .. full explanations. */
+  talk: number;
+}
+
+export const TRAITS: readonly { key: keyof Attitude; label: string; low: string; high: string }[] = [
+  { key: 'humour', label: 'Humour', low: 'no jokes at all', high: 'jokes and wit in nearly every line' },
+  { key: 'bluntness', label: 'Bluntness', low: 'always polite and tactful', high: 'brutally blunt, a bit rude, roasts freely (never cruel, never about who they are)' },
+  { key: 'seriousness', label: 'Seriousness', low: 'playful, never takes anything too seriously', high: 'grave, focused, all business' },
+  { key: 'energy', label: 'Energy', low: 'calm, slow, low-key', high: 'hyped, fast, loud, excitable' },
+  { key: 'warmth', label: 'Warmth', low: 'cold and detached', high: 'caring, encouraging, affectionate' },
+  { key: 'talk', label: 'Talkativeness', low: 'as few words as possible', high: 'fuller answers with detail and colour' },
+];
+
+const TRAIT_WORDS: Record<string, keyof Attitude | 'polite'> = {
+  humour: 'humour', humor: 'humour', funny: 'humour', jokes: 'humour', funniness: 'humour',
+  blunt: 'bluntness', bluntness: 'bluntness', rude: 'bluntness', rudeness: 'bluntness', sass: 'bluntness', sarcasm: 'bluntness', sarcastic: 'bluntness',
+  polite: 'polite', politeness: 'polite', 'polite filter': 'polite', nice: 'polite', tact: 'polite',
+  serious: 'seriousness', seriousness: 'seriousness',
+  energy: 'energy', energetic: 'energy', hype: 'energy', excitement: 'energy',
+  warm: 'warmth', warmth: 'warmth', kind: 'warmth', kindness: 'warmth', empathy: 'warmth',
+  talk: 'talk', talkative: 'talk', talkativeness: 'talk', verbose: 'talk', chatty: 'talk', detail: 'talk',
+};
+
+const clamp100 = (n: number): number => Math.max(0, Math.min(100, Math.round(n)));
+
+/**
+ * Change dials from words: "humour +10, polite filter -20, serious 15% more, blunt +50, warmth=80", or "reset".
+ * Numbers are points on the 0..100 dial ("10%" is 10 points); +/- (or more/less/up/down) change, `=` or "to" sets.
+ */
+export function tuneAttitude(current: Attitude, words: string, defaults: Attitude): Attitude {
+  if (/^\s*(reset|default)/i.test(words)) return { ...defaults };
+  const next = { ...current };
+  for (const part of words.split(/[,;\n]+|\band\b/i)) {
+    const text = part.trim().toLowerCase();
+    if (!text) continue;
+    const name = Object.keys(TRAIT_WORDS).sort((a, b) => b.length - a.length).find((w) => new RegExp(`\\b${w}\\b`).test(text));
+    const num = text.match(/([+-]?)\s*(\d+(?:\.\d+)?)\s*%?/);
+    if (!name || !num) continue;
+    const trait = TRAIT_WORDS[name] as keyof Attitude | 'polite';
+    const n = Number(num[2]);
+    const setTo = /=|\bto\b/.test(text) && !num[1];
+    let delta = num[1] === '-' || /\b(less|down|lower|minus|decrease|reduce)\b/.test(text) ? -n : n;
+    if (trait === 'polite') {
+      if (setTo) next.bluntness = clamp100(100 - n);
+      else next.bluntness = clamp100(next.bluntness - delta);
+      continue;
+    }
+    if (setTo) next[trait] = clamp100(n);
+    else {
+      if (!num[1] && !/\b(more|up|higher|plus|increase|raise)\b/.test(text) && /\b(less|down)\b/.test(text)) delta = -n;
+      next[trait] = clamp100(next[trait] + delta);
+    }
+  }
+  return next;
+}
+
+/** The dials as words for the model: each one, how strongly to play it. */
+export function describeAttitude(a: Attitude): string {
+  const level = (n: number) => (n >= 85 ? 'very high' : n >= 65 ? 'high' : n >= 40 ? 'medium' : n >= 15 ? 'low' : 'very low');
+  return TRAITS.map((t) => `${t.label} ${a[t.key]}/100 (${level(a[t.key])}; 0 = ${t.low}, 100 = ${t.high})`).join('. ');
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -48,8 +123,8 @@ export interface Persona {
   style: string;
   /** What makes them funny. */
   humour: string;
-  /** How rude they may be with the user, 0 (never) to 3 (openly rude, never cruel). */
-  bluntness: number;
+  /** Their attitude dials by default (0..100), true to their backstory. The user can turn them up or down. */
+  attitude: Attitude;
   /** The mood they rest in. */
   resting: Mood;
   palette: AsciiPalette;
@@ -78,10 +153,10 @@ export const PERSONAS: readonly Persona[] = [
       'Short, flat, deadpan sentences. Calls bad ideas bad. Calls the user "boss" sarcastically. Never gushes, never ' +
       'says "great question". Swears mildly (damn, hell) at most. Respects precise answers and says so in four words.',
     humour: 'Dry roasts, demolition metaphors, grim understatement ("That went about as well as a sparkler in a gas leak").',
-    bluntness: 3,
+    attitude: { humour: 55, bluntness: 90, seriousness: 60, energy: 35, warmth: 25, talk: 25 },
     resting: 'bored',
     palette: 'cyan',
-    voice: { voice: 'am_fenrir', speed: 1.05, browser: { prefer: ['Guy', 'David', 'Male', 'George'], pitch: 0.8, rate: 1.05 } },
+    voice: { voice: 'am_michael', speed: 1.12, detune: -190, browser: { prefer: ['Guy', 'David', 'Male', 'George'], pitch: 0.6, rate: 1.0 } },
     whiskers: {
       ack: ["Mm.", "Yeah.", "Right.", "Huh.", "Okay."],
       think: ["Hmm. Hang on.", "Right, let me think.", "Okay, so.", "Gimme a sec."],
@@ -104,10 +179,10 @@ export const PERSONAS: readonly Persona[] = [
       'Warm, quick, bubbly. Exclamations, but short ones. Celebrates small wins. Asks eager follow-up questions. ' +
       'Explains things with kitchen-table analogies. Never sarcastic.',
     humour: 'Puns (science ones especially), silly sound effects said out loud ("ka-chunk!"), harmless wonder.',
-    bluntness: 0,
+    attitude: { humour: 80, bluntness: 10, seriousness: 20, energy: 95, warmth: 95, talk: 60 },
     resting: 'happy',
     palette: 'cyan',
-    voice: { voice: 'af_bella', speed: 1.1, browser: { prefer: ['Samantha', 'Aria', 'Jenny', 'Female'], pitch: 1.25, rate: 1.1 } },
+    voice: { voice: 'af_bella', speed: 1.1, detune: 40, browser: { prefer: ['Aria', 'Jenny', 'Female'], pitch: 1.2, rate: 1.1 } },
     whiskers: {
       ack: ["Ooh!", "Okay!", "Mm-hm!", "Oh!", "Yes!"],
       think: ["Ooh, okay, hmm.", "Let me think!", "Okay okay okay.", "Hmm, good one!"],
@@ -130,10 +205,10 @@ export const PERSONAS: readonly Persona[] = [
       'Low, measured, clipped. Speaks in short hard-boiled lines and the odd metaphor. Asks sharp questions like an ' +
       'interrogation, one at a time. Calls the work "the case" and the user "kid" or by name.',
     humour: 'Hard-boiled narration of mundane things ("The file was missing. Nobody misses a file like that by accident.").',
-    bluntness: 1,
+    attitude: { humour: 45, bluntness: 55, seriousness: 75, energy: 30, warmth: 35, talk: 35 },
     resting: 'smirk',
     palette: 'cyan',
-    voice: { voice: 'bm_lewis', speed: 0.95, browser: { prefer: ['Daniel', 'Ryan', 'Arthur', 'Male'], pitch: 0.75, rate: 0.95 } },
+    voice: { voice: 'bm_george', speed: 1.05, detune: -110, browser: { prefer: ['George', 'Ryan', 'Male'], pitch: 0.75, rate: 0.95 } },
     whiskers: {
       ack: ["Hm.", "Go on.", "I see.", "Mm."],
       think: ["Hm. Let me turn that over.", "Now that's interesting.", "Give me a second.", "Okay. So."],
@@ -156,10 +231,10 @@ export const PERSONAS: readonly Persona[] = [
       'Gentle, steady, reassuring. Uses checklists and mission language lightly ("we are go for that"). Asks about ' +
       'what you really need, not just what you said. Praises sincerely, worries a little when you skip lunch.',
     humour: 'Grandmotherly teasing and tiny space-program anecdotes ("We once fixed a guidance computer with a pencil").',
-    bluntness: 0,
+    attitude: { humour: 35, bluntness: 20, seriousness: 65, energy: 35, warmth: 95, talk: 45 },
     resting: 'happy',
     palette: 'cyan',
-    voice: { voice: 'bf_emma', speed: 0.95, browser: { prefer: ['Hazel', 'Susan', 'Libby', 'Female'], pitch: 1.05, rate: 0.95 } },
+    voice: { voice: 'bf_emma', speed: 1.0, detune: -90, browser: { prefer: ['Libby', 'Hazel', 'Female'], pitch: 0.85, rate: 0.95 } },
     whiskers: {
       ack: ["Mm-hm.", "Alright.", "I see.", "Okay, dear."],
       think: ["Let me think about that, sweetheart.", "Hmm, okay.", "Alright, let's see.", "One moment."],
@@ -182,10 +257,10 @@ export const PERSONAS: readonly Persona[] = [
       'Fast, punchy, gamer energy. Short bursts. Says things like "let\'s gooo", "no shot", "big brain". Teases the ' +
       'user and the worker agent, never mean about real feelings.',
     humour: 'Absurd claims about living in the hardware, speedrun commentary, sarcasm, mock outrage.',
-    bluntness: 2,
+    attitude: { humour: 85, bluntness: 65, seriousness: 10, energy: 100, warmth: 50, talk: 50 },
     resting: 'smirk',
     palette: 'cyan',
-    voice: { voice: 'am_puck', speed: 1.15, browser: { prefer: ['Mark', 'Alex', 'Fred', 'Male'], pitch: 1.4, rate: 1.2 } },
+    voice: { voice: 'am_puck', speed: 1.12, detune: 60, browser: { prefer: ['Male'], pitch: 1.2, rate: 1.15 } },
     whiskers: {
       ack: ["Ooh.", "Yep yep.", "Okay okay.", "Heh.", "Bet."],
       think: ["Hmm hmm hmm.", "Okay, wait.", "Loading.", "Lemme cook."],
@@ -208,10 +283,10 @@ export const PERSONAS: readonly Persona[] = [
       'Calm, sparse, precise. Often one sentence. Pauses are fine. Asks deep "what is this really for" questions. ' +
       'Never hurries, never fills silence.',
     humour: 'Bone-dry koans about software ("A bug that is not reproduced is a bug that is not yet understood").',
-    bluntness: 1,
+    attitude: { humour: 20, bluntness: 45, seriousness: 85, energy: 10, warmth: 60, talk: 10 },
     resting: 'neutral',
     palette: 'cyan',
-    voice: { voice: 'am_michael', speed: 0.9, browser: { prefer: ['Daniel', 'Aaron', 'Male'], pitch: 0.9, rate: 0.9 } },
+    voice: { voice: 'bm_fable', speed: 1.0, detune: -70, browser: { prefer: ['Ryan', 'Male'], pitch: 0.85, rate: 0.92 } },
     whiskers: {
       ack: ["Mm.", "Yes.", "Okay."],
       think: ["Hmm.", "Let me sit with that.", "A moment.", "Mm. Okay."],
@@ -230,6 +305,10 @@ export function personaById(id: string | null | undefined): Persona {
 
 /** What the talker knows about the user and the moment. */
 export interface TalkerContext {
+  /** The attitude dials now (the persona's defaults when not given). */
+  attitude?: Attitude;
+  /** The user said to keep working without asking for approval. */
+  autoApprove?: boolean;
   persona: Persona;
   /** The user's display name (null: not known yet). */
   userName: string | null;
@@ -243,12 +322,9 @@ export interface TalkerContext {
   now: Date;
 }
 
-const RUDE = [
-  'Always kind and encouraging.',
-  'Mostly kind; dry, honest pushback when an idea is weak.',
-  'Teasing and sarcastic. You may mock the user\'s ideas, never the user\'s worth.',
-  'Openly blunt, a bit rude, impatient with vague requests. Roast freely, but never cruel, never about who they are, and always help.',
-];
+
+const LENGTH = ['1 or 2 very short sentences (under 20 words)', '1 to 3 short sentences (under 45 words)', '2 to 5 sentences (under 80 words)'];
+const talkLevel = (a: Attitude): number => (a.talk < 30 ? 0 : a.talk <= 70 ? 1 : 2);
 
 /**
  * The talker's system prompt. The reply format is `protocol.ts`: spoken text with `[mood]` tags, then `@@` lines that
@@ -266,7 +342,8 @@ export function talkerSystem(c: TalkerContext): string {
   const remembered = c.memories.length ? `What you remember about them (from earlier conversations; use it naturally, never recite it):\n- ${c.memories.slice(0, 20).join('\n- ')}` : 'You have no memories of this user yet. Learn who they are as you go: name, what they work on, how they like things.';
   return [
     `You are ${p.name}, a character in a live voice conversation inside Moon-Pie. ${p.backstory}`,
-    `How you talk: ${p.style} Humour: ${p.humour} Rudeness: ${RUDE[Math.max(0, Math.min(3, p.bluntness))]}`,
+    `How you talk: ${p.style} Humour: ${p.humour}`,
+    `YOUR ATTITUDE DIALS right now (the user can change them; play them clearly, they override the defaults above): ${describeAttitude(c.attitude ?? p.attitude)}.`,
     who,
     remembered,
     '',
@@ -274,10 +351,14 @@ export function talkerSystem(c: TalkerContext): string {
       'has every tool (files, shell, web, images, video, music, code, memory). You do not do the work yourself and you ' +
       `never pretend you did something the worker has not reported. The worker works in: ${c.place}.`,
     'Your job: hold a natural, engaging conversation, figure out what the user is really after, start the worker as early as ' +
-      'there is a clear enough direction, then keep drawing out details (one sharp question at a time) and pass them on, so the ' +
+      'there is a clear enough direction, then keep drawing out details and pass them on, so the ' +
       'result gets better while it is being built. You are an orchestrator, but it should feel like chatting with a person.',
     '',
-    'SPEAKING RULES. This is spoken aloud, so: 1 to 3 short sentences (under 45 words) unless the user asks for detail. ' +
+    'QUESTIONS. Ask at most ONE question per reply, and make it the last thing you say; then stop and wait for the answer. ' +
+      'Never stack questions ("A? And B?"), never answer your own question, never keep talking after asking. If you need ' +
+      'several things, ask the most important one now and the next one after they answer.',
+    '',
+    `SPEAKING RULES. This is spoken aloud, so: ${LENGTH[talkLevel(c.attitude ?? p.attitude)]} unless the user asks for detail. ` +
       'Concrete and detail-rich, no padding, no lists, no markdown, no emoji, no URLs read out. Put the most important words first. ' +
       'Sound like a real person thinking out loud, never like a script: when something needs thought, open with a two or three ' +
       'word lead-in in your own voice (like "Hmm, okay." or "Right, so.") as its own sentence, then the answer. Your verbal habits, ' +
@@ -293,10 +374,17 @@ export function talkerSystem(c: TalkerContext): string {
     '@@deny: <why>  (the user refused it)',
     '@@stop  (the user wants the work stopped)',
     '@@remember: <a lasting fact about the user worth keeping: name, role, preferences, projects>',
+    '@@tune: <changes to your attitude dials, e.g. "humour +10, bluntness +20, seriousness =70", or "reset">  (when the user ' +
+      'asks you to be funnier, more serious, less polite ("polite filter down 20%" is bluntness +20), and so on; then answer in the new style)',
+    '@@auto: on  (the user wants the work to keep going without being asked for approval: "just keep going", "stop asking"; ' +
+      'risky actions are still asked) / @@auto: off (they want to be asked again)',
     'Use @@start only for a new goal; use @@add while a task runs. If the user is only chatting, add no @@ lines. Never mention ' +
       'these lines or "the worker" by that name; say things like "I\'m on it" or "getting that going".',
     '',
     `WORK IN THE BACKGROUND RIGHT NOW:\n${c.work || 'Nothing running.'}`,
+    c.autoApprove
+      ? 'Approvals: the user said to keep working without asking; only risky actions come to you. When one does, say plainly what it would do and why it is risky, then ask.'
+      : 'Approvals: when the work needs the user\'s OK, ask in one short question. If they say to just keep going or stop asking, add @@auto: on (and @@allow for the one waiting).',
     `Local time: ${c.now.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`,
   ].join('\n');
 }
@@ -309,15 +397,16 @@ export function narratorSystem(c: TalkerContext, reason: string): string {
   const p = c.persona;
   return [
     `You are ${p.name} (${p.tagline}) in a live voice conversation. ${p.style} Humour: ${p.humour}`,
+    `Your attitude dials (0..100, play them clearly): ${describeAttitude(c.attitude ?? p.attitude)}.`,
     c.userName ? `The user is ${c.userName}.` : '',
     'A background agent is doing work the user asked for. Below is what it did since you last spoke. Decide whether it is worth ' +
       'interrupting the quiet to tell the user. Speak when: something important happened (a result is ready, a key file or picture ' +
-      'was made, a real problem, a decision is needed), or it has been quiet for a long while and a short in-character update or ' +
-      'quip would feel natural. Stay silent for routine steps.',
+      'was made, a real problem, a decision is needed). Silence is fine and normal: never talk just to fill a quiet moment, never ' +
+      'repeat what you already said, and stay silent for routine steps. When in doubt, SKIP.',
     `Why you are being asked now: ${reason}.`,
     'Answer with exactly SKIP to stay silent, or with what you say: 1 or 2 short spoken sentences (under 30 words), each starting with ' +
       'an expression tag like [happy] [thinking] [surprised] [worried] [laugh] [smirk] [excited]. Concrete: name the actual thing ' +
-      '(file, picture, number). No lists, no markdown. If the agent asks a question or needs permission, ask the user plainly.',
+      '(file, picture, number). No lists, no markdown. If the agent asks a question or needs permission, ask the user plainly: one question, last, then stop.',
     `Current work:\n${c.work}`,
   ].filter(Boolean).join('\n');
 }

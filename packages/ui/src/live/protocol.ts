@@ -8,8 +8,8 @@
  */
 import { isMood, type Mood } from './personas';
 
-export type DirectiveOp = 'start' | 'add' | 'answer' | 'allow' | 'deny' | 'stop' | 'remember';
-export const DIRECTIVE_OPS: readonly DirectiveOp[] = ['start', 'add', 'answer', 'allow', 'deny', 'stop', 'remember'];
+export type DirectiveOp = 'start' | 'add' | 'answer' | 'allow' | 'deny' | 'stop' | 'remember' | 'auto' | 'tune';
+export const DIRECTIVE_OPS: readonly DirectiveOp[] = ['start', 'add', 'answer', 'allow', 'deny', 'stop', 'remember', 'auto', 'tune'];
 
 export type TalkOut = { type: 'say'; text: string; mood: Mood } | { type: 'directive'; op: DirectiveOp; arg: string };
 
@@ -29,7 +29,7 @@ export function parseDirective(line: string): TalkOut | null {
   if (!DIRECTIVE_OPS.includes(op)) return null;
   const raw = m[2] ?? '';
   // `@@allow` and `@@stop` take no text beyond their own line.
-  return { type: 'directive', op, arg: (op === 'allow' || op === 'stop' ? (raw.split('\n')[0] ?? '') : raw).trim() };
+  return { type: 'directive', op, arg: (op === 'allow' || op === 'stop' || op === 'auto' || op === 'tune' ? (raw.split('\n')[0] ?? '') : raw).trim() };
 }
 
 /** Remove markdown and other things that should not be read aloud. */

@@ -85,13 +85,18 @@ describe('work log and the decision gate', () => {
     expect(log.ask).toBeNull();
   });
 
-  it('never talks over anyone, and waits for a quiet spell for routine progress', () => {
+  it('never talks over anyone, never fills silence for its own sake, and waits for an answer', () => {
     const base = { now: 100_000, busy: false, lastSpoke: 99_000, lastHeard: 0, running: true, unsaid: 5, finishedUnsaid: false, needsUserUnsaid: false, chattiness: 1 };
     expect(shouldNarrate({ ...base, busy: true, finishedUnsaid: true }).ask).toBe(false);
     expect(shouldNarrate(base).ask).toBe(false);
-    expect(shouldNarrate({ ...base, lastSpoke: 80_000 }).ask).toBe(true);
-    expect(shouldNarrate({ ...base, lastSpoke: 80_000, chattiness: 0 }).ask).toBe(false);
-    expect(shouldNarrate({ ...base, unsaid: 1, lastSpoke: 50_000 }).ask).toBe(true);
+    expect(shouldNarrate({ ...base, lastSpoke: 80_000 }).ask).toBe(false);
+    expect(shouldNarrate({ ...base, lastSpoke: 70_000 }).ask).toBe(true);
+    expect(shouldNarrate({ ...base, lastSpoke: 70_000, chattiness: 0 }).ask).toBe(false);
+    // A little progress is never a reason to talk into the silence.
+    expect(shouldNarrate({ ...base, unsaid: 1, lastSpoke: 0 }).ask).toBe(false);
+    // A question is on the table: wait, unless the user must know something now.
+    expect(shouldNarrate({ ...base, unsaid: 20, lastSpoke: 0, awaitingAnswer: true }).ask).toBe(false);
+    expect(shouldNarrate({ ...base, lastSpoke: 0, awaitingAnswer: true, needsUserUnsaid: true }).must).toBe(true);
     expect(shouldNarrate({ ...base, running: false, finishedUnsaid: true, lastSpoke: 90_000 })).toMatchObject({ ask: true, must: true });
   });
 });
@@ -123,53 +128,82 @@ describe('personas', () => {
 
 describe('photo face', () => {
   const top = (rig: PhotoRig) => rig.layers()[0]?.frame;
+  const rig = (r: number) => new PhotoRig(undefined, () => r);
 
-  it('cross-fades to the mood photo within a few frames', () => {
-    const rig = new PhotoRig(() => 0.99);
-    rig.setMood('happy');
-    rig.step(1 / 60, 0);
-    // Mid-fade two photos show, the newer one on top with partial alpha.
-    expect(rig.layers().length).toBe(2);
-    for (let i = 0; i < 12; i++) rig.step(1 / 60, 0);
-    expect(top(rig)).toBe(FRAME.smile);
-    expect(rig.weights[FRAME.smile]).toBeCloseTo(1, 2);
-  });
-
-  it('opens the mouth with the voice, uses vowels, and closes after', () => {
-    const rig = new PhotoRig(() => 0.3);
-    rig.settle('neutral');
-    for (let i = 0; i < 8; i++) rig.step(1 / 60, 0.9);
-    expect(top(rig)).toBe(FRAME.ah);
-    const seen = new Set<number>();
-    for (let i = 0; i < 120; i++) {
-      rig.step(1 / 60, 0.3);
-      seen.add(top(rig) as number);
+  it('cross-fades to the mood photo smoothly, never in one jump', () => {
+    const f = rig(0.99);
+    f.setMood('happy');
+    const seen: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      f.step(1 / 60, 0);
+      seen.push(f.weights[FRAME.smile] as number);
     }
-    expect([...seen].filter((f) => f === FRAME.ee || f === FRAME.oo || f === FRAME.mid).length).toBeGreaterThan(1);
-    for (let i = 0; i < 30; i++) rig.step(1 / 60, 0);
-    expect(top(rig)).toBe(FRAME.neutral);
+    // Every frame moves a little (no step bigger than ~8 %), and it arrives in about a quarter second.
+    for (let i = 1; i < seen.length; i++) expect((seen[i] as number) - (seen[i - 1] as number)).toBeLessThan(0.09);
+    expect(top(f)).toBe(FRAME.smile);
+    expect(f.weights[FRAME.smile]).toBeCloseTo(1, 2);
   });
 
-  it('a laughing face stays on its own open-mouthed photo while talking', () => {
-    const rig = new PhotoRig(() => 0.5);
-    rig.settle('laugh');
-    for (let i = 0; i < 20; i++) rig.step(1 / 60, 0.8);
-    expect(top(rig)).toBe(FRAME.laugh);
+  it('opens the mouth continuously with the voice, changes shape per syllable, and closes after', () => {
+    const f = rig(0.3);
+    f.settle('neutral');
+    let last = 0;
+    for (let i = 0; i < 12; i++) {
+      f.step(1 / 60, 0.9);
+      expect(f.mouth).toBeGreaterThanOrEqual(last);
+      expect(f.mouth - last).toBeLessThan(0.5);
+      last = f.mouth;
+    }
+    expect(f.mouth).toBeGreaterThan(0.9);
+    expect(f.visemes[3]).toBeGreaterThan(0.5); // loud: wide "ah"
+    // Syllables: the sound dips and rises again; the vowel shape changes.
+    const shapes = new Set<number>();
+    for (let s = 0; s < 8; s++) {
+      for (let i = 0; i < 8; i++) f.step(1 / 60, 0.05);
+      for (let i = 0; i < 8; i++) f.step(1 / 60, 0.3);
+      shapes.add([0, 1, 2].reduce((best, v) => ((f.visemes[v] as number) > (f.visemes[best] as number) ? v : best), 0));
+    }
+    expect(shapes.size).toBeGreaterThan(1);
+    for (let i = 0; i < 40; i++) f.step(1 / 60, 0);
+    expect(f.mouth).toBeLessThan(0.02);
   });
 
-  it('blinks every few seconds when the eyes are open and quiet', () => {
-    const rig = new PhotoRig(() => 0.5);
-    rig.settle('neutral');
+  it('a laughing face mostly keeps its own open-mouthed photo while talking', () => {
+    const f = rig(0.5);
+    f.settle('laugh');
+    for (let i = 0; i < 20; i++) f.step(1 / 60, 0.8);
+    expect(top(f)).toBe(FRAME.laugh);
+    expect(f.mouth).toBeLessThan(0.4);
+  });
+
+  it('blinks every few seconds, closing and opening over several frames', () => {
+    const f = rig(0.5);
+    f.settle('neutral');
     let blinks = 0;
+    let partial = 0;
     let was = false;
     for (let i = 0; i < 60 * 12; i++) {
-      rig.step(1 / 60, 0);
-      const now = top(rig) === FRAME.blink;
-      if (now && !was) blinks += 1;
-      was = now;
+      f.step(1 / 60, 0);
+      const shut = f.blink > 0.9;
+      if (shut && !was) blinks += 1;
+      if (f.blink > 0.05 && f.blink < 0.95) partial += 1;
+      was = shut;
     }
     expect(blinks).toBeGreaterThanOrEqual(2);
-    expect(blinks).toBeLessThanOrEqual(5);
+    expect(blinks).toBeLessThanOrEqual(6);
+    expect(partial).toBeGreaterThan(blinks * 3);
+  });
+
+  it('a resting face is never frozen: faint expressions pass over it', () => {
+    let n = 0;
+    const f = new PhotoRig(undefined, () => ((n = (n * 9301 + 49297) % 233280) / 233280));
+    f.settle('neutral');
+    let mixed = 0;
+    for (let i = 0; i < 60 * 20; i++) {
+      f.step(1 / 60, 0);
+      if ((f.weights[FRAME.neutral] as number) < 0.95) mixed += 1;
+    }
+    expect(mixed).toBeGreaterThan(60);
   });
 });
 
@@ -254,7 +288,7 @@ class FakeVoice implements LiveVoice {
 
 function fakeBackend(replies: string[]) {
   const calls: ChatRequest[] = [];
-  const worker = { started: [] as string[], added: [] as string[], answers: [] as string[], listener: null as null | ((e: never) => void) };
+  const worker = { started: [] as string[], added: [] as string[], answers: [] as string[], permissions: [] as string[], listener: null as null | ((e: never) => void) };
   const saved: { name: string; fact: string }[] = [];
   const backend: LiveBackend = {
     async chat(req) {
@@ -268,7 +302,7 @@ function fakeBackend(replies: string[]) {
       add: async (t) => void worker.added.push(t),
       stop: async () => undefined,
       answer: async (_id, a) => void worker.answers.push(a),
-      permission: async () => undefined,
+      permission: async (id, allow) => void worker.permissions.push(`${id}:${allow}`),
       subscribe: (l) => {
         worker.listener = l as never;
         return () => undefined;
@@ -363,6 +397,34 @@ describe('director', () => {
     d.bargeIn();
     d.paused();
     expect(voice.fillers.length).toBe(2);
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('keeps working without asking when told to, but still asks about risky actions', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, worker } = fakeBackend(['[happy] Got it, I will stop bugging you.\n@@auto: on\n@@allow\n']);
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice });
+    await d.start();
+    voice.flush();
+    const emit = worker.listener as unknown as (e: object) => void;
+    emit({ type: 'run_started' });
+    emit({ type: 'permission_requested', requestId: 'p1', tool: 'bash', summary: 'run npm test', dangerous: false });
+    expect(worker.permissions).toEqual([]);
+    expect(d.getState().permission?.requestId).toBe('p1');
+    d.userSaid('just keep going, stop asking me');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(d.getState().autoApprove).toBe(true);
+    expect(worker.permissions).toContain('p1:true');
+    emit({ type: 'permission_resolved', requestId: 'p1' });
+    emit({ type: 'permission_requested', requestId: 'p2', tool: 'bash', summary: 'npm run build', dangerous: false });
+    expect(worker.permissions).toContain('p2:true');
+    emit({ type: 'permission_resolved', requestId: 'p2' });
+    emit({ type: 'permission_requested', requestId: 'p3', tool: 'bash', summary: 'rm -rf build', dangerous: true });
+    expect(worker.permissions).not.toContain('p3:true');
+    expect(d.getState().permission?.requestId).toBe('p3');
+    backend.chat = async () => 'SKIP';
     await d.stop();
     vi.useRealTimers();
   });

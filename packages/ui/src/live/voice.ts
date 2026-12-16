@@ -203,13 +203,16 @@ export class LiveSpeaker implements LiveVoice {
     for (let i = 0; i < pcm.samples.length; i++) ch[i] = (pcm.samples[i] as number) / 32768;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    // The character's pitch (deeper for a gruff voice); it changes the length by the same ratio.
+    const rate = 2 ** ((this.persona.voice.detune ?? 0) / 1200);
+    src.playbackRate.value = rate;
     src.connect(this.gain as GainNode);
     // Back to back on the audio clock; a breath after a full sentence; never in the past.
     const gap = this.endsAt > 0 && SENTENCE_END.test(this.lastText) ? 0.12 : 0;
     const at = Math.max(ctx.currentTime + 0.02, this.endsAt + gap);
     src.start(at);
     this.playing.add(src);
-    this.endsAt = at + buffer.duration;
+    this.endsAt = at + buffer.duration / rate;
     this.lastText = piece.text;
     this.later((at - ctx.currentTime) * 1000, () => gen === this.generation && this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: piece.filler }));
     src.onended = () => {

@@ -36,6 +36,8 @@ export interface PendingPermission {
   requestId: string;
   summary: string;
   tool: string;
+  /** The action is on the danger list (deleting, sending, spending, production ...): always ask the user. */
+  dangerous: boolean;
 }
 
 export interface Todo {
@@ -156,7 +158,7 @@ export class WorkLog {
         this.settle('ask');
         return null;
       case 'permission_requested': {
-        this.permission = { requestId: str(e['requestId']), summary: str(e['summary']), tool: str(e['tool']) };
+        this.permission = { requestId: str(e['requestId']), summary: str(e['summary']), tool: str(e['tool']), dangerous: e['dangerous'] === true || e['risk'] === 'danger' };
         this.needsUserUnsaid = true;
         return this.add({ kind: 'permission', state: 'waiting', title: clip(oneLine(`Wants to: ${this.permission.summary || this.permission.tool}`), 240), detail: str(e['reason']) || undefined, weight: 10, at: now });
       }
@@ -241,6 +243,8 @@ export interface GateInput {
   needsUserUnsaid: boolean;
   /** 0 (only when it matters) .. 2 (chatty). */
   chattiness: number;
+  /** The character asked the user something and the user has not answered yet: wait for them. */
+  awaitingAnswer?: boolean;
 }
 
 export interface GateResult {
@@ -262,9 +266,12 @@ export function shouldNarrate(g: GateInput): GateResult {
   if (g.needsUserUnsaid) return { ask: true, must: true, reason: 'the agent needs the user to answer or approve something' };
   if (g.finishedUnsaid) return { ask: true, must: true, reason: 'the work just finished' };
   if (!g.running) return no('idle');
-  const scale = [1.6, 1, 0.6][Math.max(0, Math.min(2, Math.round(g.chattiness)))] as number;
-  if (g.unsaid >= 8 && quiet >= 6000 * scale) return { ask: true, must: false, reason: 'a lot of work happened' };
-  if (g.unsaid >= 4 && quiet >= 14000 * scale) return { ask: true, must: false, reason: 'some notable progress' };
-  if (g.unsaid >= 1 && quiet >= 35000 * scale) return { ask: true, must: false, reason: 'it has been quiet for a while during a long task' };
+  // A question is on the table: the user's turn. Only something they must know breaks the silence (above).
+  if (g.awaitingAnswer) return no('waiting for the user to answer');
+  // Silence is fine. Speak up only when enough new has happened to be worth interrupting the quiet for.
+  if (g.chattiness <= 0) return no('quiet mode: only what matters');
+  const scale = g.chattiness >= 2 ? 0.6 : 1;
+  if (g.unsaid >= 8 && quiet >= 10000 * scale) return { ask: true, must: false, reason: 'a lot of new work happened' };
+  if (g.unsaid >= 4 && quiet >= 25000 * scale) return { ask: true, must: false, reason: 'notable new progress' };
   return no('nothing worth saying yet');
 }
