@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import { Radio } from 'lucide-react';
-import { LiveStage, WORKER_BRIEF, type LiveBackend, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
+import { LiveStage, WORKER_BRIEF, localCallStore, type LiveBackend, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
 import type { EnvSpec, Settings } from '../../shared/types';
 import { call, onAppEvent } from '../lib/ipc';
 import { useApp, useSettings } from '../lib/store';
@@ -120,6 +120,8 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
         return n;
       },
     },
+    // Calls are kept on this computer, like the desktop app's chats.
+    calls: localCallStore('moonpie.desktop.live.calls'),
     user: async () => null,
     close: () => off(),
     sessionId: () => session,

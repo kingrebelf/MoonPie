@@ -1,12 +1,13 @@
 /**
  * A live character's face as ASCII art: `PhotoRig` blends the character's photos (expressions and mouth shapes) on a
- * hidden canvas every animation frame, and `AsciiPainter` turns that into characters about 30 times a second. `level`
+ * hidden canvas every animation frame, and `AsciiPainter` turns that into characters. `level`
  * is read every frame (the loudness of the voice playing now), so the mouth follows the sound with no lag; mood
- * changes cross-fade within about 140 ms. `still` draws one frame (the picker's previews).
+ * changes cross-fade within about 220 ms, and it is painted every screen frame. `still` draws one frame (the picker's previews).
  */
 import { useEffect, useRef } from 'react';
 import type { AsciiPalette } from '@moonpie/shared';
 import { AsciiPainter } from '../ascii';
+import { FACE_REGIONS } from './faces/regions';
 import { PhotoRig, loadSprite } from './photo';
 import type { Mood, Persona } from './personas';
 
@@ -26,7 +27,8 @@ export interface LiveFaceProps {
 }
 
 const FACE_W = 360;
-const ASCII_MS = 33;
+/** Paint every screen frame; on a slow machine (painting takes longer than this) every other one. */
+const SLOW_PAINT_MS = 9;
 
 export function LiveFace({ persona, mood, level, columns = 110, palette, aspect = 0.82, still = false, className, label }: LiveFaceProps) {
   const target = useRef<HTMLCanvasElement>(null);
@@ -37,7 +39,7 @@ export function LiveFace({ persona, mood, level, columns = 110, palette, aspect 
   levelRef.current = level;
 
   useEffect(() => {
-    rig.current = new PhotoRig();
+    rig.current = new PhotoRig(FACE_REGIONS[persona.id]);
   }, [persona]);
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function LiveFace({ persona, mood, level, columns = 110, palette, aspect 
     const ctx = face.getContext('2d');
     if (!ctx) return;
     const painter = new AsciiPainter();
-    const r = (rig.current ??= new PhotoRig());
+    const r = (rig.current ??= new PhotoRig(FACE_REGIONS[persona.id]));
     const pal = palette ?? persona.palette;
     let sprite: HTMLImageElement | null = null;
     let gone = false;
@@ -77,17 +79,21 @@ export function LiveFace({ persona, mood, level, columns = 110, palette, aspect 
     }
     let raf = 0;
     let last = performance.now();
-    let lastPaint = 0;
+    let skip = false;
+    let cost = 0;
     const frame = (now: number): void => {
       raf = requestAnimationFrame(frame);
       const dt = (now - last) / 1000;
       last = now;
       r.setMood(moodRef.current);
       r.step(dt, levelRef.current?.() ?? 0);
-      if (!sprite || now - lastPaint < ASCII_MS) return;
-      lastPaint = now;
+      if (!sprite) return;
+      skip = cost > SLOW_PAINT_MS ? !skip : false;
+      if (skip) return;
+      const t0 = performance.now();
       r.draw(ctx, sprite, face.width, face.height);
       paint();
+      cost = cost * 0.8 + (performance.now() - t0) * 0.2;
     };
     raf = requestAnimationFrame(frame);
     return () => {

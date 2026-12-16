@@ -375,7 +375,9 @@ export class HistorySync {
         for (const id of ids) delete this.st.known[id];
         this.save();
       }
-      const list = await this.api.list();
+      const all = await this.api.list();
+      // Live mode keeps its calls in the same history (ids `live_...`, @moonpie/ui/live calls.ts): not chats.
+      const list = { ...all, conversations: all.conversations.filter((c) => !c.id.startsWith('live_')) };
       const foreign = this.foreign();
       const plan = planSync(this.store.get().conversations, list.conversations, this.st, foreign);
       const byId = new Map(list.conversations.map((r) => [r.id, r]));

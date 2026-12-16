@@ -57,3 +57,25 @@
 @keyframes live-spin { to { transform: rotate(360deg); } }
 @keyframes live-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .live-item, .live-spin { animation: none; } }
+.live-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); cursor: pointer; user-select: none; }
+.live-check input { accent-color: var(--mp-accent); }
+.live-attitude { max-width: 900px; width: 100%; margin: 0 auto; padding: 8px 12px; border-radius: var(--mp-r-lg); border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); }
+.live-attitude summary { cursor: pointer; font-size: var(--mp-text-sm); color: var(--mp-ink-1); }
+.live-attitude__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 18px; margin: 10px 0 6px; }
+.live-dial { display: grid; grid-template-columns: 96px 1fr 30px; align-items: center; gap: 8px; font-size: var(--mp-text-sm); color: var(--mp-ink-2); }
+.live-dial input { accent-color: var(--mp-accent); width: 100%; }
+.live-dial__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--mp-ink-1); }
+.live-wrap--list { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .live-wrap--list { grid-template-columns: 1fr; } }
+.live-calls { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 8px; max-height: calc(100vh - 120px); }
+.live-calls__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.live-call { display: flex; align-items: center; border-radius: var(--mp-r-md); }
+.live-call:hover, .live-call--on { background: var(--mp-surface-inset); }
+.live-call--on { outline: 1px solid var(--mp-line-2); }
+.live-call__open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 0; background: none; color: var(--mp-ink-1); text-align: left; font: inherit; cursor: pointer; }
+.live-call__open:disabled { cursor: default; }
+.live-call__title { font-size: var(--mp-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-call__meta { font-size: var(--mp-text-xs, 11px); color: var(--mp-ink-3, var(--mp-ink-2)); }
+.live-call__remove { border: 0; background: none; color: var(--mp-ink-3, var(--mp-ink-2)); padding: 6px; cursor: pointer; opacity: 0; }
+.live-call:hover .live-call__remove { opacity: 1; }
+.live-calls__empty { padding: 8px; font-size: var(--mp-text-sm); }

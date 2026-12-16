@@ -8,10 +8,33 @@
  */
 import { isMood, type Mood } from './personas';
 
-export type DirectiveOp = 'start' | 'add' | 'answer' | 'allow' | 'deny' | 'stop' | 'remember';
-export const DIRECTIVE_OPS: readonly DirectiveOp[] = ['start', 'add', 'answer', 'allow', 'deny', 'stop', 'remember'];
+export type DirectiveOp = 'start' | 'add' | 'answer' | 'allow' | 'deny' | 'stop' | 'remember' | 'auto' | 'tune';
+export const DIRECTIVE_OPS: readonly DirectiveOp[] = ['start', 'add', 'answer', 'allow', 'deny', 'stop', 'remember', 'auto', 'tune'];
 
-export type TalkOut = { type: 'say'; text: string; mood: Mood } | { type: 'directive'; op: DirectiveOp; arg: string };
+export type TalkOut = { type: 'say'; text: string; mood: Mood; vocal?: Vocal } | { type: 'directive'; op: DirectiveOp; arg: string };
+
+/**
+ * Sounds a character can make between words: `[chuckle]`, `[sigh]`, `[groan]` ... Each is said as its own short piece
+ * (in the character's own way, `Persona.vocals`, or the default here) with the face to match.
+ */
+export const VOCALS = {
+  chuckle: { text: 'Heh heh.', mood: 'giggle' },
+  haha: { text: 'Ha ha ha!', mood: 'laugh' },
+  hehe: { text: 'Hee hee.', mood: 'giggle' },
+  sigh: { text: 'Haaah...', mood: 'weary' },
+  groan: { text: 'Uuugh.', mood: 'annoyed' },
+  scoff: { text: 'Pfft.', mood: 'eyeroll' },
+  hmm: { text: 'Hmmm...', mood: 'thinking' },
+  gasp: { text: 'Oh!', mood: 'shocked' },
+  tsk: { text: 'Tsk, tsk.', mood: 'skeptical' },
+  phew: { text: 'Phew.', mood: 'tender' },
+  aww: { text: 'Awww.', mood: 'tender' },
+  ooh: { text: 'Ooooh.', mood: 'surprised' },
+  ugh: { text: 'Ugh.', mood: 'disgusted' },
+  yawn: { text: 'Hhaaaawm.', mood: 'tired' },
+} as const satisfies Record<string, { text: string; mood: Mood }>;
+export type Vocal = keyof typeof VOCALS;
+export const isVocal = (s: string): s is Vocal => Object.prototype.hasOwnProperty.call(VOCALS, s);
 
 const WORD = /\S+/g;
 const words = (s: string): number => (s.match(WORD) ?? []).length;
@@ -29,7 +52,7 @@ export function parseDirective(line: string): TalkOut | null {
   if (!DIRECTIVE_OPS.includes(op)) return null;
   const raw = m[2] ?? '';
   // `@@allow` and `@@stop` take no text beyond their own line.
-  return { type: 'directive', op, arg: (op === 'allow' || op === 'stop' ? (raw.split('\n')[0] ?? '') : raw).trim() };
+  return { type: 'directive', op, arg: (op === 'allow' || op === 'stop' || op === 'auto' || op === 'tune' ? (raw.split('\n')[0] ?? '') : raw).trim() };
 }
 
 /** Remove markdown and other things that should not be read aloud. */
@@ -79,7 +102,7 @@ export class TalkParser {
       this.buf = '';
       return out;
     }
-    // Hold back what may be the start of a tag or of `@@`.
+    // Hold back what may be the start of a tag or `@@`.
     let keep = 0;
     if (this.buf.endsWith('@')) keep = 1;
     const open = this.buf.lastIndexOf('[');
@@ -107,7 +130,8 @@ export class TalkParser {
   }
 
   private spoken(text: string, out: TalkOut[]): void {
-    let rest = text;
+    // Models like to write sounds as stage directions: *sighs*, *chuckles*. Those become sound tags.
+    let rest = text.replace(/\*([a-z]+?)(?:es|s)?\*/gi, (m, w: string) => (isVocal(w.toLowerCase()) ? `[${w.toLowerCase()}]` : m));
     const tag = /\[([a-z]+)\]/i;
     for (;;) {
       const m = tag.exec(rest);
@@ -115,7 +139,12 @@ export class TalkParser {
       this.add(before, out);
       if (!m) break;
       const name = (m[1] ?? '').toLowerCase();
-      if (isMood(name)) {
+      if (isVocal(name)) {
+        // A sound: its own piece, between the words around it.
+        this.flush(out);
+        out.push({ type: 'say', text: VOCALS[name].text, mood: VOCALS[name].mood, vocal: name });
+        this.pieces += 1;
+      } else if (isMood(name)) {
         // A tag between pieces: the next piece starts in it.
         if (!this.pending.trim()) this.pendingMood = name;
         else {

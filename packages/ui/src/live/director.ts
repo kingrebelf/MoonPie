@@ -8,9 +8,15 @@
  * words at a time, word whiskers ("mm", "hmm, let me think") fill every wait so there is no dead air, and an interruption stops the voice at once
  * and cancels everything in flight.
  */
-import { MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, type Mood, type Persona, type TalkerContext } from './personas';
+import { MEMORY_KEEPER_SYSTEM, hello, vocalText, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
 import { TalkParser, parseNarration, type DirectiveOp, type TalkOut } from './protocol';
 import { WorkLog, shouldNarrate, type WorkItem, type WorkerEvent } from './work';
+
+/** Picking an earlier call back up. */
+function welcomeBack(p: Persona): string {
+  return p.attitude.warmth >= 60 ? `Welcome back! Picking up right where we left off.` : p.attitude.bluntness >= 70 ? `You're back. Right, where were we.` : `Back again. Let's carry on where we left off.`;
+}
 
 /** Word whisker timing (ms after the user's words arrive). */
 const WHISKER_ACK_MS = 300;
@@ -63,6 +69,8 @@ export interface LiveBackend {
   };
   /** The signed-in user's name, if known. */
   user(): Promise<string | null>;
+  /** Where calls are kept for the call list (none: calls are not kept). */
+  calls?: CallStore;
 }
 
 export type VoiceEvent = { type: 'start'; text: string; mood: Mood; filler: boolean } | { type: 'idle' };
@@ -93,6 +101,8 @@ export interface LiveLine {
 
 export interface LiveState {
   phase: LivePhase;
+  /** This call's id in the call list. */
+  callId: string;
   persona: Persona;
   mood: Mood;
   /** What the character is saying right now. */
@@ -108,14 +118,32 @@ export interface LiveState {
   error: string | null;
   /** How long the last reply took to its first spoken word, ms. */
   firstWordMs: number | null;
+  /** Keep working without asking: approve the agent's requests, except risky ones. */
+  autoApprove: boolean;
+  /** The character's attitude dials now. */
+  attitude: Attitude;
 }
 
 export interface DirectorOptions {
   persona: Persona;
   backend: LiveBackend;
   voice: LiveVoice;
+  /** Carry on an earlier call: its transcript is the start of this conversation. */
+  resume?: SavedCall | null;
+  /** Keep this call in the call list (off for incognito). */
+  keepCall?: boolean;
+  /** Told when the call is saved (so the list can show it). */
+  onSaved?: (call: SavedCall) => void;
   /** 0 quiet .. 2 chatty: how often the character comments on the work. */
   chattiness?: number;
+  /** Approve the agent's requests without asking, except risky ones (the user can also turn this on by asking). */
+  autoApprove?: boolean;
+  /** The attitude dials to start with (the persona's own defaults when not given). */
+  attitude?: Attitude;
+  /** Told when the dials change by asking ("funnier, 10% more serious"), so the screen can show and keep them. */
+  onAttitude?: (attitude: Attitude) => void;
+  /** Told when the user turns auto-approve on or off by asking (so the screen can remember it). */
+  onAutoApprove?: (on: boolean) => void;
   /** Remember things about the user (off in incognito). */
   remember?: boolean;
   now?: () => number;
@@ -159,15 +187,43 @@ export class LiveDirector {
   private readonly recentWhiskers: string[] = [];
   chattiness: number;
   remember: boolean;
+  private autoApprove: boolean;
+  private readonly callId: string;
+  private readonly callCreated: number;
+  private readonly keepCall: boolean;
+  private readonly onSaved: ((c: SavedCall) => void) | undefined;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private savedLines = '';
+  /** Which character said each of the character's lines. */
+  private readonly linePersona = new Map<number, string>();
+  private attitude: Attitude;
+  private readonly onAttitude: ((a: Attitude) => void) | undefined;
+  /** Requests already answered (a button, a directive or auto-approve), so none is answered twice. */
+  private readonly decided = new Set<string>();
+  private readonly onAutoApprove: ((on: boolean) => void) | undefined;
 
   constructor(o: DirectorOptions) {
+    this.now = o.now ?? Date.now;
     this.backend = o.backend;
     this.voice = o.voice;
     this.persona = o.persona;
     this.mood = o.persona.resting;
     this.chattiness = o.chattiness ?? 1;
+    this.autoApprove = o.autoApprove ?? false;
+    this.callId = o.resume?.id ?? newCallId(o.persona.id);
+    this.callCreated = o.resume?.createdAt ?? this.now();
+    this.keepCall = o.keepCall ?? true;
+    this.onSaved = o.onSaved;
+    for (const l of o.resume?.lines ?? []) {
+      const line: LiveLine = { id: ++this.lineSeq, who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}) };
+      this.lines.push(line);
+      if (l.persona) this.linePersona.set(line.id, l.persona);
+    }
+    this.savedLines = JSON.stringify(this.callLines());
+    this.attitude = { ...(o.attitude ?? o.persona.attitude) };
+    this.onAttitude = o.onAttitude;
+    this.onAutoApprove = o.onAutoApprove;
     this.remember = o.remember ?? true;
-    this.now = o.now ?? Date.now;
     this.snapshot = this.build();
   }
 
@@ -194,10 +250,39 @@ export class LiveDirector {
       memories: this.memories.length,
       error: this.error,
       firstWordMs: this.firstWordMs,
+      autoApprove: this.autoApprove,
+      attitude: this.attitude,
+      callId: this.callId,
     };
   }
 
+  private callLines(): CallLine[] {
+    return this.lines
+      .filter((l) => l.text.trim())
+      .map((l) => ({ who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}), ...(l.who === 'them' ? { persona: this.linePersona.get(l.id) ?? this.persona.id } : {}) }));
+  }
+
+  /** Save the call for the call list a moment after its transcript changed (and at once when it ends). */
+  private persist(now = false): void {
+    const store = this.backend.calls;
+    if (!store || !this.keepCall) return;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const run = (): void => {
+      const lines = this.callLines();
+      const json = JSON.stringify(lines);
+      if (json === this.savedLines || !lines.some((l) => l.who === 'you')) return;
+      this.savedLines = json;
+      const call: SavedCall = { id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
+      void store.save(call).then(() => this.onSaved?.(call), () => undefined);
+    };
+    if (now) run();
+    else this.saveTimer = setTimeout(run, 1500);
+  }
+
   private changed(): void {
+    for (const l of this.lines) if (l.who === 'them' && !this.linePersona.has(l.id)) this.linePersona.set(l.id, this.persona.id);
+    if (this.phase !== 'off') this.persist();
     this.lines = [...this.lines];
     this.log.items = [...this.log.items];
     this.snapshot = this.build();
@@ -223,7 +308,8 @@ export class LiveDirector {
     this.memories = memories;
     this.timer = setInterval(() => this.tick(), 400);
     this.setPhase('listening');
-    this.speak([{ type: 'say', text: hello(this.persona, this.userName), mood: this.persona.resting === 'bored' ? 'smirk' : 'happy' }]);
+    const back = this.lines.some((l) => l.who === 'you');
+    this.speak([{ type: 'say', text: back ? welcomeBack(this.persona) : hello(this.persona, this.userName), mood: this.persona.resting === 'bored' ? 'smirk' : 'happy' }]);
   }
 
   /** Leave: stop talking, keep what was learned. The worker keeps going on its own. */
@@ -233,13 +319,15 @@ export class LiveDirector {
     this.timer = null;
     for (const f of this.off.splice(0)) f();
     this.setPhase('off');
+    this.persist(true);
     await this.keep(true);
   }
 
   /** Change character mid-conversation: the new one picks up the same conversation and work. */
-  setPersona(persona: Persona): void {
+  setPersona(persona: Persona, attitude?: Attitude): void {
     this.interrupt();
     this.persona = persona;
+    this.attitude = { ...(attitude ?? persona.attitude) };
     this.mood = persona.resting;
     this.changed();
     if (this.phase !== 'off' && this.phase !== 'starting') this.speak([{ type: 'say', text: hello(persona, this.userName), mood: 'happy' }]);
@@ -324,7 +412,8 @@ export class LiveDirector {
   /** Approve or refuse the worker's request from a button. */
   decide(allow: boolean): void {
     const p = this.log.permission;
-    if (!p) return;
+    if (!p || this.decided.has(p.requestId)) return;
+    this.decided.add(p.requestId);
     void this.backend.worker.permission(p.requestId, allow).catch((e: unknown) => this.fail(e));
     this.backstage(allow ? `Approved: ${p.summary}` : `Refused: ${p.summary}`);
   }
@@ -344,7 +433,7 @@ export class LiveDirector {
   // ---- the talker ---------------------------------------------------------------------------------------------------
 
   private context(): TalkerContext {
-    return { persona: this.persona, userName: this.userName, memories: this.memories, work: this.log.summary(), place: this.backend.worker.place(), now: new Date(this.now()) };
+    return { persona: this.persona, userName: this.userName, memories: this.memories, work: this.log.summary(), place: this.backend.worker.place(), now: new Date(this.now()), autoApprove: this.autoApprove, attitude: this.attitude };
   }
 
   private history(): ChatMessage[] {
@@ -412,7 +501,7 @@ export class LiveDirector {
           this.speakingLine = { id: ++this.lineSeq, who: 'them', text: '', mood: o.mood };
           this.lines.push(this.speakingLine);
         }
-        this.voice.say(o.text, o.mood);
+        this.voice.say(o.vocal ? vocalText(this.persona, o.vocal) : o.text, o.mood);
       } else void this.direct(o.op, o.arg);
     }
   }
@@ -444,7 +533,8 @@ export class LiveDirector {
         case 'allow':
         case 'deny': {
           const p = this.log.permission;
-          if (!p) return;
+          if (!p || this.decided.has(p.requestId)) return;
+          this.decided.add(p.requestId);
           this.backstage(`${op === 'allow' ? 'Approved' : 'Refused'}: ${p.summary || p.tool}${arg ? ` (${arg})` : ''}`, 'brief');
           await w.permission(p.requestId, op === 'allow', arg || undefined);
           return;
@@ -452,6 +542,12 @@ export class LiveDirector {
         case 'stop':
           this.backstage('Stop the work', 'brief');
           await w.stop();
+          return;
+        case 'tune':
+          if (arg) this.setAttitude(tuneAttitude(this.attitude, arg, this.persona.attitude), true);
+          return;
+        case 'auto':
+          this.setAutoApprove(!/^(off|no|false|stop)/i.test(arg));
           return;
         case 'remember':
           if (!arg || !this.remember) return;
@@ -503,10 +599,49 @@ export class LiveDirector {
 
   // ---- the worker and the narrator ---------------------------------------------------------------------------------
 
+  /** Set the attitude dials (from the sliders, or when the user asks for it out loud). */
+  setAttitude(attitude: Attitude, said = false): void {
+    const before = this.attitude;
+    this.attitude = { ...attitude };
+    if (said) {
+      const changes = (Object.keys(attitude) as (keyof Attitude)[]).filter((k) => attitude[k] !== before[k]).map((k) => `${k} ${before[k]} -> ${attitude[k]}`);
+      if (changes.length) this.backstage(`Attitude: ${changes.join(', ')}`);
+      this.onAttitude?.(this.attitude);
+    }
+    this.changed();
+  }
+
+  /** Keep working without asking (risky actions are still asked). */
+  setAutoApprove(on: boolean): void {
+    if (this.autoApprove === on) return;
+    this.autoApprove = on;
+    this.onAutoApprove?.(on);
+    this.backstage(on ? 'Keep working without asking: on (risky actions are still asked)' : 'Keep working without asking: off');
+    if (on) this.approveIfSafe();
+    this.changed();
+  }
+
+  /** With auto-approve on, a request that is not risky is approved at once and never interrupts the conversation. */
+  private approveIfSafe(): void {
+    const p = this.log.permission;
+    if (!this.autoApprove || !p || p.dangerous || this.decided.has(p.requestId)) return;
+    this.decided.add(p.requestId);
+    this.log.needsUserUnsaid = false;
+    this.backstage(`Approved without asking: ${p.summary || p.tool}`);
+    void this.backend.worker.permission(p.requestId, true).catch((e: unknown) => this.fail(e));
+  }
+
   private onWork(e: WorkerEvent): void {
     const item = this.log.apply(e, this.now());
+    if (e.type === 'permission_requested') this.approveIfSafe();
     if (e.type === 'run_finished' && this.remember) void this.keep(false);
     if (item || e.type === 'run_started' || e.type === 'run_finished' || e.type.endsWith('_resolved')) this.changed();
+  }
+
+  /** The character's last line asked the user something, and the user has not spoken since. */
+  private awaitingAnswer(): boolean {
+    const last = this.lines[this.lines.length - 1];
+    return !!last && last.who === 'them' && /\?\s*$/.test(last.text);
   }
 
   private tick(): void {
@@ -522,6 +657,7 @@ export class LiveDirector {
       finishedUnsaid: this.log.finishedUnsaid,
       needsUserUnsaid: this.log.needsUserUnsaid,
       chattiness: this.chattiness,
+      awaitingAnswer: this.awaitingAnswer(),
     });
     if (!gate.ask) return;
     void this.narrate(gate.must, gate.reason);

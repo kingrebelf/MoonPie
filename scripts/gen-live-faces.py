@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make Live mode's face sprites from the expression sheets.
 
-Input: packages/ui/assets-src/live-faces/<id>.jpg, one 4x4 sheet per character drawn by ChatGPT image (the same real
+Input: packages/ui/assets-src/live-faces/<id>.jpg (and <id>-2.jpg, 16 more expressions), 4x4 sheets per character drawn by ChatGPT image (the same real
 person in 16 expressions, in this order, row by row):
   neutral, listening, blink, "ah" / "oo", "ee", mid-word, smile / laugh, smirk, surprised, thinking /
   sad, angry, excited, side-eye.
@@ -12,6 +12,7 @@ wander by a few pixels, which would make the face jump when the animation switch
 
 Run: python3 scripts/gen-live-faces.py
 """
+import json
 from pathlib import Path
 
 import numpy as np
@@ -76,12 +77,52 @@ def tone(img: Image.Image) -> Image.Image:
     return pic.filter(ImageFilter.UnsharpMask(radius=1.2, percent=50, threshold=2))
 
 
+def find_regions(sprite: np.ndarray) -> dict:
+    """Where the mouth and the eyes are, as ellipses in a cell (0..1): from what changes between the neutral photo and
+    the mouth photos ("ah", "oo", "ee") and the blink photo. The live face blends only these parts for talking and
+    blinking, so the rest of the face holds still and the motion is continuous."""
+    def cell(i: int) -> np.ndarray:
+        r, c = divmod(i, 4)
+        return gray(sprite[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W])
+
+    def blur(a: np.ndarray, k: int = 9) -> np.ndarray:
+        img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(k))
+        return np.asarray(img, dtype=np.float32)
+
+    def centre(diff: np.ndarray, y_from: float, y_to: float) -> tuple[float, float]:
+        # Only the middle of the face: the rest differs between photos mostly because the head moved a little.
+        d = blur(diff)
+        d[: int(CELL_H * y_from)] = 0
+        d[int(CELL_H * y_to):] = 0
+        d[:, : int(CELL_W * 0.28)] = 0
+        d[:, int(CELL_W * 0.72):] = 0
+        m = d > d.max() * 0.6
+        ys, xs = np.nonzero(m)
+        w = d[m]
+        return float((xs * w).sum() / w.sum()) / CELL_W, float((ys * w).sum() / w.sum()) / CELL_H
+
+    neutral = cell(0)
+    mx, my = centre(sum(np.abs(cell(i) - neutral) for i in (3, 4, 5, 6)), 0.55, 0.92)
+    ex, ey = centre(np.abs(cell(2) - neutral), 0.25, 0.55)
+    # Sizes of a face this big in the cell: the mouth with room for the open jaw below it, the eyes as a wide band.
+    m = {'x': round(mx, 3), 'y': round(my + 0.02, 3), 'rx': 0.2, 'ry': 0.15}
+    e = {'x': round(ex, 3), 'y': round(ey, 3), 'rx': 0.3, 'ry': 0.085}
+    return {'mouth': m, 'eyes': e}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for src in sorted(SRC.glob('*.jpg')):
-        sheet = Image.open(src).convert('RGB')
-        cw, ch = sheet.width / 4, sheet.height / 4
-        cells = [np.asarray(sheet.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))), dtype=np.float32) for r in range(4) for c in range(4)]
+    regions: dict = {}
+    for src in sorted(s for s in SRC.glob('*.jpg') if not s.stem.endswith('-2')):
+        # The first sheet, then the second sheet of 16 more expressions when there is one (same person, same order of
+        # cells as FRAME in packages/ui/src/live/photo.ts).
+        cells = []
+        for path in [src, SRC / f'{src.stem}-2.jpg']:
+            if not path.exists():
+                continue
+            sheet = Image.open(path).convert('RGB')
+            cw, ch = sheet.width / 4, sheet.height / 4
+            cells += [np.asarray(sheet.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))), dtype=np.float32) for r in range(4) for c in range(4)]
         h = min(c.shape[0] for c in cells)
         w = min(c.shape[1] for c in cells)
         cells = [c[:h, :w] for c in cells]
@@ -94,7 +135,7 @@ def main() -> None:
         x0 = (w - crop_w) // 2
         y0 = round(h * TOP)
         pad = MAX_SHIFT
-        out = Image.new('RGB', (CELL_W * 4, CELL_H * 4))
+        out = Image.new('RGB', (CELL_W * 4, CELL_H * (len(cells) // 4)))
         shifts = []
         for i, cell in enumerate(cells):
             dy, dx = (0, 0) if i == 0 else shift_to(ref, gray(cell))
@@ -108,9 +149,15 @@ def main() -> None:
             piece = Image.fromarray(padded[y:y + crop_h, x:x + crop_w].astype(np.uint8)).resize((CELL_W, CELL_H), Image.LANCZOS)
             out.paste(piece, ((i % 4) * CELL_W, (i // 4) * CELL_H))
         out = tone(out)
+        regions[src.stem] = find_regions(np.asarray(out, dtype=np.float32))
         dest = OUT / f'{src.stem}.webp'
-        out.save(dest, 'WEBP', quality=82, method=6)
-        print(f'{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB  shifts {shifts}')
+        out.save(dest, 'WEBP', quality=76, method=6)
+        print(f'{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB  {regions[src.stem]}')
+    lines = [f'  {k}: {json.dumps(v).replace(chr(34), "")},' for k, v in sorted(regions.items())]
+    (OUT / 'regions.ts').write_text(
+        "// Made by scripts/gen-live-faces.py: where the mouth and eyes are in each character's photos (ellipses, 0..1 of a cell).\n"
+        "import type { FaceRegions } from '../photo';\n\n"
+        'export const FACE_REGIONS: Record<string, FaceRegions> = {\n' + '\n'.join(lines) + '\n};\n')
 
 
 if __name__ == '__main__':

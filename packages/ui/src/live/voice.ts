@@ -22,6 +22,39 @@ export interface Pcm {
 /** Text to sound: the server's speech (`POST /v1/audio/speech`, raw PCM). Null or a throw: use the browser's voice. */
 export type SpeechFetch = (text: string, voice: PersonaVoice, signal: AbortSignal) => Promise<Pcm | null>;
 
+/**
+ * How a mood colours the voice: Kokoro's speed for the sentence, a pitch shift on playback (cents; higher also a little
+ * faster) and loudness. Excited lines come out quicker and brighter, sad ones slower, lower and softer, angry ones
+ * harder and louder. Moods not listed speak plainly.
+ */
+export const MOOD_PROSODY: Partial<Record<string, { speed: number; cents: number; gain: number }>> = {
+  happy: { speed: 1.04, cents: 40, gain: 1.05 },
+  laugh: { speed: 1.06, cents: 70, gain: 1.1 },
+  excited: { speed: 1.1, cents: 80, gain: 1.15 },
+  surprised: { speed: 1.06, cents: 90, gain: 1.1 },
+  shocked: { speed: 1.04, cents: 110, gain: 1.15 },
+  scared: { speed: 1.12, cents: 70, gain: 0.9 },
+  giggle: { speed: 1.05, cents: 60, gain: 1.0 },
+  proud: { speed: 0.98, cents: -20, gain: 1.1 },
+  smug: { speed: 0.95, cents: -30, gain: 1.0 },
+  smirk: { speed: 0.98, cents: -15, gain: 1.0 },
+  tender: { speed: 0.93, cents: -10, gain: 0.85 },
+  sad: { speed: 0.9, cents: -60, gain: 0.8 },
+  worried: { speed: 0.97, cents: 20, gain: 0.9 },
+  tired: { speed: 0.86, cents: -70, gain: 0.8 },
+  weary: { speed: 0.88, cents: -60, gain: 0.8 },
+  bored: { speed: 0.92, cents: -40, gain: 0.85 },
+  eyeroll: { speed: 0.94, cents: -20, gain: 0.95 },
+  pensive: { speed: 0.92, cents: -30, gain: 0.85 },
+  thinking: { speed: 0.95, cents: -15, gain: 0.95 },
+  confused: { speed: 0.97, cents: 30, gain: 0.95 },
+  skeptical: { speed: 0.96, cents: -10, gain: 1.0 },
+  angry: { speed: 1.03, cents: -40, gain: 1.25 },
+  annoyed: { speed: 1.02, cents: -25, gain: 1.12 },
+  determined: { speed: 1.0, cents: -35, gain: 1.15 },
+  disgusted: { speed: 0.96, cents: -30, gain: 1.05 },
+};
+
 interface Piece {
   text: string;
   mood: Mood;
@@ -115,7 +148,11 @@ export class LiveSpeaker implements LiveVoice {
 
   say(text: string, mood: Mood): void {
     const signal = this.abort.signal;
-    const pcm = this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(text, this.persona.voice, signal).catch(() => null);
+    const tone = MOOD_PROSODY[mood];
+    const voice = tone ? { ...this.persona.voice, speed: this.persona.voice.speed * tone.speed } : this.persona.voice;
+    // Sounds ([chuckle], [sigh] ...) and other short pieces said before are ready at once.
+    const cached = this.fillers.get(text);
+    const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(text, voice, signal).catch(() => null);
     this.queue.push({ text, mood, filler: false, pcm });
     this.real += 1;
     this.active = true;
@@ -203,13 +240,30 @@ export class LiveSpeaker implements LiveVoice {
     for (let i = 0; i < pcm.samples.length; i++) ch[i] = (pcm.samples[i] as number) / 32768;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(this.gain as GainNode);
-    // Back to back on the audio clock; a breath after a full sentence; never in the past.
-    const gap = this.endsAt > 0 && SENTENCE_END.test(this.lastText) ? 0.12 : 0;
-    const at = Math.max(ctx.currentTime + 0.02, this.endsAt + gap);
+    // The character's pitch (deeper for a gruff voice); it changes the length by the same ratio.
+    const tone = piece.filler ? undefined : MOOD_PROSODY[piece.mood];
+    // ... and a touch of natural wobble in pitch and pace from one phrase to the next.
+    const wobble = piece.filler ? 0 : (Math.random() - 0.5) * 30;
+    const rate = 2 ** (((this.persona.voice.detune ?? 0) + (tone?.cents ?? 0) + wobble) / 1200);
+    src.playbackRate.value = rate;
+    if (tone && tone.gain !== 1 && this.ctx) {
+      const g = this.ctx.createGain();
+      g.gain.value = tone.gain;
+      src.connect(g);
+      g.connect(this.gain as GainNode);
+    } else src.connect(this.gain as GainNode);
+    // Back to back on the audio clock, with the small irregular pauses of real speech: a varying beat after a full
+    // sentence, a shorter one after a comma; never in the past.
+    const gap = this.endsAt <= 0 ? 0 : SENTENCE_END.test(this.lastText) ? 0.08 + Math.random() * 0.2 : /[,;:—]$/.test(this.lastText.trim()) ? 0.03 + Math.random() * 0.06 : 0;
+    let at = Math.max(ctx.currentTime + 0.02, this.endsAt + gap);
+    // A soft in-breath before a longer stretch of speech after a pause, as people do (not before sounds and whiskers).
+    if (!piece.filler && this.breaths && (this.endsAt <= 0 || gap > 0.15) && piece.text.split(/\s+/).length >= 6) {
+      this.breathe(at);
+      at += 0.22;
+    }
     src.start(at);
     this.playing.add(src);
-    this.endsAt = at + buffer.duration;
+    this.endsAt = at + buffer.duration / rate;
     this.lastText = piece.text;
     this.later((at - ctx.currentTime) * 1000, () => gen === this.generation && this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: piece.filler }));
     src.onended = () => {
@@ -219,6 +273,39 @@ export class LiveSpeaker implements LiveVoice {
   }
 
   private lastText = '';
+  /** Soft in-breaths before longer stretches of speech. */
+  breaths = true;
+
+  /** A quiet in-breath (filtered noise, rising then falling) starting at `at` on the audio clock. */
+  private breathe(at: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.gain) return;
+    const len = Math.floor(ctx.sampleRate * 0.26);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      // Brown-ish noise: breath is mostly low hiss.
+      last = (last + (Math.random() * 2 - 1) * 0.08) * 0.97;
+      ch[i] = last;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1400 + Math.random() * 600;
+    band.Q.value = 0.7;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(0.5, at + 0.12);
+    env.gain.linearRampToValueAtTime(0, at + 0.25);
+    src.connect(band);
+    band.connect(env);
+    env.connect(this.gain);
+    src.start(at);
+    this.playing.add(src);
+    src.onended = () => this.playing.delete(src);
+  }
 
   private finishWhenDone(gen: number): void {
     if (gen !== this.generation || this.playing.size > 0 || this.queue.length > 0 || this.pumping) return;
