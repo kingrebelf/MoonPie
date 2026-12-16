@@ -249,8 +249,9 @@ export class FaceMorph {
         for (let k = 0; k < 10; k++) {
           const mx = this.at(this.dx, x, y) / cw;
           const my = this.at(this.dy, x, y) / ch;
-          x += (gx - mx - x) * 0.7;
-          y += (gy - my - y) * 0.7;
+          const step = k < 8 ? 0.7 : 1;
+          x += (gx - mx - x) * step;
+          y += (gy - my - y) * step;
         }
         this.nx[i] = x;
         this.ny[i] = y;
