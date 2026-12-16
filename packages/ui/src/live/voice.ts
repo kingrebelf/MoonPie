@@ -97,6 +97,13 @@ export class LiveSpeaker implements LiveVoice {
     return this.active;
   }
 
+  /** Only word whiskers are playing (no real answer yet): a new answer can start without cutting them off. */
+  get whiskering(): boolean {
+    return this.active && this.real === 0;
+  }
+
+  private real = 0;
+
   onEvent(listener: (e: VoiceEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -110,15 +117,16 @@ export class LiveSpeaker implements LiveVoice {
     const signal = this.abort.signal;
     const pcm = this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(text, this.persona.voice, signal).catch(() => null);
     this.queue.push({ text, mood, filler: false, pcm });
+    this.real += 1;
     this.active = true;
     void this.pump();
   }
 
-  filler(text: string): void {
+  filler(text: string, mood: Mood = 'listening'): void {
     if (this.active) return;
     const pcm = this.fillers.get(text);
     if (!pcm) return;
-    this.queue.unshift({ text, mood: 'listening', filler: true, pcm: Promise.resolve(pcm) });
+    this.queue.unshift({ text, mood, filler: true, pcm: Promise.resolve(pcm) });
     this.active = true;
     void this.pump();
   }
@@ -142,6 +150,7 @@ export class LiveSpeaker implements LiveVoice {
     this.browserLevel = 0;
     this.endsAt = 0;
     this.active = false;
+    this.real = 0;
     this.pumping = false;
   }
 
@@ -215,6 +224,7 @@ export class LiveSpeaker implements LiveVoice {
     if (gen !== this.generation || this.playing.size > 0 || this.queue.length > 0 || this.pumping) return;
     if (!this.active) return;
     this.active = false;
+    this.real = 0;
     this.endsAt = 0;
     this.emit({ type: 'idle' });
   }
@@ -268,6 +278,8 @@ export interface MicHandlers {
   onSentence(wav: Blob, seconds: number): void;
   /** It was only a noise (too short to be words). */
   onNoise(): void;
+  /** They paused for breath in the middle of talking (still talking). */
+  onPause?(): void;
   /** Loudness 0..1, for a meter. */
   onLevel?(level: number): void;
 }
@@ -314,6 +326,11 @@ export function toWav(chunks: Float32Array[], rate: number): Blob {
 }
 
 /** The sentence detector, without the browser: feed it RMS values per block. Exported for the tests. */
+/** A gap this long inside speech is a breath, not the end of the sentence. */
+const PAUSE_MS = 320;
+/** Only after this much talking does a listener say "mm-hm". */
+const PAUSE_AFTER_MS = 2500;
+
 export class SpeechGate {
   floor = 0.004;
   talking = false;
@@ -322,10 +339,17 @@ export class SpeechGate {
   speechMs = 0;
   constructor(private readonly endSilenceMs = 650) {}
 
-  /** One block of `ms` with loudness `rms`. */
-  feed(rms: number, ms: number, guard: boolean): 'start' | 'end' | null {
-    const factor = guard ? 5 : 2.8;
-    const minimum = guard ? 0.03 : 0.012;
+  private paused = false;
+
+  /**
+   * One block of `ms` with loudness `rms`. `pause` comes once per breath-length gap inside a longer stretch of speech
+   * (the moment a listener says "mm-hm").
+   */
+  feed(rms: number, ms: number, guard: boolean): 'start' | 'end' | 'pause' | null {
+    // The echo guard only matters for starting: once someone talks, the character is quiet (or only says "mm-hm").
+    const guarded = guard && !this.talking;
+    const factor = guarded ? 5 : 2.8;
+    const minimum = guarded ? 0.03 : 0.012;
     const loud = rms > Math.max(minimum, this.floor * factor);
     if (!this.talking) {
       // The floor follows the room while nobody talks (slowly up, quickly down).
@@ -341,10 +365,16 @@ export class SpeechGate {
     }
     this.speechMs += ms;
     this.quietMs = loud ? 0 : this.quietMs + ms;
+    if (loud) this.paused = false;
     if (this.quietMs >= this.endSilenceMs || this.speechMs > 30_000) {
       this.talking = false;
       this.loudMs = 0;
+      this.paused = false;
       return 'end';
+    }
+    if (!this.paused && this.quietMs >= PAUSE_MS && this.speechMs >= PAUSE_AFTER_MS) {
+      this.paused = true;
+      return 'pause';
     }
     return null;
   }
@@ -399,6 +429,8 @@ export class LiveMic {
         this.chunks = [...this.preroll];
         this.preroll = [];
         this.h.onStart();
+      } else if (change === 'pause') {
+        this.h.onPause?.();
       } else if (change === 'end') {
         const speech = this.gate.speechMs;
         const chunks = this.chunks;

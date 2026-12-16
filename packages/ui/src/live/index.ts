@@ -3,7 +3,7 @@ export type { LiveStageProps } from './LiveStage';
 export { LiveFace } from './LiveFace';
 export { LiveDirector, parseFacts, slug } from './director';
 export type { ChatMessage, ChatRequest, LiveBackend, LiveLine, LivePhase, LiveState, LiveVoice, MemoryFact, VoiceEvent } from './director';
-export { MOODS, PERSONAS, WORKER_BRIEF, isMood, personaById, talkerSystem, narratorSystem } from './personas';
+export { MOODS, PERSONAS, WORKER_BRIEF, allWhiskers, isMood, personaById, talkerSystem, narratorSystem } from './personas';
 export type { Mood, Persona, PersonaVoice } from './personas';
 export { TalkParser, parseTalk, parseNarration, speakable } from './protocol';
 export type { TalkOut } from './protocol';

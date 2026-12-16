@@ -13,7 +13,7 @@ import {
 import { Button, Callout, Input, Segmented, StatusPill } from '../components/core';
 import { LiveDirector, type LiveBackend, type LiveState } from './director';
 import { LiveFace } from './LiveFace';
-import { PERSONAS, personaById, type Persona } from './personas';
+import { PERSONAS, allWhiskers, personaById, type Persona } from './personas';
 import { LiveMic, LiveSpeaker, type SpeechFetch } from './voice';
 import type { WorkItem } from './work';
 import './live.css';
@@ -140,7 +140,7 @@ function PersonaPicker({ value, onPick }: { value: string; onPick: (p: Persona) 
     <div className="live-personas" role="radiogroup" aria-label="Character">
       {PERSONAS.map((p) => (
         <button key={p.id} type="button" role="radio" aria-checked={p.id === value} className={clsx('live-persona', p.id === value && 'live-persona--on')} onClick={() => onPick(p)} data-testid={`live-persona-${p.id}`}>
-          <LiveFace persona={p} mood={p.resting === 'bored' ? 'smirk' : p.resting} still columns={56} className="live-persona__face" label={p.name} />
+          <LiveFace persona={p} mood={p.resting === 'bored' ? 'smirk' : p.resting} still columns={64} className="live-persona__face" label={p.name} />
           <span className="live-persona__name">{p.name}</span>
           <span className="live-persona__tag">{p.tagline}</span>
         </button>
@@ -178,7 +178,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       speaker.clearFillers();
       if (director) {
         director.setPersona(p);
-        void speaker.prime(p.fillers);
+        void speaker.prime(allWhiskers(p));
       }
     },
     [director, speaker, storageKey],
@@ -192,7 +192,9 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
         {
           onStart: () => d.bargeIn(),
           onNoise: () => d.heardNothing(),
+          onPause: () => d.paused(),
           onSentence: (wav) => {
+            d.heard();
             transcribing.current?.abort();
             const abort = new AbortController();
             transcribing.current = abort;
@@ -228,7 +230,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     speaker.persona = persona;
     const d = new LiveDirector({ persona, backend, voice: speaker, chattiness: Number(chatty), remember });
     setDirector(d);
-    void speaker.prime(persona.fillers);
+    void speaker.prime(allWhiskers(persona));
     await d.start();
     if (micWanted) await startMic(d);
   }, [backend, chatty, micWanted, persona, remember, speaker, startMic]);

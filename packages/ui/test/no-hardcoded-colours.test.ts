@@ -19,7 +19,6 @@ export const UI_COLOUR_ALLOW: Record<string, string> = {
   'icons/KindBadge.tsx': 'the identity colour of each model kind (same in every palette, like the logo)',
   'decisions/demos/': 'scene paint of the Decisions live demos (a goblin, a lamp glow, a comic panel): same in every palette, like illustrations/',
   'illustrations/': 'scene paint: the pie keeps its brand colours; the night colours go through --mp-il-* (illustrations.test.ts)',
-  'live/face.ts': 'skin, hair and eye paint of the Live mode faces, drawn on a hidden canvas and turned into ASCII art (same in every palette, like illustrations/)',
   'motion/index.tsx': 'starfield defaults used until the computed --mp-star / --mp-gold are read',
 };
 

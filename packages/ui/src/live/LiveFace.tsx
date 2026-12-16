@@ -1,13 +1,13 @@
 /**
- * A live character's face as ASCII art: `FaceRig` draws the shaded face on a hidden canvas every animation frame,
- * `AsciiPainter` turns it into characters about 30 times a second. `level` is read every frame (the loudness of the
- * voice playing now), so the mouth follows the sound with no lag; `mood` changes ease in within about 80 ms.
- * `still` draws one frame (the picker's previews).
+ * A live character's face as ASCII art: `PhotoRig` blends the character's photos (expressions and mouth shapes) on a
+ * hidden canvas every animation frame, and `AsciiPainter` turns that into characters about 30 times a second. `level`
+ * is read every frame (the loudness of the voice playing now), so the mouth follows the sound with no lag; mood
+ * changes cross-fade within about 140 ms. `still` draws one frame (the picker's previews).
  */
 import { useEffect, useRef } from 'react';
 import type { AsciiPalette } from '@moonpie/shared';
 import { AsciiPainter } from '../ascii';
-import { FaceRig } from './face';
+import { PhotoRig, loadSprite } from './photo';
 import type { Mood, Persona } from './personas';
 
 export interface LiveFaceProps {
@@ -28,16 +28,16 @@ export interface LiveFaceProps {
 const FACE_W = 360;
 const ASCII_MS = 33;
 
-export function LiveFace({ persona, mood, level, columns = 120, palette, aspect = 0.82, still = false, className, label }: LiveFaceProps) {
+export function LiveFace({ persona, mood, level, columns = 110, palette, aspect = 0.82, still = false, className, label }: LiveFaceProps) {
   const target = useRef<HTMLCanvasElement>(null);
-  const rig = useRef<FaceRig | null>(null);
+  const rig = useRef<PhotoRig | null>(null);
   const moodRef = useRef(mood);
   moodRef.current = mood;
   const levelRef = useRef(level);
   levelRef.current = level;
 
   useEffect(() => {
-    rig.current = new FaceRig(persona.face);
+    rig.current = new PhotoRig();
   }, [persona]);
 
   useEffect(() => {
@@ -49,22 +49,31 @@ export function LiveFace({ persona, mood, level, columns = 120, palette, aspect 
     const ctx = face.getContext('2d');
     if (!ctx) return;
     const painter = new AsciiPainter();
-    const r = (rig.current ??= new FaceRig(persona.face));
+    const r = (rig.current ??= new PhotoRig());
     const pal = palette ?? persona.palette;
+    let sprite: HTMLImageElement | null = null;
+    let gone = false;
     const paint = (): void => {
       try {
-        painter.paint(face, face.width, face.height, canvas, { palette: pal, columns, aspect, contrast: 2 });
+        painter.paint(face, face.width, face.height, canvas, { palette: pal, columns, aspect, contrast: 1 });
       } catch {
         /* a frame that cannot be drawn: the next one will be */
       }
     };
+    void loadSprite(persona.id)
+      .then((img) => {
+        sprite = img;
+        if (gone || !still) return;
+        r.settle(mood);
+        r.step(0, 0);
+        r.draw(ctx, img, face.width, face.height);
+        paint();
+      })
+      .catch(() => undefined);
     if (still) {
-      r.setMood(mood);
-      // Settle the pose, eyes open, then one picture.
-      for (let i = 0; i < 40; i++) r.step(0.05, 0);
-      r.draw(ctx, face.width, face.height);
-      paint();
-      return;
+      return () => {
+        gone = true;
+      };
     }
     let raf = 0;
     let last = performance.now();
@@ -75,13 +84,16 @@ export function LiveFace({ persona, mood, level, columns = 120, palette, aspect 
       last = now;
       r.setMood(moodRef.current);
       r.step(dt, levelRef.current?.() ?? 0);
-      if (now - lastPaint < ASCII_MS) return;
+      if (!sprite || now - lastPaint < ASCII_MS) return;
       lastPaint = now;
-      r.draw(ctx, face.width, face.height);
+      r.draw(ctx, sprite, face.width, face.height);
       paint();
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
+    };
     // `mood` is read through a ref while moving; a still face redraws when it changes.
   }, [persona, palette, columns, aspect, still, still ? mood : null]);
 
