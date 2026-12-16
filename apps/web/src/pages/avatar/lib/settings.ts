@@ -4,6 +4,9 @@
  * a setting the server adds appears by itself.
  */
 
+import { ASCII_PALETTES } from '@moonpie/shared';
+import type { AsciiPalette } from '@moonpie/shared';
+
 export type AvatarSettings = Record<string, unknown>;
 export type Option = [value: string, label: string];
 
@@ -54,6 +57,16 @@ export function formatRange(field: { step: number; unit?: string }, value: unkno
   return text + (field.unit ?? '');
 }
 
+/**
+ * Saved settings from before the ASCII feel existed (no `ascii_detail` key) keep everything but the feel: ASCII became
+ * the default on 2026-12-16, so a page that was left on the old default ("natural") switches to it once.
+ */
+export function adoptAsciiDefault(saved: unknown): unknown {
+  if (typeof saved !== 'object' || saved === null || 'ascii_detail' in saved) return saved;
+  const old = saved as AvatarSettings;
+  return old['feel'] === undefined || old['feel'] === 'natural' ? { ...old, feel: 'ascii' } : saved;
+}
+
 /** Saved settings laid over the server's defaults; keys the server no longer knows are dropped. */
 export function mergeSettings(defaults: AvatarSettings, saved: unknown): AvatarSettings {
   const out: AvatarSettings = { ...defaults };
@@ -66,6 +79,7 @@ export function mergeSettings(defaults: AvatarSettings, saved: unknown): AvatarS
 
 /** The picture "feel" filters of the legacy page. */
 export const FEEL_FILTERS: Record<string, string> = {
+  ascii: '',
   natural: '',
   warm: 'sepia(.22) saturate(1.15) hue-rotate(-8deg)',
   cool: 'saturate(.95) hue-rotate(14deg) brightness(1.03)',
@@ -79,14 +93,22 @@ export const FEEL_FILTERS: Record<string, string> = {
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** CSS for the picture from the Look settings (feel, brightness, contrast, colour, zoom, shift, mirror). */
-export function pictureStyle(s: AvatarSettings): { filter: string; transform: string; vignette: number; scanlines: boolean } {
+/** The ASCII feel: the face redrawn live as photorealistic ASCII art (@moonpie/ui/ascii). Null for the other feels. */
+export interface AsciiLook {
+  palette: AsciiPalette;
+  columns: number;
+}
+
+export function pictureStyle(s: AvatarSettings): { filter: string; transform: string; vignette: number; scanlines: boolean; ascii: AsciiLook | null } {
   const zoom = num(s['zoom'], 100) / 100;
+  const palette = String(s['ascii_palette'] ?? 'cyan');
   const filter = `${FEEL_FILTERS[String(s['feel'] ?? 'natural')] ?? ''} brightness(${num(s['brightness'], 100)}%) contrast(${num(s['contrast'], 100)}%) saturate(${num(s['saturation'], 100)}%)`.trim();
   return {
     filter,
     transform: `translateY(${-num(s['shift_y'], 0)}%) scale(${(s['mirror'] === true ? -1 : 1) * zoom}, ${zoom})`,
     vignette: num(s['vignette'], 0) / 100,
     scanlines: s['feel'] === 'retro',
+    ascii: s['feel'] === 'ascii' ? { palette: (ASCII_PALETTES as readonly string[]).includes(palette) ? (palette as AsciiPalette) : 'cyan', columns: num(s['ascii_detail'], 120) } : null,
   };
 }
 

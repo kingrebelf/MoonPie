@@ -155,6 +155,12 @@ class ImageWorker(Worker):
         elif op == "derive":
             if spec["rotate"] % 90:
                 raise SpecError("rotate must be a multiple of 90", field="rotate")
+        elif op == "ascii":
+            import ascii_art
+            if spec["palette"] not in ascii_art.PALETTES:
+                raise SpecError(f"palette must be one of {', '.join(ascii_art.PALETTES)}", field="palette")
+            if not ascii_art.MIN_COLUMNS <= spec["columns"] <= ascii_art.MAX_COLUMNS:
+                raise SpecError(f"columns must be {ascii_art.MIN_COLUMNS} to {ascii_art.MAX_COLUMNS}", field="columns")
         return spec
 
     # ------------------------------------------------------------------ jobs
@@ -298,6 +304,19 @@ class ImageWorker(Worker):
         ctx.add_output("image.png", "image", width=image.width, height=image.height)
         return {"kind": "edit-tool", "width": image.width, "height": image.height,
                 "has_alpha": image.mode in {"RGBA", "LA"}}
+
+    def op_ascii(self, spec, ctx):
+        """POST /v1/images/{id}/ascii: the picture as photorealistic ASCII art (ascii_art.py), PNG plus the text."""
+        import ascii_art
+        from PIL import ImageOps
+        image = ImageOps.exif_transpose(self._open(ctx, spec["source"]))
+        picture, text, columns, rows = ascii_art.render(image, spec["columns"], spec["palette"], spec["contrast"])
+        picture.save(ctx.path("image.png"))
+        ctx.path("ascii.txt").write_text(text, encoding="utf-8")
+        ctx.add_output("image.png", "image", width=picture.width, height=picture.height)
+        ctx.add_output("ascii.txt", "text")
+        return {"kind": "ascii", "width": picture.width, "height": picture.height, "columns": columns, "rows": rows,
+                "palette": spec["palette"]}
 
     def op_thumb(self, spec, ctx):
         """Legacy GET /v1/images/{id}/thumb: 512-px JPEG, quality 84, alpha composited on (46, 51, 60)."""

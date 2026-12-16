@@ -36,6 +36,8 @@ and the side panel lists every change as a green chip.
 Nothing is sent until you save. If the server refuses the edit (for example a crop outside the picture), the editor
 says why and keeps your changes.
 
+To redraw a picture with characters instead, use **ASCII art** next to the editor: [ASCII art](ASCII-ART.md).
+
 ## For scripts
 
 The editor calls `POST /v1/images/{id}/derive` with only what changes, in this order on the server: crop (in the

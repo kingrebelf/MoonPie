@@ -12,7 +12,7 @@ import type {
   SoundPeaks, StudioId, StudioInfo,
 } from '../types';
 import { JOB_ID_PREFIX, STUDIO_JOB_KINDS, VIDEO_EXTEND_OVERLAP, VIDEO_JOIN_LIMITS, extendInfoOf, videoFramesFor } from '../types';
-import { MAX_NARRATION_CHARS, narrationLines, parseSpeechScript, planNarration } from '@moonpie/shared';
+import { ASCII_COLUMNS, ASCII_PALETTES, MAX_NARRATION_CHARS, asciiSize, narrationLines, parseSpeechScript, planNarration } from '@moonpie/shared';
 import { animatedSvg, makeGlb, svgArt, synthWav } from './media';
 import type { GlbResult, WavResult } from './media';
 import { makeRng } from './rng';
@@ -1160,6 +1160,22 @@ export function registerJobs(router: Router, world: World, flags: MockFlags): vo
     }
     const own = typeof name === 'string' && name ? name : source.name ? `${source.name} (edited)`.slice(0, 80) : null;
     const rec = make({ kind: 'image', op: 'derive', params: { ...source.params, width: w, height: h }, name: own, parent_id: source.id, seed: source.seed, width: w, height: h, metaKind: 'edit-tool', instant: true });
+    rec.loadAt = rec.runAt = rec.endAt = rec.created;
+    return json(view(rec), 201);
+  });
+  // Photorealistic ASCII art into a new library image (CPU, answered when done). The mock keeps the source's picture.
+  on('POST', '/v1/images/:id/ascii', (ctx, scope) => {
+    const source = finished(image(ctx, scope));
+    const b = ctx.body;
+    const columns = b['columns'] ?? ASCII_COLUMNS.default;
+    if (typeof columns !== 'number' || !Number.isInteger(columns) || columns < ASCII_COLUMNS.min || columns > ASCII_COLUMNS.max) throw unprocessable(`columns must be a whole number from ${ASCII_COLUMNS.min} to ${ASCII_COLUMNS.max}`);
+    const palette = b['palette'] ?? 'cyan';
+    if (typeof palette !== 'string' || !(ASCII_PALETTES as readonly string[]).includes(palette)) throw unprocessable(`palette must be one of ${ASCII_PALETTES.join(', ')}`);
+    const name = b['name'];
+    if (name !== undefined && name !== null && (typeof name !== 'string' || name.length > 80)) throw unprocessable('name must be a string of at most 80 characters');
+    const size = asciiSize(source.width ?? 1024, source.height ?? 1024, columns);
+    const own = typeof name === 'string' && name ? name : source.name ? `${source.name} (ASCII)`.slice(0, 80) : null;
+    const rec = make({ kind: 'image', op: 'ascii', params: { ...source.params, columns, palette, source_id: source.id, width: size?.width, height: size?.height }, name: own, parent_id: source.id, seed: source.seed, width: size?.width, height: size?.height, metaKind: 'ascii', instant: true });
     rec.loadAt = rec.runAt = rec.endAt = rec.created;
     return json(view(rec), 201);
   });

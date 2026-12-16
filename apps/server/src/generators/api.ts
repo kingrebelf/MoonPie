@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FACE_PRESETS_3D, TEXTURE_SIZES_3D, VOICE_ENGINES, type JobKind, type JobState, type Scope } from '@moonpie/shared';
+import { ASCII_COLUMNS, ASCII_CONTRAST, ASCII_PALETTES, asciiSize, FACE_PRESETS_3D, TEXTURE_SIZES_3D, VOICE_ENGINES, type JobKind, type JobState, type Scope } from '@moonpie/shared';
 import { principalActor, principalAllows, type Principal } from '../auth/principal.js';
 import { ownerViewOf } from './owner-view.js';
 import type { AppContext } from '../context.js';
@@ -574,6 +574,33 @@ export class Api {
     const derived = await this.derive(this.caller(rc, principal), record, 'image', 'derive', spec, { hidden: false, kind: 'image', public: { ...record.params.public }, meta: { name, favorite: false, kind: 'edit-tool' } }, 120_000);
     void rc.reply.code(201);
     return this.render(studio, derived);
+  }
+
+  /**
+   * `POST /v1/images/{id}/ascii`: a new library image, the picture redrawn as photorealistic ASCII art (the image
+   * worker's CPU op `ascii`), with its characters as `ascii.txt`. Waits for it, like derive.
+   */
+  async imageAscii(rc: RouteContext, principal: Principal, studio: Studio | null): Promise<Record<string, unknown>> {
+    const record = this.image(principal, p(rc, 'id'));
+    const source = this.imageFile(record);
+    const input = body(rc);
+    const columns = input.columns ?? ASCII_COLUMNS.default;
+    if (typeof columns !== 'number' || !Number.isInteger(columns) || columns < ASCII_COLUMNS.min || columns > ASCII_COLUMNS.max) throw new ApiError(422, 'invalid_request', `columns must be a whole number from ${ASCII_COLUMNS.min} to ${ASCII_COLUMNS.max}`);
+    const palette = input.palette ?? 'cyan';
+    if (typeof palette !== 'string' || !(ASCII_PALETTES as readonly string[]).includes(palette)) throw new ApiError(422, 'invalid_request', `palette must be one of ${ASCII_PALETTES.join(', ')}`);
+    const contrast = input.contrast ?? ASCII_CONTRAST.default;
+    if (typeof contrast !== 'number' || !Number.isFinite(contrast) || contrast < ASCII_CONTRAST.min || contrast > ASCII_CONTRAST.max) throw new ApiError(422, 'invalid_request', `contrast must be a number from ${ASCII_CONTRAST.min} to ${ASCII_CONTRAST.max}`);
+    if (input.name !== undefined && input.name !== null && (typeof input.name !== 'string' || input.name.length > 80)) throw new ApiError(422, 'invalid_request', 'name must be a string of at most 80 characters');
+    const parentName = record.params.meta.name;
+    const name = typeof input.name === 'string' && input.name ? input.name : typeof parentName === 'string' && parentName ? `${parentName} (ASCII)`.slice(0, 80) : null;
+    const own = { width: Number(record.params.result.width ?? record.params.public.width) || 0, height: Number(record.params.result.height ?? record.params.public.height) || 0 };
+    const size = asciiSize(own.width, own.height, columns);
+    const pub = record.params.public;
+    const publicParams = { ...(typeof pub.prompt === 'string' ? { prompt: pub.prompt } : {}), columns, palette, contrast, source_id: record.id, ...(size ? { width: size.width, height: size.height } : {}) };
+    const spec = { source: { path: source }, columns, palette, contrast };
+    const made = await this.derive(this.caller(rc, principal), record, 'image', 'ascii', spec, { hidden: false, kind: 'image', public: publicParams, meta: { name, favorite: false, kind: 'ascii' } }, 120_000);
+    void rc.reply.code(201);
+    return this.render(studio, made);
   }
 
   /**

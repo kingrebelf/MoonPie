@@ -940,7 +940,7 @@ All on `F`, `P`, with the scope of the kind.
 
 | Kind | Routes |
 |---|---|
-| Images | GET `/v1/images?q=&favorites=&kind=&limit=&offset=` (library), DELETE `/v1/images` (`{"ids"}`), PATCH and DELETE `/v1/images/{id}`, GET `/v1/images/{id}/thumb`, GET `/v1/images/{id}/file?format=&width=&height=&quality=&filename=&download=`, POST `/v1/images/{id}/cutout`, POST `/v1/images/upscale` (`{image_id, scale}`), POST `/v1/images/{id}/derive`, POST `/v1/images/{id}/to-3d` (needs `3d` as well) |
+| Images | GET `/v1/images?q=&favorites=&kind=&limit=&offset=` (library), DELETE `/v1/images` (`{"ids"}`), PATCH and DELETE `/v1/images/{id}`, GET `/v1/images/{id}/thumb`, GET `/v1/images/{id}/file?format=&width=&height=&quality=&filename=&download=`, POST `/v1/images/{id}/cutout`, POST `/v1/images/upscale` (`{image_id, scale}`), POST `/v1/images/{id}/derive`, POST `/v1/images/{id}/ascii`, POST `/v1/images/{id}/to-3d` (needs `3d` as well) |
 | 3D | GET `/v1/engines`, GET `/v1/jobs/{id}/glb`, GET `/v1/jobs/{id}/geometry`, POST `/v1/jobs/{id}/preview`, POST `/v1/jobs/{id}/export/{fmt}`, GET `/v1/exports/{id}`, GET `/v1/exports/{id}/download`, POST `/v1/jobs/{id}/segment`, GET and DELETE `/v1/jobs/{id}/parts`, PUT `/v1/jobs/{id}/thumb` (save a render as the thumbnail: a raw image body, at most 400000 bytes), GET `/v1/jobs/{id}/input/{index}` |
 | Sound | GET `/v1/jobs/{id}/audio?format=` (`wav`, `flac`, `mp3`, `ogg`; songs also `m4a`, with the cover embedded), POST `/v1/jobs/{id}/clip`, GET `/v1/jobs/{id}/peaks` |
 | Video | GET `/v1/jobs/{id}/video`, GET `/v1/jobs/{id}/poster`, GET `/v1/jobs/{id}/last-frame`, GET `/v1/jobs/{id}/inputs/{name}`, POST `/v1/jobs/{id}/extend`, GET `/v1/jobs/{id}/sequence`, POST `/v1/videos/join` (see [VIDEO-EXTEND.md](VIDEO-EXTEND.md)) |
@@ -962,6 +962,14 @@ in source pixels, at least 8 each, inside the picture), `rotate` (degrees clockw
 `flip_y`, `width` / `height` (16 to 8192; a missing side follows the proportions), `name` (up to 80; default
 "<source name> (edited)"). The steps run in that order: crop, rotate, flip, resize. The result is a PNG; fetch another
 format with `/file?format=`. The Studio's image editor uses it ([Image editor](IMAGE-EDITOR.md)).
+
+`POST /v1/images/{id}/ascii` redraws one of your pictures as photorealistic ASCII art, on the CPU, and answers **201**
+with the finished new library image (`kind` `image`, `meta.kind` `ascii`, `parent_id` the source). Body, every field
+optional: `columns` (characters across, 40 to 400, default 160; each character is 8 x 14 px, so 160 columns make a
+1280 px wide picture and the rows follow the picture's shape), `palette` (`cyan`, the default, `green`, `amber`,
+`white`, `paper` for dark characters on a light page, or `color` for the picture's own colours), `contrast` (1 to 3,
+default 1.6: how hard edges inside a character are sharpened) and `name` (default "<source name> (ASCII)"). The
+characters themselves are the job's `ascii.txt` (`GET /v1/jobs/{id}/files/ascii.txt`). See [ASCII art](ASCII-ART.md).
 
 `POST /v1/jobs/{id}/clip` works on a finished sound **or song** of yours and saves a new library item of the same kind
 (answer **201**, the finished job; its `parent_id` is the source, which is left as it was). Body: `start` and `end`
@@ -2526,7 +2534,7 @@ What each studio has under `/api/studio/v1`: the job routes (`/jobs`, `/jobs/{id
 
 | Studio | Also |
 |---|---|
-| `images` | Every `/images...` route of the unified surface (`generations`, `cutout`, the library, `file`, `thumb`, `derive`, `to-3d`) |
+| `images` | Every `/images...` route of the unified surface (`generations`, `cutout`, the library, `file`, `thumb`, `derive`, `ascii`, `to-3d`) |
 | `3d` | `/assets`, `/engines`, `/exports/{id}`, `/exports/{id}/download`, `/jobs/{id}/glb` \| `geometry` \| `preview` \| `export/{fmt}` \| `segment` \| `parts` \| `input/{index}` |
 | `sound` | `/sounds`, `/jobs/{id}/audio` \| `clip` \| `peaks` |
 | `video` | `/videos`, `/jobs/{id}/video` \| `poster` \| `last-frame` \| `inputs/{name}` |

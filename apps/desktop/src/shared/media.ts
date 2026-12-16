@@ -11,7 +11,7 @@ import type { SweepCreated, SweepSummary, SweepTidyResult, SweepView, TranslateO
 import { SWEEP_KINDS, SWEEP_MAX_AXES, SWEEP_MAX_VALUES, SWEEP_PARAMS } from '@moonpie/shared';
 import type { AvatarState, BuiltinVoice, CapabilitiesResponse, CapabilityEntry, CapabilityKind, DecisionsResponse, DecisionsStatus, EngineList, JobCreated, JobList, JobView, MediaProgressData, MediaResultMeta, MusicEngineList, MusicLyrics, SpeechParamSpec, VoiceCreated, VoiceEngineInfo, VoiceLibraryEntry, VoiceLimits } from '@moonpie/shared';
 import type { MusicMixView, VoiceGuideStep, VoiceModelInfo, VoiceProfile, VoiceProfileLimits, VoiceSample } from '@moonpie/shared';
-import { MIX_LIMITS, MIX_STEM_NAMES } from '@moonpie/shared';
+import { ASCII_COLUMNS, ASCII_CONTRAST, ASCII_PALETTES, MIX_LIMITS, MIX_STEM_NAMES } from '@moonpie/shared';
 import type { BulkDeleteResult, BulkDownloadResult, BulkResult } from './gallery.js';
 import { EMOTION_PRESETS, INDEXTTS_EMOTIONS, MEDIA_TOOL_NAMES, SPEECH_PARAMS, SPEECH_SAMPLE_RATES, VOICE_ENGINES } from '@moonpie/shared';
 
@@ -358,6 +358,15 @@ export const StudioDeriveSchema = z.object({
   download: z.object({ format: z.enum(['png', 'jpg', 'webp']), quality: z.number().int().min(40).max(100) }).optional(),
 });
 
+/** "ASCII art" (`studio.ascii`): the body of `POST /v1/images/{id}/ascii` (ranges: @moonpie/shared ascii-art). */
+export const StudioAsciiSchema = z.object({
+  jobId,
+  columns: z.number().int().min(ASCII_COLUMNS.min).max(ASCII_COLUMNS.max).optional(),
+  palette: z.enum(ASCII_PALETTES).optional(),
+  contrast: z.number().min(ASCII_CONTRAST.min).max(ASCII_CONTRAST.max).optional(),
+  name: z.string().max(80).nullable().optional(),
+});
+
 /**
  * `POST /v1/music/stems` (`MusicStemsRequest`): split a finished song (`job_id`) or an uploaded recording (`audio`,
  * a data URL of up to 96 MB) into vocals and backing track. Exactly one of the two.
@@ -454,6 +463,8 @@ export const mediaApi = {
   'studio.translate': ch<JobCreated>()(TranslateSchema),
   /** A bigger copy of a finished picture (2x to 8x, long side up to 8192 px): a new image job. */
   'studio.upscale': ch<JobCreated>()(z.object({ job_id: jobId, scale: z.number().gt(1).max(8) })),
+  /** The picture redrawn as photorealistic ASCII art (`POST /v1/images/{id}/ascii`): a new image, already finished. */
+  'studio.ascii': ch<JobView>()(StudioAsciiSchema),
   /** Split a song or a recording into vocals and backing track: a new song job with both stems. */
   'studio.musicStems': ch<JobCreated>()(MusicStemsRequestSchema),
   /** Upgrade a song's cover, or paint a new one (docs/MUSIC.md "Cover art"; the web Studio has the full cover studio). */

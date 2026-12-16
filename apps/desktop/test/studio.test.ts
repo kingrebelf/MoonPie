@@ -88,6 +88,7 @@ beforeAll(async () => {
     if (url === '/v1/exports/exp_1/download') return res.writeHead(200, { 'content-type': 'model/obj', 'content-disposition': 'attachment; filename="moon.obj"' }).end('o moon');
     if (url === '/v1/images/img_src/derive' && req.method === 'POST') return json(201, { id: 'img_ed', kind: 'image', state: 'succeeded', name: 'Pie (edited)', params: {}, metadata: { width: 32, height: 64 }, files: [], outputs: ['image.png'] });
     if (url === '/v1/images/img_x/derive') return json(404, { error: { code: 'not_found', message: 'Unknown image id' } });
+    if (url === '/v1/images/img_src/ascii' && req.method === 'POST') return json(201, { id: 'img_asc', kind: 'image', op: 'ascii', state: 'succeeded', name: 'Pie (ASCII)', params: {}, metadata: { width: 1280, height: 1274 }, files: [], outputs: ['image.png', 'ascii.txt'] });
     if (url === '/v1/jobs/img_ed/result') return res.writeHead(200, { 'content-type': 'image/png' }).end(PNG);
     if (url === '/v1/images/img_ed/file?format=webp&quality=80') return res.writeHead(200, { 'content-type': 'image/webp' }).end(Buffer.from('RIFF'));
     if (url === '/v1/jobs/img_x') return json(404, { error: { code: 'not_found', message: 'Unknown job' } });
@@ -254,6 +255,18 @@ describe('StudioService', () => {
     expect(schema.safeParse({ jobId: 'img_1', width: 9000 }).success).toBe(false);
     expect(schema.safeParse({ jobId: 'img_1', crop: [0, 0, 4, 4] }).success).toBe(false);
     expect(schema.safeParse({ jobId: 'img_1', download: { format: 'gif', quality: 90 } }).success).toBe(false);
+  });
+  it('redraws a picture as ASCII art on the server, and checks the options first', async () => {
+    const { studio } = services();
+    seen.length = 0;
+    expect(await studio.ascii({ jobId: 'img_src', columns: 120, palette: 'green', contrast: 2, name: null })).toMatchObject({ id: 'img_asc', op: 'ascii' });
+    expect(seen[0]).toMatchObject({ method: 'POST', url: '/v1/images/img_src/ascii', body: { columns: 120, palette: 'green', contrast: 2, name: null } });
+    const { mediaApi } = await import('../src/shared/media');
+    const schema = mediaApi['studio.ascii'].schema;
+    expect(schema.safeParse({ jobId: 'img_1' }).success).toBe(true);
+    expect(schema.safeParse({ jobId: 'img_1', columns: 10 }).success).toBe(false);
+    expect(schema.safeParse({ jobId: 'img_1', palette: 'pink' }).success).toBe(false);
+    expect(schema.safeParse({ jobId: 'img_1', contrast: 4 }).success).toBe(false);
   });
   it('passes the server error on in one sentence', async () => {
     const { studio } = services();

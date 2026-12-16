@@ -6,7 +6,11 @@
  * language model or the page (roles, moods, styles, trait words, the prompt builder, the glance prompt, the presets)
  * is copied verbatim; `test/generators/avatar-parity.test.ts` compares them with the legacy file when it is readable.
  * Do not reword anything here: the prompts were tuned against the model.
+ *
+ * Deliberate additions since the port (2026-12-16): the "ASCII" feel, now the default, and its two settings
+ * (`ascii_palette`, `ascii_detail`). They only change how the page draws the face; the parity test leaves them out.
  */
+import { ASCII_PALETTE_LABELS, ASCII_PALETTES } from '@moonpie/shared';
 
 type Dict = Record<string, unknown>;
 
@@ -76,7 +80,7 @@ export const LENGTHS: Record<string, [string, number]> = {
 };
 export const LANGUAGES: Record<string, string> = { auto: 'Same as the user', English: 'English', Spanish: 'Spanish', French: 'French', Italian: 'Italian', Portuguese: 'Portuguese', Hindi: 'Hindi' };
 export const LISTEN: Record<string, string> = { '': 'Detect', en: 'English', es: 'Spanish', fr: 'French', it: 'Italian', pt: 'Portuguese', hi: 'Hindi', de: 'German' };
-export const FEELS: Record<string, string> = { natural: 'Natural', warm: 'Warm', cool: 'Cool', film: 'Film', noir: 'Noir', neon: 'Neon', retro: 'Retro TV', dream: 'Dream' };
+export const FEELS: Record<string, string> = { ascii: 'ASCII', natural: 'Natural', warm: 'Warm', cool: 'Cool', film: 'Film', noir: 'Noir', neon: 'Neon', retro: 'Retro TV', dream: 'Dream' };
 
 function opts(d: Record<string, string | [string, ...unknown[]]>): [string, string][] {
   return Object.entries(d).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]);
@@ -92,7 +96,9 @@ export const SCHEMA: { id: string; title: string; fields: Dict[] }[] = [
     title: 'Look',
     fields: [
       { key: 'look', label: 'Face', type: 'look', default: 'maya', help: 'Pick a face, or add your own front-facing picture or short clip of one person.' },
-      { key: 'feel', label: 'Feel', type: 'chips', options: opts(FEELS), default: 'natural' },
+      { key: 'feel', label: 'Feel', type: 'chips', options: opts(FEELS), default: 'ascii', help: 'ASCII redraws the face live as photorealistic ASCII art, from any face you add; the others are colour looks over the real picture.' },
+      { key: 'ascii_palette', label: 'ASCII colours', type: 'chips', options: ASCII_PALETTES.map((p) => [p, ASCII_PALETTE_LABELS[p]]), default: 'cyan', show: { feel: 'ascii' } },
+      { ...rng('ascii_detail', 'ASCII detail', 60, 220, 10, 120, ' columns', 'Characters across the face. More shows finer detail; fewer looks more like text.'), show: { feel: 'ascii' } },
       { key: 'frame', label: 'Frame', type: 'seg', default: 'card', options: [['card', 'Card'], ['circle', 'Circle'], ['full', 'Full']] },
       { key: 'expressions', label: 'Show emotion on its face', type: 'toggle', default: true, help: 'It picks an expression for each answer: neutral, happy, serious, surprised or sad. Faces made from a clip have one expression.' },
       { key: 'resting', label: 'Resting expression', type: 'chips', default: 'neutral', options: [['neutral', 'Neutral'], ['happy', 'Happy'], ['serious', 'Serious'], ['surprised', 'Surprised'], ['sad', 'Sad']] },

@@ -22,6 +22,7 @@ export { MediaResultCard, type MediaResultCardProps } from './MediaResultCard';
 export { MediaProgressCard, type MediaProgressCardProps } from './MediaProgressCard';
 export { useResolvedUrl, type ResolvedUrl } from './useResolvedUrl';
 export { AspectGlyph, ImageEditor, OrientationGlyph, type ImageEditFormat, type ImageEditSave, type ImageEditorProps } from './ImageEditor';
+export { AsciiArtDialog, type AsciiArtDialogProps } from './AsciiArtDialog';
 export {
   ASPECTS as IMAGE_EDIT_ASPECTS, EMPTY_EDIT as EMPTY_IMAGE_EDIT, body as imageEditBody, describe as describeImageEdit, outputSize as imageEditOutputSize,
   problem as imageEditProblem, type AspectPreset, type DeriveBody, type EditState as ImageEditState,

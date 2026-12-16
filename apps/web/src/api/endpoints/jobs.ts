@@ -9,7 +9,7 @@
 import type { CapabilitiesResponse } from '@moonpie/shared';
 import type { JobCallbackRedeliver, OwnerView, TranslateOptions, TranslatePreview, TranslateRequest, MusicMix, MusicMixView, CoverRequest, SongCover } from '@moonpie/shared';
 import type {
-  AssetRequest, CutoutRequest, UpscaleRequest, EngineList, ImageLibrary, ImageRequest, JobCreated, JobDeleted, JobKind, JobList,
+  AssetRequest, CutoutRequest, UpscaleRequest, AsciiRequest, EngineList, ImageLibrary, ImageRequest, JobCreated, JobDeleted, JobKind, JobList,
   JobPatch, JobState, JobStreamEvent, JobView, MusicEditRequest, MusicEngineList, MusicLyrics, MusicLyricsRequest, MusicRequest, MusicStemsRequest, MusicVoiceRequest, SoundPeaks, SoundRequest, SpeechRequest, StudioInfo, VideoRequest, NarrationRequest, SpeechStreamEvent,
 } from '@moonpie/shared';
 import { parseSSE } from '../sse';
@@ -170,6 +170,8 @@ export const studio = {
    * defaults to "<source name> (edited)". Needs the `images` scope.
    */
   imageDerive: (id: string, body: ImageDeriveRequest, o?: CallOptions) => post<JobView>(path(ROUTES.imageDerive, { id }), body, o),
+  /** A new library image: the picture redrawn as photorealistic ASCII art (CPU, answers 201 when done). */
+  imageAscii: (id: string, body: AsciiRequest, o?: CallOptions) => post<JobView>(path(ROUTES.imageAscii, { id }), body, o),
   asset3d: (body: AssetRequest, o?: CallOptions) => post<JobCreated>(ROUTES.assets, body, o),
   engines: (o?: CallOptions) => get<EngineList>(ROUTES.engines, o),
   /** `GET /v1/capabilities`: installed generators and their engines (the Image Studio's model picker). */

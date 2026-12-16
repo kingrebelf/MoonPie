@@ -5,6 +5,9 @@ voice, and get a video of you saying it, with your look, your gestures and your 
 **Avatar** tab, under **Talking videos** (the live conversation is next to it), in the desktop app's Studio, and in the
 API (`/v1/avatars/profiles*`, `/v1/avatars/videos*`, scope `avatar`: [API](API.md#avatar-studio-profiles-and-talking-videos)).
 
+The live avatar draws its face as photorealistic ASCII art by default (Look → Feel → ASCII, on any face): see
+[ASCII art](ASCII-ART.md).
+
 ## Two tiers
 
 | | Live | Prerecorded |

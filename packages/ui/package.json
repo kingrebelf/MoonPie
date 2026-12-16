@@ -29,6 +29,7 @@
     "./studio/recording-kit": "./src/studio/RecordingKit.tsx",
     "./transcript-find": "./src/transcript-find/index.ts",
     "./follow": "./src/follow/index.tsx",
+    "./ascii": "./src/ascii/index.ts",
     "./studio/multiview.css": "./src/studio/multiview.css",
     "./schedules": "./src/schedules/index.ts",
     "./schedules/schedules.css": "./src/schedules/schedules.css",
