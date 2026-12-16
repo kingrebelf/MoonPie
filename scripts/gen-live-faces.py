@@ -7,8 +7,9 @@ person in 16 expressions, in this order, row by row):
   sad, angry, excited, side-eye.
 
 Output: packages/ui/src/live/faces/<id>.webp, the same 4x4 grid cropped to head and shoulders (width/height 0.82, the
-live face's shape) with every cell shifted so the face sits where it does in the neutral cell (the sheets' eye lines
-wander by a few pixels, which would make the face jump when the animation switches cells).
+live face's shape) with every cell resized and shifted so the head is the size it is in the neutral cell and sits
+where it does there (the sheets draw the head a few percent larger or smaller from cell to cell and their eye lines
+wander by a few pixels, which would make the face swell and jump when the animation switches cells).
 
 Run: python3 scripts/gen-live-faces.py
 """
@@ -54,6 +55,64 @@ def shift_to(ref: np.ndarray, img: np.ndarray) -> tuple[int, int]:
     if dx > c.shape[1] // 2:
         dx -= c.shape[1]
     return int(np.clip(dy, -MAX_SHIFT, MAX_SHIFT)), int(np.clip(dx, -MAX_SHIFT, MAX_SHIFT))
+
+
+SCALES = [round(0.90 + 0.01 * i, 2) for i in range(21)]  # 0.90 .. 1.10
+
+
+def scaled(img: np.ndarray, scale: float) -> np.ndarray:
+    """`img` (grey or RGB) made `scale` times as large about its middle, on a canvas of the same size; the room that
+    opens up round a smaller picture is filled with the picture's own edge colour (the background)."""
+    if scale == 1:
+        return img
+    h, w = img.shape[:2]
+    cx, cy = w / 2, h / 2
+    # PIL's affine maps output to input coordinates.
+    coeffs = (1 / scale, 0, cx - cx / scale, 0, 1 / scale, cy - cy / scale)
+    if img.ndim == 2:
+        fill = float(np.median(np.concatenate([img[:4].ravel(), img[:, :4].ravel(), img[:, -4:].ravel()])))
+        return np.asarray(Image.fromarray(img.astype(np.float32), 'F').transform((w, h), Image.AFFINE, coeffs, Image.BICUBIC, fillcolor=fill), dtype=np.float32)
+    bg = np.median(np.concatenate([img[:6].reshape(-1, 3), img[:, :6].reshape(-1, 3), img[:, -6:].reshape(-1, 3)]), axis=0)
+    pic = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).transform((w, h), Image.AFFINE, coeffs, Image.BICUBIC, fillcolor=tuple(int(v) for v in bg))
+    return np.asarray(pic, dtype=np.float32)
+
+
+def fit(ref: np.ndarray, img: np.ndarray) -> float:
+    """How alike the top of the head and the eyes are (1: the same), as normalised correlation."""
+    h = ref.shape[0]
+    a = ref[: int(h * 0.55)]
+    b = img[: int(h * 0.55)]
+    a = a - a.mean()
+    b = b - b.mean()
+    return float((a * b).sum() / (np.sqrt((a * a).sum() * (b * b).sum()) + 1e-9))
+
+
+def moved(img: np.ndarray, dy: int, dx: int) -> np.ndarray:
+    out = np.empty_like(img)
+    out[:] = np.median(img[:4])
+    h, w = img.shape
+    ys, yd = (slice(0, h - dy), slice(dy, h)) if dy >= 0 else (slice(-dy, h), slice(0, h + dy))
+    xs, xd = (slice(0, w - dx), slice(dx, w)) if dx >= 0 else (slice(-dx, w), slice(0, w + dx))
+    out[yd, xd] = img[ys, xs]
+    return out
+
+
+def align_to(ref: np.ndarray, img: np.ndarray) -> tuple[float, int, int]:
+    """The size and the move (scale, dy, dx) that put the head in `img` where it is in `ref`. The sheets draw the same
+    person a few percent larger or smaller from cell to cell; with a move alone the face swells and shrinks whenever
+    the expression changes. A different size is only taken when it clearly fits better than the size as drawn."""
+    best = (1.0, *shift_to(ref, img))
+    plain = fit(ref, moved(img, best[1], best[2]))
+    top = plain
+    for s in SCALES:
+        if s == 1:
+            continue
+        g = scaled(img, s)
+        dy, dx = shift_to(ref, g)
+        f = fit(ref, moved(g, dy, dx))
+        if f > top:
+            top, best = f, (s, dy, dx)
+    return best if top > plain + 0.01 else (1.0, *shift_to(ref, img))
 
 
 def tone(img: Image.Image) -> Image.Image:
@@ -138,8 +197,9 @@ def main() -> None:
         out = Image.new('RGB', (CELL_W * 4, CELL_H * (len(cells) // 4)))
         shifts = []
         for i, cell in enumerate(cells):
-            dy, dx = (0, 0) if i == 0 else shift_to(ref, gray(cell))
-            shifts.append((dy, dx))
+            scale, dy, dx = (1.0, 0, 0) if i == 0 else align_to(ref, gray(cell))
+            shifts.append((scale, dy, dx))
+            cell = scaled(cell, scale)
             bg = np.median(np.concatenate([cell[:6].reshape(-1, 3), cell[:, :6].reshape(-1, 3), cell[:, -6:].reshape(-1, 3)]), axis=0)
             padded = np.empty((h + 2 * pad, w + 2 * pad, 3), dtype=np.float32)
             padded[:] = bg
@@ -153,6 +213,7 @@ def main() -> None:
         dest = OUT / f'{src.stem}.webp'
         out.save(dest, 'WEBP', quality=76, method=6)
         print(f'{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB  {regions[src.stem]}')
+        print('  sizes:', ' '.join(f'{sc:.2f}' for sc, _, _ in shifts))
     lines = [f'  {k}: {json.dumps(v).replace(chr(34), "")},' for k, v in sorted(regions.items())]
     (OUT / 'regions.ts').write_text(
         "// Made by scripts/gen-live-faces.py: where the mouth and eyes are in each character's photos (ellipses, 0..1 of a cell).\n"

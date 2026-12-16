@@ -39,9 +39,11 @@ Questions and permission requests of the agent are also shown under the face wit
   the audio clock with no gaps (`voice.ts` `LiveSpeaker`).
 - **No dead air: word whiskers.** Every character has its own short sounds and phrases (`personas.ts`
   `whiskers`), spoken once when the call starts and kept ready, so they play with no wait:
-  - **ack**, the moment you stop talking, while your words are still being turned into text ("Mm.", "Ooh!");
-  - **think**, when the first words take more than about 1.3 s ("Hmm. Hang on.", "Let me sit with that.");
-  - **hold**, every 2.8 s after that, up to three times, while a slow answer is on its way ("Still chewing on it.");
+  - **ack**, the moment you stop talking, while your words are still being turned into text ("Mm.", "Hm."). One at
+    most, and never a word that agrees ("Yes!", "Right."): it is said before your words are known;
+  - **think**, when the first words take more than about 1.8 s ("Hmm. Hang on.", "Let me sit with that.");
+  - **hold**, at 5 s and once more at 10 s while a slow answer is on its way ("Still chewing on it."), then quiet.
+    Two whiskers are never closer than 1.2 s, and the answer follows a whisker with no pause or breath in between;
   - **back**, a quiet "mm-hm" when you pause for breath in the middle of a long sentence (at most every 5 s; not in
     Quiet mode). It does not take the floor: the character keeps listening.
   A whisker that is playing when the answer arrives is not cut off; the answer follows straight after it. Each
@@ -55,45 +57,61 @@ Questions and permission requests of the agent are also shown under the face wit
 
 ## Faces
 
-Six characters with their own backstory, way of talking, humour, rudeness, voice and face (`personas.ts`):
-**Rook** (blunt ex-demolition engineer, will roast you), **Pip** (sunny ex-kids-TV science host), **Vesper** (noir
-detective), **Nana Ruth** (retired mission-control flight director), **Glitch** (chaotic gremlin in the GPU fans) and
-**Sage** (quiet ex-monk founder). You can switch character mid-call; the new one picks up the same conversation and
-work.
+Six characters with their own way of talking, humour, rudeness, voice and face (`personas.ts`): **Rook** (blunt, dry,
+will roast you), **Pip** (sunny and quick), **Vesper** (low, measured, sharp), **Nana Ruth** (calm and warm),
+**Glitch** (chaotic, fast, sarcastic) and **Sage** (quiet, few words). You can switch character mid-call; the new one
+picks up the same conversation and work.
 
-Each character's attitude defaults come from its backstory (Rook: blunt 90, sarcasm 70, warmth 25; Pip: energy 95,
+A character is a tone, not a biography. They used to have backstories (an ex-demolition engineer, a noir detective
+...) and the model kept talking about them and inventing more; now nothing in the prompt describes a past, and the
+talker is told never to invent facts or stories about itself and to stay on what the user raised.
+
+Each character has its own attitude defaults (Rook: blunt 90, sarcasm 70, warmth 25; Pip: energy 95,
 warmth 95; and so on) and so does its voice: a Kokoro voice, a speed and a pitch shift in cents (Rook is am_michael
 pitched down 190 cents, deep and rough; Glitch is pitched up).
 
 Each face is a real-looking person: a sprite of 32 photos of the same person, drawn with ChatGPT image as two 4x4
 sheets (`packages/ui/assets-src/live-faces/<id>.jpg` and `<id>-2.jpg`, made into `packages/ui/src/live/faces/*.webp`
-by `scripts/gen-live-faces.py`, which crops them, lines up the eyes, tones them for ASCII and finds the mouth and eye
-areas). Sheet 1: neutral, listening, blink, the mouth shapes "ah", "oo", "ee" and mid-word, smile, laugh, smirk,
+by `scripts/gen-live-faces.py`, which crops them, brings every head to the same size and place (the sheets draw it up
+to 10 % larger or smaller from cell to cell), tones them for ASCII and finds the mouth and eye areas). Sheet 1: neutral, listening, blink, the mouth shapes "ah", "oo", "ee" and mid-word, smile, laugh, smirk,
 surprised, thinking, sad, angry, excited, side-eye. Sheet 2: skeptical, disgusted, scared, embarrassed, proud,
 confused, pensive, eye-roll, smug, tender, determined, exhausted, shocked, giggle, sigh, wink.
 
 `photo.ts` (`PhotoRig`) blends them continuously, every animation frame, and `@moonpie/ui/ascii` turns the result into
 ASCII art (frames are only skipped on a slow computer):
 
-- Each sentence starts with a mood tag (`[happy]`, `[skeptical]`, `[sarcastic]` ...); the face cross-fades to that
-  expression over about 220 ms instead of cutting.
-- The mouth is its own layer: a soft oval patch over the mouth blends the vowel photos by the voice's loudness (an
-  analyser on the output, so the lips cannot drift from the voice). The opening follows the loudness smoothly and the
-  vowel changes on each syllable, so speech flows instead of stepping. Laughing and shocked faces keep their own
-  open mouth.
-- Eyes blink as a patch too (close 65 ms, open 110 ms) on any expression. While resting, faint passing expressions
-  (a hint of a smile, a thought) come and go, with breathing, sway and small nods.
+- The reply starts with a mood tag (`[happy]`, `[skeptical]`, `[sarcastic]` ...) and carries another only where the
+  feeling changes; the face cross-fades to that expression over about 200 ms, eased, with a blink over the change. An
+  expression is held at least 0.7 s (no flicker of faces), "thinking" only shows when the wait lasts, and sudden
+  feelings (a laugh, a shock) show at once.
+- The mouth is its own layer: a soft oval patch over the mouth shows one vowel photo at a time, chosen from the sound
+  itself (the output's spectrum: bright sounds spread the lips, dark ones round them), and the patch is stretched
+  downward by the voice's loudness, so the jaw opens and closes with every syllable instead of only swapping photos.
+  Laughing and shocked faces keep their own open mouth.
+- Eyes blink as a patch too (close 65 ms, open 110 ms) at uneven intervals, sometimes twice in a row, and often as a
+  stretch of talk starts or ends. While resting, a faint near-neighbour expression passes now and then.
+- The head breathes and sways slowly, leans in a little while you talk, nods on "mm" and "mm-hm", and lifts slightly
+  over a phrase. It never moves with the syllables: in ASCII that made every character of the face flicker.
+- Steady characters: a cell keeps its character unless another fits clearly better (`steady` in `AsciiFrame`), and a
+  character that does change dissolves into the next over about 40 ms (`dissolve` in `AsciiPainter`). Together with
+  the steadier head this cut frame-to-frame flicker to about a third while talking.
 
 ## Sounding human
 
 What makes speech sound like a person rather than a reader, and what Live mode does about it:
 
 - **Timing.** People answer within about 200 ms of a pause and fill a slow answer with noises. Your turn ends after
-  0.85 s of quiet (shorter cuts in while you think). The character acks ("mm") when you stop after a real sentence,
-  says a thinking line at 1.3 s and a holding line every few seconds; it backchannels ("mm-hm") on a breath pause only
+  0.75 s of quiet, or 0.55 s after a short answer of a word or two. If you were only pausing and carry on, nothing is
+  lost: words that come back as text while you are talking again wait and are answered together with the rest. The
+  character acks ("mm") when you stop after a real sentence, says a thinking line at 1.8 s and a holding line at 5 s
+  and 10 s; it backchannels ("mm-hm") on a breath pause only
   after 5 s of talking and at most every 12 s.
-- **Noises.** A cough, a throat clear or a lone "hm" is not a turn: no ack, no reply (`isNoise`), and while the
-  character talks a sound has to last 0.38 s before it cuts it off.
+- **Noises.** A cough, a throat clear or a lone "hm" is not a turn: no ack, no reply (`isNoise`). A sound that
+  starts only turns the voice down (`stir`); it stops the character and cancels its reply only once it has lasted
+  0.4 s (`bargeIn`), so a cough no longer loses the answer or the "it's finished" announcement. Stopping fades the
+  voice over 30 ms instead of clicking.
+- **One question.** The prompt asks for at most one question, last; the director also enforces it: once a real
+  question has been spoken, the rest of that reply is not said (directives still run).
 - **Words.** Contractions, discourse markers ("look", "right, so"), the odd restart, mirroring your words, one question
   at a time and then stop; no assistant phrases. Length follows the "talk" dial.
 - **Sounds.** The talker can put `[chuckle]`, `[haha]`, `[hehe]`, `[sigh]`, `[groan]`, `[scoff]`, `[hmm]`, `[gasp]`,

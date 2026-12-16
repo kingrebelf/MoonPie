@@ -11,8 +11,6 @@
 .live-persona__face { width: 100%; aspect-ratio: 0.82; border-radius: var(--mp-r-md); image-rendering: auto; }
 .live-persona__name { font-weight: 650; }
 .live-persona__tag { font-size: var(--mp-text-xs, 12px); color: var(--mp-ink-3); line-height: 1.35; }
-.live-story summary { cursor: pointer; color: var(--mp-ink-2); font-size: var(--mp-text-sm); }
-.live-story p { margin: 6px 0 0; color: var(--mp-ink-3); font-size: var(--mp-text-sm); line-height: 1.5; max-width: 80ch; }
 
 .live-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .live-stage { position: relative; width: 100%; max-width: min(560px, 62vh); margin: 0 auto; border-radius: var(--mp-r-xl); overflow: hidden; border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); isolation: isolate; }

@@ -184,7 +184,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const [backstage, setBackstage] = useState(false);
   const [micWanted, setMicWanted] = useState<boolean>(() => load(`${storageKey}.mic`, true));
   const [auto, setAuto] = useState<boolean>(() => load(`${storageKey}.auto`, false));
-  // Attitude dials per character: their backstory's defaults until changed (by the sliders or by asking).
+  // Attitude dials per character: their own defaults until changed (by the sliders or by asking).
   const [attitudes, setAttitudes] = useState<Record<string, Attitude>>(() => load(`${storageKey}.attitude`, {}));
   const attitudeOf = useCallback((p: Persona): Attitude => ({ ...p.attitude, ...(attitudes[p.id] ?? {}) }), [attitudes]);
   const keepAttitude = useCallback(
@@ -214,6 +214,9 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   speaker.browserOnly = speech === null;
   const mic = useRef<LiveMic | null>(null);
   const transcribing = useRef<AbortController | null>(null);
+  /** Sentences are turned into text side by side but handed over in the order they were said. */
+  const heardOrder = useRef<Promise<void>>(Promise.resolve());
+  const [micLevel] = useState(() => ({ value: 0 }));
 
   const idle = useMemo(() => new LiveDirector({ persona, backend, voice: speaker }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const active = director ?? idle;
@@ -240,19 +243,22 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       setMicError(null);
       const m = new LiveMic(
         {
-          onStart: () => d.bargeIn(),
+          onStart: () => d.stir(),
+          onSpeech: () => d.bargeIn(),
           onNoise: () => d.heardNothing(),
           onPause: () => d.paused(),
+          onLevel: (v) => {
+            micLevel.value = v;
+          },
           onSentence: (wav, seconds) => {
             d.heard(seconds);
-            transcribing.current?.abort();
-            const abort = new AbortController();
-            transcribing.current = abort;
-            transcribe(wav, abort.signal)
-              .then((said) => {
-                if (!abort.signal.aborted) d.userSaid(said);
-              })
-              .catch(() => !abort.signal.aborted && d.heardNothing());
+            // A sentence still being turned into text is not thrown away when the next one ends: both are kept, in order.
+            const abort = (transcribing.current ??= new AbortController());
+            const words = transcribe(wav, abort.signal).catch(() => '');
+            heardOrder.current = heardOrder.current.then(async () => {
+              const said = await words;
+              if (!abort.signal.aborted) d.heardWords(said);
+            });
           },
         },
         { guard: () => speaker.speaking },
@@ -266,7 +272,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
         setMicOn(false);
       }
     },
-    [speaker, transcribe],
+    [micLevel, speaker, transcribe],
   );
 
   const stopMic = useCallback(() => {
@@ -280,8 +286,9 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     speaker.persona = persona;
     const d = new LiveDirector({ persona, backend, voice: speaker, resume, keepCall: remember, onSaved: refreshCalls, chattiness: Number(chatty), remember, autoApprove: auto, onAutoApprove: setAuto, attitude: attitudeOf(persona), onAttitude: (a) => keepAttitude(personaRef.current.id, a) });
     setDirector(d);
-    void speaker.prime(allWhiskers(persona));
     await d.start();
+    // After the greeting has been asked for, so it is never queued behind these.
+    void speaker.prime(allWhiskers(persona));
     if (micWanted) await startMic(d);
   }, [attitudeOf, auto, backend, chatty, keepAttitude, micWanted, persona, refreshCalls, remember, resume, speaker, startMic]);
 
@@ -320,6 +327,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const end = useCallback(async () => {
     stopMic();
     transcribing.current?.abort();
+    transcribing.current = null;
     const d = director;
     setDirector(null);
     await d?.stop();
@@ -331,6 +339,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     mic.current?.stop();
     void director?.stop();
   }, [director]);
+  useEffect(() => () => speaker.close(), [speaker]);
 
   useEffect(() => {
     if (director) director.chattiness = Number(chatty);
@@ -361,6 +370,8 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
 
   const [label, status] = [PHASE_LABEL[state.phase][1], PHASE_LABEL[state.phase][0]];
   const level = useCallback(() => speaker.level(), [speaker]);
+  const vowel = useCallback(() => speaker.vowel(), [speaker]);
+  const heardLevel = useCallback(() => micLevel.value, [micLevel]);
   const recent = live ? state.lines.slice(-6) : (resume?.lines ?? []).slice(-6).map((l, i) => ({ ...l, id: i }));
   const viewing = !live && resume !== null;
 
@@ -397,16 +408,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
           <h2>Pick who you talk to</h2>
           <p className="live-muted">They chat with you while an agent does the work in the background, with every tool it normally has. Interrupt any time by talking, pressing Stop or Escape.</p>
           <PersonaPicker value={persona.id} onPick={pick} />
-          <details className="live-story">
-            <summary>{persona.name}'s story</summary>
-            <p>{persona.backstory}</p>
-          </details>
         </section>
       )}
 
       <section className="live-main">
         <div className="live-stage">
-          <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} className="live-stage__face" />
+          <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} vowel={vowel} heard={live && micOn ? heardLevel : undefined} attentive={live && state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
           <div className="live-stage__top">
             <StatusPill status={status} label={label} data-testid="live-phase" data-phase={state.phase} />
             {state.running && <StatusPill status="running" label="Working in the background" />}
