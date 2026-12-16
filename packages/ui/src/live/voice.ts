@@ -414,9 +414,9 @@ export function toWav(chunks: Float32Array[], rate: number): Blob {
 
 /** The sentence detector, without the browser: feed it RMS values per block. Exported for the tests. */
 /** A gap this long inside speech is a breath, not the end of the sentence. */
-const PAUSE_MS = 320;
+const PAUSE_MS = 450;
 /** Only after this much talking does a listener say "mm-hm". */
-const PAUSE_AFTER_MS = 2500;
+const PAUSE_AFTER_MS = 5000;
 
 export class SpeechGate {
   floor = 0.004;
@@ -424,7 +424,7 @@ export class SpeechGate {
   private loudMs = 0;
   private quietMs = 0;
   speechMs = 0;
-  constructor(private readonly endSilenceMs = 650) {}
+  constructor(private readonly endSilenceMs = 850) {}
 
   private paused = false;
 
@@ -442,7 +442,8 @@ export class SpeechGate {
       // The floor follows the room while nobody talks (slowly up, quickly down).
       this.floor = rms < this.floor ? this.floor * 0.9 + rms * 0.1 : this.floor * 0.995 + rms * 0.005;
       this.loudMs = loud ? this.loudMs + ms : Math.max(0, this.loudMs - ms);
-      if (this.loudMs >= (guard ? 260 : 140)) {
+      // While the character talks a word has to last a bit before it counts (a throat clear or cough does not).
+      if (this.loudMs >= (guard ? 380 : 160)) {
         this.talking = true;
         this.quietMs = 0;
         this.speechMs = this.loudMs;
@@ -478,7 +479,7 @@ export class LiveMic {
   muted = false;
 
   constructor(private readonly h: MicHandlers, private readonly o: MicOptions = {}) {
-    this.gate = new SpeechGate(o.endSilenceMs ?? 650);
+    this.gate = new SpeechGate(o.endSilenceMs ?? 850);
   }
 
   get on(): boolean {
@@ -522,7 +523,7 @@ export class LiveMic {
         const speech = this.gate.speechMs;
         const chunks = this.chunks;
         this.chunks = [];
-        if (speech < 350) this.h.onNoise();
+        if (speech < 450) this.h.onNoise();
         else this.h.onSentence(toWav(chunks, rate), speech / 1000);
       }
     };

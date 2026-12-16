@@ -23,7 +23,7 @@ const WHISKER_ACK_MS = 300;
 const WHISKER_THINK_MS = 1300;
 const WHISKER_HOLD_MS = 2800;
 /** At most one "mm-hm" this often while the user talks. */
-const BACK_EVERY_MS = 5000;
+const BACK_EVERY_MS = 12000;
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -151,6 +151,19 @@ export interface DirectorOptions {
 
 const HISTORY = 18;
 const KEEP_EVERY = 6;
+
+/** Shortest stretch of speech (seconds) that gets an "I heard you" sound before its words are known. */
+const ACK_MIN_SECONDS = 0.9;
+
+/**
+ * What the speech-to-text makes of a noise rather than words: nothing, punctuation, a sound in brackets
+ * ("[coughing]", "(clears throat)"), a lone "hm"/"uh"/"ahem", or the phrases Whisper invents for silence.
+ */
+const NOISE_WORDS = new Set(['hm', 'hmm', 'hmmm', 'mm', 'mmm', 'uh', 'um', 'umm', 'er', 'erm', 'ah', 'ahem', 'eh', 'oh', 'huh', 'you', 'cough', 'ha', 'thank you', 'thanks for watching', 'thank you for watching', 'bye']);
+export function isNoise(text: string): boolean {
+  const t = text.toLowerCase().replace(/[\[(*][^\])*]*[\])*]/g, ' ').replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return !t || NOISE_WORDS.has(t);
+}
 
 export class LiveDirector {
   private readonly backend: LiveBackend;
@@ -352,8 +365,10 @@ export class LiveDirector {
    * The user stopped talking and their words are on the way to text: an "I heard you" sound at once, so the
    * transcription time is not dead air.
    */
-  heard(): void {
+  heard(seconds = Infinity): void {
     if (this.phase === 'off') return;
+    // A cough, a throat clear or a single "hm" is not a sentence: wait for the words before reacting at all.
+    if (seconds < ACK_MIN_SECONDS) return;
     this.whisker('ack');
   }
 
@@ -398,7 +413,7 @@ export class LiveDirector {
   userSaid(text: string): void {
     const said = text.trim();
     this.hearing = false;
-    if (!said) return this.heardNothing();
+    if (!said || isNoise(said)) return this.heardNothing();
     // A whisker that is playing ("mm", said when they stopped talking) carries on into the answer.
     this.interrupt(true);
     this.lastHeard = this.now();

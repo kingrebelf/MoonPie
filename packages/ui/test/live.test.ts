@@ -156,8 +156,9 @@ describe('photo face', () => {
       expect(f.mouth - last).toBeLessThan(0.5);
       last = f.mouth;
     }
-    expect(f.mouth).toBeGreaterThan(0.9);
-    expect(f.visemes[3]).toBeGreaterThan(0.5); // loud: wide "ah"
+    expect(f.mouth).toBeGreaterThan(0.8);
+    expect(f.visemes[3]).toBeGreaterThan(0.2); // loud: some wide "ah", never all of it
+    expect(f.visemes[3]).toBeLessThan(0.4);
     // Syllables: the sound dips and rises again; the vowel shape changes.
     const shapes = new Set<number>();
     for (let s = 0; s < 8; s++) {
@@ -240,10 +241,10 @@ describe('ears', () => {
         if (c) seen.push(c);
       }
     };
-    run(0.1, 60); // 1.2 s: too early for mm-hm
-    run(0.003, 20);
-    run(0.1, 100); // 3.2 s in
-    run(0.003, 20); // pause
+    run(0.1, 150); // 3 s: too early for mm-hm
+    run(0.003, 25);
+    run(0.1, 150); // 6.5 s in
+    run(0.003, 25); // pause
     run(0.1, 20);
     run(0.003, 40); // a breath, then the end
     expect(seen.join(',')).toBe('start,pause,pause,end');
@@ -492,5 +493,13 @@ describe('live calls', () => {
     const rook = personaById('rook').attitude;
     expect(tuneAttitude(rook, 'humour up 10%', rook).humour).toBe(Math.min(100, rook.humour + 10));
     expect(tuneAttitude(rook, 'polite filter down 20%', rook).bluntness).toBe(Math.min(100, rook.bluntness + 20));
+  });
+});
+
+describe('noises are not sentences', () => {
+  it('ignores coughs, throat clears and lone fillers', async () => {
+    const { isNoise } = await import('../src/live/director');
+    for (const t of ['', '...', '[coughing]', '(clears throat)', '*cough*', 'Hm.', 'Ahem.', 'Thank you.', 'you']) expect(isNoise(t)).toBe(true);
+    for (const t of ['Hmm, what about the logs?', 'yes', 'no', 'go on', 'Thank you, that worked']) expect(isNoise(t)).toBe(false);
   });
 });

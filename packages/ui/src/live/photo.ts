@@ -218,7 +218,8 @@ export class PhotoRig {
       this.vowel = (this.vowel + 1 + Math.floor(this.random() * 2)) % 3;
       this.dip = this.level;
     }
-    const wide = Math.max(0, Math.min(1, (open - 0.55) / 0.35));
+    // Talking mouths are small: the wide "ah" photo is a shout, so it only ever shows partly, on the loudest syllables.
+    const wide = Math.max(0, Math.min(0.35, (open - 0.75) / 0.5));
     const vstep = d * VISEME_RATE;
     let vsum = 0;
     for (let i = 0; i < this.visemes.length; i++) {
@@ -229,7 +230,7 @@ export class PhotoRig {
     if (vsum > 0) for (let i = 0; i < this.visemes.length; i++) this.visemes[i] = (this.visemes[i] as number) / vsum;
     const own = OPEN_MOODS.has(this.mood) ? 0.35 : 1;
     // A jaw takes ~60 ms to open and a little longer to close: never a jump from one frame to the next.
-    const goalMouth = Math.min(1, open * 1.5) * own;
+    const goalMouth = Math.min(0.85, open * 1.3) * own;
     this.mouth = approach(this.mouth, goalMouth, d * (goalMouth > this.mouth ? 16 : 11));
 
     // Blinks: close fast, open a little slower, every few seconds.
@@ -273,16 +274,29 @@ export class PhotoRig {
     }
     if (this.mouth > 0.01) this.patch(c, sprite, stack(this.visemes).map((l) => ({ frame: VISEMES[l.frame] as number, alpha: l.alpha })), 'mouth', this.mouth, w, h);
     if (this.blink > 0.01) this.patch(c, sprite, [{ frame: FRAME.blink, alpha: 1 }], 'eyes', this.blink, w, h);
+    // Fade the photo's left, right and bottom edges into the background, so the shoulders end softly, not in a line.
+    c.globalAlpha = 1;
+    const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number): void => {
+      const g = c.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); // colour-ok: background
+      g.addColorStop(1, 'rgba(0,0,0,0)'); // colour-ok: background
+      c.fillStyle = g;
+      c.fillRect(rx, ry, rw, rh);
+    };
+    fade(0, 0, w * 0.1, 0, 0, 0, w * 0.1, h);
+    fade(w, 0, w * 0.9, 0, w * 0.9, 0, w * 0.1, h);
+    fade(0, h, 0, h * 0.88, 0, h * 0.88, w, h * 0.12);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#000'; // colour-ok: as above
     ctx.fillRect(0, 0, w, h);
     const { x, y, scale, turn } = this.head;
-    ctx.translate(w / 2 + x * w, h / 2 + y * h);
+    // A little room above the head: the photos crop at the hairline.
+    ctx.translate(w / 2 + x * w, h / 2 + y * h + h * 0.05);
     ctx.rotate(turn * 0.35);
-    // A touch larger than the canvas so the edges never show while the head moves.
-    const s = scale * 1.04;
+    // Zoomed out a little so the whole head shows; the edges fade to the background, so they never show as it moves.
+    const s = scale * 0.92;
     ctx.scale(s, s);
     // A touch of contrast sends the compressed background's near-black noise to pure black, so the ASCII background
     // stays empty instead of sprinkled with dots.
