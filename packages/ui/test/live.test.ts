@@ -146,7 +146,7 @@ describe('photo face', () => {
     expect(f.weights[FRAME.smile]).toBeCloseTo(1, 2);
   });
 
-  it('opens the mouth continuously with the voice, changes shape per syllable, and closes after', () => {
+  it('shows one mouth shape at a time while talking, changes it per syllable, and closes after', () => {
     const f = rig(0.3);
     f.settle('neutral');
     let last = 0;
@@ -156,18 +156,17 @@ describe('photo face', () => {
       expect(f.mouth - last).toBeLessThan(0.5);
       last = f.mouth;
     }
-    expect(f.mouth).toBeGreaterThan(0.8);
-    expect(f.visemes[3]).toBeGreaterThan(0.2); // loud: some wide "ah", never all of it
-    expect(f.visemes[3]).toBeLessThan(0.4);
-    // Syllables: the sound dips and rises again; the vowel shape changes.
+    expect(f.mouth).toBeGreaterThan(0.95);
+    // Never two mouth shapes half-and-half for long (that is the double mouth): one shape dominates.
     const shapes = new Set<number>();
     for (let s = 0; s < 8; s++) {
       for (let i = 0; i < 8; i++) f.step(1 / 60, 0.05);
       for (let i = 0; i < 8; i++) f.step(1 / 60, 0.3);
-      shapes.add([0, 1, 2].reduce((best, v) => ((f.visemes[v] as number) > (f.visemes[best] as number) ? v : best), 0));
+      expect(Math.max(...f.visemes)).toBeGreaterThan(0.9);
+      shapes.add([0, 1, 2, 3].reduce((best, v) => ((f.visemes[v] as number) > (f.visemes[best] as number) ? v : best), 0));
     }
     expect(shapes.size).toBeGreaterThan(1);
-    for (let i = 0; i < 40; i++) f.step(1 / 60, 0);
+    for (let i = 0; i < 60; i++) f.step(1 / 60, 0);
     expect(f.mouth).toBeLessThan(0.02);
   });
 
@@ -176,7 +175,7 @@ describe('photo face', () => {
     f.settle('laugh');
     for (let i = 0; i < 20; i++) f.step(1 / 60, 0.8);
     expect(top(f)).toBe(FRAME.laugh);
-    expect(f.mouth).toBeLessThan(0.4);
+    expect(f.mouth).toBeLessThan(0.05);
   });
 
   it('blinks every few seconds, closing and opening over several frames', () => {

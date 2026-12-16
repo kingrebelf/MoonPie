@@ -86,8 +86,12 @@ const OPEN_MOODS = new Set<Mood>(['laugh', 'excited', 'surprised', 'shocked', 's
 /** Photos with the eyes shut or nearly (a blink on top would show nothing). */
 const EYES_SHUT = new Set<number>([FRAME.blink, FRAME.laugh, FRAME.giggle, FRAME.wink, FRAME.sigh, FRAME.eyeroll]);
 
-/** Mouth shapes blended inside the mouth area, in this order in `visemes`. */
-export const VISEMES = [FRAME.mid, FRAME.ee, FRAME.oo, FRAME.ah] as const;
+/**
+ * Mouth shapes shown inside the mouth area, in this order in `visemes`: closed (the neutral photo), then the vowels.
+ * Only one shows at a time (with a very short cross-fade): two different mouths blended show as a double mouth. The
+ * wide "ah" photo is left out: it looks like a shout, not talk.
+ */
+export const VISEMES = [FRAME.neutral, FRAME.mid, FRAME.ee, FRAME.oo] as const;
 
 /** Small expressions that pass over a resting face now and then (a hint of a smile, a thought), so it never freezes. */
 const MICRO: Partial<Record<Mood, number[]>> = {
@@ -112,7 +116,9 @@ const MICRO: Partial<Record<Mood, number[]>> = {
 };
 
 const MOOD_RATE = 1 / 0.22; // a mood change takes about 220 ms
-const VISEME_RATE = 1 / 0.07;
+const VISEME_RATE = 1 / 0.045;
+/** The mouth area stays on this long after the voice drops (between words), so it does not flicker off. */
+const MOUTH_HOLD = 0.3;
 const BLINK_CLOSE = 0.065;
 const BLINK_HOLD = 0.04;
 const BLINK_OPEN = 0.11;
@@ -149,7 +155,8 @@ export class PhotoRig {
   private mood: Mood = 'neutral';
   private level = 0;
   private dip = 1;
-  private vowel = 0;
+  private vowel = 1;
+  private lastVoice = -10;
   private time = 0;
   private nextBlink: number;
   private blinkAt = -1;
@@ -195,7 +202,8 @@ export class PhotoRig {
     const base = MOOD_FRAME[this.mood];
     if (!talking && t >= this.nextMicro) {
       const options = MICRO[this.mood];
-      if (options?.length) this.micro = { frame: options[Math.floor(this.random() * options.length)] as number, until: t + 1.2 + this.random() * 1.6, amount: 0.25 + this.random() * 0.2 };
+      // A whole passing expression, never half of one: two faces half-blended show double features.
+      if (options?.length) this.micro = { frame: options[Math.floor(this.random() * options.length)] as number, until: t + 1.2 + this.random() * 1.6, amount: 1 };
       this.nextMicro = t + 4 + this.random() * 5;
     }
     if (this.micro && (talking || t >= this.micro.until)) this.micro = null;
@@ -205,33 +213,31 @@ export class PhotoRig {
       let goal = i === base ? 1 : 0;
       if (this.micro) goal = i === this.micro.frame ? this.micro.amount : i === base ? 1 - this.micro.amount : 0;
       // Passing expressions drift in slowly; real mood changes are quick.
-      this.weights[i] = approach(this.weights[i] as number, goal, this.micro ? step * 0.35 : step);
+      this.weights[i] = approach(this.weights[i] as number, goal, this.micro ? step * 0.5 : step);
       sum += this.weights[i] as number;
     }
     if (sum > 0) for (let i = 0; i < this.weights.length; i++) this.weights[i] = (this.weights[i] as number) / sum;
 
-    // The mouth: how open follows the loudness continuously; which shape changes with each new syllable (the sound
-    // rising again after a dip), and wide "ah" takes over on the loudest moments.
+    // The mouth: closed between sounds, a vowel shape on each syllable (the sound rising again after a dip). One shape
+    // at a time with a ~45 ms cross-fade, the mouth area itself on for the whole stretch of talk.
     const open = Math.max(0, Math.min(1, (this.level - 0.04) / 0.42));
     if (this.level < this.dip) this.dip = this.level;
     if (this.level > this.dip + 0.12) {
-      this.vowel = (this.vowel + 1 + Math.floor(this.random() * 2)) % 3;
+      this.vowel = 1 + ((this.vowel + Math.floor(this.random() * 2)) % 3);
       this.dip = this.level;
     }
-    // Talking mouths are small: the wide "ah" photo is a shout, so it only ever shows partly, on the loudest syllables.
-    const wide = Math.max(0, Math.min(0.35, (open - 0.75) / 0.5));
+    const shape = open < 0.1 ? 0 : this.vowel;
     const vstep = d * VISEME_RATE;
     let vsum = 0;
     for (let i = 0; i < this.visemes.length; i++) {
-      const goal = i === 3 ? wide : i === this.vowel ? 1 - wide : 0;
-      this.visemes[i] = approach(this.visemes[i] as number, goal, vstep);
+      this.visemes[i] = approach(this.visemes[i] as number, i === shape ? 1 : 0, vstep);
       vsum += this.visemes[i] as number;
     }
     if (vsum > 0) for (let i = 0; i < this.visemes.length; i++) this.visemes[i] = (this.visemes[i] as number) / vsum;
-    const own = OPEN_MOODS.has(this.mood) ? 0.35 : 1;
-    // A jaw takes ~60 ms to open and a little longer to close: never a jump from one frame to the next.
-    const goalMouth = Math.min(0.85, open * 1.3) * own;
-    this.mouth = approach(this.mouth, goalMouth, d * (goalMouth > this.mouth ? 16 : 11));
+    if (talking) this.lastVoice = t;
+    // Open-mouthed moods (laughing, shocked) keep their own mouth: a talking mouth on top would be a second one.
+    const goalMouth = !OPEN_MOODS.has(this.mood) && t - this.lastVoice < MOUTH_HOLD ? 1 : 0;
+    this.mouth = approach(this.mouth, goalMouth, d * (goalMouth > this.mouth ? 1 / 0.06 : 1 / 0.15));
 
     // Blinks: close fast, open a little slower, every few seconds.
     if (t >= this.nextBlink) {
@@ -336,12 +342,15 @@ export class PhotoRig {
       const g = m.getContext('2d');
       if (g) {
         // An ellipse: a circle gradient squashed to the ellipse, solid in the middle, feathered to the edge.
+        // The mouth area is made larger than the mouth itself and solid over most of it, so a mood's own mouth (a wide
+        // smile, a frown) is fully covered while talking instead of showing round the edges as a second mouth.
+        const grow = area === 'mouth' ? { x: 1.3, y: 1.35, solid: 0.72 } : { x: 1, y: 1, solid: 0.55 };
         g.translate(e.x * w, e.y * h);
-        g.scale(1, (e.ry * h) / (e.rx * w));
-        const r = e.rx * w;
+        g.scale(1, (e.ry * grow.y * h) / (e.rx * grow.x * w));
+        const r = e.rx * grow.x * w;
         const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
         grad.addColorStop(0, '#000'); // colour-ok: alpha mask
-        grad.addColorStop(0.55, '#000'); // colour-ok: alpha mask
+        grad.addColorStop(grow.solid, '#000'); // colour-ok: alpha mask
         grad.addColorStop(1, 'rgba(0,0,0,0)'); // colour-ok: alpha mask
         g.fillStyle = grad;
         g.fillRect(-r, -r, 2 * r, 2 * r);
