@@ -30,7 +30,7 @@ const FACE_W = 360;
 /** Paint every screen frame; on a slow machine (painting takes longer than this) every other one. */
 const SLOW_PAINT_MS = 9;
 
-export function LiveFace({ persona, mood, level, columns = 110, palette, aspect = 0.82, still = false, className, label }: LiveFaceProps) {
+export function LiveFace({ persona, mood, level, columns = 140, palette, aspect = 0.82, still = false, className, label }: LiveFaceProps) {
   const target = useRef<HTMLCanvasElement>(null);
   const rig = useRef<PhotoRig | null>(null);
   const moodRef = useRef(mood);

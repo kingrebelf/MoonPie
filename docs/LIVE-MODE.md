@@ -88,9 +88,12 @@ ASCII art (frames are only skipped on a slow computer):
 
 What makes speech sound like a person rather than a reader, and what Live mode does about it:
 
-- **Timing.** People answer within about 200 ms of a pause and fill a slow answer with noises. The character acks the
-  moment you stop ("mm"), says a thinking line at 1.3 s ("let me think") and a holding line every few seconds; it
-  backchannels ("mm-hm") on your breathing pauses but never more than every 5 seconds.
+- **Timing.** People answer within about 200 ms of a pause and fill a slow answer with noises. Your turn ends after
+  0.85 s of quiet (shorter cuts in while you think). The character acks ("mm") when you stop after a real sentence,
+  says a thinking line at 1.3 s and a holding line every few seconds; it backchannels ("mm-hm") on a breath pause only
+  after 5 s of talking and at most every 12 s.
+- **Noises.** A cough, a throat clear or a lone "hm" is not a turn: no ack, no reply (`isNoise`), and while the
+  character talks a sound has to last 0.38 s before it cuts it off.
 - **Words.** Contractions, discourse markers ("look", "right, so"), the odd restart, mirroring your words, one question
   at a time and then stop; no assistant phrases. Length follows the "talk" dial.
 - **Sounds.** The talker can put `[chuckle]`, `[haha]`, `[hehe]`, `[sigh]`, `[groan]`, `[scoff]`, `[hmm]`, `[gasp]`,

@@ -243,8 +243,8 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
           onStart: () => d.bargeIn(),
           onNoise: () => d.heardNothing(),
           onPause: () => d.paused(),
-          onSentence: (wav) => {
-            d.heard();
+          onSentence: (wav, seconds) => {
+            d.heard(seconds);
             transcribing.current?.abort();
             const abort = new AbortController();
             transcribing.current = abort;

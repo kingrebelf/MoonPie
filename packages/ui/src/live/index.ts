@@ -1,7 +1,7 @@
 export { LiveStage } from './LiveStage';
 export type { LiveStageProps } from './LiveStage';
 export { LiveFace } from './LiveFace';
-export { LiveDirector, parseFacts, slug } from './director';
+export { LiveDirector, isNoise, parseFacts, slug } from './director';
 export type { ChatMessage, ChatRequest, LiveBackend, LiveLine, LivePhase, LiveState, LiveVoice, MemoryFact, VoiceEvent } from './director';
 export { MOODS, PERSONAS, WORKER_BRIEF, allWhiskers, isMood, personaById, talkerSystem, narratorSystem } from './personas';
 export type { Mood, Persona, PersonaVoice } from './personas';
