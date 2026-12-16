@@ -144,9 +144,9 @@ export const BLINK_HOLD = 0.05;
 export const BLINK_OPEN = 0.23;
 const BLINK = BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN;
 /** How far the mouth goes toward a mouth-shape photo for the quietest sound that still opens it. */
-const MOUTH_MIN = 0.28;
+const MOUTH_MIN = 0.16;
 /** ... and for the loudest: the mouth-shape photos are held poses, wider than anyone's mouth goes in ordinary talk. */
-const MOUTH_MAX = 0.72;
+const MOUTH_MAX = 0.46;
 
 /** How shut the eyes are `since` seconds into a blink. */
 export function blinkCurve(since: number): number {
