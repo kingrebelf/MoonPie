@@ -18,7 +18,7 @@
 .live-stage__top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .live-stage__ms { margin-left: auto; padding: 2px 8px; border-radius: var(--mp-r-pill); font-family: var(--mp-font-mono); font-size: 11px; color: var(--mp-ink-2); background: var(--mp-overlay); }
 .live-stage__caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 90%; margin: 0; padding: 7px 14px; border-radius: var(--mp-r-md); background: var(--mp-overlay); color: var(--mp-ink-1); font-size: var(--mp-text-md); line-height: 1.4; text-align: center; text-wrap: balance; backdrop-filter: blur(4px); }
-.live-stage__start { position: absolute; inset: auto 0 18px 0; display: flex; justify-content: center; }
+.live-stage__start { position: absolute; inset: auto 0 18px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .live[data-phase='hearing'] .live-stage { box-shadow: 0 0 0 2px var(--mp-ok); }
 .live[data-phase='speaking'] .live-stage { box-shadow: 0 0 0 2px var(--mp-accent); }
 

@@ -325,6 +325,7 @@ export class LiveDirector {
     this.off.push(this.backend.worker.subscribe((e) => this.onWork(e)));
     this.off.push(this.voice.onEvent((e) => this.onVoice(e)));
     const [user, memories] = await Promise.all([this.backend.user().catch(() => null), this.remember ? this.backend.memory.recall().catch(() => []) : Promise.resolve([])]);
+    if (this.phase === 'off') return; // Hung up while user or memory was loading.
     this.userName = user;
     this.memories = memories;
     this.timer = setInterval(() => this.tick(), 400);
@@ -335,6 +336,7 @@ export class LiveDirector {
 
   /** Leave: stop talking, keep what was learned. The worker keeps going on its own. */
   async stop(): Promise<void> {
+    if (this.phase === 'off') return;
     this.interrupt();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;

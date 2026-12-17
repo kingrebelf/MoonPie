@@ -7,7 +7,7 @@ import { MOOD_PROSODY } from '../src/live/voice';
 import { FRAME, MOOD_FRAME, PhotoRig } from '../src/live/photo';
 import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/live/personas';
 import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
-import { SpeechGate, pcmFrom, toWav } from '../src/live/voice';
+import { LiveSpeaker, SpeechGate, pcmFrom, toWav, voiceRequest } from '../src/live/voice';
 import { WorkLog, shouldNarrate } from '../src/live/work';
 import { callPersona, callTitle, localCallStore, newCallId } from '../src/live/calls';
 import { tuneAttitude } from '../src/live/personas';
@@ -802,5 +802,62 @@ describe('Live performance', () => {
     expect(voice.said.some((s) => s.text.includes('function'))).toBe(false);
     await d.stop();
     vi.useRealTimers();
+  });
+});
+
+describe('Live under load', () => {
+  it('keeps captions and history if neither the server nor the device can speak', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('speechSynthesis', undefined);
+    const persona = personaById('rook');
+    const { backend } = fakeBackend(['[smirk] Still here. [happy] Loud and clear.']);
+    const voice = new LiveSpeaker(persona, () => new Promise(() => {}));
+    const d = new LiveDirector({ persona, backend, voice, remember: false });
+    try {
+      await d.start();
+      d.userSaid('Hello?');
+      await vi.advanceTimersByTimeAsync(4550);
+      expect(d.getState().caption).toBe('Still here.');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(d.getState().lines.at(-1)?.text).toBe('Still here. Loud and clear.');
+      expect(d.getState().phase).toBe('listening');
+    } finally {
+      await d.stop();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('discards a stalled transcription and cancels the underlying request', async () => {
+    vi.useFakeTimers();
+    try {
+      const parent = new AbortController();
+      const cancelled = vi.fn();
+      const run = (signal: AbortSignal) => new Promise<string>(() => signal.addEventListener('abort', cancelled));
+      const words = voiceRequest(parent.signal, 500, run);
+      await vi.advanceTimersByTimeAsync(501);
+      expect(await words).toBeNull();
+      expect(cancelled).toHaveBeenCalledTimes(1);
+      expect(await voiceRequest(parent.signal, 500, async () => 'Next')).toBe('Next');
+      const pending = voiceRequest(parent.signal, 500, run);
+      parent.abort();
+      expect(await pending).toBeNull();
+      expect(cancelled).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not restart a call that was ended while memory loaded', async () => {
+    const voice = new FakeVoice();
+    const { backend } = fakeBackend([]);
+    const d = new LiveDirector({ persona: personaById('sage'), backend, voice });
+    const starting = d.start();
+    await d.stop();
+    await starting;
+    expect(d.getState().phase).toBe('off');
+    expect(voice.said).toHaveLength(0);
+    await d.stop();
+    expect(voice.stops).toBe(1);
   });
 });

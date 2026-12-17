@@ -15,7 +15,7 @@ import type { CallSummary, SavedCall } from './calls';
 import { LiveDirector, type LiveBackend, type LiveState } from './director';
 import { LiveFace } from './LiveFace';
 import { PERSONAS, TRAITS, allWhiskers, personaById, type Attitude, type Persona } from './personas';
-import { LiveMic, LiveSpeaker, type SpeechFetch } from './voice';
+import { LiveMic, LiveSpeaker, voiceRequest, type SpeechFetch } from './voice';
 import type { WorkItem } from './work';
 import './live.css';
 
@@ -222,6 +222,13 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const active = director ?? idle;
   const state = useSyncExternalStore(active.subscribe, active.getState, active.getState);
   const live = director !== null;
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    setWaiting(false);
+    if (state.phase !== 'thinking' && state.phase !== 'starting') return;
+    const timer = setTimeout(() => setWaiting(true), 3500);
+    return () => clearTimeout(timer);
+  }, [state.phase]);
 
   const pick = useCallback(
     (p: Persona) => {
@@ -254,10 +261,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
             d.heard(seconds);
             // A sentence still being turned into text is not thrown away when the next one ends: both are kept, in order.
             const abort = (transcribing.current ??= new AbortController());
-            const words = transcribe(wav, abort.signal).catch(() => '');
+            const words = voiceRequest(abort.signal, 18_000, (signal) => transcribe(wav, signal));
             heardOrder.current = heardOrder.current.then(async () => {
               const said = await words;
-              if (!abort.signal.aborted) d.heardWords(said);
+              if (abort.signal.aborted) return;
+              setMicError(said === null ? 'Speech recognition is unavailable. Try speaking again or type below.' : null);
+              d.heardWords(said ?? '');
             });
           },
         },
@@ -265,9 +274,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       );
       try {
         await m.start();
+        if (d.getState().phase === 'off') return m.stop();
         mic.current = m;
         setMicOn(true);
       } catch (e) {
+        m.stop();
+        if (d.getState().phase === 'off') return;
         setMicError(e instanceof Error && e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser, or type instead.' : 'No microphone could be opened. You can type instead.');
         setMicOn(false);
       }
@@ -281,16 +293,18 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     setMicOn(false);
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (withMic: boolean) => {
+    setMicError(null);
     speaker.unlock();
     speaker.persona = persona;
     const d = new LiveDirector({ persona, backend, voice: speaker, resume, keepCall: remember, onSaved: refreshCalls, chattiness: Number(chatty), remember, autoApprove: auto, onAutoApprove: setAuto, attitude: attitudeOf(persona), onAttitude: (a) => keepAttitude(personaRef.current.id, a) });
     setDirector(d);
     await d.start();
+    if (d.getState().phase === 'off') return;
     // After the greeting has been asked for, so it is never queued behind these.
     void speaker.prime(allWhiskers(persona));
-    if (micWanted) await startMic(d);
-  }, [attitudeOf, auto, backend, chatty, keepAttitude, micWanted, persona, refreshCalls, remember, resume, speaker, startMic]);
+    if (withMic) await startMic(d);
+  }, [attitudeOf, auto, backend, chatty, keepAttitude, persona, refreshCalls, remember, resume, speaker, startMic]);
 
   const openCall = useCallback(
     async (id: string | null) => {
@@ -328,6 +342,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     stopMic();
     transcribing.current?.abort();
     transcribing.current = null;
+    setMicError(null);
     const d = director;
     setDirector(null);
     await d?.stop();
@@ -337,6 +352,8 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
 
   useEffect(() => () => {
     mic.current?.stop();
+    transcribing.current?.abort();
+    transcribing.current = null;
     void director?.stop();
   }, [director]);
   useEffect(() => () => speaker.close(), [speaker]);
@@ -415,16 +432,21 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
         <div className="live-stage">
           <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} vowel={vowel} heard={live && micOn ? heardLevel : undefined} speaking={live && state.phase === 'speaking'} attentive={live && state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
           <div className="live-stage__top">
-            <StatusPill status={status} label={label} data-testid="live-phase" data-phase={state.phase} />
+            <StatusPill status={status} label={waiting ? 'Waiting for the server' : label} data-testid="live-phase" data-phase={state.phase} />
             {state.running && <StatusPill status="running" label="Working in the background" />}
             {state.firstWordMs !== null && <span className="live-stage__ms" title="From what you said to the first spoken word">{(state.firstWordMs / 1000).toFixed(1)} s</span>}
           </div>
           {state.caption && <p className="live-stage__caption" data-testid="live-caption">{state.caption}</p>}
           {!live && (
             <div className="live-stage__start">
-              <Button variant="primary" size="lg" icon={<Phone size={18} />} onClick={() => void start()} data-testid="live-start">
+              <Button variant="primary" size="lg" icon={<Phone size={18} />} onClick={() => void start(micWanted)} data-testid="live-start">
                 {viewing ? `Carry on with ${persona.name}` : `Talk to ${persona.name}`}
               </Button>
+              {transcribe && micWanted && (
+                <Button icon={<MicOff size={16} />} onClick={() => void start(false)} data-testid="live-start-muted">
+                  Start muted
+                </Button>
+              )}
             </div>
           )}
         </div>

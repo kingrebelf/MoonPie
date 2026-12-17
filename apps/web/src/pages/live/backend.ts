@@ -7,6 +7,7 @@
 import { CALL_ID_PREFIX, WORKER_BRIEF, callPersona, localCallStore, pcmFrom, type CallStore, type LiveBackend, type SavedCall, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
 import type { AgentStreamEvent } from '@moonpie/shared';
 import { api, isAbortError } from '../../api';
+import { conversationModel } from './conversation-model';
 import { memoryApi } from '../memory/memory-api';
 import { historyApi } from '../chat/lib/history-api';
 import type { Conversation } from '../chat/lib/model';
@@ -27,18 +28,13 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
   let stream: AbortController | null = null;
   let running = false;
   const storeKey = `moonpie.live.project.${opts.userKey}`;
-  // The conversation model: the one asked for, else the server's default (`GET /v1/active-model`), else the first.
+  // Only the conversation uses this choice. Worker sessions retain the project/server default.
   let model: Promise<string> | null = opts.model ? Promise.resolve(opts.model) : null;
   const modelId = (): Promise<string> =>
-    (model ??= (async () => {
-      const active = await api.models.active().catch(() => null);
-      if (active?.name) return active.name;
-      const list = await api.models.list();
-      return list[0]?.id ?? 'default';
-    })().catch((e: unknown) => {
-      model = null;
-      throw e;
-    }));
+    (model ??= Promise.all([
+      api.models.active().catch(() => null),
+      api.models.list().catch(() => []),
+    ]).then(([active, list]) => conversationModel(active?.name, list)));
 
   const project = async (): Promise<string> => {
     if (projectId) return projectId;

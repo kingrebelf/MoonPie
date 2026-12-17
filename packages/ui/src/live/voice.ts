@@ -60,6 +60,25 @@ export const MOOD_PROSODY: Record<Mood, { speed: number; cents: number; gain: nu
   disgusted: { speed: 0.96, cents: -30, gain: 1.05 },
 };
 
+// Some desktop transports cannot cancel a request already in progress. Release
+// the queue on time in either case and ignore late data from an old turn.
+export async function voiceRequest<T>(parent: AbortSignal, ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
+  if (parent.aborted) return null;
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  const stopped = new Promise<null>((resolve) => request.signal.addEventListener('abort', () => resolve(null), { once: true }));
+  parent.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(cancel, ms);
+  try {
+    return await Promise.race([run(request.signal), stopped]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    parent.removeEventListener('abort', cancel);
+  }
+}
+
 interface Piece {
   text: string;
   mood: Mood;
@@ -99,6 +118,7 @@ export class LiveSpeaker implements LiveVoice {
 
   /** Create the audio output. Call from a click (browsers only allow sound after one). */
   unlock(): void {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.getVoices();
     if (!this.ctx) {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx({ latencyHint: 'interactive' });
@@ -181,7 +201,8 @@ export class LiveSpeaker implements LiveVoice {
     const voice = { ...this.persona.voice, speed: this.persona.voice.speed * tone.speed };
     // Sounds ([chuckle], [sigh] ...) and other short pieces said before are ready at once.
     const cached = this.fillers.get(text);
-    const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(spokenForm(text), voice, signal).catch(() => null);
+    const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : voiceRequest(signal, 4500, (request) =>
+      this.fetchSpeech(spokenForm(text), voice, request));
     this.queue.push({ text, mood, filler: false, pcm });
     this.real += 1;
     this.active = true;
@@ -279,7 +300,7 @@ export class LiveSpeaker implements LiveVoice {
         this.queue.shift();
         // A filler that was not reached before real speech came is skipped.
         if (piece.filler && this.queue.length && this.playing.size > 0) continue;
-        if (pcm && this.ctx && this.gain) this.schedule(piece, pcm, gen);
+        if (pcm?.samples.length && this.ctx?.state === 'running' && this.gain) this.schedule(piece, pcm, gen);
         else await this.browserSay(piece, gen);
       }
     } finally {
@@ -339,39 +360,65 @@ export class LiveSpeaker implements LiveVoice {
   }
 
   private browserSay(piece: Piece, gen: number): Promise<void> {
-    if (typeof speechSynthesis === 'undefined' || piece.filler) return Promise.resolve();
-    // Wait for scheduled server audio to finish first, so the two never overlap.
-    const wait = this.ctx && this.endsAt > this.ctx.currentTime ? (this.endsAt - this.ctx.currentTime) * 1000 : 0;
+    if (piece.filler) return Promise.resolve();
+    // Never overlap an already scheduled phrase. A missing/silent browser voice
+    // must still deliver the line to the captions, transcript and next turn.
+    const wait = this.ctx ? Math.max(0, (this.endsAt - this.ctx.currentTime) * 1000) : 0;
     return new Promise((resolve) => {
       this.later(wait, () => {
         if (gen !== this.generation) return resolve();
-        const u = new SpeechSynthesisUtterance(spokenForm(piece.text));
-        const b = this.persona.voice.browser;
-        const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
-        u.voice = b.prefer.map((name) => voices.find((v) => v.name.includes(name))).find(Boolean) ?? voices[0] ?? null;
-        const tone = MOOD_PROSODY[piece.mood];
-        u.pitch = b.pitch * 2 ** (tone.cents / 1200);
-        u.rate = b.rate * tone.speed;
+        const words = piece.text.split(/\s+/).length;
+        let started = false;
         let finished = false;
         const done = (): void => {
-          if (finished) return;
+          if (finished || gen !== this.generation) return;
           finished = true;
-          if (gen === this.generation) this.browserWord = null;
+          this.browserWord = null;
           resolve();
         };
-        // Some browsers never say a voice ended: without this the character would "talk" for ever.
-        this.later(piece.text.split(/\s+/).length * 600 + 3000, done);
-        u.onstart = () => {
-          if (finished || gen !== this.generation) return;
+        const start = (): void => {
+          started = true;
           this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: false });
-          this.browserWord = performance.now();
         };
-        u.onboundary = () => {
-          if (!finished && gen === this.generation) this.browserWord = performance.now();
+        const caption = (): void => {
+          if (finished || gen !== this.generation) return;
+          if (started) return done();
+          start();
+          this.later(Math.max(1200, words * 330), done);
         };
-        u.onend = done;
-        u.onerror = done;
-        speechSynthesis.speak(u);
+        if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return caption();
+        try {
+          const u = new SpeechSynthesisUtterance(spokenForm(piece.text));
+          const b = this.persona.voice.browser;
+          // Never send a delayed server phrase to a cloud voice.
+          const voices = speechSynthesis.getVoices().filter((v) => v.localService && v.lang.startsWith('en'));
+          const voice = b.prefer.map((name) => voices.find((v) => v.name.includes(name))).find(Boolean) ?? voices[0];
+          if (!voice) return caption();
+          u.voice = voice;
+          const tone = MOOD_PROSODY[piece.mood];
+          u.pitch = b.pitch * 2 ** (tone.cents / 1200);
+          u.rate = b.rate * tone.speed;
+          u.onstart = () => {
+            if (started || finished || gen !== this.generation) return;
+            this.browserWord = performance.now();
+            start();
+          };
+          u.onboundary = () => {
+            if (!finished && gen === this.generation) this.browserWord = performance.now();
+          };
+          u.onend = u.onerror = caption;
+          speechSynthesis.speak(u);
+          // A browser can accept an utterance without starting it or firing an error.
+          this.later(1500, () => {
+            if (started || finished || gen !== this.generation) return;
+            u.onend = u.onerror = null;
+            speechSynthesis.cancel();
+            caption();
+          });
+          this.later(words * 600 + 3000, done);
+        } catch {
+          caption();
+        }
       });
     });
   }

@@ -116,8 +116,14 @@ No GPU is needed for the face. To add or redraw a character, put new sheets in t
 
 - **Quiet / Normal / Chatty**: how often the character comments on the work (only when it matters, key moments,
   frequent updates).
-- **Mic on/off**: without a microphone (or without the `voice` scope) you type, and the character uses the browser's
-  own voice when the server cannot speak.
+- **Start muted** starts a call with the microphone off for this call. Type below the face or turn on the
+  mic during the call. You can also type without voice access.
+- **Waiting for the server** appears during a slow connection or reply. If a speech request takes more than
+  4.5 seconds, Live tries a local English voice on your device and falls back to captions. A failed or stalled
+  transcription shows a warning. You can type the missed words in the same call.
+- The web app prefers Gemma 4 E4B, then E2B, for conversation when the default is Qwen4 35B-A3B Computer and
+  the account can use those models. This leaves room for speech on one GPU. Background work keeps the
+  project's usual model.
 - **Behind the scenes**: shows the briefs sent to the agent, the narrator's speak/skip decisions and answers.
 - **Open the agent**: the worker's own session, with its full transcript.
 - **Keep working without asking**: approves the agent's ordinary steps itself; anything risky is still put to you.
