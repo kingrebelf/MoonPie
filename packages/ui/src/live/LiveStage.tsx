@@ -209,9 +209,14 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceModel, setVoiceModel] = useState(() => load(`${modelKey}.voiceModel`, ''));
   const [workerModel, setWorkerModel] = useState(() => load(`${modelKey}.workerModel`, ''));
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const saved = useCallback((call: SavedCall) => {
     window.dispatchEvent(new Event('moonpie-live-saved'));
-    onSaved?.(call.id);
+    if (mounted.current) onSaved?.(call.id);
   }, [onSaved]);
   useEffect(() => {
     backend.configureModels?.(voiceModel, workerModel);
@@ -226,6 +231,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   speaker.fetchSpeech = speech ?? (async () => null);
   speaker.browserOnly = speech === null;
   const mic = useRef<LiveMic | null>(null);
+  const micAttempt = useRef(0);
   const transcribing = useRef<AbortController | null>(null);
   /** Sentences are turned into text side by side but handed over in the order they were said. */
   const heardOrder = useRef<Promise<void>>(Promise.resolve());
@@ -260,6 +266,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const startMic = useCallback(
     async (d: LiveDirector) => {
       if (!transcribe) return;
+      const attempt = ++micAttempt.current;
       setMicError(null);
       const m = new LiveMic(
         {
@@ -287,12 +294,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       );
       try {
         await m.start();
-        if (d.getState().phase === 'off') return m.stop();
+        if (attempt !== micAttempt.current || d.getState().phase === 'off') return m.stop();
         mic.current = m;
         setMicOn(true);
       } catch (e) {
         m.stop();
-        if (d.getState().phase === 'off') return;
+        if (attempt !== micAttempt.current || d.getState().phase === 'off') return;
         setMicError(e instanceof Error && e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser, or type instead.' : 'No microphone could be opened. You can type instead.');
         setMicOn(false);
       }
@@ -301,6 +308,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   );
 
   const stopMic = useCallback(() => {
+    ++micAttempt.current;
     mic.current?.stop();
     mic.current = null;
     setMicOn(false);
@@ -316,7 +324,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       setDirector(d);
       await d.start(typing);
     } else d.setTextOnly(typing);
-    if (!typing && d.getState().phase !== 'off') {
+    if (!typing && mounted.current && d.getState().phase !== 'off') {
       void speaker.prime(allWhiskers(persona));
       if (withMic) await startMic(d);
     }
@@ -464,7 +472,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
                 {micOn ? 'Mic on' : 'Mic off'}
               </Button>
             )}
-            <Button size="sm" variant="danger" icon={<PhoneOff size={15} />} onClick={() => void end()} data-testid="live-end">End voice</Button>
+            <Button size="sm" variant="danger" disabled={state.phase === 'starting'} icon={<PhoneOff size={15} />} onClick={() => void end()} data-testid="live-end">End voice</Button>
           </>
         )}
         {state.running && <Button size="sm" variant="ghost" icon={<Hand size={15} />} onClick={() => director?.stopWork()}>Stop the work</Button>}
@@ -500,7 +508,9 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
             ))}
             {state.running && <StatusPill status="running" label="Working in the background" />}
           </div>
-          {(state.work.length > 0 || state.ask || state.permission) && <WorkFeed items={state.work} backstage={backstage} state={state} director={director} />}
+          {state.work.length > 0 && (state.running || state.ask || state.permission || backstage || state.work.some((i) => i.kind === 'error')) && (
+            <WorkFeed items={state.work} backstage={backstage} state={state} director={director} />
+          )}
         </div>
       </div>
       {micError && <Callout tone="warn">{micError}</Callout>}

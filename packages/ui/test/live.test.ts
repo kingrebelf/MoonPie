@@ -1097,10 +1097,29 @@ describe('Live research and direct text', () => {
     expect(handoff('Could you check shop dot ca for a new keyboard?')?.kind).toBe('lookup');
     expect(handoff('Search online for museums in Calgary')?.kind).toBe('lookup');
     expect(handoff('Can you browse the web?')?.kind).toBe('capability');
-    for (const s of ["Don't look up that website", 'How do I search online?', 'Just brainstorming, find a name for my website', 'I already checked the website.', 'I love era.ca']) {
+    for (const s of ["Don't look up that website", 'How do I search online?', 'Just brainstorming, find a name for my website', 'I already checked the website.', 'I love era.ca', 'Find a name for my website', 'Look up my local files']) {
       expect(handoff(s, request)).toBeNull();
     }
     expect(handoff(retry, 'Stop all the work.')).toBeNull();
+  });
+
+  it('continues an older voice-only history as text while preserving explicit no-tools instructions', async () => {
+    const { backend, worker } = fakeBackend(['[happy] Sure.\\n@@start: wrong']);
+    const voice = new FakeVoice();
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false,
+      resume: { id: 'live_rook-old', title: 'Chat', persona: 'rook', createdAt: 1, updatedAt: 1, lines: [
+        { who: 'you', text: 'What about a blue door?' }, { who: 'them', text: 'A navy blue one.' },
+      ] } });
+    await d.start(true);
+    try {
+      d.userSaid('No tools, just chatting.');
+      await Promise.resolve();
+      expect(worker.started).toEqual([]);
+      expect(voice.said).toEqual([]);
+      d.userSaid('Give me matching colors for it');
+      expect(worker.started[0]).toContain('navy blue');
+      expect(worker.started[0]).toContain('Do not execute earlier requests');
+    } finally { await d.stop(); }
   });
 
   it('keeps full agent answers in history and switches to and from voice without a new worker', async () => {

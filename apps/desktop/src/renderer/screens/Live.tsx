@@ -26,7 +26,8 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
   let lastText = '';
   let seq = 0;
 
-  const off = onAppEvent((ev) => {
+  let off: (() => void) | undefined;
+  const listen = () => onAppEvent((ev) => {
     if (!session) return;
     if (ev.type === 'session.event' && ev.sessionId === session) {
       const e = ev.event as unknown as WorkerEvent & { parentAgentId?: string; message?: { content?: unknown } };
@@ -105,8 +106,12 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
         if (session) await call('sessions.permission', { sessionId: session, requestId, response: { decision: allow ? 'allow_once' : 'deny', ...(note ? { feedback: note } : {}) } });
       },
       subscribe(listener) {
+        off ??= listen();
         listeners.add(listener);
-        return () => listeners.delete(listener);
+        return () => {
+          listeners.delete(listener);
+          if (!listeners.size) { off?.(); off = undefined; }
+        };
       },
       place: () => place,
       link: () => session,
@@ -137,7 +142,7 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
     // Calls are kept on this computer, like the desktop app's chats.
     calls: desktopCalls,
     user: async () => null,
-    close: () => off(),
+    close: () => { off?.(); off = undefined; },
     sessionId: () => session,
   };
 }

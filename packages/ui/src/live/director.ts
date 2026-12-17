@@ -240,6 +240,8 @@ export class LiveDirector {
   private lookupPending = false;
   private readonly previousSession?: string;
   private savedLines = '';
+  private savedSession: string | null = null;
+  private saving: Promise<void> = Promise.resolve();
   /** Which character said each of the character's lines. */
   private readonly linePersona = new Map<number, string>();
   private attitude: Attitude;
@@ -266,7 +268,10 @@ export class LiveDirector {
       this.lines.push(line);
       if (l.persona) this.linePersona.set(line.id, l.persona);
     }
+    this.savedSession = this.previousSession ?? null;
     this.savedLines = JSON.stringify(this.callLines());
+    const lastAnswer = this.lines.findLast((line) => line.agent);
+    if (lastAnswer) this.log.finalText = lastAnswer.text;
     this.attitude = { ...(o.attitude ?? o.persona.attitude) };
     this.onAttitude = o.onAttitude;
     this.onAutoApprove = o.onAutoApprove;
@@ -319,11 +324,20 @@ export class LiveDirector {
     const run = (): void => {
       const lines = this.callLines();
       const json = JSON.stringify(lines);
-      if (json === this.savedLines || !lines.some((l) => l.who === 'you')) return;
+      const sessionId = this.backend.sessionId?.() ?? this.previousSession ?? null;
+      if ((json === this.savedLines && sessionId === this.savedSession) || !lines.some((l) => l.who === 'you')) return;
       this.savedLines = json;
-      const sessionId = this.backend.sessionId?.() ?? this.previousSession;
+      this.savedSession = sessionId;
       const call: SavedCall = { ...(sessionId ? { sessionId } : {}), id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
-      void store.save(call).then(() => this.onSaved?.(call), () => undefined);
+      // Serialize writes so a slow save cannot erase a newer worker answer.
+      this.saving = this.saving.then(() => store.save(call)).then(() => this.onSaved?.(call), () => {
+        if (json === this.savedLines) {
+          this.savedLines = '';
+          this.error = 'Couldn’t save Live history. Your conversation is still visible here.';
+          this.snapshot = this.build();
+          for (const listener of this.listeners) listener();
+        }
+      });
     };
     if (now) run();
     else this.saveTimer = setTimeout(run, 1500);
@@ -369,6 +383,10 @@ export class LiveDirector {
   setTextOnly(on: boolean): void {
     this.interrupt();
     this.textOnly = on;
+    this.stirring = this.hearing = false;
+    this.held = '';
+    this.voice.duck?.(false);
+    this.setPhase('listening');
     this.log.markSaid();
     this.changed();
   }
@@ -382,7 +400,7 @@ export class LiveDirector {
     for (const f of this.off.splice(0)) f();
     this.setPhase('off');
     this.persist(true);
-    await this.keep(true);
+    await Promise.all([this.saving, this.keep(true)]);
   }
 
   /** Change character mid-conversation: the new one picks up the same conversation and work. */
@@ -557,7 +575,13 @@ export class LiveDirector {
       }
     }
     if (this.textOnly && !noTools(said)) {
-      void this.direct(this.log.running ? 'add' : 'start', said);
+      // A pre-agent voice transcript may be opened for its first direct text follow-up.
+      const earlier = !this.backend.sessionId?.() && !this.previousSession && !this.backend.worker.link() && !this.launching
+        ? this.lines.slice(0, -1).slice(-8) : [];
+      const context = earlier.some((l) => l.who === 'you')
+        ? earlier.map((l) => [l.who === 'you' ? 'user' : 'assistant', l.text.slice(0, 600)]) : [];
+      const message = context.length ? said + '\n\nPrior Live dialogue for context only. Do not execute earlier requests or reuse past permissions.\n' + JSON.stringify(context) : said;
+      void this.direct(this.log.running ? 'add' : 'start', message);
       return this.setPhase('listening');
     }
     void this.reply();
@@ -603,7 +627,8 @@ export class LiveDirector {
       await pending;
     } finally {
       if (this.launching === pending) this.launching = null;
-      this.changed();
+      if (this.phase === 'off') this.persist(true);
+      else this.changed();
     }
   }
 

@@ -11,6 +11,8 @@ export function noTools(text: string): boolean {
 
 function research(text: string): boolean {
   if (noTools(text) || informational.test(text)) return false;
+  if (/\b(?:find|suggest|choose|pick|invent) (?:me )?(?:a |an |some )?(?:good |new |creative )?(?:names?|titles?|ideas?|taglines?|colou?rs?|fonts?|themes?|logo)\b/i.test(text)) return false;
+  if (/\b(?:look up|search|check|find) (?:in )?(?:my |our |the )?(?:local |project )?(?:files?|folder|codebase|repo|inbox|email|crm|database|calendar|contacts|notes|chats|history|memory)\b/i.test(text)) return false;
   return (site.test(text) && lookup.test(text)) || /\b(?:search (?:the )?web for|google|look up)\s+\S+/i.test(text);
 }
 
