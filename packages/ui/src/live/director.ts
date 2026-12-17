@@ -21,6 +21,15 @@ const THINK_MS = 2700;
 /** At most one "mm-hm" this often while the user talks. */
 const BACK_EVERY_MS = 12000;
 
+// Keep explicit chat and requests for a spoken opinion on the call. A mixed
+// request ("what would you call it, and build me a logo") may still need work.
+function conversationOnly(text: string): boolean {
+  if (/\b(?:just (?:chatting|talking|riffing|brainstorming)|no (?:tools|background work|work or tools)|don['’]t (?:use tools|start (?:a task|work)))\b/i.test(text)) return true;
+  const opinion = /\b(?:what (?:would|should) (?:you|we|I) (?:call|name|choose|pick)|what do you think (?:of|about|we should)|what['’]s your (?:take|opinion)|how do you feel about|any (?:ideas|suggestions) for)\b/i;
+  const action = /\b(?:and|then|also|please|can you|could you|would you)\s+(?:please\s+)?(?:make|build|create|write|design|save|send|generate|edit|research|find|look up|check|run|change|update)\b/i;
+  return opinion.test(text) && !action.test(text);
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -326,7 +335,8 @@ export class LiveDirector {
     this.off.push(this.voice.onEvent((e) => this.onVoice(e)));
     const [user, memories] = await Promise.all([this.backend.user().catch(() => null), this.remember ? this.backend.memory.recall().catch(() => []) : Promise.resolve([])]);
     if (this.phase === 'off') return; // Hung up while user or memory was loading.
-    this.userName = user;
+    // Administrative account labels sound unnatural as names.
+    this.userName = user && !/^(owner|admin|administrator|user|guest)$/i.test(user.trim()) ? user : null;
     this.memories = memories;
     this.timer = setInterval(() => this.tick(), 400);
     this.setPhase('listening');
@@ -524,6 +534,7 @@ export class LiveDirector {
 
   private async reply(): Promise<void> {
     const abort = new AbortController();
+    const chatOnly = conversationOnly(this.lines.at(-1)?.text ?? '');
     this.turn = abort;
     let spoke = false;
     const waiting = setTimeout(() => {
@@ -552,12 +563,12 @@ export class LiveDirector {
       this.speak(keep);
     };
     try {
-      const system = talkerSystem(this.context());
+      const system = talkerSystem(this.context()) + (chatOnly ? '\nThis turn is conversation only. Answer it yourself in spoken words. No @@ lines.' : '');
       const history = this.history();
       for (let attempt = 0; attempt < 2; attempt++) {
         const parser = new TalkParser(fallback);
         const retry = attempt > 0;
-        const format = retry ? '\nThe last draft was unusable. Return one spoken sentence with a [mood] and, for work, a plain @@start: or @@add: line. No XML, code or tool calls.' : '';
+        const format = !retry ? '' : chatOnly ? '\nGive a direct one-sentence answer with a [mood].' : '\nThe last draft was unusable. Return one spoken sentence with a [mood] and, for work, a plain @@start: or @@add: line. No XML, code or tool calls.';
         await this.backend.chat({
           messages: [{ role: 'system', content: system + format }, ...history],
           maxTokens: this.attitude.talk > 70 ? 520 : 360,
@@ -566,7 +577,7 @@ export class LiveDirector {
           onDelta: (delta) => handle(parser.feed(delta)),
         });
         if (abort.signal.aborted) return;
-        const tail = parser.end();
+        const tail = parser.end().filter((piece) => !chatOnly || piece.type === 'say');
         // Retry only before any words or actions. Never replay a side effect or read a tool call aloud.
         if (parser.invalid || (!spoke && !tail.length)) {
           if (!spoke && !retry) continue;

@@ -381,6 +381,9 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const send = (): void => {
     const t = text.trim();
     if (!t || !director) return;
+    // A typed correction must not be interrupted later by a stale transcription.
+    transcribing.current?.abort();
+    transcribing.current = null;
     setText('');
     director.userSaid(t);
   };

@@ -861,3 +861,36 @@ describe('Live under load', () => {
     expect(voice.stops).toBe(1);
   });
 });
+
+it('answers a spoken opinion or chat-only turn without dispatching a duplicate job', async () => {
+  vi.useFakeTimers();
+  const voice = new FakeVoice();
+  const { backend, worker } = fakeBackend([
+    '[smirk] Captain Crumbs.\n@@start: invent five names',
+    '[happy] Aye, captain.\n@@add: write a story',
+    '[determined] A wheel with a bite taken out of it.\n@@start: create a logo',
+  ]);
+  backend.user = async () => 'owner';
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+  try {
+    await d.start();
+    expect(voice.said[0]?.text).not.toContain('owner');
+    voice.flush();
+    d.heardWords('What would you name a pirate mouse?');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(voice.said.at(-1)?.text).toBe('Captain Crumbs.');
+    expect(worker.started).toHaveLength(0);
+    voice.flush();
+    d.userSaid('Just chatting. I bet he loves cheese.');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(worker.started).toHaveLength(0);
+    expect(worker.added).toHaveLength(0);
+    voice.flush();
+    d.userSaid('What would you call his ship? Also create a logo for it.');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(worker.started).toEqual(['create a logo']);
+  } finally {
+    await d.stop();
+    vi.useRealTimers();
+  }
+});
