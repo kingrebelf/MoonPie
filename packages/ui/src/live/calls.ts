@@ -69,7 +69,7 @@ export function callTitle(lines: readonly CallLine[], personaName: string): stri
 }
 
 export function summarize(call: SavedCall): CallSummary {
-  return { id: call.id, title: call.title, persona: call.persona, createdAt: call.createdAt, updatedAt: call.updatedAt, lines: call.lines.length };
+  return { id: call.id, title: call.title, persona: call.meeting ? 'meeting' : call.persona, createdAt: call.createdAt, updatedAt: call.updatedAt, lines: call.lines.length };
 }
 
 /** Calls kept in this browser's / app's storage (the desktop app, and the web app's fallback). */

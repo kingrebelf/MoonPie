@@ -1211,6 +1211,7 @@ describe('Live meetings', () => {
     expect(ids('And the critic, please?')).toEqual(['rook']);
     expect(ids('Your opinion, Sage?')).toEqual(['sage']);
     expect(ids('Pip and Sage, what do you think?')).toEqual(['pip', 'sage']);
+    expect(ids('Here is an idea. Can Rook and Sage hash it out?')).toEqual(['rook', 'sage', 'rook', 'sage']);
     expect(ids("Well, here's my idea. Why don't you two hash it out and come to a consensus?")).toEqual(['rook', 'pip', 'rook', 'pip']);
     expect(ids('Pip and Sage, hash it out.')).toEqual(['pip', 'sage', 'pip', 'sage']);
     expect(planMeeting(room(), 'Next idea', '', 'rook').map((t) => t.kind)).toEqual(['open', 'optional', 'optional']);
@@ -1283,6 +1284,20 @@ describe('Live meetings', () => {
     d.userSaid('Stop talking.');
     expect(calls.length).toBe(4);
     expect(worker.started).toEqual([]);
+    await d.stop();
+  });
+
+  it('respects explicit short turns without chopping a sentence mid-word', async () => {
+    const { backend, calls } = fakeBackend(['[neutral] Count missing umbrellas. This is why.', '[happy] Count every umbrella that failed to return.', '[happy] Count missing umbrellas.']);
+    const d = new LiveDirector({ backend, voice: new FakeVoice(), persona: personaById('rook'), meeting: room() });
+    await d.start(true);
+    d.userSaid('Rook, one short sentence.');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(d.getState().lines.at(-1)?.text).toBe('Count missing umbrellas.');
+    d.userSaid('Pip, in three words or fewer.');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(d.getState().lines.at(-1)?.text).toBe('Count missing umbrellas.');
+    expect(calls.map((c) => c.model)).toEqual(['critical', 'support', 'support']);
     await d.stop();
   });
 

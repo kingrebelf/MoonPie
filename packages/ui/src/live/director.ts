@@ -6,7 +6,7 @@
  * No React and no browser APIs here: the apps hand in a `LiveBackend` (models, the worker, memory) and a `LiveVoice`
  * (speech out), and subscribe to state. Stream complete thoughts and stop immediately on interruption.
  */
-import { meetingPrompt, meetingSpeech, pauseRequested, planMeeting, readMeeting, type Floor, type Meeting, type Step } from './meeting';
+import { meetingBrevity, meetingPrompt, meetingSpeech, trimMeetingReply, tooLong, pauseRequested, planMeeting, readMeeting, type Floor, type Meeting, type Step } from './meeting';
 import { personaById, MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
 import { handoff, noTools, researchBrief } from './delegation';
 import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
@@ -751,9 +751,10 @@ export class LiveDirector {
     const abort = new AbortController();
     this.turn = abort;
     const history = this.callLines();
+    const limit = meetingBrevity(input);
     const prepare = async (step: Step, i: number) => {
       try {
-        const raw = await this.backend.chat({
+        const request: ChatRequest = {
           ...(step.member.model ? { model: step.member.model } : {}),
           messages: [
             { role: 'system', content: meetingPrompt(meeting, step, input, history, i) },
@@ -762,8 +763,20 @@ export class LiveDirector {
           maxTokens: step.kind === 'conclude' ? 240 : 180,
           temperature: step.kind === 'conclude' ? 0.35 : 0.76,
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(45_000)]),
-        });
-        return meetingSpeech(raw, step.member);
+        };
+        const raw = await this.backend.chat(request);
+        const outs = trimMeetingReply(meetingSpeech(raw, step.member), limit);
+        if (tooLong(outs, limit.words) && !request.signal.aborted) {
+          // One short rewrite is preferable to cutting the voice off mid-thought.
+          const rewrite = await this.backend.chat({
+            ...request, temperature: 0.2,
+            messages: [...request.messages, { role: 'assistant', content: raw },
+              { role: 'user', content: `Shorten your answer to ${limit.words} words or fewer. Keep the key point only. No explanation.` }],
+          }).catch(() => '');
+          const shorter = trimMeetingReply(meetingSpeech(rewrite, step.member), limit);
+          if (shorter.length && !tooLong(shorter, limit.words)) return shorter;
+        }
+        return outs;
       } catch {
         // Prefetch may settle after a barge-in. Only the current turn can publish the result.
         return null;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Segmented } from '../components/core';
 import { LiveFace } from './LiveFace';
@@ -54,8 +54,20 @@ export function MeetingRoom({ meeting, change, target, address, models, state, l
   const floor = state.floor;
   const speaking = state.phase === 'speaking';
   const active = floor?.id ?? (speaking ? members[0]?.id : null);
+  const panel = useRef<HTMLElement>(null);
+  const speaker = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const container = panel.current;
+    const face = speaker.current;
+    if (!container || !face) return;
+    // Keep the current speaker in view without taking focus or scrolling the chat.
+    const area = container.getBoundingClientRect();
+    const portrait = face.getBoundingClientRect();
+    if (portrait.top < area.top) container.scrollTop -= area.top - portrait.top + 10;
+    else if (portrait.bottom > area.bottom) container.scrollTop += portrait.bottom - area.bottom + 10;
+  }, [active]);
   return (
-    <section className="live-room" aria-label="Meeting participants">
+    <section ref={panel} className="live-room" aria-label="Meeting participants">
       <Segmented size="sm" aria-label="Meeting style" value={mode}
         options={(Object.keys(MODES) as MeetingMode[]).map((value) => ({ value, label: MODES[value], title: help[value] }))}
         onChange={(value) => change({ ...meeting, mode: value as MeetingMode })} />
@@ -72,7 +84,7 @@ export function MeetingRoom({ meeting, change, target, address, models, state, l
           const update = (patch: Partial<Member>) => change({ ...meeting, members: members.map((m) => m === member ? { ...m, ...patch } : m) });
           return (
             <div key={p.id} className="live-seat" data-active={current} data-addressed={selected}>
-              <button type="button" className="live-seat__portrait" aria-label={`Ask ${p.name} next`}
+              <button type="button" ref={current ? speaker : null} className="live-seat__portrait" aria-label={`Ask ${p.name} next`}
                 aria-pressed={selected} onClick={() => address(selected ? '' : p.id)} title={`Ask ${p.name} next`}>
                 <LiveFace persona={p} mood={current ? state.mood : live ? 'listening' : p.resting}
                   level={current ? level : quiet} vowel={current ? vowel : quiet} heard={heard}
