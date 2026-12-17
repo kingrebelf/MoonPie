@@ -132,6 +132,7 @@ export interface LiveState {
   running: boolean;
   ask: WorkLog['ask'];
   permission: WorkLog['permission'];
+  pendingCount: number;
   userName: string | null;
   memories: number;
   /** A problem to show (the model could not be reached, ...). */
@@ -238,6 +239,7 @@ export class LiveDirector {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private textOnly = false;
   private lookupPending = false;
+  private readonly transientTurns = new Set<number>();
   private readonly previousSession?: string;
   private savedLines = '';
   private savedSession: string | null = null;
@@ -268,6 +270,7 @@ export class LiveDirector {
       this.lines.push(line);
       if (l.persona) this.linePersona.set(line.id, l.persona);
     }
+    this.keptThrough = this.lines.length;
     this.savedSession = this.previousSession ?? null;
     this.savedLines = JSON.stringify(this.callLines());
     const lastAnswer = this.lines.findLast((line) => line.agent);
@@ -298,6 +301,7 @@ export class LiveDirector {
       running: this.log.running || this.launching !== null,
       ask: this.log.ask,
       permission: this.log.permission,
+      pendingCount: this.log.pendingCount,
       userName: this.userName,
       memories: this.memories.length,
       error: this.error,
@@ -540,7 +544,9 @@ export class LiveDirector {
     this.lines.push({ id: ++this.lineSeq, who: 'you', text: said });
     this.error = null;
     this.setPhase('thinking');
+    const turnId = this.lineSeq;
     if (stopRequested(said)) {
+      this.transientTurns.add(turnId);
       const active = this.log.running || this.launching !== null;
       this.stopWork();
       if (this.textOnly) return this.setPhase('listening');
@@ -551,17 +557,32 @@ export class LiveDirector {
       this.answer(said);
       return this.setPhase('listening');
     }
-    if (this.textOnly && this.log.permission) {
-      this.error = 'Choose Allow or Refuse on the pending request first.';
-      return this.setPhase('listening');
+    const respond = (text: string): void => {
+      this.transientTurns.add(turnId);
+      if (!this.textOnly) return this.speak([{ type: 'say', mood: 'thinking', text }]);
+      this.lines.push({ id: ++this.lineSeq, who: 'them', text });
+      this.setPhase('listening');
+    };
+    // A question about the worker cannot grant, deny, replace or interrupt a pending action.
+    const p = this.log.permission;
+    if (p) {
+      this.log.needsUserUnsaid = false;
+      const words = said.toLowerCase().replace(/[’']/g, '').replace(/[^a-z]+/g, ' ').trim();
+      if (/^(?:just )?(?:keep going|keep working)(?: stop asking me| without asking| dont ask(?: me)?)$/.test(words)) {
+        this.setAutoApprove(true);
+        return respond('I’ll keep going and check with you about risky steps.');
+      }
+      const yes = /^(?:yes|yeah|yep|sure|ok|okay|allow|approve|go ahead|do it)(?: please| go ahead| it| that| once)?$/.test(words);
+      const no = /^(?:no|nope|refuse|deny|dont|dont do it|do not allow)(?: please| it| that)?$/.test(words);
+      if (yes || no) {
+        this.decide(yes, p.requestId);
+        return respond(yes ? 'Okay, I’ll allow that step.' : 'Okay, I’ll refuse that step.');
+      }
+      return respond(this.lookupPending ? 'The agent is waiting for permission to check the web. Please review the request in the chat.' : 'The agent needs your permission for the step shown in the chat.');
     }
-    const route = !this.log.ask && !this.log.permission && !conversationOnly(said) ? handoff(said, previous) : null;
+    const route = !this.log.ask && !conversationOnly(said) ? handoff(said, previous) : null;
     if (route) {
-      const respond = (text: string): void => {
-        if (!this.textOnly) return this.speak([{ type: 'say', mood: 'thinking', text }]);
-        this.lines.push({ id: ++this.lineSeq, who: 'them', text });
-        this.setPhase('listening');
-      };
+      this.transientTurns.add(turnId);
       if (route.kind === 'capability') return respond('Yes. I can ask the background agent to use its tools and check public websites for you.');
       if (route.kind === 'clarify') return respond('What would you like me to give the background agent?');
       if (route.kind === 'lookup') {
@@ -588,11 +609,14 @@ export class LiveDirector {
   }
 
   /** Approve or refuse the worker's request from a button. */
-  decide(allow: boolean): void {
+  decide(allow: boolean, requestId?: string): void {
     const p = this.log.permission;
-    if (!p || this.decided.has(p.requestId)) return;
+    if (!p || (requestId && p.requestId !== requestId) || this.decided.has(p.requestId)) return;
     this.decided.add(p.requestId);
-    void this.backend.worker.permission(p.requestId, allow).catch((e: unknown) => this.fail(e));
+    void this.backend.worker.permission(p.requestId, allow).catch((e: unknown) => {
+      this.decided.delete(p.requestId);
+      this.fail(e);
+    });
     this.backstage(allow ? `Approved: ${p.summary}` : `Refused: ${p.summary}`);
   }
 
@@ -672,7 +696,10 @@ export class LiveDirector {
       const keep: TalkOut[] = [];
       for (const o of outs) {
         if (o.type !== 'say') {
-          if (!chatOnly) keep.push(o);
+          // A streamed model answer must never manufacture consent or cancel a task.
+          if (!chatOnly && o.op !== 'allow' && o.op !== 'deny' &&
+              (o.op !== 'stop' || /\b(?:stop|cancel|halt|abort)\b/i.test(input)) &&
+              (o.op !== 'auto' || /\b(?:without asking|stop asking|don['’]?t ask|ask me first|auto.?approv)/i.test(input))) keep.push(o);
           continue;
         }
         if (asked) continue;
@@ -877,7 +904,10 @@ export class LiveDirector {
     this.decided.add(p.requestId);
     this.log.needsUserUnsaid = false;
     this.backstage(`Approved without asking: ${p.summary || p.tool}`);
-    void this.backend.worker.permission(p.requestId, true).catch((e: unknown) => this.fail(e));
+    void this.backend.worker.permission(p.requestId, true).catch((e: unknown) => {
+      this.decided.delete(p.requestId);
+      this.fail(e);
+    });
   }
 
   private onWork(e: WorkerEvent): void {
@@ -888,7 +918,7 @@ export class LiveDirector {
         this.lines.push({ id: ++this.lineSeq, who: 'them', agent: true, text: this.log.finalText });
       }
     }
-    if (e.type === 'permission_requested') this.approveIfSafe();
+    if (e.type === 'permission_requested' || e.type === 'permission_resolved') this.approveIfSafe();
     if (e.type === 'run_finished' && this.remember) void this.keep(false);
     if (item || e.type === 'run_started' || e.type === 'run_finished' || e.type.endsWith('_resolved')) this.changed();
   }
@@ -915,6 +945,15 @@ export class LiveDirector {
       awaitingAnswer: this.awaitingAnswer(),
     });
     if (!gate.ask) return;
+    if (this.log.permission && this.log.needsUserUnsaid) {
+      this.log.markSaid();
+      const text = this.lookupPending
+        ? 'Can I use the web for this? You can review each request in the chat.'
+        : 'I need your okay for the next step. Can you check the request in the chat?';
+      this.speak([{ type: 'say', mood: 'thinking', text }]);
+      return;
+    }
+    if (this.lookupPending && !this.log.ask) return;
     void this.narrate(gate.must, gate.reason);
   }
 
@@ -977,7 +1016,7 @@ export class LiveDirector {
   private async keep(final: boolean): Promise<void> {
     if (!this.remember) return;
     if (this.keeper) return final ? this.keeper : undefined;
-    const fresh = this.lines.slice(this.keptThrough).filter((l) => !l.agent);
+    const fresh = this.lines.slice(this.keptThrough).filter((l) => !l.agent && !this.transientTurns.has(l.id));
     if (!fresh.some((l) => l.who === 'you')) return;
     this.keptThrough = this.lines.length;
     this.heardSinceKeep = 0;

@@ -125,9 +125,9 @@ function WorkFeed({ items, backstage, state, director }: { items: WorkItem[]; ba
       {state.permission && (
         <div className="live-need" data-testid="live-permission">
           <ShieldQuestion size={16} aria-hidden />
-          <span>Wants to {state.permission.summary || state.permission.tool}</span>
-          <Button size="sm" variant="primary" onClick={() => director?.decide(true)}>Allow</Button>
-          <Button size="sm" variant="ghost" onClick={() => director?.decide(false)}>Refuse</Button>
+          <span>{state.permission.summary || state.permission.tool}{state.pendingCount > 1 ? ` · ${state.pendingCount} requests waiting` : ''}</span>
+          <Button size="sm" variant="primary" onClick={() => director?.decide(true, state.permission?.requestId)}>Allow</Button>
+          <Button size="sm" variant="ghost" onClick={() => director?.decide(false, state.permission?.requestId)}>Refuse</Button>
         </div>
       )}
       {state.ask && state.ask.options.length > 0 && (
@@ -531,6 +531,24 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
           <PersonaPicker value={persona.id} onPick={pick} />
           <AttitudeDials name={persona.name} value={attitude} defaults={persona.attitude} onChange={dial} />
           <div className="live-controls">
+            <Segmented
+              size="sm"
+              aria-label="How often they talk about the work"
+              value={chatty}
+              onChange={setChatty}
+              options={[
+                { value: '0', label: 'Quiet', title: 'Only when it matters: done, a question, a problem' },
+                { value: '1', label: 'Normal', title: 'Key moments and the odd update' },
+                { value: '2', label: 'Chatty', title: 'Frequent updates and banter' },
+              ]}
+            />
+            <label className="live-check" title="Approve what the agent asks for without stopping to ask you. Risky actions (deleting, sending, spending) are still asked. You can also just say it.">
+              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} data-testid="live-auto" />
+              Keep working without asking
+            </label>
+            <Button variant="ghost" icon={backstage ? <EyeOff size={15} /> : <Eye size={15} />} onClick={() => setBackstage(!backstage)} data-testid="live-backstage">
+              {backstage ? 'Hide behind the scenes' : 'Behind the scenes'}
+            </Button>
           </div>
           {remember && director && <p className="live-muted live-memo"><Brain size={13} aria-hidden />{state.memories} saved memories. New facts can be remembered as you talk.</p>}
           {backend.sessionId?.() && <p className="live-muted">Start a new Live chat to change the background agent model.</p>}

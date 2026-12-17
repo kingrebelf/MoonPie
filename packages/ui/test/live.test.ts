@@ -1152,3 +1152,37 @@ describe('Live research and direct text', () => {
     expect(call?.sessionId).toBe('session1');
   });
 });
+
+it('queues simultaneous web permissions and keeps a follow-up from approving or stopping the run', async () => {
+  const { backend, worker, calls, saved } = fakeBackend(['[happy] Fine.\\n@@stop\\n@@allow']);
+  const stop = vi.fn(async () => undefined);
+  backend.worker.stop = stop;
+  const voice = new FakeVoice();
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice });
+  await d.start();
+  try {
+    d.userSaid('Can you find a server in stock at era.ca?');
+    const emit = worker.listener as unknown as (e: object) => void;
+    emit({ type: 'run_started' });
+    for (const tool of ['web_fetch', 'web_search']) emit({ type: 'permission_requested', requestId: tool, tool, summary: tool });
+    d.userSaid("Don't you have access to tools at a background agent? Can't you just set the background agent on this?");
+    expect(calls).toHaveLength(0);
+    expect(worker.started).toHaveLength(1);
+    expect(worker.permissions).toHaveLength(0);
+    expect(stop).not.toHaveBeenCalled();
+    expect(d.getState().pendingCount).toBe(2);
+    expect(d.getState().permission?.requestId).toBe('web_fetch');
+    d.decide(true, 'web_fetch');
+    emit({ type: 'permission_resolved', requestId: 'web_fetch' });
+    d.decide(true, 'web_fetch');
+    expect(worker.permissions).toEqual(['web_fetch:true']);
+    expect(d.getState().permission?.requestId).toBe('web_search');
+    d.userSaid('No');
+    expect(worker.permissions).toEqual(['web_fetch:true', 'web_search:false']);
+    emit({ type: 'permission_resolved', requestId: 'web_search', decision: 'deny' });
+    expect(d.getState().pendingCount).toBe(0);
+    emit({ type: 'run_finished', status: 'completed', final_text: 'Checked the source.' });
+  } finally { await d.stop(); }
+  expect(saved).toEqual([]);
+  expect(calls).toEqual([]);
+});
