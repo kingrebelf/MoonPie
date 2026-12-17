@@ -1,3 +1,4 @@
+export { readMeeting, initialMeeting, type Member, type Meeting } from './meeting';
 export { LiveHistory, type LiveHistoryProps } from './LiveHistory';
 export { LiveStage } from './LiveStage';
 export type { LiveStageProps } from './LiveStage';

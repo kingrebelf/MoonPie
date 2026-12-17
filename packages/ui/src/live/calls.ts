@@ -3,6 +3,7 @@
  * them can be read again or carried on. Where they are kept is the app's choice (`LiveBackend.calls`): the web app
  * keeps them with the user's chat history on the server, the desktop app on the computer (`localCallStore`).
  */
+import type { Meeting } from './meeting';
 import type { Attitude } from './personas';
 
 export interface CallLine {
@@ -11,6 +12,8 @@ export interface CallLine {
   cut?: boolean;
   /** Full answer from the working agent, shown as Markdown. */
   agent?: boolean;
+  role?: string;
+  conclusion?: boolean;
   /** Which character said it (they can be switched mid-call). */
   persona?: string;
 }
@@ -24,6 +27,7 @@ export interface SavedCall {
   updatedAt: number;
   lines: CallLine[];
   sessionId?: string;
+  meeting?: Meeting;
 }
 
 export interface CallSummary {

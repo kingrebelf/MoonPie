@@ -32,6 +32,10 @@ it('keeps the selected voice model separate from the worker and replays a fast f
     const req = { messages: [], maxTokens: 30, temperature: 0.8, signal: new AbortController().signal };
     await b.chat(req);
     expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ model: 'voice-a' }), expect.anything());
+    await b.chat({ ...req, model: 'guest-c' });
+    expect(mocks.complete).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'guest-c', tool_choice: 'none' }), expect.anything());
+    await b.chat(req);
+    expect(mocks.complete).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'voice-a' }), expect.anything());
     await b.worker.start('first question');
     expect(mocks.create).toHaveBeenCalledWith('project', expect.objectContaining({ model: 'worker-b', prompt: 'first question' }));
     await vi.waitFor(() => expect(events).toEqual(['run_started', 'run_finished']));

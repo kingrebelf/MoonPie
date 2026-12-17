@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
+import { initialMeeting, meetingSpeech, pauseRequested, planMeeting, readMeeting, type Meeting } from '../src/live/meeting';
 import { handoff } from '../src/live/delegation';
 import { project } from '../src/live/portrait';
 import { LANDMARKS, TRIANGLES } from '../src/live/faces/landmarks';
@@ -1195,4 +1196,133 @@ it('does not write a duplicate remembered preference under a new name after a ta
   await Promise.resolve();
   await d.stop();
   expect(saved).toEqual([]);
+});
+
+describe('Live meetings', () => {
+  const room = (): Meeting => ({ mode: 'discussion', members: [
+    { id: 'rook', role: 'Critic', model: 'critical' },
+    { id: 'pip', role: 'Supporter', model: 'support' },
+    { id: 'sage', role: 'Second opinion', model: '' },
+  ] });
+  const ids = (text: string) => planMeeting(room(), text).map((s) => s.member.id);
+
+  it('routes a name, a role, a pair and a natural consensus request', () => {
+    expect(ids('Rook, what do you think of Pip’s approach?')).toEqual(['rook']);
+    expect(ids('And the critic, please?')).toEqual(['rook']);
+    expect(ids('Your opinion, Sage?')).toEqual(['sage']);
+    expect(ids('Pip and Sage, what do you think?')).toEqual(['pip', 'sage']);
+    expect(ids("Well, here's my idea. Why don't you two hash it out and come to a consensus?")).toEqual(['rook', 'pip', 'rook', 'pip']);
+    expect(ids('Pip and Sage, hash it out.')).toEqual(['pip', 'sage', 'pip', 'sage']);
+    expect(planMeeting(room(), 'Next idea', '', 'rook').map((t) => t.kind)).toEqual(['open', 'optional', 'optional']);
+    expect(planMeeting(room(), 'Next idea', '', 'rook')[0]?.member.id).toBe('pip');
+    expect(planMeeting(room(), 'Everyone weigh in.').map((t) => t.kind)).toEqual(['open', 'respond', 'respond']);
+    expect(pauseRequested('Hang on a second.')).toBe(true);
+    expect(pauseRequested('Should we stop selling these?')).toBe(false);
+  });
+
+  it('validates stored members and never performs a scripted second voice or tools', () => {
+    const m = initialMeeting();
+    expect(readMeeting({ members: [m.members[0], m.members[0], { id: 'unknown' }] })).toBeNull();
+    expect(readMeeting({ members: [...m.members, { id: 'unknown' }], mode: 'bad' })).toEqual(m);
+    expect(meetingSpeech('Rook: [thinking] Start small.\nPip: I disagree.', m.members[0]!).map((o) => o.text)).toEqual(['Start small.']);
+    expect(meetingSpeech('[neutral] PASS.', m.members[0]!)).toEqual([]);
+    expect(meetingSpeech('@@start: spend money', m.members[0]!)).toEqual([]);
+    expect(meetingSpeech('<tool_call>run</tool_call>', m.members[0]!)).toEqual([]);
+  });
+
+  it('keeps roles, model choices, speaker context and the summary across a saved meeting', async () => {
+    const { backend, calls, worker, saved } = fakeBackend(['[thinking] Measure returns.', '[happy] Pilot ten.', '[neutral] Try five.', '[smirk] Five works.', '[neutral] We agree on five.']);
+    let stored = '';
+    backend.calls = localCallStore('test', { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } } as unknown as Storage);
+    const d = new LiveDirector({ backend, persona: personaById('rook'), voice: new FakeVoice(), meeting: room() });
+    await d.start(true);
+    d.userSaid('A pencil rental. Hash it out.');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(calls.map((r) => r.model)).toEqual(['critical', 'support', undefined, 'critical', undefined]);
+    expect(calls[1]?.messages[0]?.content).toContain('Measure returns.');
+    expect(calls[4]?.messages[0]?.content).toContain('Five works.');
+    expect(d.getState().lines.at(-1)).toMatchObject({ persona: 'sage', role: 'Second opinion', conclusion: true });
+    await d.stop();
+    expect(worker.started).toEqual([]);
+    expect(saved).toEqual([]);
+    const id = (await backend.calls.list())[0]!.id;
+    expect(id.startsWith('live_meeting-')).toBe(true);
+    const resume = await backend.calls.load(id);
+    expect(resume?.meeting).toEqual(room());
+    const resumed = new LiveDirector({ backend, persona: personaById('rook'), voice: new FakeVoice(), resume });
+    await resumed.start(true);
+    expect(resumed.getState().lines.at(-1)).toMatchObject({ persona: 'sage', conclusion: true });
+    resumed.userSaid('Pip, anything else?');
+    expect(calls.at(-1)?.model).toBe('support');
+    await resumed.stop();
+  });
+
+  it('hands off audio only on idle, cancels a pending response on interruption, and lets the user redirect', async () => {
+    const { backend, worker, calls } = fakeBackend(['[happy] First.', '[thinking] Second.', '[smirk] Never say this.', '[happy] New answer.']);
+    const voice = new FakeVoice();
+    let selected = '';
+    Object.assign(voice, { selectPersona: (p: { id: string }) => { selected = p.id; } });
+    const d = new LiveDirector({ backend, persona: personaById('rook'), voice, meeting: room() });
+    await d.start();
+    d.userSaid('Everyone weigh in.');
+    await vi.waitFor(() => expect(calls.length).toBe(2));
+    expect(selected).toBe('rook');
+    expect(voice.said.map((s) => s.text)).toEqual(['First.']);
+    voice.flush();
+    await vi.waitFor(() => expect(calls.length).toBe(3));
+    expect(selected).toBe('pip');
+    d.bargeIn();
+    expect(calls[2]?.signal.aborted).toBe(true);
+    expect(d.getState().lines.at(-1)).toMatchObject({ persona: 'pip', cut: true });
+    d.userSaid('Sage, just your opinion.', true);
+    await vi.waitFor(() => expect(voice.said.length).toBe(3));
+    expect(selected).toBe('sage');
+    expect(voice.said.map((s) => s.text)).toEqual(['First.', 'Second.', 'New answer.']);
+    voice.flush();
+    await vi.waitFor(() => expect(d.getState().phase).toBe('listening'));
+    d.userSaid('Stop talking.');
+    expect(calls.length).toBe(4);
+    expect(worker.started).toEqual([]);
+    await d.stop();
+  });
+
+  it('allows a participant to pass and only sends human-directed work to the agent', async () => {
+    const { backend, worker, calls } = fakeBackend(['[thinking] One point.\n@@start: do something', 'PASS', '[happy] Another.', '[neutral] Yes.']);
+    const d = new LiveDirector({ backend, voice: new FakeVoice(), persona: personaById('rook'), meeting: room() });
+    await d.start(true);
+    d.userSaid('My plan is to rent umbrellas.');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(d.getState().lines.map((l) => l.persona)).toEqual([undefined, 'rook', 'sage']);
+    expect(worker.started).toEqual([]);
+    d.address('pip');
+    d.userSaid('Good idea?');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(d.getState().lines.at(-1)?.persona).toBe('pip');
+    expect(d.getState().target).toBe('');
+    d.address('agent');
+    d.userSaid('Draft an outline.');
+    await vi.waitFor(() => expect(worker.started).toHaveLength(1));
+    expect(calls.length).toBe(4);
+    await d.stop();
+  });
+
+  it('does not claim consensus after a missing voice or publish late replies after a mode change', async () => {
+    const { backend, calls } = fakeBackend(['[happy] First.', 'PASS']);
+    const d = new LiveDirector({ backend, voice: new FakeVoice(), persona: personaById('rook'), meeting: initialMeeting() });
+    await d.start(true);
+    d.userSaid('Hash it out.');
+    await vi.waitFor(() => expect(d.getState().floor).toBeNull());
+    expect(calls).toHaveLength(2);
+    expect(d.getState().error).toContain('Pip');
+    expect(d.getState().lines.some((l) => l.conclusion)).toBe(false);
+    let finish!: (result: string) => void;
+    backend.chat = () => new Promise((resolve) => { finish = resolve; });
+    d.userSaid('Pip, second try?');
+    d.setMeeting(null);
+    finish('[happy] Late reply.');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(d.getState().lines.at(-1)?.who).toBe('you');
+    await d.stop();
+  });
 });

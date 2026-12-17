@@ -107,7 +107,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
       workerModel = worker;
     },
     async chat(req) {
-      const body = { model: voiceModel || await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, tool_choice: 'none', chat_template_kwargs: { enable_thinking: false } };
+      const body = { model: req.model || voiceModel || await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, tool_choice: 'none', chat_template_kwargs: { enable_thinking: false } };
       if (!req.onDelta) {
         const answer = await api.chat.complete(body as never, { signal: req.signal });
         const content = answer.choices?.[0]?.message?.content;
@@ -236,8 +236,8 @@ export function serverCallStore(userKey: string): CallStore {
       if (off) return local.load(id);
       try {
         const { conversation } = await historyApi.get(id);
-        const c = conversation as unknown as { id: string; title: string; createdAt: number; updatedAt: number; messages: SavedCall['lines']; live?: { persona?: string; attitude?: SavedCall['attitude']; sessionId?: string } };
-        return { ...(c.live?.sessionId && /^[a-zA-Z0-9_-]+$/.test(c.live.sessionId) ? { sessionId: c.live.sessionId } : {}), id: c.id, title: c.title, persona: c.live?.persona ?? callPersona(c.id) ?? 'rook', ...(c.live?.attitude ? { attitude: c.live.attitude } : {}), createdAt: c.createdAt, updatedAt: c.updatedAt, lines: Array.isArray(c.messages) ? c.messages : [] };
+        const c = conversation as unknown as { id: string; title: string; createdAt: number; updatedAt: number; messages: SavedCall['lines']; live?: { persona?: string; attitude?: SavedCall['attitude']; sessionId?: string; meeting?: SavedCall['meeting'] } };
+        return { ...(c.live?.meeting ? { meeting: c.live.meeting } : {}), ...(c.live?.sessionId && /^[a-zA-Z0-9_-]+$/.test(c.live.sessionId) ? { sessionId: c.live.sessionId } : {}), id: c.id, title: c.title, persona: c.live?.persona ?? callPersona(c.id) ?? 'rook', ...(c.live?.attitude ? { attitude: c.live.attitude } : {}), createdAt: c.createdAt, updatedAt: c.updatedAt, lines: Array.isArray(c.messages) ? c.messages : [] };
       } catch (e) {
         if (offline(e)) return local.load(id);
         if ((e as { status?: number } | null)?.status === 404) return null;
@@ -246,7 +246,7 @@ export function serverCallStore(userKey: string): CallStore {
     },
     async save(call) {
       if (off) return local.save(call);
-      const body = { id: call.id, title: call.title, createdAt: call.createdAt, updatedAt: call.updatedAt, messages: call.lines, live: { persona: call.persona, attitude: call.attitude, sessionId: call.sessionId } };
+      const body = { id: call.id, title: call.title, createdAt: call.createdAt, updatedAt: call.updatedAt, messages: call.lines, live: { persona: call.persona, attitude: call.attitude, sessionId: call.sessionId, meeting: call.meeting } };
       try {
         await historyApi.put(body as unknown as Conversation, true);
       } catch (e) {

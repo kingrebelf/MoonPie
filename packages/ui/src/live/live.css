@@ -108,3 +108,33 @@
   .live-thread { padding: 4px; }
   .live-models { gap: 6px; }
 }
+
+/* Meeting controls and transcript scroll independently. */
+.live-room { display: flex; flex: 0 0 clamp(322px, 42%, 520px); flex-direction: column; gap: 10px; padding: 4px 10px 6px 0; overflow: auto; }
+.live-room > * { flex: none; }
+.live-room__status { font-size: var(--mp-text-sm); color: var(--mp-ink-2); min-height: 2.6em; line-height: 1.3; }
+.live-room__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 9px; }
+.live-seat { position: relative; display: grid; min-width: 0; gap: 6px; padding: 8px; background: var(--mp-surface-inset); border: 1px solid var(--mp-line-2); border-radius: var(--mp-r-lg); }
+.live-seat[data-active='true'] { border-color: var(--mp-accent); box-shadow: inset 0 0 0 1px var(--mp-accent); }
+.live-seat[data-addressed='true'] { border-color: var(--mp-accent); }
+.live-seat__portrait, .live-seat__remove { border: none; background: transparent; color: var(--mp-ink-1); cursor: pointer; padding: 0; font: inherit; }
+.live-seat__portrait { display: grid; justify-items: center; gap: 5px; font-size: var(--mp-text-sm); font-weight: 650; min-width: 0; }
+.live-seat__portrait:hover, .live-seat__portrait[aria-pressed='true'], .live-seat[data-active='true'] .live-seat__portrait, .live-seat__remove:hover { color: var(--mp-accent); }
+.live-seat__face { width: min(100%, 14dvh); aspect-ratio: .82; object-fit: contain; border-radius: var(--mp-r-md); }
+.live-seat__remove { display: grid; place-items: center; position: absolute; right: 3px; top: 3px; width: 25px; height: 25px; border-radius: 50%; background: var(--mp-surface-inset); }
+.live-seat .live-switch { width: 100%; font-size: var(--mp-text-xs); }
+.live-address { display: flex; align-items: center; gap: 10px; font-size: var(--mp-text-sm); }
+.live-address button { margin-left: auto; flex: none; }
+.live-meeting-intro { max-width: 365px; color: var(--mp-ink-2); line-height: 1.55; }
+.live-meeting-intro h2 { color: var(--mp-ink-1); }
+.live-meeting-intro svg { color: var(--mp-accent); }
+.live-line__role { color: var(--mp-ink-2); font-weight: 500; }
+.live-line--conclusion { border-left: 3px solid var(--mp-accent); padding-left: 14px; }
+@container (max-width: 740px) {
+  .live-body[data-meeting='true'] { flex-direction: column; min-height: 345px; }
+  .live-room { flex: 0 1 auto; max-height: 42%; min-height: 155px; padding: 2px; gap: 6px; }
+  .live-room__status { min-height: auto; }
+  .live-room__grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+  .live-seat__face { width: 50px; }
+  .live-address .live-muted { display: none; }
+}

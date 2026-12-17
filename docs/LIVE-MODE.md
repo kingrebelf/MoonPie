@@ -13,6 +13,32 @@ establish that an item sold out.
 - Desktop app: **Live** in the rail. The agent runs on this computer (files, shell, browser, computer use, MCP and
   media tools) in the folder chosen on the Sessions screen, or in a temporary folder when none is chosen.
 
+## Meetings
+
+Choose **Meeting** in Live. Type right away, use **Start muted** to hear replies without opening the mic,
+or use **Join by voice**. Add up to six different characters. Each keeps their own voice. Set a role on
+each card or write a custom one, then choose a model or inherit the voice model. The background agent has
+a separate model. The last setup is available when you choose Meeting again.
+
+| Style | Who answers |
+|---|---|
+| Discussion | The opening speaker rotates. Others can add something new or pass. |
+| Round table | Each participant takes one turn in order. |
+| Consensus | Each participant weighs in, the first gets a rebuttal, then a closer summarizes the recommendation and any disagreement. |
+
+Say “Pip, what would you change?” or click a face to direct the next question. Try “Rook and Sage,
+hash it out” to hear just that pair. “You two” selects the first two seats. **Hash it out** sends the
+idea in the composer, or refers to the previous discussion when the composer is empty. A consensus
+round stops after at most eight turns. A missing reply prevents a summary from claiming agreement.
+
+Speak over a reply, send a new message, press Escape or click **Stop** to interrupt. **End voice**
+keeps the thread open for typing. In a meeting, choose **Background agent** before sending a task that
+needs tools. Participants only discuss ideas. They cannot start jobs or approve actions. The agent's
+result is available in the thread for the group to discuss.
+
+Saved meetings reopen with their participants, roles, models and speaker labels in Chat on the web or
+Sessions on desktop. Group discussion is excluded from personal memory extraction.
+
 ## Two dialogues at once
 
 | Part | What it is | Where |

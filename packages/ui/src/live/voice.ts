@@ -200,6 +200,12 @@ export class LiveSpeaker implements LiveVoice {
     for (const l of this.listeners) l(e);
   }
 
+  selectPersona(persona: Persona): void {
+    if (persona.id === this.persona.id) return;
+    this.persona = persona;
+    this.clearFillers();
+  }
+
   say(text: string, mood: Mood): void {
     const signal = this.abort.signal;
     const tone = MOOD_PROSODY[mood];

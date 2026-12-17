@@ -65,7 +65,7 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
       const cancel = (): void => void call('live.cancel', { id }).catch(() => undefined);
       req.signal.addEventListener('abort', cancel, { once: true });
       try {
-        const { text } = await call('live.chat', { id, messages: req.messages, maxTokens: req.maxTokens, temperature: req.temperature, stream: Boolean(req.onDelta), model: voiceModel || o.settings.defaults.model });
+        const { text } = await call('live.chat', { id, messages: req.messages, maxTokens: req.maxTokens, temperature: req.temperature, stream: Boolean(req.onDelta), model: req.model || voiceModel || o.settings.defaults.model });
         if (req.signal.aborted) throw new DOMException('aborted', 'AbortError');
         return text;
       } finally {

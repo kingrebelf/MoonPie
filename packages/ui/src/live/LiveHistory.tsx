@@ -56,7 +56,7 @@ export function LiveHistory({ store, active, open, query = '' }: LiveHistoryProp
           <li key={c.id} className={active === c.id ? 'live-call live-call--on' : 'live-call'}>
             <button type="button" className="live-call__open" aria-current={active === c.id ? 'page' : undefined} onClick={() => open(c.id)} title={c.title}>
               <span className="live-call__title">{c.title}</span>
-              <span className="live-call__meta">{personaById(c.persona).name} · {new Date(c.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+              <span className="live-call__meta">{c.persona === 'meeting' ? 'Meeting' : personaById(c.persona).name} · {new Date(c.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
             </button>
             {active !== c.id && (
               <button type="button" className="live-call__remove" aria-label={`Delete ${c.title}`} onClick={() => setDeleting(c)}><Trash2 size={13} /></button>
