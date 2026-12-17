@@ -37,6 +37,8 @@ import './chat.css';
 import { useDocumentTitle } from '../../components/Page';
 import { ExplainerButton } from '../../components/ExplainerVideo';
 import { explainerFor } from '../../explainers/registry';
+import { LivePane } from '../live/LivePane';
+import { serverCallStore } from '../live/backend';
 import { useChatActions } from './useChatActions';
 
 function useCompact(): boolean {
@@ -83,12 +85,18 @@ const SUGGESTIONS = [
   { icon: <ImagePlus size={18} />, tone: 'aurora', title: 'Describe an image', text: 'Describe what is in the attached image and read out any text you can see.', vision: true },
 ] as const;
 
-export default function ChatPage() {
+export default function ChatPage({ liveMode = false }: { liveMode?: boolean } = {}) {
   const { conversationId } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
   const { user, has } = useAuth();
+  const liveCalls = useMemo(() => serverCallStore(user?.id ?? 'anon'), [user?.id]);
+  const selectedCall = liveMode ? params.get('call') : null;
+  const fresh = liveMode ? params.get('fresh') : null;
+  const [savedCall, setSavedCall] = useState<string | null>(null);
+  const liveKey = JSON.stringify([user?.id, selectedCall, fresh]);
+  useEffect(() => setSavedCall(null), [liveKey]);
   const allowed = has('llm');
   // Chats are kept per user in this browser: load the signed-in user's before the store is read (idempotent).
   bindChatUser(user?.id ?? null);
@@ -133,7 +141,13 @@ export default function ChatPage() {
   const live = useMemo(() => liveByModel(llm.data), [llm.data]);
   const defaultId = active.data?.name ?? null;
   const model = useMemo(() => {
-    const list = (models.data ?? []).filter((m) => m.capabilities.chat);
+    const activeCall = liveMode ? savedCall ?? selectedCall : null;
+  const openLive = (id: string | null) => {
+    setListOpen(false);
+    if (id && id === activeCall) return;
+    navigate(id ? `/live?call=${encodeURIComponent(id)}` : `/live?fresh=${Date.now()}`);
+  };
+  const list = (models.data ?? []).filter((m) => m.capabilities.chat);
     return list.find((m) => m.id === chosen) ?? list.find((m) => m.id === defaultId) ?? list[0] ?? null;
   }, [models.data, chosen, defaultId]);
   const chatModels = useMemo(() => models.data?.filter((m) => m.capabilities.chat), [models.data]);
@@ -151,7 +165,7 @@ export default function ChatPage() {
   const incognitoChats = useMemo(() => data.conversations.filter((c) => c.incognito), [data.conversations]);
   const incognito = conv ? !!conv.incognito : draft.incognito === true;
   // The tab says which chat this is, but never an incognito chat's title (UI-36).
-  useDocumentTitle(incognito ? 'Incognito chat' : (conv?.title || 'Chat'));
+  useDocumentTitle(liveMode ? 'Live' : incognito ? 'Incognito chat' : (conv?.title || 'Chat'));
   // A link to a chat that is not in this browser: fall back to a new one.
   useEffect(() => {
     if (conversationId && !conv) navigate('/chat', { replace: true });
@@ -247,6 +261,7 @@ export default function ChatPage() {
   // ?new=1 starts fresh; ?q=<text> sends that text as the first message of a new chat.
   const handledQuery = useRef<string | null>(null);
   useEffect(() => {
+    if (liveMode) return;
     const q = params.get('q');
     const isNew = params.get('new');
     if (q === null && isNew === null) return;
@@ -267,7 +282,7 @@ export default function ChatPage() {
     if (conversationId) navigate({ pathname: '/chat', search: next.toString() }, { replace: true });
     else setParams(next, { replace: true });
     composer.current?.focus();
-  }, [params, model, runs, conversationId, navigate, setParams]);
+  }, [liveMode, params, model, runs, conversationId, navigate, setParams]);
 
   const openConv = useCallback((id: string) => {
     setListOpen(false);
@@ -401,8 +416,15 @@ export default function ChatPage() {
     );
   }
 
+  const activeCall = liveMode ? savedCall ?? selectedCall : null;
+  const openLive = (id: string | null) => {
+    setListOpen(false);
+    if (id && id === activeCall) return;
+    navigate(id ? `/live?call=${encodeURIComponent(id)}` : `/live?fresh=${Date.now()}`);
+  };
   const list = (
     <ConversationList
+      {...(has('agents') ? { liveHistory: { store: liveCalls, active: activeCall, open: openLive } } : {})}
       ref={listRef} conversations={saved} activeId={conv?.id ?? null} runningIds={runningIds}
       incognito={incognitoChats} onNewIncognito={newIncognitoChat} onEndIncognito={endIncognito}
       onOpen={openConv} onNew={newChat} onRename={rename} onPin={pin} onDelete={remove} onDeleteMany={removeMany} sync={syncView} onExportOne={exportOne} onExportAll={exportAll} onImport={(f) => void importFile(f)}
@@ -418,13 +440,25 @@ export default function ChatPage() {
     />
   );
   return (
-    <PageTransition className={clsx('chat-root', compact && 'chat-root--compact', !compact && sideHidden && 'chat-root--noside', !panel.narrow && panel.open && 'chat-root--info', incognito && 'chat-root--incognito')}>
+    <PageTransition className={clsx('chat-root', compact && 'chat-root--compact', !compact && sideHidden && 'chat-root--noside', !liveMode && !panel.narrow && panel.open && 'chat-root--info', incognito && 'chat-root--incognito')}>
       {compact ? (
         <Drawer open={listOpen} onClose={() => setListOpen(false)} side="left" title="Chats" width={340} className="chat-listdrawer">{list}</Drawer>
       ) : !sideHidden ? (
         <aside className="chat-side" aria-label="Chats">{list}</aside>
       ) : null}
 
+      {liveMode ? (
+        <section className="chat-main">
+          <header className="chat-head">
+            <IconButton label={compact ? 'Open the chat list' : sideHidden ? 'Show the chat list' : 'Hide the chat list'} variant="ghost" onClick={toggleSide}>
+              {compact || sideHidden ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
+            </IconButton>
+            <strong>Live</strong>
+            <IconButton label="Start another Live chat" variant="ghost" onClick={() => openLive(null)}><MessageSquarePlus size={17} /></IconButton>
+          </header>
+          <LivePane key={liveKey} callId={selectedCall} onSaved={setSavedCall} models={chatModels ?? []} active={defaultId} />
+        </section>
+      ) : <>
       <section className={clsx('chat-main', dragging && 'chat-main--drag')} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(e) => { if (hasFiles(e)) e.preventDefault(); }} onDrop={onDrop} style={{ '--chat-dock-h': `${dockH}px` } as CSSProperties}>
         <header className="chat-head">
           <span className="chat-head__menu">
@@ -597,6 +631,7 @@ export default function ChatPage() {
       />
       <InstructionsDialog open={instructionsOpen} onClose={() => setInstructionsOpen(false)} value={ownPrompt} fallback={sampling.systemPrompt} isNew={!conv} onSave={setInstructions} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      </>}
     </PageTransition>
   );
 }

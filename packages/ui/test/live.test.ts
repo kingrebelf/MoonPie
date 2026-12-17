@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
+import { handoff } from '../src/live/delegation';
 import { project } from '../src/live/portrait';
 import { LANDMARKS, TRIANGLES } from '../src/live/faces/landmarks';
 import { spokenForm, phraseGap, trimSpeech, SpeechTrack } from '../src/live/speech';
@@ -1053,4 +1054,82 @@ it('ignores a brief isolated throat-clear transcript but keeps intentional speec
   } finally {
     await d.stop();
   }
+});
+
+describe('Live research and direct text', () => {
+  const request = "Hey Rook, I'm wondering if you can look up a website for me and see what's available. I'm looking at era.ca and they have on that page, there's an electronics shop and they usually sell like used servers and stuff. Can you see if you can find an ML350 Gen 9 server? Is there one available? If so, can you link it?";
+  const retry = "Don't you have access to tools at a background agent? Can't you just set the background agent on this?";
+
+  it('hands an inventory lookup to the worker once even if the speaker would refuse', async () => {
+    const { backend, worker, calls } = fakeBackend(["[bored] I can't browse."]);
+    const voice = new FakeVoice();
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+    await d.start();
+    try {
+      d.userSaid(request);
+      expect(worker.started).toHaveLength(1);
+      expect(worker.started[0]).toContain(request);
+      expect(worker.started[0]).toContain('web_fetch');
+      expect(voice.said.at(-1)?.text).toContain('listing');
+      await Promise.resolve();
+      d.userSaid(retry);
+      expect(worker.started).toHaveLength(1);
+      expect(worker.added).toEqual([]);
+      expect(calls).toHaveLength(0);
+    } finally { await d.stop(); }
+  });
+
+  it('recovers a denied request from the previous user message, including an older saved call', async () => {
+    const { backend, worker } = fakeBackend([]);
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice: new FakeVoice(), remember: false,
+      resume: { id: 'live_rook-old', title: 'Research', persona: 'rook', createdAt: 1, updatedAt: 1, lines: [
+        { who: 'you', text: request }, { who: 'them', text: 'Check it yourself.' },
+      ] } });
+    await d.start();
+    try {
+      d.userSaid(retry);
+      expect(worker.started[0]).toContain('ML350 Gen 9');
+      expect(worker.started[0]).not.toContain('yourself');
+    } finally { await d.stop(); }
+  });
+
+  it('handles spoken domains, plain capability questions and explicit boundaries', () => {
+    expect(handoff('Could you check shop dot ca for a new keyboard?')?.kind).toBe('lookup');
+    expect(handoff('Search online for museums in Calgary')?.kind).toBe('lookup');
+    expect(handoff('Can you browse the web?')?.kind).toBe('capability');
+    for (const s of ["Don't look up that website", 'How do I search online?', 'Just brainstorming, find a name for my website', 'I already checked the website.', 'I love era.ca']) {
+      expect(handoff(s, request)).toBeNull();
+    }
+    expect(handoff(retry, 'Stop all the work.')).toBeNull();
+  });
+
+  it('keeps full agent answers in history and switches to and from voice without a new worker', async () => {
+    const { backend, worker, calls } = fakeBackend(['[happy] Hi again.']);
+    const voice = new FakeVoice();
+    const data = new Map<string, string>();
+    backend.calls = localCallStore('live-test', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v) } as unknown as Storage);
+    backend.sessionId = () => 'session1';
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+    await d.start(true);
+    const result = 'Verified.\n\n'.repeat(80) + '[Source](https://store.example.com/item)';
+    try {
+      d.userSaid('Explain this file.');
+      expect(worker.started).toEqual(['Explain this file.']);
+      worker.listener?.({ type: 'run_started' } as never);
+      worker.listener?.({ type: 'run_finished', status: 'completed', final_text: result } as never);
+      expect(d.getState().lines.at(-1)).toMatchObject({ agent: true, text: result });
+      expect(voice.said).toEqual([]);
+      expect(calls).toEqual([]);
+      d.setTextOnly(false);
+      d.userSaid('Hello there');
+      await Promise.resolve();
+      expect(voice.said.at(-1)?.text).toContain('Hi again');
+      d.setTextOnly(true);
+      d.userSaid('Tell me more');
+      expect(worker.started.at(-1)).toBe('Tell me more');
+    } finally { await d.stop(); }
+    const call = await backend.calls.load(d.getState().callId);
+    expect(call?.lines.find((l) => l.agent)?.text).toBe(result);
+    expect(call?.sessionId).toBe('session1');
+  });
 });

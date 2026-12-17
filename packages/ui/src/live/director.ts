@@ -7,6 +7,7 @@
  * (speech out), and subscribe to state. Stream complete thoughts and stop immediately on interruption.
  */
 import { MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { handoff, noTools, researchBrief } from './delegation';
 import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
 import { TalkParser, parseNarration, type DirectiveOp, type Vocal, type TalkOut } from './protocol';
 import { WorkLog, shouldNarrate, type WorkItem, type WorkerEvent } from './work';
@@ -24,7 +25,7 @@ const BACK_EVERY_MS = 12000;
 // Keep explicit chat and requests for a spoken opinion on the call. A mixed
 // request ("what would you call it, and build me a logo") may still need work.
 function conversationOnly(text: string): boolean {
-  if (/\b(?:just (?:chatting|talking|riffing|brainstorming)|no (?:tools|background work|work or tools)|don['’]t (?:use tools|start (?:a task|work)))\b/i.test(text)) return true;
+  if (noTools(text)) return true;
   const opinion = /\b(?:what (?:would|should) (?:you|we|I) (?:call|name|choose|pick)|what do you think (?:of|about|we should)|what['’]s your (?:take|opinion)|how do you feel about|any (?:ideas|suggestions) for)\b/i;
   const action = /\b(?:and|then|also|please|can you|could you|would you)\s+(?:please\s+)?(?:make|build|create|write|design|save|send|generate|edit|research|find|look up|check|run|change|update)\b/i;
   return opinion.test(text) && !action.test(text);
@@ -58,9 +59,11 @@ export interface MemoryFact {
 export interface LiveBackend {
   /** A chat completion with the conversation model (thinking off). Resolves with the whole answer. */
   chat(req: ChatRequest): Promise<string>;
+  configureModels?(voice: string, worker: string): void;
+  sessionId?(): string | null;
   worker: {
     /** Start a new task (a new agent session the first time, with `WORKER_BRIEF` as its standing instructions; a new message after that). */
-    start(brief: string): Promise<void>;
+    start(brief: string, prior?: string): Promise<void>;
     /** More details for the task running now (steering). */
     add(text: string): Promise<void>;
     stop(): Promise<void>;
@@ -110,6 +113,8 @@ export interface LiveLine {
   who: 'you' | 'them';
   text: string;
   mood?: Mood;
+  agent?: boolean;
+  persona?: string;
   /** Cut off by the user before it was all said. */
   cut?: boolean;
 }
@@ -231,6 +236,9 @@ export class LiveDirector {
   private readonly keepCall: boolean;
   private readonly onSaved: ((c: SavedCall) => void) | undefined;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private textOnly = false;
+  private lookupPending = false;
+  private readonly previousSession?: string;
   private savedLines = '';
   /** Which character said each of the character's lines. */
   private readonly linePersona = new Map<number, string>();
@@ -249,11 +257,12 @@ export class LiveDirector {
     this.chattiness = o.chattiness ?? 1;
     this.autoApprove = o.autoApprove ?? false;
     this.callId = o.resume?.id ?? newCallId(o.persona.id);
+    if (o.resume?.sessionId) this.previousSession = o.resume.sessionId;
     this.callCreated = o.resume?.createdAt ?? this.now();
     this.keepCall = o.keepCall ?? true;
     this.onSaved = o.onSaved;
     for (const l of o.resume?.lines ?? []) {
-      const line: LiveLine = { id: ++this.lineSeq, who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}) };
+      const line: LiveLine = { id: ++this.lineSeq, who: l.who, text: l.text, ...(l.agent ? { agent: true } : {}), ...(l.persona ? { persona: l.persona } : {}), ...(l.cut ? { cut: true } : {}) };
       this.lines.push(line);
       if (l.persona) this.linePersona.set(line.id, l.persona);
     }
@@ -281,7 +290,7 @@ export class LiveDirector {
       caption: this.caption,
       lines: this.lines,
       work: this.log.items,
-      running: this.log.running,
+      running: this.log.running || this.launching !== null,
       ask: this.log.ask,
       permission: this.log.permission,
       userName: this.userName,
@@ -298,7 +307,7 @@ export class LiveDirector {
   private callLines(): CallLine[] {
     return this.lines
       .filter((l) => l.text.trim())
-      .map((l) => ({ who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}), ...(l.who === 'them' ? { persona: this.linePersona.get(l.id) ?? this.persona.id } : {}) }));
+      .map((l) => ({ who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}), ...(l.agent ? { agent: true } : l.who === 'them' ? { persona: this.linePersona.get(l.id) ?? this.persona.id } : {}) }));
   }
 
   /** Save the call for the call list a moment after its transcript changed (and at once when it ends). */
@@ -312,7 +321,8 @@ export class LiveDirector {
       const json = JSON.stringify(lines);
       if (json === this.savedLines || !lines.some((l) => l.who === 'you')) return;
       this.savedLines = json;
-      const call: SavedCall = { id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
+      const sessionId = this.backend.sessionId?.() ?? this.previousSession;
+      const call: SavedCall = { ...(sessionId ? { sessionId } : {}), id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
       void store.save(call).then(() => this.onSaved?.(call), () => undefined);
     };
     if (now) run();
@@ -338,7 +348,8 @@ export class LiveDirector {
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------------
 
-  async start(): Promise<void> {
+  async start(textOnly = false): Promise<void> {
+    this.textOnly = textOnly;
     this.setPhase('starting');
     this.off.push(this.backend.worker.subscribe((e) => this.onWork(e)));
     this.off.push(this.voice.onEvent((e) => this.onVoice(e)));
@@ -349,8 +360,17 @@ export class LiveDirector {
     this.memories = memories;
     this.timer = setInterval(() => this.tick(), 400);
     this.setPhase('listening');
+    if (textOnly) return;
     const back = this.lines.some((l) => l.who === 'you');
     this.speak([{ type: 'say', text: back ? welcomeBack(this.persona) : hello(this.persona, this.userName), mood: this.persona.resting === 'bored' ? 'smirk' : 'happy' }]);
+  }
+
+  /** Switching the microphone and speaker does not end the agent session. */
+  setTextOnly(on: boolean): void {
+    this.interrupt();
+    this.textOnly = on;
+    this.log.markSaid();
+    this.changed();
   }
 
   /** Leave: stop talking, keep what was learned. The worker keeps going on its own. */
@@ -372,7 +392,7 @@ export class LiveDirector {
     this.attitude = { ...(attitude ?? persona.attitude) };
     this.mood = persona.resting;
     this.changed();
-    if (this.phase !== 'off' && this.phase !== 'starting') this.speak([{ type: 'say', text: `${persona.name} here. I'm listening.`, mood: 'listening' }]);
+    if (!this.textOnly && this.phase !== 'off' && this.phase !== 'starting') this.speak([{ type: 'say', text: `${persona.name} here. I'm listening.`, mood: 'listening' }]);
   }
 
   // ---- the user --------------------------------------------------------------------------------------------------
@@ -453,7 +473,7 @@ export class LiveDirector {
   }
 
   private whisker(kind: keyof Persona['whiskers']): void {
-    if (this.voice.speaking || this.chattiness <= 0 || this.now() - this.lastWhisker < BACK_EVERY_MS) return;
+    if (this.textOnly || this.voice.speaking || this.chattiness <= 0 || this.now() - this.lastWhisker < BACK_EVERY_MS) return;
     const text = this.persona.whiskers[kind][0];
     if (!text) return;
     this.lastWhisker = this.now();
@@ -498,14 +518,47 @@ export class LiveDirector {
     this.interrupt(true);
     this.lastHeard = this.now();
     this.heardSinceKeep += 1;
+    const previous = this.lines.findLast((line) => line.who === 'you')?.text;
     this.lines.push({ id: ++this.lineSeq, who: 'you', text: said });
     this.error = null;
     this.setPhase('thinking');
     if (stopRequested(said)) {
       const active = this.log.running || this.launching !== null;
       this.stopWork();
+      if (this.textOnly) return this.setPhase('listening');
       this.speak([{ type: 'say', mood: 'neutral', text: active ? 'Okay, stopping the work now.' : "Okay. I'll leave it there." }]);
       return;
+    }
+    if (this.textOnly && this.log.ask) {
+      this.answer(said);
+      return this.setPhase('listening');
+    }
+    if (this.textOnly && this.log.permission) {
+      this.error = 'Choose Allow or Refuse on the pending request first.';
+      return this.setPhase('listening');
+    }
+    const route = !this.log.ask && !this.log.permission && !conversationOnly(said) ? handoff(said, previous) : null;
+    if (route) {
+      const respond = (text: string): void => {
+        if (!this.textOnly) return this.speak([{ type: 'say', mood: 'thinking', text }]);
+        this.lines.push({ id: ++this.lineSeq, who: 'them', text });
+        this.setPhase('listening');
+      };
+      if (route.kind === 'capability') return respond('Yes. I can ask the background agent to use its tools and check public websites for you.');
+      if (route.kind === 'clarify') return respond('What would you like me to give the background agent?');
+      if (route.kind === 'lookup') {
+        if (route.retry && (this.lookupPending || this.log.running || this.launching)) return respond('The agent’s already checking. I’ll put the result here.');
+        this.lookupPending = true;
+        void this.direct(this.log.running ? 'add' : 'start', researchBrief(route.request));
+        if (this.textOnly) return this.setPhase('listening');
+        return respond(/\b(?:stock|available|shop|listing|store)\b/i.test(route.request)
+          ? 'I’ll check the listing and get you a direct link if it’s there.'
+          : 'I’ll check the source and put the links here.');
+      }
+    }
+    if (this.textOnly && !noTools(said)) {
+      void this.direct(this.log.running ? 'add' : 'start', said);
+      return this.setPhase('listening');
     }
     void this.reply();
   }
@@ -538,12 +591,19 @@ export class LiveDirector {
   }
 
   private async launch(brief: string): Promise<void> {
-    const pending = this.backend.worker.start(brief);
+    // Two quick messages must never create two worker sessions.
+    if (this.launching) {
+      await this.launching;
+      return this.backend.worker.add(brief);
+    }
+    const pending = this.backend.worker.start(brief, this.previousSession);
     this.launching = pending;
+    this.changed();
     try {
       await pending;
     } finally {
       if (this.launching === pending) this.launching = null;
+      this.changed();
     }
   }
 
@@ -554,7 +614,7 @@ export class LiveDirector {
   }
 
   private history(): ChatMessage[] {
-    const recent = this.lines.slice(-HISTORY);
+    const recent = this.lines.filter((l) => !l.agent).slice(-HISTORY);
     const out: ChatMessage[] = [];
     for (const l of recent) {
       const content = l.who === 'them' ? `${this.performed.get(l.id) ?? l.text}${l.cut ? ' — (the user cut you off here)' : ''}` : l.text;
@@ -587,7 +647,7 @@ export class LiveDirector {
       const keep: TalkOut[] = [];
       for (const o of outs) {
         if (o.type !== 'say') {
-          keep.push(o);
+          if (!chatOnly) keep.push(o);
           continue;
         }
         if (asked) continue;
@@ -650,10 +710,13 @@ export class LiveDirector {
     for (const o of outs) {
       if (o.type === 'say') {
         if (!this.speakingLine) {
-          this.speakingLine = { id: ++this.lineSeq, who: 'them', text: '', mood: o.mood };
+          this.speakingLine = { id: ++this.lineSeq, who: 'them', persona: this.persona.id, text: '', mood: o.mood };
           this.lines.push(this.speakingLine);
         }
-        if (o.vocal) this.voice.react(o.vocal);
+        if (this.textOnly) {
+          this.speakingLine.text = (this.speakingLine.text + ' ' + o.text).trim();
+          this.changed();
+        } else if (o.vocal) this.voice.react(o.vocal);
         else this.voice.say(o.text, o.mood);
       } else void this.direct(o.op, o.arg);
     }
@@ -794,6 +857,12 @@ export class LiveDirector {
 
   private onWork(e: WorkerEvent): void {
     const item = this.log.apply(e, this.now());
+    if (e.type === 'run_finished') {
+      this.lookupPending = false;
+      if (item?.kind === 'done' && this.log.finalText) {
+        this.lines.push({ id: ++this.lineSeq, who: 'them', agent: true, text: this.log.finalText });
+      }
+    }
     if (e.type === 'permission_requested') this.approveIfSafe();
     if (e.type === 'run_finished' && this.remember) void this.keep(false);
     if (item || e.type === 'run_started' || e.type === 'run_finished' || e.type.endsWith('_resolved')) this.changed();
@@ -806,7 +875,7 @@ export class LiveDirector {
   }
 
   private tick(): void {
-    if (this.phase === 'off' || this.narration) return;
+    if (this.phase === 'off' || this.narration || this.textOnly) return;
     const busy = this.voice.speaking || this.turn !== null || this.hearing || this.stirring || this.phase === 'hearing';
     const gate = shouldNarrate({
       now: this.now(),
@@ -883,7 +952,7 @@ export class LiveDirector {
   private async keep(final: boolean): Promise<void> {
     if (!this.remember) return;
     if (this.keeper) return final ? this.keeper : undefined;
-    const fresh = this.lines.slice(this.keptThrough);
+    const fresh = this.lines.slice(this.keptThrough).filter((l) => !l.agent);
     if (!fresh.some((l) => l.who === 'you')) return;
     this.keptThrough = this.lines.length;
     this.heardSinceKeep = 0;
@@ -919,6 +988,7 @@ export class LiveDirector {
   }
 
   private fail(e: unknown): void {
+    if (!this.log.running) this.lookupPending = false;
     this.error = e instanceof Error ? e.message : String(e);
     if (this.phase === 'thinking') this.phase = 'listening';
     this.changed();

@@ -6,12 +6,13 @@
  * server when memory sync is on); speech and hearing go through the server's voice.
  */
 import { useEffect, useMemo } from 'react';
-import { Radio } from 'lucide-react';
 import { LiveStage, WORKER_BRIEF, localCallStore, type LiveBackend, type SpeechFetch, type WorkerEvent } from '@moonpie/ui/live';
 import type { EnvSpec, Settings } from '../../shared/types';
 import { call, onAppEvent } from '../lib/ipc';
 import { useApp, useSettings } from '../lib/store';
-import { PageHeader, envLabel } from '../components/common';
+import { useModels, envLabel } from '../components/common';
+
+export const desktopCalls = localCallStore('moonpie.desktop.live.calls');
 
 const BUSY = new Set(['thinking', 'streaming', 'running_tools', 'waiting_permission', 'waiting_user', 'compacting']);
 
@@ -20,6 +21,8 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
   const emit = (e: WorkerEvent): void => listeners.forEach((l) => l(e));
   let session: string | null = null;
   let running = false;
+  let voiceModel = '';
+  let workerModel = '';
   let lastText = '';
   let seq = 0;
 
@@ -34,6 +37,7 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
       const busy = BUSY.has(ev.session.status);
       if (busy && !running) {
         running = true;
+        lastText = '';
         emit({ type: 'run_started' });
       } else if (!busy && running) {
         running = false;
@@ -46,6 +50,10 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
   const place = o.env ? `the folder ${envLabel(o.env, o.settings, o.home)} on this computer` : 'a temporary folder on this computer';
 
   return {
+    configureModels(voice, worker) {
+      voiceModel = voice;
+      workerModel = worker;
+    },
     async chat(req) {
       const id = `live${++seq}${Date.now().toString(36)}`;
       const stopDeltas = req.onDelta
@@ -56,7 +64,7 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
       const cancel = (): void => void call('live.cancel', { id }).catch(() => undefined);
       req.signal.addEventListener('abort', cancel, { once: true });
       try {
-        const { text } = await call('live.chat', { id, messages: req.messages, maxTokens: req.maxTokens, temperature: req.temperature, stream: Boolean(req.onDelta), model: o.settings.defaults.model });
+        const { text } = await call('live.chat', { id, messages: req.messages, maxTokens: req.maxTokens, temperature: req.temperature, stream: Boolean(req.onDelta), model: voiceModel || o.settings.defaults.model });
         if (req.signal.aborted) throw new DOMException('aborted', 'AbortError');
         return text;
       } finally {
@@ -65,12 +73,18 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
       }
     },
     worker: {
-      async start(brief) {
+      async start(brief, prior) {
+        const existing = prior && useApp.getState().sessions[prior];
+        if (!session && existing && !existing.archived && existing.origin === 'local' &&
+          existing.serverId === o.settings.activeServerId && existing.model === (workerModel || o.settings.defaults.model) &&
+          existing.permissionMode !== 'bypass' && (o.env ? JSON.stringify(existing.env) === JSON.stringify(o.env) : existing.incognito)) {
+          session = existing.id;
+        }
         if (!session) {
           const mode = o.settings.defaults.permissionMode === 'bypass' ? 'ask' : o.settings.defaults.permissionMode;
           const created = o.env
-            ? await call('sessions.create', { env: o.env, model: o.settings.defaults.model, permissionMode: mode, title: `Live: ${brief.slice(0, 60)}` })
-            : await call('sessions.create', { incognito: true, scratch: true, model: o.settings.defaults.model, permissionMode: mode, title: `Live: ${brief.slice(0, 60)}` });
+            ? await call('sessions.create', { env: o.env, model: workerModel || o.settings.defaults.model, permissionMode: mode, title: `Live: ${brief.slice(0, 60)}` })
+            : await call('sessions.create', { incognito: true, scratch: true, model: workerModel || o.settings.defaults.model, permissionMode: mode, title: `Live: ${brief.slice(0, 60)}` });
           session = created.id;
           await call('sessions.send', { sessionId: session, text: `${WORKER_BRIEF}\n\n${brief}` });
           return;
@@ -121,7 +135,7 @@ function desktopLiveBackend(o: { env: EnvSpec | null; settings: Settings; home: 
       },
     },
     // Calls are kept on this computer, like the desktop app's chats.
-    calls: localCallStore('moonpie.desktop.live.calls'),
+    calls: desktopCalls,
     user: async () => null,
     close: () => off(),
     sessionId: () => session,
@@ -142,33 +156,33 @@ async function desktopTranscribe(wav: Blob): Promise<string> {
   return text.trim();
 }
 
-export default function LiveScreen() {
+export default function LiveScreen({ callId, onSaved }: { callId: string | null; onSaved: (id: string) => void }) {
   const settings = useSettings();
   const env = useApp((s) => s.draftEnv);
   const home = useApp((s) => s.app?.homeDir ?? '');
   const openSession = useApp((s) => s.openSession);
   const backend = useMemo(() => desktopLiveBackend({ env, settings, home }), [env, home]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => backend.close(), [backend]);
+  const models = useModels(settings.activeServerId);
   return (
-    <div className="page" data-testid="live-screen">
-      <div className="page__inner">
-      <PageHeader
-        icon={<Radio size={20} />}
-        tone="rose"
-        title="Live"
-        description={`Talk with a character while an agent works in the background, in ${env ? envLabel(env, settings, home) : 'a temporary folder'} (pick another folder on the Sessions screen).`}
-      />
+    <section className="chat" data-testid="live-screen">
+      <header className="chat__head">
+        <strong>Live</strong>
+        <span className="truncate">{env ? envLabel(env, settings, home) : 'Temporary folder'}</span>
+      </header>
       <LiveStage
         backend={backend}
+        callId={callId}
+        onSaved={onSaved}
+        models={models}
+        defaultVoice={settings.defaults.model}
+        defaultWorker={settings.defaults.model}
         speech={desktopSpeech}
         transcribe={desktopTranscribe}
-        onOpenWork={() => {
-          const id = backend.sessionId();
-          if (id) void openSession(id);
-        }}
+        onOpenWork={(id) => void openSession(id)}
         storageKey="moonpie.desktop.live"
+        modelKey={`moonpie.desktop.live.${settings.activeServerId ?? 'default'}`}
       />
-      </div>
-    </div>
+    </section>
   );
 }

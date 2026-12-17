@@ -27,8 +27,11 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
   let session: string | null = null;
   let stream: AbortController | null = null;
   let running = false;
+  let closed = false;
+  let voiceModel = '';
+  let workerModel = '';
   const storeKey = `moonpie.live.project.${opts.userKey}`;
-  // Only the conversation uses this choice. Worker sessions retain the project/server default.
+  // Resolve Auto once per thread. Explicit model choices are independent of each other.
   let model: Promise<string> | null = opts.model ? Promise.resolve(opts.model) : null;
   const modelId = (): Promise<string> =>
     (model ??= Promise.all([
@@ -51,16 +54,22 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
     return p.id;
   };
 
-  const follow = (id: string): void => {
+  const follow = (id: string, cursor = 0): void => {
+    if (closed) return;
     stream?.abort();
     const abort = new AbortController();
     stream = abort;
-    let after: number | undefined;
+    let after = cursor;
     const loop = async (): Promise<void> => {
       for (let attempt = 0; !abort.signal.aborted && attempt < 30; attempt++) {
         try {
-          for await (const ev of api.sessions.events(id, { signal: abort.signal, ...(after !== undefined ? { after } : {}) })) {
-            after = Math.max(after ?? 0, ev.seq);
+          for await (const ev of api.sessions.events(id, { signal: abort.signal, after })) {
+            if (abort.signal.aborted) return;
+            // A snapshot gives the high-water mark before earlier events are replayed.
+            if (!(ev.kind === 'session' && ev.snapshot)) {
+              if (ev.seq <= after) continue;
+              after = ev.seq;
+            }
             onEvent(ev);
             attempt = 0;
           }
@@ -93,8 +102,12 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
   };
 
   return {
+    configureModels(voice, worker) {
+      voiceModel = voice;
+      workerModel = worker;
+    },
     async chat(req) {
-      const body = { model: await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, tool_choice: 'none', chat_template_kwargs: { enable_thinking: false } };
+      const body = { model: voiceModel || await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, tool_choice: 'none', chat_template_kwargs: { enable_thinking: false } };
       if (!req.onDelta) {
         const answer = await api.chat.complete(body as never, { signal: req.signal });
         const content = answer.choices?.[0]?.message?.content;
@@ -110,10 +123,20 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
       return all;
     },
     worker: {
-      async start(brief) {
+      async start(brief, prior) {
+        if (!session && prior) {
+          const prev = await api.sessions.get(prior).catch((e) => {
+            if (e?.status === 404) return null;
+            throw e;
+          });
+          if (prev && !prev.archived && prev.project_id === await project() && (!workerModel || prev.model === workerModel)) {
+            session = prev.id;
+            follow(prev.id, prev.last_seq);
+          }
+        }
         if (!session) {
           const pid = await project();
-          const s = await api.projects.createSession(pid, { title: `Live: ${brief.slice(0, 60)}`, system_prompt: WORKER_BRIEF, prompt: brief });
+          const s = await api.projects.createSession(pid, { title: `Live: ${brief.slice(0, 60)}`, system_prompt: WORKER_BRIEF, prompt: brief, ...(workerModel ? { model: workerModel } : {}) });
           session = s.id;
           follow(s.id);
           return;
@@ -134,6 +157,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
         if (session) await api.sessions.answerPermission(session, requestId, { decision: allow ? 'allow_once' : 'deny', ...(note ? { feedback: note } : {}) });
       },
       subscribe(listener) {
+        closed = false;
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
@@ -166,7 +190,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
     calls: serverCallStore(opts.userKey),
     user: async () => opts.userName,
     sessionId: () => session,
-    close: () => stream?.abort(),
+    close: () => { closed = true; stream?.abort(); },
   };
 }
 
@@ -183,7 +207,7 @@ export async function webTranscribe(wav: Blob, signal: AbortSignal): Promise<str
 }
 
 /**
- * Live calls kept with the user's chat history on the server (ids `live_...`, which the chat list leaves out), so they
+ * Live calls kept with the user's chat history on the server (ids `live_...`, shown as Live in Chat), so they
  * follow the user to every browser. A server without chat history keeps them in this browser instead.
  */
 export function serverCallStore(userKey: string): CallStore {
@@ -212,8 +236,8 @@ export function serverCallStore(userKey: string): CallStore {
       if (off) return local.load(id);
       try {
         const { conversation } = await historyApi.get(id);
-        const c = conversation as unknown as { id: string; title: string; createdAt: number; updatedAt: number; messages: SavedCall['lines']; live?: { persona?: string; attitude?: SavedCall['attitude'] } };
-        return { id: c.id, title: c.title, persona: c.live?.persona ?? callPersona(c.id) ?? 'rook', ...(c.live?.attitude ? { attitude: c.live.attitude } : {}), createdAt: c.createdAt, updatedAt: c.updatedAt, lines: Array.isArray(c.messages) ? c.messages : [] };
+        const c = conversation as unknown as { id: string; title: string; createdAt: number; updatedAt: number; messages: SavedCall['lines']; live?: { persona?: string; attitude?: SavedCall['attitude']; sessionId?: string } };
+        return { ...(c.live?.sessionId && /^[a-zA-Z0-9_-]+$/.test(c.live.sessionId) ? { sessionId: c.live.sessionId } : {}), id: c.id, title: c.title, persona: c.live?.persona ?? callPersona(c.id) ?? 'rook', ...(c.live?.attitude ? { attitude: c.live.attitude } : {}), createdAt: c.createdAt, updatedAt: c.updatedAt, lines: Array.isArray(c.messages) ? c.messages : [] };
       } catch (e) {
         if (offline(e)) return local.load(id);
         if ((e as { status?: number } | null)?.status === 404) return null;
@@ -222,7 +246,7 @@ export function serverCallStore(userKey: string): CallStore {
     },
     async save(call) {
       if (off) return local.save(call);
-      const body = { id: call.id, title: call.title, createdAt: call.createdAt, updatedAt: call.updatedAt, messages: call.lines, live: { persona: call.persona, attitude: call.attitude } };
+      const body = { id: call.id, title: call.title, createdAt: call.createdAt, updatedAt: call.updatedAt, messages: call.lines, live: { persona: call.persona, attitude: call.attitude, sessionId: call.sessionId } };
       try {
         await historyApi.put(body as unknown as Conversation, true);
       } catch (e) {

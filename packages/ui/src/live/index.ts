@@ -1,3 +1,4 @@
+export { LiveHistory, type LiveHistoryProps } from './LiveHistory';
 export { LiveStage } from './LiveStage';
 export type { LiveStageProps } from './LiveStage';
 export { LiveFace } from './LiveFace';

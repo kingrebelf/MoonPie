@@ -1,9 +1,13 @@
 # Live mode
 
-Live mode is a voice call with a character while an agent does the work in the background. You talk (or type); the
-character answers in a few short sentences, in its own voice, with an animated ASCII-art face. As soon as it has an
-idea of what you want, it starts an ordinary agent session with every tool that agent normally has, then keeps
-drawing details out of you and passes them on while the work runs. Everything the agent does scrolls under the face.
+Open **Live** to message an agent directly. Turn on voice to talk with a character in the same thread.
+**End voice** returns to typing and leaves the agent running. The full answer and links stay in the chat.
+**Stop** interrupts speech. **Stop the work** cancels the agent's current job.
+
+Lookups for a specific site or product go directly to the background agent. If the voice previously refused
+a lookup, asking it to give that task to the background agent can recover the preceding request. Results
+depend on the enabled web tools and whether the site allows them to read the page. A failed fetch cannot
+establish that an item sold out.
 
 - Web app: **Live** in the side nav (`/live`, scope `agents`; speech also needs `voice`).
 - Desktop app: **Live** in the rail. The agent runs on this computer (files, shell, browser, computer use, MCP and
@@ -118,6 +122,16 @@ No GPU is needed for the face. To add or redraw a character, put new sheets in t
 `scripts/gen-live-landmarks.py`. The second script lists its offline build dependencies. Run
 `npm test -w @moonpie/ui -- test/live.test.ts` to verify the poses and speech controls.
 
+## Models and history
+
+**Voice model** controls dialogue and spoken summaries. The character still determines the sound of the voice.
+**Background agent model** controls the session that handles typed requests and tools. Choose it before sending
+the first job. Once the worker has started, choose **New** to use another model. These choices are saved in
+the current browser for the signed-in user or on this computer for the selected desktop server.
+
+Find previous Live conversations in **Chat** on the web or **Sessions** on desktop. Search by title or character.
+Opening a transcript leaves the microphone off. Start typing or turn on voice to continue.
+
 ## Settings on the screen
 
 - **Quiet / Normal / Chatty**: how often the character comments on the work (only when it matters, key moments,
@@ -127,9 +141,8 @@ No GPU is needed for the face. To add or redraw a character, put new sheets in t
 - **Waiting for the server** appears during a slow connection or reply. If a speech request takes more than
   4.5 seconds, Live tries a local English voice on your device and falls back to captions. A failed or stalled
   transcription shows a warning. You can type the missed words in the same call.
-- The web app prefers Gemma 4 E4B, then E2B, for conversation when the default is Qwen4 35B-A3B Computer and
-  the account can use those models. This leaves room for speech on one GPU. Background work keeps the
-  project's usual model.
+- With **Auto**, the web app prefers Gemma 4 E4B, then E2B, for conversation when the default is Qwen4 35B-A3B Computer and
+  the account can use those models. This leaves room for speech on one GPU. With **Default**, background work uses the server default.
 - **Behind the scenes**: shows the briefs sent to the agent, the narrator's speak/skip decisions and answers.
 - **Open the agent**: the worker's own session, with its full transcript.
 - **Keep working without asking**: approves the agent's ordinary steps itself; anything risky is still put to you.
@@ -138,7 +151,7 @@ No GPU is needed for the face. To add or redraw a character, put new sheets in t
   humour up 10%", "polite filter down 20%" (bluntness up), "15% more serious" or "back to normal" (`@@tune`).
   Settings are kept per character.
 - **Calls**: past calls are listed like chats; open one to read it or carry on. The web app keeps them with your chat
-  history on the server (ids `live_...`, left out of the chat list); the desktop app keeps them on the computer.
+  history on the server (ids `live_...`). The desktop app keeps them on the computer.
 
 ## Not done yet
 

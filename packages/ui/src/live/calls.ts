@@ -9,6 +9,8 @@ export interface CallLine {
   who: 'you' | 'them';
   text: string;
   cut?: boolean;
+  /** Full answer from the working agent, shown as Markdown. */
+  agent?: boolean;
   /** Which character said it (they can be switched mid-call). */
   persona?: string;
 }
@@ -21,6 +23,7 @@ export interface SavedCall {
   createdAt: number;
   updatedAt: number;
   lines: CallLine[];
+  sessionId?: string;
 }
 
 export interface CallSummary {
@@ -39,7 +42,7 @@ export interface CallStore {
   remove(id: string): Promise<void>;
 }
 
-/** Call ids: also the chat-history ids on the server, where this prefix keeps them out of the chat list. */
+/** Call ids: also the chat-history ids on the server, where this prefix distinguishes them from ordinary chats. */
 export const CALL_ID_PREFIX = 'live_';
 
 /** A new call id. It names the character it started with, so a list of bare ids can show who it was with. */

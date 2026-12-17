@@ -108,6 +108,7 @@ export class WorkLog {
       case 'run_started':
         this.running = true;
         this.startedAt = now;
+        this.lastText = '';
         this.finalText = '';
         return this.add({ kind: 'note', state: 'info', title: 'Started working on it', weight: 0, at: now });
       case 'tool_call_started': {
@@ -134,7 +135,7 @@ export class WorkLog {
       }
       case 'message_done': {
         const msg = e['message'] as { content?: unknown } | undefined;
-        const text = oneLine(typeof msg?.content === 'string' ? msg.content : Array.isArray(msg?.content) ? (msg.content as { text?: unknown }[]).map((p) => str(p?.text)).join(' ') : '');
+        const text = (typeof msg?.content === 'string' ? msg.content : Array.isArray(msg?.content) ? (msg.content as { text?: unknown }[]).map((p) => str(p?.text)).join(' ') : '').trim();
         if (!text) return null;
         this.lastText = text;
         return this.add({ kind: 'text', state: 'info', title: clip(text, 240), weight: 1, at: now });
@@ -175,7 +176,7 @@ export class WorkLog {
         return this.add({ kind: 'error', state: 'failed', title: clip(oneLine(str(e['message'])), 200), weight: 6, at: now });
       case 'run_finished': {
         this.running = false;
-        this.finalText = oneLine(str(e['final_text'])) || this.lastText;
+        this.finalText = str(e['final_text']).trim() || this.lastText;
         const status = str(e['status']) || 'completed';
         this.finishedUnsaid = true;
         this.ask = null;

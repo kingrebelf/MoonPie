@@ -37,6 +37,8 @@ import { MODEL_PRESETS, PERMISSION_MODES, workspaceKey, type Attachment, type En
 import { call, platform } from '../../lib/ipc';
 import { useApp, useSettings } from '../../lib/store';
 import { envIcon, envLabel, envTone, IncognitoBadge, useNow, useStickToBottom } from '../../components/common';
+import { LiveHistory } from '@moonpie/ui/live';
+import LiveScreen, { desktopCalls } from '../Live';
 import { Composer, type SlashCommand } from './Composer';
 import { TranscriptView } from './Transcript';
 import { TranscriptFind, useFindKey } from '@moonpie/ui/transcript-find';
@@ -86,9 +88,10 @@ function shortPlace(label: string): string {
 
 /* ---------------------------------------------------------------- sidebar */
 
-function Sidebar({ onNew, onNewOrchestrator, onNewIncognito }: { onNew: () => void; onNewOrchestrator: () => void; onNewIncognito: () => void }) {
+function Sidebar({ onNew, onNewOrchestrator, onNewIncognito, activeCall = null }: { activeCall?: string | null; onNew: () => void; onNewOrchestrator: () => void; onNewIncognito: () => void }) {
   const sessions = useApp((s) => s.sessions);
-  const active = useApp((s) => s.activeSessionId);
+  const active = useApp((s) => s.route === 'live' ? null : s.activeSessionId);
+  const go = useApp((s) => s.go);
   const openSession = useApp((s) => s.openSession);
   const fail = useApp((s) => s.fail);
   const toast = useApp((s) => s.toast);
@@ -202,6 +205,9 @@ function Sidebar({ onNew, onNewOrchestrator, onNewIncognito }: { onNew: () => vo
         <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sessions" prefix={<Search size={14} />} data-testid="session-search" />
       </div>
       <div className="sidebar__list">
+        {!showArchived && <LiveHistory store={desktopCalls} query={q} active={activeCall} open={(id) => {
+          if (!id || id !== activeCall) go('live', id ?? `new-${Date.now()}`);
+        }} />}
         {visible.length === 0 ? (
           <div className="sidebar__empty">
             {q ? (
@@ -305,6 +311,11 @@ function Sidebar({ onNew, onNewOrchestrator, onNewIncognito }: { onNew: () => vo
 let handledIncognitoRequest = 0;
 
 export default function SessionsScreen() {
+  const live = useApp((s) => s.route === 'live');
+  const liveKey = useApp((s) => s.routeArg);
+  const callId = liveKey?.startsWith('live_') ? liveKey : null;
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => setSaved(null), [live, liveKey]);
   const settings = useSettings();
   const app = useApp((s) => s.app)!;
   const activeId = useApp((s) => s.activeSessionId);
@@ -356,7 +367,7 @@ export default function SessionsScreen() {
   useEffect(() => setFindOpen(false), [activeId]);
   const findEntries = useMemo(() => (findOpen ? desktopFindEntries(t.items) : []), [findOpen, t.items]);
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+  sessionRef.current = live ? null : session;
 
   // Esc interrupts the running agent of the session on screen.
   useEffect(() => {
@@ -633,6 +644,15 @@ export default function SessionsScreen() {
 
   const cwd = env?.kind === 'local' || env?.kind === 'ssh' ? env.cwd : undefined;
   const busy = isBusy(t.status) || running;
+
+  if (live) {
+    return (
+      <div className="sessions">
+        <Sidebar activeCall={saved ?? callId} onNew={newSession} onNewOrchestrator={newOrchestrator} onNewIncognito={() => void newIncognito()} />
+        <LiveScreen key={liveKey} callId={callId} onSaved={setSaved} />
+      </div>
+    );
+  }
 
   return (
     <div className="sessions" data-panel={panel && !!session && !narrow}>
