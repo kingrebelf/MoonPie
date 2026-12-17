@@ -1044,6 +1044,16 @@ export class LiveDirector {
   }
 
   private async saveFacts(facts: MemoryFact[]): Promise<void> {
+    // Models occasionally return a remembered preference with a new slug.
+    const normalize = (fact: string) => fact.toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.?!]+$/, '');
+    const seen = new Set(this.memories.map(normalize));
+    facts = facts.filter(({ fact }) => {
+      const key = normalize(fact);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!facts.length) return;
     const saved = await this.backend.memory.save(facts);
     if (!saved) return;
     for (const f of facts) if (!this.memories.includes(f.fact)) this.memories.unshift(f.fact);

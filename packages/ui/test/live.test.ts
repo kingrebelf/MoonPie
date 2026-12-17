@@ -1186,3 +1186,13 @@ it('queues simultaneous web permissions and keeps a follow-up from approving or 
   expect(saved).toEqual([]);
   expect(calls).toEqual([]);
 });
+
+it('does not write a duplicate remembered preference under a new name after a task', async () => {
+  const { backend, saved } = fakeBackend(['[happy] Okay.', '{"facts":[{"name":"new-slug","fact":"Likes dark themes."}]}']);
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice: new FakeVoice() });
+  await d.start();
+  d.userSaid('What about another theme?');
+  await Promise.resolve();
+  await d.stop();
+  expect(saved).toEqual([]);
+});
