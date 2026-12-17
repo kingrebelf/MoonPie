@@ -110,8 +110,8 @@ export interface ChatMsg {
   /** Epoch milliseconds before which a retry will be refused again (from `Retry-After`). */
   retryAt?: number;
   /**
-   * Automatic compaction: the messages before this one (and any earlier summary) were summarised when the chat grew
-   * past the compaction point. From here on the model gets this summary instead of them; the screen still shows them.
+   * Summary of earlier messages. Requests use this summary in place of the prefix.
+   * Manual compaction keeps the latest exchange, and the original transcript stays visible.
    */
   summary?: ChatSummary;
 }

@@ -26,12 +26,8 @@ export interface Sampling {
   frequencyPenalty: number;
   /** null = let the server decide (`settings.llm.default_max_tokens`, 96k unless changed). */
   maxTokens: number | null;
-  /**
-   * Automatic compaction: once the conversation fills this many tokens of the model's context, older messages are
-   * summarised before the next answer and the model sees the summary instead of them. At most 3/4 of the model's
-   * context, so a small model compacts sooner. 0 = never. Not a request field: the engine reads it.
-   */
-  compactAt: number;
+  /** Automatic compaction at 80% of the current model window. Legacy positive token settings mean enabled. */
+  autoCompact: boolean;
   seed: number | null;
   systemPrompt: string;
   /** Open the thinking block while it streams. */
@@ -58,7 +54,7 @@ export const DEFAULT_SAMPLING: Sampling = {
   presencePenalty: 0,
   frequencyPenalty: 0,
   maxTokens: null,
-  compactAt: 131_072,
+  autoCompact: true,
   seed: null,
   systemPrompt: '',
   showThinking: true,
@@ -75,7 +71,6 @@ export const SAMPLING_LIMITS = {
   presencePenalty: { min: 0, max: 2, step: 0.05 },
   frequencyPenalty: { min: 0, max: 2, step: 0.05 },
   maxTokens: { min: 1, max: 262_144 },
-  compactAt: { min: 8192, max: 1_048_576 },
   seed: { min: 0, max: 2_147_483_647 },
   toolRounds: { ...TOOL_ROUNDS_LIMITS, step: 1 },
 } as const;
@@ -90,12 +85,12 @@ function intOrNull(v: unknown, min: number, max: number): number | null {
   return r < min ? null : Math.min(max, r);
 }
 
-/** A stored or typed compaction point: 0 (off), or a whole number of tokens within the limits. */
-function compactAtOf(v: unknown): number {
-  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
-  if (typeof n !== 'number' || !Number.isFinite(n)) return DEFAULT_SAMPLING.compactAt;
-  if (n <= 0) return 0;
-  return Math.round(clamp(n, SAMPLING_LIMITS.compactAt.min, SAMPLING_LIMITS.compactAt.max));
+/** Respect an existing Off preference, even if the previous UI saved it as a numeric string. */
+function autoCompactOf(v: Record<string, unknown>): boolean {
+  if (typeof v['autoCompact'] === 'boolean') return v['autoCompact'];
+  const old = v['compactAt'];
+  const n = typeof old === 'string' && old.trim() ? Number(old) : old;
+  return typeof n === 'number' && Number.isFinite(n) ? n > 0 : DEFAULT_SAMPLING.autoCompact;
 }
 
 /** Anything (stored JSON, a half-filled form) → valid settings. Out-of-range numbers are clamped, junk falls back to defaults. */
@@ -119,7 +114,7 @@ export function normalizeSampling(raw: unknown): Sampling {
     presencePenalty: slide('presencePenalty'),
     frequencyPenalty: slide('frequencyPenalty'),
     maxTokens: intOrNull(v['maxTokens'], L.maxTokens.min, L.maxTokens.max),
-    compactAt: compactAtOf(v['compactAt']),
+    autoCompact: autoCompactOf(v),
     seed: intOrNull(v['seed'], L.seed.min, L.seed.max),
     systemPrompt: typeof v['systemPrompt'] === 'string' ? v['systemPrompt'].slice(0, 32_000) : d.systemPrompt,
     showThinking: typeof v['showThinking'] === 'boolean' ? v['showThinking'] : d.showThinking,
@@ -262,10 +257,9 @@ export const COMPACT_INSTRUCTION = [
 /** Most tokens a summary may take. */
 export const COMPACT_SUMMARY_TOKENS = 16_384;
 
-/** The context size at which a conversation compacts: the setting, at most 3/4 of the model's context. 0 = never. */
-export function compactionPoint(compactAt: number, contextLimit: number | null | undefined): number {
-  if (!(compactAt > 0)) return 0;
-  return contextLimit && contextLimit > 0 ? Math.min(compactAt, Math.floor(contextLimit * 0.75)) : compactAt;
+/** Round up so even a fractional threshold never triggers below 80%. An unknown window cannot trigger it. */
+export function compactionPoint(enabled: boolean, contextLimit: number | null | undefined): number {
+  return enabled && contextLimit && contextLimit > 0 && Number.isFinite(contextLimit) ? Math.ceil(contextLimit * 4 / 5) : 0;
 }
 
 /**

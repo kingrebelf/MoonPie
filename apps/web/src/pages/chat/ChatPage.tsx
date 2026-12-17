@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpenText, Bug, Cloud, Download, EyeOff, FileDown, FileJson, FileUp, Globe, HardDrive, ImagePlus, Keyboard, Lightbulb, MessageSquarePlus, MoreHorizontal, PanelLeft, PanelLeftClose, PanelRight, Pencil, Pin, PinOff,
-  ScrollText, Search, SlidersHorizontal, Sparkles, Trash2, X,
+  FoldVertical, ScrollText, Search, SlidersHorizontal, Sparkles, Trash2, Undo2, X,
 } from 'lucide-react';
 import { Drawer, EmptyChat, EmptyState, IconButton, Menu, PageTransition, Stagger, StaggerItem, Tooltip, useToast } from '@moonpie/ui';
 import { ROLE_SCOPES, api, endIncognitoSession, openIncognitoSession, useQuery } from '../../api';
@@ -20,15 +20,15 @@ import { SamplingDrawer } from './SamplingDrawer';
 import { Transcript } from './Transcript';
 import { useToolAccess } from './lib/capabilities';
 import { ChatMediaProvider, useMediaAccess } from './ChatMedia';
-import { canStartAnother, runLimitFor, setRunLimit, startRun, stopRun, useLiveRun, useLiveRuns } from './lib/engine';
+import { canStartAnother, compactNow, undoCompaction, runLimitFor, setRunLimit, startRun, stopRun, useLiveRun, useLiveRuns } from './lib/engine';
 import { appendMessage, newConversation, newId, removeConversation, updateConversation, upsertConversation, type ChatAttachment, type ChatMsg, type Conversation } from './lib/model';
 import { useHistorySync, useSyncStatus } from './lib/history-sync';
 import type { HistorySyncView } from './HistorySync';
-import { compactionPoint, effectiveSystemPrompt, samplingChanges } from './lib/request';
+import { compactionPoint, effectiveSystemPrompt, samplingChanges, summaryStart } from './lib/request';
 import { ContextMeter, contextView } from '@moonpie/ui/context-meter';
 import { useInfoPanel } from '../../app/infoPanel';
 import { ChatInfo } from './ChatInfo';
-import { chatContext } from './lib/context';
+import { chatContext, manualBoundary } from './lib/context';
 import { loadChatMemory } from './lib/memory';
 import { WEB_TOOLS } from './lib/tools';
 import { matchShortcut } from './lib/shortcuts';
@@ -200,7 +200,7 @@ export default function ChatPage({ liveMode = false }: { liveMode?: boolean } = 
   const ctxView = useMemo(() => {
     const limit = model ? (model.max_context_length ?? model.context_length) : 0;
     if (!(limit > 0)) return null;
-    const compactAt = compactionPoint(sampling.compactAt, limit);
+    const compactAt = compactionPoint(sampling.autoCompact, limit);
     return contextView({
       ...chatContext({
         messages: conv?.messages ?? [],
@@ -213,6 +213,19 @@ export default function ChatPage({ liveMode = false }: { liveMode?: boolean } = 
       compactAt: compactAt > 0 ? compactAt : null,
     });
   }, [model, conv, sampling, ownPrompt, memoryOn, memoryText.data, offeredTools, vision]);
+
+  const canCompact = !!conv && !!model && !busy && manualBoundary(conv.messages) !== null;
+  const hasSummary = !!conv && summaryStart(conv.messages) !== null;
+  const compactChat = async () => {
+    if (!conv || !model || !canCompact) return;
+    const result = await compactNow({ convId: conv.id, model: model.id, vision, contextLimit: model.max_context_length ?? model.context_length ?? null });
+    if (result === 'saved') toast.toast({ title: 'Chat compacted', description: 'Earlier messages remain in your transcript. You can undo this in Chat actions.' });
+    if (result === 'failed') toast.toast({ tone: 'warn', title: 'Could not complete the summary', description: 'Your chat is unchanged. Try again when the model is available.' });
+    if (result === 'cancelled') toast.toast({ title: 'Compaction stopped', description: 'Your chat is unchanged.' });
+  };
+  const undoCompact = () => {
+    if (conv && undoCompaction(conv.id)) toast.toast({ title: 'Compaction undone', description: 'The earlier messages are back in context.' });
+  };
 
   // Keep the transcript clear of the floating composer, whatever its height.
   useEffect(() => {
@@ -434,6 +447,7 @@ export default function ChatPage({ liveMode = false }: { liveMode?: boolean } = 
 
   const info = (
     <ChatInfo
+      compact={{ enabled: sampling.autoCompact, canCompact, canUndo: hasSummary && !runHere, hasSummary, busy, pending: runHere?.manualCompact === true, onCompact: () => void compactChat(), onUndo: undoCompact }}
       conv={conv} model={model} status={llm.data} view={ctxView} panel={panel} thinking={sampling.thinking} incognito={incognito}
       synced={!!syncView && syncView.status.phase !== 'off'} web={{ available: access.allowed, on: toolsOn }}
       media={{ available: media.available, on: mediaOn, tools: mediaOn ? media.tools : [] }} memory={{ on: memoryOn, chars: memoryText.data?.length ?? 0 }}
@@ -521,6 +535,8 @@ export default function ChatPage({ liveMode = false }: { liveMode?: boolean } = 
             items={[
               { id: 'rename', label: 'Rename', icon: <Pencil size={15} />, disabled: !conv, onSelect: () => setRenaming(true) },
               { id: 'pin', label: conv?.pinned ? 'Unpin' : 'Pin to top', icon: conv?.pinned ? <PinOff size={15} /> : <Pin size={15} />, disabled: !conv || incognito, onSelect: () => conv && pin(conv.id, !conv.pinned) },
+              { id: 'compact', label: 'Compact now', icon: <FoldVertical size={15} />, disabled: !canCompact, onSelect: () => void compactChat() },
+              ...(hasSummary ? [{ id: 'undo-compact', label: 'Undo compaction', icon: <Undo2 size={15} />, disabled: !!runHere, onSelect: undoCompact }] : []),
               { id: 'instructions', label: ownPrompt.trim() ? 'Edit instructions…' : 'Instructions for this chat…', icon: <ScrollText size={15} />, onSelect: () => setInstructionsOpen(true) },
               ...(media.available ? [{ id: 'media', label: mediaOn ? 'Turn media tools off' : 'Turn media tools on', icon: <Sparkles size={15} />, onSelect: () => setMediaTools(!mediaOn) }] : []),
               ...(access.allowed ? [{ id: 'tools', label: toolsOn ? 'Turn web tools off' : 'Turn web tools on', icon: <Globe size={15} />, disabled: !toolsOn && !toolsUsable, onSelect: () => setTools(!toolsOn) }] : []),

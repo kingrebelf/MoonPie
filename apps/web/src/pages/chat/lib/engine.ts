@@ -7,8 +7,8 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, api, isAbortError } from '../../../api';
 import { appendMessage, newId, settleForks, updateConversation, type ChatMsg, type ChatStats, type ChatSummary, type ChatToolCallRecord, type Conversation } from './model';
 import { loadChatMemory } from './memory';
-import { buildChatRequest, buildCompactRequest, compactionPoint, effectiveSystemPrompt } from './request';
-import { planCompaction } from './context';
+import { buildChatRequest, buildCompactRequest, compactionPoint, effectiveSystemPrompt, summaryStart } from './request';
+import { chatContext, manualBoundary, planCompaction } from './context';
 import { SEARCH_RESULTS, WEB_TOOLS, expandAssistant, runTool, toolLoop, type ToolBackend } from './tools';
 import { isMediaTool, runMediaTool } from './media-tools';
 import { prepareCall } from './tool-repair';
@@ -26,6 +26,7 @@ export interface LiveRun {
   id: string;
   model: string;
   phase: RunPhase;
+  manualCompact?: boolean;
   queuePosition: number | null;
   /** The largest position seen: the length of the lane drawn while waiting. */
   queueFrom: number;
@@ -168,7 +169,7 @@ export interface StartRunOptions {
   tools?: boolean;
   /** Offer these media tools (built from `caps` by `buildMediaTools`) and run what the model calls. */
   media?: { tools: ChatTool[]; caps: CapabilitiesResponse } | null;
-  /** The model's context (tokens per request): caps the compaction point at 3/4 of it. Unknown: the setting alone. */
+  /** The model window in tokens. No automatic compaction until this is known. */
   contextLimit?: number | null;
 }
 
@@ -179,6 +180,7 @@ const backendFor = (incognito: string | null): ToolBackend => ({
 });
 
 interface CompactInput {
+  manual?: boolean;
   conv: Conversation;
   model: string;
   vision: boolean;
@@ -193,23 +195,30 @@ interface CompactInput {
 }
 
 /**
- * Automatic compaction (Sampling, "Compact at"): when the chat fills the compaction point, summarise the messages
- * before the one being answered and put the summary on that message, so this answer and the ones after it send the
- * summary instead of them. Returns the updated conversation, or null when nothing was compacted. A failed summary is
- * not an error: the answer goes ahead with the whole chat (the server still answers while it fits). A stop is thrown.
+ * Share the summary request and storage between automatic and manual compaction.
+ * Automatic compaction leaves the incoming question untouched. Manual compaction
+ * preserves the latest exchange and finishes without starting a new answer.
  */
-async function compactIfFull({ conv, model, vision, sampling, incognito, signal, contextLimit, tools, onStart }: CompactInput): Promise<Conversation | null> {
+async function compactIfFull({ conv, model, vision, sampling, incognito, signal, contextLimit, tools, onStart, manual }: CompactInput): Promise<Conversation | null> {
   const systemPrompt = effectiveSystemPrompt(sampling, conv.systemPrompt);
-  const plan = planCompaction({ messages: conv.messages, systemPrompt, memory: '', tools, vision, limit: contextLimit ?? 0 }, compactionPoint(sampling.compactAt, contextLimit));
+  const input = { messages: conv.messages, systemPrompt, memory: '', tools, vision, limit: contextLimit ?? 0 };
+  const boundary = manual ? manualBoundary(conv.messages) : null;
+  const plan = manual
+    ? boundary === null ? null : {
+      upTo: boundary, used: chatContext(input).used ?? 0, replaced: boundary - (summaryStart(conv.messages)?.index ?? 0),
+    }
+    : planCompaction(input, compactionPoint(sampling.autoCompact, contextLimit));
   if (!plan) return null;
   onStart();
   let text = '';
   let tokens: number | null = null;
+  let complete = false;
   try {
     const req = buildCompactRequest({ model, messages: conv.messages, sampling, vision, systemPrompt: conv.systemPrompt, upTo: plan.upTo });
     for await (const ev of api.chat.stream(req, { signal, priority: 'interactive', incognito })) {
       if (ev.type === 'content') text += ev.delta;
       else if (ev.type === 'usage') tokens = ev.completion_tokens;
+      else if (ev.type === 'done') complete = ev.finish_reason === 'stop';
     }
   } catch (e) {
     if (isAbortError(e) || signal.aborted) throw e;
@@ -217,15 +226,64 @@ async function compactIfFull({ conv, model, vision, sampling, incognito, signal,
   }
   // A model that thinks anyway may leave its thinking in the text.
   text = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-  if (!text) return null;
+  if (!complete || !text || signal.aborted || /<think>/i.test(text)) return null;
+  // A late response must never overwrite a deletion, an edit, or a different branch.
+  const latest = chatStore.get().conversations.find((c) => c.id === conv.id);
+  if (!latest || latest.messages !== conv.messages) return null;
   const target = conv.messages[plan.upTo];
   if (!target) return null;
   const summary: ChatSummary = { text, replaced: plan.replaced, fromTokens: plan.used, at: Date.now() };
   if (tokens !== null) summary.tokens = tokens;
-  const put = (c: Conversation): Conversation => ({ ...c, messages: c.messages.map((m) => (m.id === target.id ? { ...m, summary } : m)) });
+  const put = (c: Conversation): Conversation => ({ ...c, updatedAt: summary.at, messages: c.messages.map((m) => (m.id === target.id ? { ...m, summary } : m)) });
   updateChats((d) => updateConversation(d, conv.id, put));
   if (!incognito) flushChats();
-  return put(conv);
+  return put(latest);
+}
+
+function initialRun(convId: string, model: string, startedAt: number): LiveRun {
+  return {
+    convId, id: newId('m'), model, phase: 'connecting', queuePosition: null, queueFrom: 0, reasoning: '', content: '', toolCalls: [], runningCall: null,
+    startedAt, firstTokenAt: null, thinkingMs: null, thinkingStartedAt: null, tokens: 0, rate: null, rateHistory: [], rateVersion: 0,
+  };
+}
+
+export type CompactResult = 'saved' | 'busy' | 'empty' | 'cancelled' | 'failed';
+
+export async function compactNow({ convId, model, vision, contextLimit = null }: StartRunOptions): Promise<CompactResult> {
+  if (isRunning(convId) || !canStartAnother()) return 'busy';
+  const conv = chatStore.get().conversations.find((c) => c.id === convId);
+  if (!conv || manualBoundary(conv.messages) === null) return 'empty';
+  const ctrl = new AbortController();
+  controllers.set(convId, ctrl);
+  setRun(convId, { ...initialRun(convId, model, Date.now()), phase: 'compacting', manualCompact: true });
+  try {
+    const saved = await compactIfFull({
+      conv, model, vision, sampling: samplingStore.get(), incognito: conv.incognito ?? null,
+      signal: ctrl.signal, contextLimit, tools: [], manual: true, onStart: () => {},
+    });
+    return ctrl.signal.aborted ? 'cancelled' : saved ? 'saved' : 'failed';
+  } catch (e) {
+    return ctrl.signal.aborted || isAbortError(e) ? 'cancelled' : 'failed';
+  } finally {
+    controllers.delete(convId);
+    setRun(convId, null);
+  }
+}
+
+/** Remove only the newest summary on this branch. Original messages and earlier summaries stay intact. */
+export function undoCompaction(convId: string): boolean {
+  if (isRunning(convId)) return false;
+  const conv = chatStore.get().conversations.find((c) => c.id === convId);
+  const cut = conv && summaryStart(conv.messages);
+  if (!conv || !cut) return false;
+  const messages = conv.messages.map((m, i) => {
+    if (i !== cut.index) return m;
+    const { summary: _summary, ...rest } = m;
+    return rest;
+  });
+  updateChats((d) => updateConversation(d, convId, (c) => ({ ...c, messages, updatedAt: Date.now() })));
+  if (!conv.incognito) flushChats();
+  return true;
 }
 
 /** Answer the conversation as it stands in the store (its last message should be the user's). Resolves when the answer is saved. */
@@ -250,10 +308,7 @@ export async function startRun({ convId, model, vision, tools = false, media = n
 
   const startedAt = Date.now();
   // Working copy; `publish` hands React a fresh object so memoised rows update.
-  const w: LiveRun = {
-    convId, id: newId('m'), model, phase: 'connecting', queuePosition: null, queueFrom: 0, reasoning: '', content: '', toolCalls: [], runningCall: null,
-    startedAt, firstTokenAt: null, thinkingMs: null, thinkingStartedAt: null, tokens: 0, rate: null, rateHistory: [], rateVersion: 0,
-  };
+  const w = initialRun(convId, model, startedAt);
   let chars = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const publishNow = (): void => {
