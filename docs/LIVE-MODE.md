@@ -88,6 +88,12 @@ draws the in-between, and `@moonpie/ui/ascii` turns the result into ASCII art:
   frame at any frame rate. The whole face is between two photos at most; a new expression waits for the change under
   way (hurried) rather than adding a third.
 - A change of expression takes about 0.4 s, eased, and the eyes and brows start a little before the mouth.
+- **One head pose.** The sheets tilt the head differently from photo to photo; `gen-live-faces.py` turns, sizes and
+  moves every photo so the head sits as in the neutral one (`upright`). A tilt morphed point by point looks like a
+  face being squeezed; the head's own tilts and nods are done by the rig, on the whole picture.
+- **Far-apart expressions go by way of a plain face.** Between a smile and a scowl (`farApart`) the picture passes
+  through the neutral photo, so the middle of the change is never one expression's brows over the other's mouth. The
+  eyes jump from one look to the next (a saccade) under the blink instead of gliding.
 - The mouth is not pasted on: inside a soft area round the lips the mood's own mouth is morphed toward a mouth-shape
   photo, by how open the jaw is. Between sounds it is the mood's own mouth again.
 - A blink is the blink photo's eyelid sliding down over each eye (lashes leading, the lid skin unfolding from the

@@ -51,6 +51,11 @@ export interface MorphState {
    * change (0: all together). Real expressions start round the eyes.
    */
   lead?: number;
+  /**
+   * Go by way of the neutral photo's picture: for two expressions that are far apart (a smile to a scowl), where the
+   * middle of the change should look like neither. The shape still goes straight from one to the other.
+   */
+  via?: boolean;
   /** Mouth-shape photos and their share of the mouth area (0..1 each, together at most 1). */
   mouths?: { frame: number; amount: number }[];
   mouth?: MorphEllipse;
@@ -95,6 +100,56 @@ export function encodeFlow(flow: Float32Array): { bytes: Uint8Array; scale: numb
  */
 export const TEXTURE_FROM = 0.4;
 export const TEXTURE_TO = 0.6;
+/**
+ * By way of neutral (`via`): the first photo's picture gives way to the neutral one over the first of these stretches
+ * and the neutral one to the second photo's over the last, so the middle of a change from a smile to a scowl is a
+ * plain face on its way, not a smile under angry brows.
+ */
+export const VIA_OUT: readonly [number, number] = [0.18, 0.42];
+export const VIA_IN: readonly [number, number] = [0.58, 0.82];
+/**
+ * The eyes do not glide from one look to another, they jump (a saccade takes a few hundredths of a second): the
+ * picture of the eyes goes from one photo to the other over this short stretch round the middle, which the blink
+ * that goes with a change of expression covers.
+ */
+export const EYE_FROM = 0.46;
+export const EYE_TO = 0.54;
+
+const farCache = new WeakMap<FaceData, Map<number, boolean>>();
+
+/**
+ * Whether two photos are far apart as faces: further from each other than either is from the neutral photo (a smile
+ * and a scowl), going by how far the points of the face move. Such a change goes by way of the neutral picture.
+ */
+export function farApart(face: FaceData, a: number, b: number): boolean {
+  if (a === b || a === 0 || b === 0) return false;
+  let cache = farCache.get(face);
+  if (!cache) farCache.set(face, (cache = new Map()));
+  const key = a < b ? a * 1000 + b : b * 1000 + a;
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  const fa = face.flows[a];
+  const fb = face.flows[b];
+  let far = false;
+  if (fa && fb) {
+    let da = 0;
+    let db = 0;
+    let dab = 0;
+    for (let i = 0; i < fa.length; i += 2) {
+      const ax = fa[i] as number;
+      const ay = fa[i + 1] as number;
+      const bx = fb[i] as number;
+      const by = fb[i + 1] as number;
+      da += Math.hypot(ax, ay);
+      db += Math.hypot(bx, by);
+      dab += Math.hypot(ax - bx, ay - by);
+    }
+    const n = fa.length / 2;
+    far = dab / n > 0.8 && dab > 0.85 * Math.max(da, db);
+  }
+  cache.set(key, far);
+  return far;
+}
 
 interface Layer {
   frame: number;
@@ -185,7 +240,11 @@ export class FaceMorph {
     const b = only >= 0 ? null : this.layer(1, state.to);
     if (b) used.push(b);
     this.lastFace = b ? [state.from, state.to] : [a.frame];
-    const mouthLayers = mouths.map((m, i) => this.layer(2 + i, m.frame));
+    // The neutral photo's picture in the middle of a change between two far-apart expressions.
+    const mid = b && state.via && state.from !== 0 && state.to !== 0 ? this.layer(2, 0) : null;
+    if (mid) used.push(mid);
+    const lids = state.lids ?? [];
+    const mouthLayers = mouths.map((m, i) => this.layer(3 + i, m.frame));
     used.push(...mouthLayers);
     const mo = state.mouth;
     for (let gy = 0; gy < gh; gy++) {
@@ -213,9 +272,32 @@ export class FaceMorph {
         if (b) {
           a.share[i] = rest * (1 - local);
           b.share[i] = rest * local;
-          const t = smooth(Math.max(0, Math.min(1, (local - TEXTURE_FROM) / (TEXTURE_TO - TEXTURE_FROM))));
-          a.tex[i] = rest * (1 - t);
-          b.tex[i] = rest * t;
+          // The eyes jump, the rest of the face changes over.
+          let eye = 0;
+          const u = (gx + 0.5) / gw;
+          for (let k = 0; k < lids.length; k++) {
+            const lid = lids[k] as Lid;
+            const ex = (u - lid.x) / (lid.rx * 1.5);
+            const ey = (v - (lid.top + lid.lash) / 2) / ((lid.lash - lid.top) * 1.6 + 0.02);
+            const e = smooth((1.15 - Math.sqrt(ex * ex + ey * ey)) / 0.4);
+            if (e > eye) eye = e;
+          }
+          const jump = smooth(Math.max(0, Math.min(1, (local - EYE_FROM) / (EYE_TO - EYE_FROM))));
+          if (mid) {
+            const out = smooth(Math.max(0, Math.min(1, (local - VIA_OUT[0]) / (VIA_OUT[1] - VIA_OUT[0]))));
+            const into = smooth(Math.max(0, Math.min(1, (local - VIA_IN[0]) / (VIA_IN[1] - VIA_IN[0]))));
+            const ta = (1 - out) * (1 - eye) + (1 - jump) * eye;
+            const tb = into * (1 - eye) + jump * eye;
+            a.tex[i] = rest * ta;
+            b.tex[i] = rest * tb;
+            mid.tex[i] = rest * Math.max(0, 1 - ta - tb);
+            mid.share[i] = 0;
+          } else {
+            const t0 = smooth(Math.max(0, Math.min(1, (local - TEXTURE_FROM) / (TEXTURE_TO - TEXTURE_FROM))));
+            const t = t0 + (jump - t0) * eye;
+            a.tex[i] = rest * (1 - t);
+            b.tex[i] = rest * t;
+          }
         } else {
           a.share[i] = rest;
           a.tex[i] = rest;
@@ -270,7 +352,6 @@ export class FaceMorph {
     }
     // The blink photo's own position of each output point (for the eyelids).
     const blink = Math.max(0, Math.min(1, state.blink ?? 0));
-    const lids = state.lids ?? [];
     const bf = state.blinkFrame ?? -1;
     const lidsOn = blink > 0.01 && lids.length > 0 && bf >= 0 && !!cells[bf];
     if (lidsOn) {

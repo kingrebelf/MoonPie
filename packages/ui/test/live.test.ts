@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
 import { BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN, FRAME, MOOD_FRAME, PhotoRig, blinkCurve } from '../src/live/photo';
-import { FaceMorph, decodeFlows, encodeFlow, type FaceData } from '../src/live/morph';
+import { FaceMorph, decodeFlows, encodeFlow, farApart, type FaceData } from '../src/live/morph';
 import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/live/personas';
 import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
 import { SpeechGate, pcmFrom, toWav } from '../src/live/voice';
@@ -321,6 +321,21 @@ describe('morphing in-betweens', () => {
   const face: FaceData = { w, h, gw: 4, gh: 4, cells: [bar(4), bar(8), bar(4)], flows: [flow(0), flow(4), flow(0)] };
   const row = (out: Uint8Array): number[] => Array.from(out.slice(8 * w, 9 * w));
   const centre = (r: number[]): number => r.reduce((n, v, x) => n + v * x, 0) / r.reduce((n, v) => n + v, 0);
+
+  it('goes by way of the neutral photo between two expressions that are far apart', () => {
+    // Two photos whose bars sit on either side of the neutral one: further from each other than from neutral.
+    const far: FaceData = { w, h, gw: 4, gh: 4, cells: [bar(8), bar(12), bar(4)], flows: [flow(0), flow(4), flow(-4)] };
+    expect(farApart(far, 1, 2)).toBe(true);
+    expect(farApart(far, 0, 1)).toBe(false);
+    expect(farApart(face, 1, 1)).toBe(false);
+    const m = new FaceMorph(far);
+    const out = new Uint8Array(w * h);
+    // Half-way the shape is the neutral one and so is the picture: the neutral photo exactly, not a mix of the two.
+    m.render({ from: 1, to: 2, amount: 0.5, via: true }, out);
+    expect(Array.from(out)).toEqual(Array.from(far.cells[0] as Uint8Array));
+    m.render({ from: 1, to: 2, amount: 1, via: true }, out);
+    expect(Array.from(out)).toEqual(Array.from(far.cells[2] as Uint8Array));
+  });
 
   it('is the photo itself at either end, and one moved bar (not two faded ones) in between', () => {
     const m = new FaceMorph(face);

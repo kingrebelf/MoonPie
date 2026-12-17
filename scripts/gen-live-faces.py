@@ -115,6 +115,57 @@ def align_to(ref: np.ndarray, img: np.ndarray) -> tuple[float, int, int]:
     return best if top > plain + 0.01 else (1.0, *shift_to(ref, img))
 
 
+FEATHER = 22  # source pixels over which a cell's top and bottom fade into the background
+MAX_TURN = 22.0  # degrees: the most a head is turned upright
+
+
+def upright(ref: np.ndarray, img: np.ndarray) -> tuple[np.ndarray, float]:
+    """How to turn, size and move `img` (RGB) as a whole so its head sits as the head in `ref` does: the 3x3 map from a
+    point of `ref` to the same point of `img`, and the turn (degrees) taken out. The sheets tilt the head differently from photo to photo ("listening" leans, "thinking" tips
+    back). An in-between of two tilts made by moving points looks like a face being squeezed, because only the middle of
+    the face is moved and the outline is not; so every photo gets the neutral photo's pose, and the live face tilts
+    its head itself, as a whole. Found from where the stiff parts of the head (forehead, eye sockets, nose, ears) are
+    in both photos, twice over."""
+    import cv2
+    h, w = ref.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    # The stiff part of the head: from the hairline to just under the nose.
+    v = ys / h
+    u = np.abs(xs / w - 0.5)
+    stiff = (v > 0.12) & (v < 0.62) & (u < 0.36)
+    out = img
+    turn, size = 0.0, 1.0
+    total = np.eye(3)
+    a = cv2.GaussianBlur(np.clip(gray(ref), 0, 255).astype(np.uint8), (0, 0), 1.5)
+    for _ in range(3):
+        b = cv2.GaussianBlur(np.clip(gray(out), 0, 255).astype(np.uint8), (0, 0), 1.5)
+        dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+        fwd = dis.calc(a, b, None)
+        bwd = dis.calc(b, a, None)
+        back = cv2.remap(bwd, xs + fwd[..., 0], ys + fwd[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        ok = stiff & (np.sqrt(((fwd + back) ** 2).sum(-1)) < 1.5)
+        ok[::, ::] &= (np.indices((h, w)).sum(0) % 3 == 0)
+        if ok.sum() < 200:
+            break
+        src = np.stack([xs[ok], ys[ok]], 1)
+        dst = src + fwd[ok]
+        m, _ = cv2.estimateAffinePartial2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=2.0)
+        if m is None:
+            break
+        s = float(np.hypot(m[0, 0], m[1, 0]))
+        ang = float(np.degrees(np.arctan2(m[1, 0], m[0, 0])))
+        if abs(ang) < 0.15 and abs(s - 1) < 0.004 and abs(m[0, 2]) + abs(m[1, 2]) < 0.6:
+            break
+        if abs(turn + ang) > MAX_TURN or not 0.88 < size * s < 1.12:
+            break
+        turn += ang
+        size *= s
+        # m maps a point of `ref` to the same point of the photo as it is now: read the photo there.
+        total = total @ np.vstack([m, [0, 0, 1]])
+        out = cv2.warpAffine(img, total[:2], (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    return total, turn
+
+
 def tone(img: Image.Image) -> Image.Image:
     """Make the photos read well as ASCII, like a printed engraving: lift the face's broad tones to `MID` (dark and
     light skin alike) while making the small things (eyes, brows, lips, wrinkles, glasses) much stronger, and keep the
@@ -292,6 +343,7 @@ def main() -> None:
         pad = MAX_SHIFT
         out = Image.new('RGB', (CELL_W * 4, CELL_H * (len(cells) // 4)))
         shifts = []
+        turns = [0.0]
         for i, cell in enumerate(cells):
             scale, dy, dx = (1.0, 0, 0) if i == 0 else align_to(ref, gray(cell))
             shifts.append((scale, dy, dx))
@@ -299,10 +351,29 @@ def main() -> None:
             bg = np.median(np.concatenate([cell[:6].reshape(-1, 3), cell[:, :6].reshape(-1, 3), cell[:, -6:].reshape(-1, 3)]), axis=0)
             padded = np.empty((h + 2 * pad, w + 2 * pad, 3), dtype=np.float32)
             padded[:] = bg
-            padded[pad:pad + h, pad:pad + w] = cell
+            # Where a sheet cuts the top of the hair or the shoulders at the cell's edge, a moved or turned photo would
+            # show that cut as a straight line: the cell's top and bottom fade into the background instead.
+            ramp = np.ones(h, dtype=np.float32)
+            ramp[:FEATHER] = np.linspace(0, 1, FEATHER) ** 0.7
+            ramp[-FEATHER:] = np.linspace(1, 0, FEATHER) ** 0.7
+            padded[pad:pad + h, pad:pad + w] = bg + (cell - bg) * ramp[:, None, None]
             # Moving the image by (dy, dx) is the same as moving the crop window by (-dy, -dx).
             y, x = pad + y0 - dy, pad + x0 - dx
             piece = Image.fromarray(padded[y:y + crop_h, x:x + crop_w].astype(np.uint8)).resize((CELL_W, CELL_H), Image.LANCZOS)
+            if i == 0:
+                first = np.asarray(piece, dtype=np.float32)
+            else:
+                import cv2
+                m, turn = upright(first, np.asarray(piece, dtype=np.float32))
+                turns.append(turn)
+                if turn or not np.allclose(m, np.eye(3)):
+                    # Cut the cell again from the sheet itself, turned: the room round the head in the sheet fills
+                    # the corners, so no edge of the photo ever shows. In the crop's own pixels the map is the same
+                    # turn with the move scaled up.
+                    k = CELL_W / crop_w
+                    big = np.array([[m[0, 0], m[0, 1], m[0, 2] / k + x], [m[1, 0], m[1, 1], m[1, 2] / k + y]])
+                    cut = cv2.warpAffine(padded, big, (crop_w, crop_h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=tuple(float(c) for c in bg))
+                    piece = Image.fromarray(np.clip(cut, 0, 255).astype(np.uint8)).resize((CELL_W, CELL_H), Image.LANCZOS)
             out.paste(piece, ((i % 4) * CELL_W, (i // 4) * CELL_H))
         out = tone(out)
         arr = np.asarray(out, dtype=np.float32)
@@ -316,6 +387,7 @@ def main() -> None:
         out.save(dest, 'WEBP', quality=76, method=6)
         print(f'{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB  {regions[src.stem]}')
         print('  sizes:', ' '.join(f'{sc:.2f}' for sc, _, _ in shifts))
+        print('  turned upright by (degrees):', ' '.join(f'{a:+.1f}' for a in turns))
     lines = [f'  {k}: {json.dumps(v).replace(chr(34), "")},' for k, v in sorted(regions.items())]
     (OUT / 'regions.ts').write_text(
         "// Made by scripts/gen-live-faces.py: where the mouth and eyes are in each character's photos (ellipses, 0..1 of a cell).\n"

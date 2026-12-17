@@ -8,7 +8,7 @@
  * photo, and the head breathes and nods. Canvases are made only in `draw`, so the motion is tested on its own.
  */
 import { FLOW_GRID, FACE_FLOWS } from './faces/flows';
-import { FaceMorph, decodeFlows, type FaceData, type Lid, type MorphState } from './morph';
+import { FaceMorph, decodeFlows, farApart, type FaceData, type Lid, type MorphState } from './morph';
 import type { Mood } from './personas';
 
 /** The sheet's cells, in the order the sheets were drawn. */
@@ -118,8 +118,11 @@ const MICRO: Partial<Record<Mood, number[]>> = {
  * 0.5 s to form; faster reads as a cut.
  */
 export const MOOD_FADE = 0.55;
-/** The eyes and brows start this share of the change before the mouth does, as in real faces. */
-export const MOOD_LEAD = 0.22;
+/**
+ * The eyes and brows start this share of the change before the mouth does, as in real faces. Small: with more, the
+ * middle of a change shows one expression's brows over the other's mouth.
+ */
+export const MOOD_LEAD = 0.1;
 /** A passing expression drifts in and out this many times slower than a real change. */
 const MICRO_SLOW = 2.2;
 /** A change under way is hurried by this much when the face is already wanted somewhere else. */
@@ -313,7 +316,7 @@ export class PhotoRig {
         this.micro = null;
         // People blink as their expression shifts; it also carries the eye over the change.
         // It is timed so the lids are shut as the picture of the eyes goes from one photo to the other.
-        if (changes && !EYES_SHUT.has(MOOD_FRAME[this.mood])) this.blinkDue = t + MOOD_FADE * 0.36 - BLINK_CLOSE;
+        if (changes && !EYES_SHUT.has(MOOD_FRAME[this.mood])) this.blinkDue = t + MOOD_FADE * 0.42 - BLINK_CLOSE;
       }
     }
 
@@ -428,7 +431,7 @@ export class PhotoRig {
   }
 
   /** What `FaceMorph` is to draw now. */
-  state(): MorphState {
+  state(face?: FaceData): MorphState {
     // The mouth goes toward a mouth-shape photo by how open the jaw is; between sounds it is the mood's own mouth.
     const reach = this.mouth * (MOUTH_MIN + (MOUTH_MAX - MOUTH_MIN) * smooth(Math.min(1, this.jaw * 1.3)));
     const mouths: { frame: number; amount: number }[] = [];
@@ -441,6 +444,7 @@ export class PhotoRig {
       to: this.to,
       amount: smooth(this.fade),
       lead: MOOD_LEAD,
+      via: face ? farApart(face, this.from, this.to) : false,
       mouths,
       mouth: this.regions.mouth,
       blink: this.blink,
@@ -460,7 +464,7 @@ export class PhotoRig {
     if (!c) return;
     if (!this.image || this.image.width !== face.w || this.image.height !== face.h) this.image = new ImageData(face.w, face.h);
     // A face that has not changed since the last frame (resting, between blinks) is not drawn again; only the head moves.
-    const state = this.state();
+    const state = this.state(face);
     const key = `${state.from}:${state.to}:${state.amount.toFixed(4)}:${(state.blink ?? 0).toFixed(3)}:${(state.mouths ?? []).map((m) => `${m.frame}=${m.amount.toFixed(3)}`).join(',')}`;
     if (key !== this.drawn) {
       this.morph.render(state, this.image.data);
