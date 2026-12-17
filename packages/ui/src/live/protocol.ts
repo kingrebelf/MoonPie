@@ -2,7 +2,7 @@
  * The talker's reply as it streams in, cut into what to say and what to do.
  *
  * Spoken text carries `[mood]` tags; it is cut into short pieces so the voice can start after the first few words
- * (the first piece ends at the first comma or full stop after three words, later ones at sentence ends). Lines that
+ * (prefer complete sentences, with a clause break for longer thoughts). Lines that
  * start with `@@` are directives for the background agent and are never spoken; they come after the spoken part and
  * are handed over when the reply ends (a brief may run over several lines). Pure: no timers, no I/O.
  */
@@ -35,6 +35,13 @@ export const VOCALS = {
 } as const satisfies Record<string, { text: string; mood: Mood }>;
 export type Vocal = keyof typeof VOCALS;
 export const isVocal = (s: string): s is Vocal => Object.prototype.hasOwnProperty.call(VOCALS, s);
+
+// Common near-misses from the talker still deserve the right face.
+const ALIASES: Record<string, Mood | Vocal> = {
+  smile: 'happy', smiling: 'happy', amused: 'smirk', playful: 'wink', gentle: 'tender',
+  warm: 'tender', serious: 'determined', curious: 'listening', concerned: 'worried',
+  sympathetic: 'tender', laughing: 'laugh', sighs: 'sigh', chuckles: 'chuckle',
+};
 
 /** Words a spoken phrase can be cut in front of without sounding chopped. */
 const JOINERS = new Set(['and', 'but', 'or', 'so', 'because', 'with', 'to', 'for', 'in', 'on', 'at', 'of', 'that', 'which', 'when', 'if', 'then', 'while', 'from', 'by', 'about']);
@@ -77,6 +84,8 @@ export class TalkParser {
   private mood: Mood;
   private directive: string | null = null;
   private pieces = 0;
+  /** Some chat templates emit literal tool XML despite being called without tools. */
+  invalid = false;
 
   constructor(mood: Mood = 'neutral') {
     this.mood = mood;
@@ -90,6 +99,7 @@ export class TalkParser {
 
   feed(delta: string): TalkOut[] {
     const out: TalkOut[] = [];
+    if (this.invalid) return out;
     // Everything from the first `@@` on is the directive block (said after the spoken part, so it can wait for the end).
     if (this.directive !== null) {
       this.directive += delta;
@@ -97,6 +107,13 @@ export class TalkParser {
     }
     this.buf += delta;
     const at = this.buf.indexOf('@@');
+    const speech = at < 0 ? this.buf : this.buf.slice(0, at);
+    if (/<(?:tool[_-]?call|function|parameter|think|!doctype|html|script)\b|```/i.test(speech)) {
+      this.invalid = true;
+      this.buf = '';
+      this.pending = '';
+      return out;
+    }
     if (at >= 0) {
       this.spoken(this.buf.slice(0, at), out);
       this.flush(out);
@@ -107,6 +124,11 @@ export class TalkParser {
     // Hold back what may be the start of a tag or `@@`.
     let keep = 0;
     if (this.buf.endsWith('@')) keep = 1;
+    // Stage cues such as *sighs* may also span token boundaries.
+    const markup = /(?:<[a-z_!-]{0,15}|`{1,2})$/i.exec(this.buf);
+    if (markup) keep = Math.max(keep, markup[0].length);
+    const star = /\*[a-z]{0,12}$/i.exec(this.buf);
+    if (star && !/\*[a-z]+\*$/i.test(this.buf)) keep = Math.max(keep, star[0].length);
     const open = this.buf.lastIndexOf('[');
     if (open >= 0 && this.buf.indexOf(']', open) < 0 && this.buf.length - open < 16) keep = Math.max(keep, this.buf.length - open);
     this.spoken(this.buf.slice(0, this.buf.length - keep), out);
@@ -132,7 +154,7 @@ export class TalkParser {
   }
 
   private spoken(text: string, out: TalkOut[]): void {
-    // Models like to write sounds as stage directions: *sighs*, *chuckles*. Those become sound tags.
+    // Models sometimes write sounds as stage directions.
     let rest = text.replace(/\*([a-z]+?)(?:es|s)?\*/gi, (m, w: string) => (isVocal(w.toLowerCase()) ? `[${w.toLowerCase()}]` : m));
     const tag = /\[([a-z]+)\]/i;
     for (;;) {
@@ -140,7 +162,8 @@ export class TalkParser {
       const before = m ? rest.slice(0, m.index) : rest;
       this.add(before, out);
       if (!m) break;
-      const name = (m[1] ?? '').toLowerCase();
+      const raw = (m[1] ?? '').toLowerCase();
+      const name = ALIASES[raw] ?? raw;
       if (isVocal(name)) {
         // A sound: its own piece, between the words around it.
         this.flush(out);
@@ -176,31 +199,30 @@ export class TalkParser {
   /** Where to cut the pending text (0: not yet). */
   private cutAt(text: string): number {
     const first = this.pieces === 0;
-    const re = first ? /[,;:.!?—](?=\s)/g : /[.!?](?=\s)|[,;:—](?=\s)/g;
+    const re = /[.!?…,:;—]["'”’)]?(?=\s)/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
-      const end = m.index + 1;
+      const end = m.index + m[0].length;
       // "e.g." and "i.e." are not the end of anything.
-      if (m[0] === '.' && /(?:^|[\s(])(?:e\.g|i\.e|e|i|vs|etc|mr|mrs|dr)\.$/i.test(text.slice(0, end))) continue;
+      if (m[0] === '.' && /(?:^|[\s(])(?:[a-z]|(?:[a-z]\.)+[a-z]|vs|etc|mr|mrs|ms|dr|prof|st|sr|jr)\.$/i.test(text.slice(0, end))) continue;
       const n = words(text.slice(0, end));
-      const sentence = /[.!?]/.test(m[0]);
-      if (first ? n >= 3 || (sentence && n >= 1) : sentence ? n >= 2 : n >= 9) return end;
+      const sentence = /[.!?…]/.test(m[0]);
+      if (sentence || n >= (first ? 9 : 14)) return end;
     }
     // Nothing to cut at: a long run of words is cut so the voice never waits for long, before a joining word when
     // there is one ("I think we should go | with the dark theme"), never in the middle of a phrase when it can be helped.
-    const limit = first ? 7 : 22;
-    if (words(text) > limit && /\s$/.test(text)) {
-      if (!first) return text.length;
-      let at = 0;
-      let seen = 0;
-      const word = /\S+/g;
-      let w: RegExpExecArray | null;
-      while ((w = word.exec(text))) {
-        seen += 1;
-        if (seen >= 4 && JOINERS.has(w[0].toLowerCase())) at = w.index;
+    const limit = first ? 14 : 22;
+    // Count complete words so chunking is independent of how the network split the tokens.
+    const complete = [...text.matchAll(/\S+(?=\s)/g)];
+    if (complete.length >= limit) {
+      for (let i = limit - 1; i >= 7; i--) {
+        const word = complete[i]!;
+        if (JOINERS.has(word[0].toLowerCase())) return word.index;
       }
-      if (at > 0) return at;
-      if (words(text) > 10) return text.length;
+      if (complete.length >= limit + 5) {
+        const last = complete[limit + 4]!;
+        return last.index + last[0].length;
+      }
     }
     return 0;
   }

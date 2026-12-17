@@ -413,7 +413,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
 
       <section className="live-main">
         <div className="live-stage">
-          <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} vowel={vowel} heard={live && micOn ? heardLevel : undefined} attentive={live && state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
+          <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} vowel={vowel} heard={live && micOn ? heardLevel : undefined} speaking={live && state.phase === 'speaking'} attentive={live && state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
           <div className="live-stage__top">
             <StatusPill status={status} label={label} data-testid="live-phase" data-phase={state.phase} />
             {state.running && <StatusPill status="running" label="Working in the background" />}

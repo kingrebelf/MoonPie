@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
+import { project } from '../src/live/portrait';
+import { LANDMARKS, TRIANGLES } from '../src/live/faces/landmarks';
+import { spokenForm, phraseGap, trimSpeech, SpeechTrack } from '../src/live/speech';
+import { MOOD_PROSODY } from '../src/live/voice';
 import { FRAME, MOOD_FRAME, PhotoRig } from '../src/live/photo';
 import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/live/personas';
 import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
@@ -57,8 +61,9 @@ describe('talk protocol', () => {
 
   it('cuts a run of words in front of a joining word, and never at "e.g."', () => {
     const p = new TalkParser();
-    const out = p.feed('I think we should probably go with the dark theme ');
-    expect(out[0]).toMatchObject({ type: 'say', text: 'I think we should probably go' });
+    expect(p.feed('I think we should probably go with the dark theme ')).toEqual([]);
+    const out = p.feed('and keep the letters big ');
+    expect(out[0]).toMatchObject({ type: 'say', text: 'I think we should probably go with the dark theme' });
     const says = parseTalk('[neutral] Okay. Use a format, e.g. a PNG file, for that.').filter((o) => o.type === 'say').map((o) => (o.type === 'say' ? o.text : ''));
     expect(says.some((t) => /e\.g\.$/.test(t))).toBe(false);
   });
@@ -118,14 +123,14 @@ describe('personas', () => {
     expect(PERSONAS.length).toBeGreaterThanOrEqual(5);
     for (const p of PERSONAS) {
       expect(MOODS).toContain(p.resting);
-      for (const kind of ['ack', 'think', 'hold', 'back'] as const) expect(p.whiskers[kind].length).toBeGreaterThan(0);
-      expect(p.phrases.length).toBeGreaterThan(0);
+      for (const kind of ['think', 'back'] as const) expect(p.whiskers[kind].length).toBeGreaterThan(0);
+      expect(allWhiskers(p).length).toBeLessThanOrEqual(3);
       // Whiskers are cached as audio, so they must be short.
       for (const w of allWhiskers(p)) expect(w.split(/\s+/).length).toBeLessThanOrEqual(6);
       // Tone only: no life story anywhere a model could pick it up and run with it.
       expect(Object.keys(p)).not.toContain('backstory');
-      // The "I heard you" sounds are said before the words are known, so none of them agrees or disagrees.
-      for (const w of p.whiskers.ack) expect(w).toMatch(/^(Mm|Hm|Huh|Ooh|Oh|Heh|Mm-hm)[.!]$/);
+      expect(LANDMARKS[p.id]).toHaveLength(32);
+      for (const mood of MOODS) expect(MOOD_PROSODY[mood].speed).toBeGreaterThan(0);
     }
     expect(personaById('nope').id).toBe(PERSONAS[0]?.id);
     expect(Object.keys(MOOD_FRAME).sort()).toEqual([...MOODS].sort());
@@ -246,12 +251,12 @@ describe('photo face', () => {
     expect(f.mouth).toBeLessThan(0.02);
   });
 
-  it('a laughing face mostly keeps its own open-mouthed photo while talking', () => {
+  it('a laughing face keeps the laugh and articulates while talking', () => {
     const f = rig(0.5);
     f.settle('laugh');
     for (let i = 0; i < 20; i++) f.step(1 / 60, 0.8);
     expect(top(f)).toBe(FRAME.laugh);
-    expect(f.mouth).toBeLessThan(0.05);
+    expect(f.mouth).toBeGreaterThan(0.95);
   });
 
   it('blinks every few seconds, closing and opening over several frames', () => {
@@ -451,7 +456,7 @@ describe('director', () => {
     vi.useRealTimers();
   });
 
-  it('fills a slow answer with word whiskers: mm, then hmm, then hold lines, never dead air', async () => {
+  it('waits for the answer and uses at most one short filler on a slow turn', async () => {
     vi.useFakeTimers();
     const voice = new FakeVoice();
     const { backend } = fakeBackend([]);
@@ -468,31 +473,21 @@ describe('director', () => {
         };
       });
     d.userSaid('build me a thing');
-    await vi.advanceTimersByTimeAsync(350);
-    expect(rook.whiskers.ack).toContain(voice.fillers[0]);
-    await vi.advanceTimersByTimeAsync(1000);
-    // Never two sounds on top of each other: the next comes only after a proper wait.
-    expect(voice.fillers.length).toBe(1);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(rook.whiskers.think).toContain(voice.fillers[1]);
-    await vi.advanceTimersByTimeAsync(3200);
-    expect(rook.whiskers.hold).toContain(voice.fillers[2]);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(voice.fillers.length).toBe(4);
-    // After two "still on it"s it waits quietly.
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(voice.fillers).toEqual([]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(rook.whiskers.think).toContain(voice.fillers[0]);
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(voice.fillers.length).toBe(4);
     (release as unknown as () => void)();
     await vi.advanceTimersByTimeAsync(10_000);
-    // Once the answer speaks, the whiskers stop.
-    expect(voice.fillers.length).toBe(4);
+    expect(voice.fillers).toHaveLength(1);
     expect(voice.said.at(-1)?.text).toBe('Got it.');
     backend.chat = async () => 'SKIP';
     await d.stop();
     vi.useRealTimers();
   });
 
-  it('says mm the moment you stop talking and mm-hm when you pause, without taking the floor', async () => {
+  it('acknowledges a pause once, then leaves room for the reply', async () => {
     vi.useFakeTimers();
     const voice = new FakeVoice();
     const { backend } = fakeBackend(['[happy] Sure.']);
@@ -507,18 +502,19 @@ describe('director', () => {
     expect(voice.fillers.length).toBe(1);
     expect(d.getState().phase).toBe('hearing');
     d.heard();
-    expect(pip.whiskers.ack).toContain(voice.fillers[1]);
-    expect(d.getState().nods).toBe(2);
+    expect(voice.fillers).toHaveLength(1);
+    expect(d.getState().nods).toBe(1);
     d.heardWords('hello');
     await vi.advanceTimersByTimeAsync(400);
-    // The ack was already said while the words were being transcribed: no second one.
-    expect(voice.fillers.length).toBe(2);
+    expect(voice.fillers).toHaveLength(1);
     d.chattiness = 0;
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(13000);
     voice.flush();
     d.bargeIn();
     d.paused();
-    expect(voice.fillers.length).toBe(2);
+    d.heard(1);
+    expect(d.getState().nods).toBe(2);
+    expect(voice.fillers).toHaveLength(1);
     await d.stop();
     vi.useRealTimers();
   });
@@ -712,5 +708,99 @@ describe('noises are not sentences', () => {
     const { isNoise } = await import('../src/live/director');
     for (const t of ['', '...', '[coughing]', '(clears throat)', '*cough*', 'Hm.', 'Ahem.', 'Thank you.', 'you']) expect(isNoise(t)).toBe(true);
     for (const t of ['Hmm, what about the logs?', 'yes', 'no', 'go on', 'Thank you, that worked']) expect(isNoise(t)).toBe(false);
+  });
+});
+
+describe('Live performance', () => {
+  it('tags on short spoken beats override idle dwell, even for thinking', () => {
+    for (const rate of [30, 60, 120]) {
+      const rig = new PhotoRig(undefined, () => 0.95);
+      rig.setMood('happy');
+      for (let i = 0; i < rate * 0.3; i++) rig.step(1 / rate, 0.2, { speaking: true });
+      rig.setMood('thinking');
+      for (let i = 0; i < rate * 0.25; i++) rig.step(1 / rate, 0.1, { speaking: true });
+      expect(rig.weights[FRAME.thinking]).toBeCloseTo(1, 2);
+      rig.setMood('neutral');
+      for (let i = 0; i < rate * 0.4; i++) rig.step(1 / rate, 0);
+      expect(rig.weights[FRAME.thinking]).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('releases a brief wink even if the tag lasts an entire sentence', () => {
+    const rig = new PhotoRig();
+    rig.setMood('wink');
+    for (let i = 0; i < 10; i++) rig.step(1 / 30, 0.2, { speaking: true });
+    expect(rig.weights[FRAME.wink]).toBeGreaterThan(0.98);
+    for (let i = 0; i < 32; i++) rig.step(1 / 30, 0.2, { speaking: true });
+    expect(rig.weights[FRAME.smirk]).toBeGreaterThan(0.98);
+  });
+
+  it('keeps all 192 heads connected as the lids, jaw and lips move', () => {
+    for (const poses of Object.values(LANDMARKS)) {
+      const rig = new PhotoRig();
+      const p = new Float32Array(poses[0]!.length);
+      for (let f = 0; f < poses.length; f++) {
+        rig.weights.fill(0);
+        rig.weights[f] = 1;
+        for (const v of [-1, 0, 1, 2, 3]) {
+          rig.visemes.fill(0);
+          if (v >= 0) rig.visemes[v] = 1;
+          rig.mouth = rig.blink = v < 0 ? 0 : 1;
+          rig.jaw = v < 1 ? 0 : 1;
+          project(rig, poses, p);
+          let min = Infinity;
+          for (let n = 0; n < TRIANGLES.length; n += 3) {
+            const a = TRIANGLES[n]! * 3, b = TRIANGLES[n + 1]! * 3, c = TRIANGLES[n + 2]! * 3;
+            const area = (p[b]! - p[a]!) * (p[c+1]! - p[a+1]!) - (p[c]! - p[a]!) * (p[b+1]! - p[a+1]!);
+            min = Math.min(min, area);
+          }
+          expect(min).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+  });
+
+  it('expands pronunciation only for synthesis and keeps natural phrases together', () => {
+    const text = 'Dr. Lee, try MoonPie at 30 FPS and 60 Hz.';
+    expect(parseTalk(text)).toEqual([{ type: 'say', mood: 'neutral', text }]);
+    expect(spokenForm(text)).toBe('Dr. Lee, try Moon Pie at 30 frames per second and 60 hertz.');
+    expect(spokenForm('8 GB of VRAM, 3.5 GHz, 1 ms, v0.5.6.')).toBe('8 gigabytes of vee ram, 3.5 gigahertz, 1 millisecond, version 0 point 5 point 6.');
+    expect(phraseGap('For example,')).toBe(0);
+    expect(phraseGap('That works.')).toBeGreaterThan(0);
+    const p = new TalkParser();
+    const items = [...p.feed('[warm] That worked. *si'), ...p.feed('ghs* [smile] Finally.'), ...p.end()];
+    expect(items.map((o) => o.type === 'say' && o.mood)).toEqual(['tender', 'weary', 'happy']);
+  });
+
+  it('trims only the outer padding, keeping a soft consonant and a pause', () => {
+    const samples = new Int16Array(24000);
+    samples.fill(4000, 2400, 4800);
+    samples.fill(80, 14400, 16800);
+    const pcm = trimSpeech({ samples, rate: 24000 });
+    expect(pcm.samples.length).toBe(16800 - 2400 + 11 * 240);
+    expect(pcm.samples[0]).toBe(0);
+    expect(pcm.samples.at(-1700)).toBe(80);
+    const track = new SpeechTrack(pcm.samples, pcm.rate);
+    expect(track.level(0.07)).toBeGreaterThan(0.5);
+    expect(track.level(0.3)).toBe(0);
+    expect(track.vowel(0.3)).toBe(0);
+    expect(track.level(2)).toBe(0);
+  });
+
+  it('recovers once from streamed tool XML without speaking it or duplicating work', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend, worker, calls } = fakeBackend(['<tool_call>\n<function=write_file>\n@@start: wrong', '[determined] I’ll start with the timer.\n@@start: Make a timer.']);
+    const d = new LiveDirector({ persona: personaById('sage'), backend, voice, remember: false });
+    await d.start();
+    voice.flush();
+    d.userSaid('Make me a timer.');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(calls.length).toBe(2);
+    expect(worker.started).toEqual(['Make a timer.']);
+    expect(voice.said.at(-1)?.text).toBe('I’ll start with the timer.');
+    expect(voice.said.some((s) => s.text.includes('function'))).toBe(false);
+    await d.stop();
+    vi.useRealTimers();
   });
 });

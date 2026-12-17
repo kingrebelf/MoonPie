@@ -98,7 +98,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
 
   return {
     async chat(req) {
-      const body = { model: await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, chat_template_kwargs: { enable_thinking: false } };
+      const body = { model: await modelId(), messages: req.messages, max_tokens: req.maxTokens, temperature: req.temperature, tool_choice: 'none', chat_template_kwargs: { enable_thinking: false } };
       if (!req.onDelta) {
         const answer = await api.chat.complete(body as never, { signal: req.signal });
         const content = answer.choices?.[0]?.message?.content;
@@ -176,7 +176,7 @@ export function webLiveBackend(opts: { userName: string | null; model?: string; 
 
 /** The server's voice: one piece as raw PCM (24 kHz). The speech job the server keeps is deleted once it arrived. */
 export const webSpeech: SpeechFetch = async (text, voice, signal) => {
-  const answer = await api.studio.speech({ input: text, voice: voice.voice, speed: voice.speed, response_format: 'pcm' } as never, { signal });
+  const answer = await api.studio.speech({ input: text, voice: voice.voice, speed: voice.speed, response_format: 'pcm', markup: false } as never, { signal });
   if (answer.jobId) void api.jobs.remove(answer.jobId).catch(() => undefined);
   return pcmFrom(await answer.audio.arrayBuffer());
 };

@@ -2,8 +2,7 @@
  * Live mode's ears and mouth in the browser (web app and desktop window alike).
  *
  * `LiveSpeaker`: each piece of speech is asked for the moment it is known (all of them at once, in parallel), and
- * played on one AudioContext back to back with no gaps: a piece is scheduled on the audio clock at the end of the one
- * before it. The face reads `level()` from an analyser on the same output, so the mouth moves with the sound that is
+ * played on one AudioContext back to back with controlled gaps: a piece is scheduled on the audio clock after the previous one. The face reads `level()` from the scheduled PCM on that same clock, so the mouth moves with the sound that is
  * actually playing. `stop()` silences everything within one audio quantum. When the server cannot speak, the browser's
  * own voice says the piece instead.
  *
@@ -11,6 +10,7 @@
  * calls `onStart` the moment someone starts talking (that is the barge-in that stops the character) and hands the
  * sentence over as a 16 kHz WAV when they stop.
  */
+import { trimSpeech, phraseGap, SpeechTrack, spokenForm } from './speech';
 import type { LiveVoice, VoiceEvent } from './director';
 import type { Mood, Persona, PersonaVoice } from './personas';
 
@@ -25,15 +25,20 @@ export type SpeechFetch = (text: string, voice: PersonaVoice, signal: AbortSigna
 /**
  * How a mood colours the voice: Kokoro's speed for the sentence, a pitch shift on playback (cents; higher also a little
  * faster) and loudness. Excited lines come out quicker and brighter, sad ones slower, lower and softer, angry ones
- * harder and louder. Moods not listed speak plainly.
+ * harder and louder. All tags have an explicit delivery.
  */
-export const MOOD_PROSODY: Partial<Record<string, { speed: number; cents: number; gain: number }>> = {
+export const MOOD_PROSODY: Record<Mood, { speed: number; cents: number; gain: number }> = {
+  neutral: { speed: 1, cents: 0, gain: 1 },
+  listening: { speed: 1, cents: 0, gain: 1 },
+  sarcastic: { speed: 0.94, cents: -22, gain: 0.98 },
+  embarrassed: { speed: 1.02, cents: 16, gain: 0.91 },
+  wink: { speed: 1.02, cents: 14, gain: 1 },
   happy: { speed: 1.04, cents: 40, gain: 1.05 },
   laugh: { speed: 1.06, cents: 70, gain: 1.1 },
-  excited: { speed: 1.1, cents: 80, gain: 1.15 },
+  excited: { speed: 1.05, cents: 80, gain: 1.15 },
   surprised: { speed: 1.06, cents: 90, gain: 1.1 },
   shocked: { speed: 1.04, cents: 110, gain: 1.15 },
-  scared: { speed: 1.12, cents: 70, gain: 0.9 },
+  scared: { speed: 1.04, cents: 70, gain: 0.9 },
   giggle: { speed: 1.05, cents: 60, gain: 1.0 },
   proud: { speed: 0.98, cents: -20, gain: 1.1 },
   smug: { speed: 0.95, cents: -30, gain: 1.0 },
@@ -62,19 +67,14 @@ interface Piece {
   pcm: Promise<Pcm | null>;
 }
 
-const SENTENCE_END = /[.!?…]["')\]]?$/;
 
 export class LiveSpeaker implements LiveVoice {
   private ctx: AudioContext | null = null;
-  private analyser: AnalyserNode | null = null;
+  private readonly tracks = new Map<AudioBufferSourceNode, { at: number; rate: number; track: SpeechTrack }>();
   private gain: GainNode | null = null;
   /** What is playing now goes through this; `stop` fades it out and makes a new one, so a cut never clicks. */
   private bus: GainNode | null = null;
-  private freq: Uint8Array<ArrayBuffer> = new Uint8Array(512);
-  /** One small pitch offset per reply (cents): a voice does not change between sentences. */
-  private wobble = 0;
   private lastFiller = false;
-  private buf: Float32Array<ArrayBuffer> = new Float32Array(1024);
   private queue: Piece[] = [];
   private playing = new Set<AudioBufferSourceNode>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -85,7 +85,7 @@ export class LiveSpeaker implements LiveVoice {
   private endsAt = 0;
   private pumping = false;
   private active = false;
-  private browserLevel = 0;
+  private browserWord: number | null = null;
   private generation = 0;
   persona: Persona;
   fetchSpeech: SpeechFetch;
@@ -103,11 +103,7 @@ export class LiveSpeaker implements LiveVoice {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx({ latencyHint: 'interactive' });
       this.gain = this.ctx.createGain();
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 1024;
-      this.analyser.smoothingTimeConstant = 0.2;
-      this.gain.connect(this.analyser);
-      this.analyser.connect(this.ctx.destination);
+      this.gain.connect(this.ctx.destination);
       this.bus = this.ctx.createGain();
       this.bus.connect(this.gain);
     }
@@ -121,7 +117,6 @@ export class LiveSpeaker implements LiveVoice {
     this.ctx = null;
     this.gain = null;
     this.bus = null;
-    this.analyser = null;
   }
 
   /** Turn the voice down at once (someone may be starting to talk), or back up. */
@@ -146,7 +141,7 @@ export class LiveSpeaker implements LiveVoice {
         const t = todo.shift();
         if (t === undefined || this.persona !== persona) return;
         try {
-          const pcm = await this.fetchSpeech(t, persona.voice, AbortSignal.timeout(20_000));
+          const pcm = await this.fetchSpeech(spokenForm(t), persona.voice, AbortSignal.timeout(20_000));
           if (pcm && this.persona === persona) this.fillers.set(t, pcm);
         } catch {
           /* fillers are optional */
@@ -183,11 +178,10 @@ export class LiveSpeaker implements LiveVoice {
   say(text: string, mood: Mood): void {
     const signal = this.abort.signal;
     const tone = MOOD_PROSODY[mood];
-    const voice = tone ? { ...this.persona.voice, speed: this.persona.voice.speed * tone.speed } : this.persona.voice;
+    const voice = { ...this.persona.voice, speed: this.persona.voice.speed * tone.speed };
     // Sounds ([chuckle], [sigh] ...) and other short pieces said before are ready at once.
     const cached = this.fillers.get(text);
-    const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(text, voice, signal).catch(() => null);
-    if (this.real === 0) this.wobble = (Math.random() - 0.5) * 16;
+    const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : this.fetchSpeech(spokenForm(text), voice, signal).catch(() => null);
     this.queue.push({ text, mood, filler: false, pcm });
     this.real += 1;
     this.active = true;
@@ -228,55 +222,41 @@ export class LiveSpeaker implements LiveVoice {
       }
     }
     this.playing.clear();
+    this.tracks.clear();
     this.lastFiller = false;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
-    this.browserLevel = 0;
+    this.browserWord = null;
     this.endsAt = 0;
     this.active = false;
     this.real = 0;
     this.pumping = false;
   }
 
-  /** Loudness of what is playing now, 0..1 (the mouth). */
-  level(): number {
-    if (this.browserLevel > 0) return this.browserLevel;
-    const a = this.analyser;
-    if (!a || this.playing.size === 0) return 0;
-    if (this.buf.length !== a.fftSize) this.buf = new Float32Array(a.fftSize);
-    a.getFloatTimeDomainData(this.buf);
-    let sum = 0;
-    for (let i = 0; i < this.buf.length; i++) sum += (this.buf[i] as number) ** 2;
-    const rms = Math.sqrt(sum / this.buf.length);
-    return Math.min(1, rms * 5.5);
+  /** Match phonation to the output clock, including Bluetooth/output latency. */
+  private cue(vowel: boolean): number {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    const now = ctx.currentTime - (ctx.outputLatency || 0) + 0.035;
+    for (const { at, rate, track } of this.tracks.values()) {
+      if (now < at) break;
+      const t = (now - at) * rate;
+      const value = vowel ? track.vowel(t) : track.level(t);
+      if (value) return value;
+    }
+    return 0;
   }
 
-  /**
-   * The mouth shape the sound playing now suggests: 1 a middling open mouth, 2 spread lips ("ee", bright sounds),
-   * 3 rounded lips ("oo", dark sounds); 0 when there is nothing to go by.
-   */
+  level(): number {
+    if (this.browserWord === null) return this.cue(false);
+    // Browser speech exposes word boundaries but no PCM. Keep the fallback motion continuous.
+    const t = (performance.now() - this.browserWord) / 1000;
+    return 0.06 + (0.23 + 0.16 * Math.cos(t * 27)) * (0.65 + 0.35 * Math.exp(-t * 5));
+  }
+
   vowel(): number {
-    const a = this.analyser;
-    const ctx = this.ctx;
-    if (!a || !ctx || this.playing.size === 0 || this.browserLevel > 0) return 0;
-    if (this.freq.length !== a.frequencyBinCount) this.freq = new Uint8Array(a.frequencyBinCount);
-    a.getByteFrequencyData(this.freq);
-    const hz = ctx.sampleRate / a.fftSize;
-    let low = 0, mid = 0, high = 0;
-    for (let i = Math.max(1, Math.floor(150 / hz)); i < this.freq.length; i++) {
-      const f = i * hz;
-      if (f > 4000) break;
-      const v = this.freq[i] as number;
-      if (f < 700) low += v;
-      else if (f < 1800) mid += v;
-      else high += v;
-    }
-    const total = low + mid + high;
-    if (total < 200) return 0;
-    if (high / total > 0.34) return 2;
-    if (low / total > 0.62) return 3;
-    return 1;
+    return this.browserWord === null ? this.cue(true) : 0;
   }
 
   private later(ms: number, fn: () => void): void {
@@ -310,6 +290,7 @@ export class LiveSpeaker implements LiveVoice {
 
   private schedule(piece: Piece, pcm: Pcm, gen: number): void {
     const ctx = this.ctx as AudioContext;
+    pcm = trimSpeech(pcm);
     const buffer = ctx.createBuffer(1, pcm.samples.length, pcm.rate);
     const ch = buffer.getChannelData(0);
     for (let i = 0; i < pcm.samples.length; i++) ch[i] = (pcm.samples[i] as number) / 32768;
@@ -317,11 +298,9 @@ export class LiveSpeaker implements LiveVoice {
     src.buffer = buffer;
     // The character's pitch (deeper for a gruff voice); it changes the length by the same ratio.
     const tone = piece.filler ? undefined : MOOD_PROSODY[piece.mood];
-    // ... and a touch of natural wobble in pitch and pace from one phrase to the next.
-    const wobble = piece.filler ? 0 : this.wobble;
-    // The mood colours the pitch only a little: a big shift between sentences sounds like a different person.
-    const cents = Math.max(-35, Math.min(35, tone?.cents ?? 0));
-    const rate = 2 ** (((this.persona.voice.detune ?? 0) + cents + wobble) / 1200);
+    // Keep voice identity between phrases. Let speed and intonation carry the emotion.
+    const cents = Math.max(-35, Math.min(35, (tone?.cents ?? 0) * 0.65));
+    const rate = 2 ** (((this.persona.voice.detune ?? 0) + cents) / 1200);
     src.playbackRate.value = rate;
     if (tone && tone.gain !== 1 && this.ctx) {
       const g = this.ctx.createGain();
@@ -329,63 +308,26 @@ export class LiveSpeaker implements LiveVoice {
       src.connect(g);
       g.connect(this.bus as GainNode);
     } else src.connect(this.bus as GainNode);
-    // Back to back on the audio clock, with the small irregular pauses of real speech: a varying beat after a full
-    // sentence, a shorter one after a comma; never in the past.
-    // Nothing is added after a word whisker ("Mm."): the answer follows it straight away.
-    const gap = this.endsAt <= 0 || this.lastFiller ? 0 : SENTENCE_END.test(this.lastText) ? 0.08 + Math.random() * 0.2 : /[,;:—]$/.test(this.lastText.trim()) ? 0.03 + Math.random() * 0.06 : 0;
-    let at = Math.max(ctx.currentTime + 0.02, this.endsAt + gap);
-    // A soft in-breath before a longer stretch of speech after a pause, as people do (not before sounds and whiskers).
-    if (!piece.filler && !this.lastFiller && this.breaths && (this.endsAt <= 0 || gap > 0.15) && piece.text.split(/\s+/).length >= 6) {
-      this.breathe(at);
-      at += 0.22;
-    }
+    const gap = this.lastFiller || this.endsAt <= 0 ? 0 : phraseGap(this.lastText);
+    const track = new SpeechTrack(pcm.samples, pcm.rate);
+    const at = Math.max(ctx.currentTime + 0.012, this.endsAt + gap);
+    this.tracks.set(src, { at, rate, track });
     src.start(at);
     this.playing.add(src);
     this.endsAt = at + buffer.duration / rate;
     this.lastText = piece.text;
     this.lastFiller = piece.filler;
-    this.later((at - ctx.currentTime) * 1000, () => gen === this.generation && this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: piece.filler }));
-    src.onended = () => {
+    const latency = ctx.outputLatency || 0;
+    this.later((at + latency - ctx.currentTime) * 1000, () => gen === this.generation && this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: piece.filler }));
+    const ended = () => {
       this.playing.delete(src);
+      this.tracks.delete(src);
       if (gen === this.generation) this.finishWhenDone(gen);
     };
+    src.onended = () => latency ? this.later(latency * 1000, ended) : ended();
   }
 
   private lastText = '';
-  /** Soft in-breaths before longer stretches of speech. */
-  breaths = true;
-
-  /** A quiet in-breath (filtered noise, rising then falling) starting at `at` on the audio clock. */
-  private breathe(at: number): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.gain) return;
-    const len = Math.floor(ctx.sampleRate * 0.26);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      // Brown-ish noise: breath is mostly low hiss.
-      last = (last + (Math.random() * 2 - 1) * 0.08) * 0.97;
-      ch[i] = last;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 1400 + Math.random() * 600;
-    band.Q.value = 0.7;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(0.5, at + 0.12);
-    env.gain.linearRampToValueAtTime(0, at + 0.25);
-    src.connect(band);
-    band.connect(env);
-    env.connect(this.bus ?? this.gain);
-    src.start(at);
-    this.playing.add(src);
-    src.onended = () => this.playing.delete(src);
-  }
-
   private finishWhenDone(gen: number): void {
     if (gen !== this.generation || this.playing.size > 0 || this.queue.length > 0 || this.pumping) return;
     if (!this.active) return;
@@ -403,35 +345,29 @@ export class LiveSpeaker implements LiveVoice {
     return new Promise((resolve) => {
       this.later(wait, () => {
         if (gen !== this.generation) return resolve();
-        const u = new SpeechSynthesisUtterance(piece.text);
+        const u = new SpeechSynthesisUtterance(spokenForm(piece.text));
         const b = this.persona.voice.browser;
         const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
         u.voice = b.prefer.map((name) => voices.find((v) => v.name.includes(name))).find(Boolean) ?? voices[0] ?? null;
-        u.pitch = b.pitch;
-        u.rate = b.rate;
-        let flap: ReturnType<typeof setInterval> | null = null;
+        const tone = MOOD_PROSODY[piece.mood];
+        u.pitch = b.pitch * 2 ** (tone.cents / 1200);
+        u.rate = b.rate * tone.speed;
         let finished = false;
         const done = (): void => {
           if (finished) return;
           finished = true;
-          if (flap) clearInterval(flap);
-          this.browserLevel = 0;
+          if (gen === this.generation) this.browserWord = null;
           resolve();
         };
         // Some browsers never say a voice ended: without this the character would "talk" for ever.
         this.later(piece.text.split(/\s+/).length * 600 + 3000, done);
         u.onstart = () => {
-          if (gen !== this.generation) return;
+          if (finished || gen !== this.generation) return;
           this.emit({ type: 'start', text: piece.text, mood: piece.mood, filler: false });
-          // No samples to measure: a syllable-like flap, nudged by word boundaries.
-          let t = 0;
-          flap = setInterval(() => {
-            t += 1;
-            this.browserLevel = 0.15 + 0.45 * Math.abs(Math.sin(t * 0.9)) * (0.6 + 0.4 * Math.random());
-          }, 60);
+          this.browserWord = performance.now();
         };
         u.onboundary = () => {
-          this.browserLevel = 0.7;
+          if (!finished && gen === this.generation) this.browserWord = performance.now();
         };
         u.onend = done;
         u.onerror = done;
