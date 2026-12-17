@@ -266,7 +266,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
               const said = await words;
               if (abort.signal.aborted) return;
               setMicError(said === null ? 'Speech recognition is unavailable. Try speaking again or type below.' : null);
-              d.heardWords(said ?? '');
+              d.heardWords(said ?? '', seconds, navigator.language);
             });
           },
         },

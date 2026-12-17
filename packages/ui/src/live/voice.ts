@@ -10,6 +10,8 @@
  * calls `onStart` the moment someone starts talking (that is the barge-in that stops the character) and hands the
  * sentence over as a 16 kHz WAV when they stop.
  */
+import { Reactions } from './reactions';
+import { VOCALS, type Vocal } from './protocol';
 import { trimSpeech, phraseGap, SpeechTrack, spokenForm } from './speech';
 import type { LiveVoice, VoiceEvent } from './director';
 import type { Mood, Persona, PersonaVoice } from './personas';
@@ -83,6 +85,7 @@ interface Piece {
   text: string;
   mood: Mood;
   filler: boolean;
+  vocal?: Vocal;
   pcm: Promise<Pcm | null>;
 }
 
@@ -99,6 +102,7 @@ export class LiveSpeaker implements LiveVoice {
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private abort = new AbortController();
   private readonly listeners = new Set<(e: VoiceEvent) => void>();
+  private readonly reactions = new Reactions();
   private readonly fillers = new Map<string, Pcm>();
   /** Audio-clock time the last scheduled piece ends. */
   private endsAt = 0;
@@ -153,7 +157,6 @@ export class LiveSpeaker implements LiveVoice {
    * (the most needed first), so the first real sentence is never stuck in a queue behind them.
    */
   async prime(texts: readonly string[]): Promise<void> {
-    if (this.browserOnly) return;
     const persona = this.persona;
     const todo = texts.filter((t) => !this.fillers.has(t));
     const worker = async (): Promise<void> => {
@@ -161,7 +164,9 @@ export class LiveSpeaker implements LiveVoice {
         const t = todo.shift();
         if (t === undefined || this.persona !== persona) return;
         try {
-          const pcm = await this.fetchSpeech(spokenForm(t), persona.voice, AbortSignal.timeout(20_000));
+          const pcm = persona.whiskers.back.includes(t)
+            ? this.ctx && await this.reactions.load(this.ctx, persona.id, 'back')
+            : this.browserOnly ? null : await this.fetchSpeech(spokenForm(t), persona.voice, AbortSignal.timeout(20_000));
           if (pcm && this.persona === persona) this.fillers.set(t, pcm);
         } catch {
           /* fillers are optional */
@@ -199,11 +204,22 @@ export class LiveSpeaker implements LiveVoice {
     const signal = this.abort.signal;
     const tone = MOOD_PROSODY[mood];
     const voice = { ...this.persona.voice, speed: this.persona.voice.speed * tone.speed };
-    // Sounds ([chuckle], [sigh] ...) and other short pieces said before are ready at once.
+    // Only spoken words take this path.
     const cached = this.fillers.get(text);
     const pcm = cached ? Promise.resolve(cached) : this.browserOnly ? Promise.resolve(null) : voiceRequest(signal, 4500, (request) =>
       this.fetchSpeech(spokenForm(text), voice, request));
-    this.queue.push({ text, mood, filler: false, pcm });
+    this.enqueue({ text, mood, filler: false, pcm });
+  }
+
+  react(vocal: Vocal): void {
+    const ctx = this.ctx;
+    const persona = this.persona.id;
+    const pcm = ctx ? voiceRequest(this.abort.signal, 1500, () => this.reactions.load(ctx, persona, vocal)) : Promise.resolve(null);
+    this.enqueue({ ...VOCALS[vocal], vocal, filler: false, pcm });
+  }
+
+  private enqueue(piece: Piece): void {
+    this.queue.push(piece);
     this.real += 1;
     this.active = true;
     void this.pump();
@@ -321,7 +337,9 @@ export class LiveSpeaker implements LiveVoice {
     const tone = piece.filler ? undefined : MOOD_PROSODY[piece.mood];
     // Keep voice identity between phrases. Let speed and intonation carry the emotion.
     const cents = Math.max(-35, Math.min(35, (tone?.cents ?? 0) * 0.65));
-    const rate = 2 ** (((this.persona.voice.detune ?? 0) + cents) / 1200);
+    // Reaction clips already include their character's pitch. Keep breaths natural.
+    const rate = piece.vocal ? (piece.vocal === 'yawn' ? 0.8 : piece.vocal === 'hehe' ? 1.07 : 1)
+      : 2 ** (((this.persona.voice.detune ?? 0) + cents) / 1200);
     src.playbackRate.value = rate;
     if (tone && tone.gain !== 1 && this.ctx) {
       const g = this.ctx.createGain();
@@ -329,7 +347,7 @@ export class LiveSpeaker implements LiveVoice {
       src.connect(g);
       g.connect(this.bus as GainNode);
     } else src.connect(this.bus as GainNode);
-    const gap = this.lastFiller || this.endsAt <= 0 ? 0 : phraseGap(this.lastText);
+    const gap = this.lastFiller || this.endsAt <= 0 ? 0 : piece.vocal ? 0.045 : phraseGap(this.lastText);
     const track = new SpeechTrack(pcm.samples, pcm.rate);
     const at = Math.max(ctx.currentTime + 0.012, this.endsAt + gap);
     this.tracks.set(src, { at, rate, track });
@@ -386,6 +404,12 @@ export class LiveSpeaker implements LiveVoice {
           start();
           this.later(Math.max(1200, words * 330), done);
         };
+        if (piece.vocal) {
+          // A broken decoder or offline bundle should still animate, never read the stage direction.
+          start();
+          this.later(420, done);
+          return;
+        }
         if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return caption();
         try {
           const u = new SpeechSynthesisUtterance(spokenForm(piece.text));
@@ -548,7 +572,9 @@ export class SpeechGate {
     if (loud) this.voicedMs += ms;
     this.quietMs = loud ? 0 : this.quietMs + ms;
     if (loud) this.paused = false;
-    if (!this.spoke && this.voicedMs >= SPEECH_MS) {
+    // Give short throat-clears time to fall silent before cutting off a reply.
+    // A real short interruption still reaches the director through transcription.
+    if (!this.spoke && this.voicedMs >= (guard ? 560 : SPEECH_MS)) {
       this.spoke = true;
       return 'speech';
     }

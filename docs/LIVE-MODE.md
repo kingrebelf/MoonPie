@@ -30,6 +30,9 @@ The `@@` lines of the talker (never spoken, never shown unless you open **Behind
 | `@@remember: <fact>` | Saves a fact about you at once |
 
 Questions and permission requests of the agent are also shown under the face with buttons.
+Saying “stop all the work” directly interrupts the worker attached to this Live call. The director handles
+that command locally, including when the worker is still opening its session. The work feed reports a
+start only when the worker confirms it.
 
 ## Fast replies and interrupting
 
@@ -88,24 +91,27 @@ What makes speech sound like a person rather than a reader, and what Live mode d
 - **Timing.** The microphone waits for 0.75 seconds of quiet, or 0.55 seconds after a short answer.
   If you continue during transcription, the director can combine the two pieces. The speaker trims only quiet
   padding at the edges of each clip and preserves pauses inside it. It adds about 95 ms at a sentence boundary.
-- **Noises.** A cough, a throat clear or a lone "hm" is not a turn: no ack, no reply (`isNoise`). A sound that
-  starts only turns the voice down (`stir`); it stops the character and cancels its reply only once it has lasted
-  0.4 s (`bargeIn`), so a cough no longer loses the answer or the "it's finished" announcement. Stopping fades the
-  voice over 30 ms instead of clicking.
+- **Noises.** A possible interruption lowers playback volume first. With speech playing, Live waits
+  for 560 ms of voiced sound before cutting in. A shorter spoken interruption can still interrupt once
+  transcribed. A brief isolated “E aí” from a throat clear is filtered when the browser and conversation
+  appear to be outside Portuguese. Typed words are unaffected.
 - **Questions.** The character asks one question at a time. If it echoes a question before answering,
   Live keeps the answer. Casual naming and opinion questions stay in the conversation.
 - **Words.** Aim for concrete reactions, natural phrasing and callbacks that fit the moment. The attitude dials
   guide the character while leaving room for a quieter response to difficult news.
-- **Sounds.** The talker can put `[chuckle]`, `[haha]`, `[hehe]`, `[sigh]`, `[groan]`, `[scoff]`, `[hmm]`, `[gasp]`,
-  `[tsk]`, `[phew]`, `[aww]`, `[ooh]`, `[ugh]` and `[yawn]` in its speech (or `*sighs*`); each is spoken as its own
-  piece with a matching face. Sarcasm has its own mood (`[sarcastic]`: smug face, slower, flatter delivery).
+- **Sounds.** Expressions such as [sigh], [gasp] and [chuckle] have their own audio clips and face
+  cues. They play on the same clock as speech. Captions describe the sound. If the clip cannot be
+  loaded, Live shows the expression and caption silently. Text-to-speech receives dialogue only.
 - **Prosody.** Each mood has explicit speed, pitch and gain settings. The speaker keeps a stable base pitch
   across a turn and leaves breathing to the voice engine.
 - **Silence.** After its last line the character stays quiet until something new happens; if it asked a question it
   waits for the answer.
 
-The voice is still Kokoro, which has no real laughs or sighs; a voice engine with sound tags (Chatterbox Turbo) is
-the next step for those.
+Kokoro voices the dialogue. Chatterbox Turbo generated short nonverbal takes offline using synthetic
+Kokoro reference clips for the six characters. The selected takes are trimmed, level-matched, and stored
+as base64 mono MP3s at 24 kHz in each character's JSON file under packages/ui/src/live/sounds.
+The app loads each character's file on demand and caches decoded clips. The reaction library needs
+no additional GPU memory on the server.
 
 No GPU is needed for the face. To add or redraw a character, put new sheets in the same order in
 `packages/ui/assets-src/live-faces/` and run `scripts/gen-live-faces.py` followed by

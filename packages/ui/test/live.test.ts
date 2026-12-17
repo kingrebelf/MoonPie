@@ -6,7 +6,8 @@ import { spokenForm, phraseGap, trimSpeech, SpeechTrack } from '../src/live/spee
 import { MOOD_PROSODY } from '../src/live/voice';
 import { FRAME, MOOD_FRAME, PhotoRig } from '../src/live/photo';
 import { MOODS, PERSONAS, allWhiskers, personaById, talkerSystem } from '../src/live/personas';
-import { TalkParser, parseNarration, parseTalk } from '../src/live/protocol';
+import { CLIPS, reactionBank } from '../src/live/reactions';
+import { TalkParser, parseNarration, parseTalk, VOCALS, type Vocal } from '../src/live/protocol';
 import { LiveSpeaker, SpeechGate, pcmFrom, toWav, voiceRequest } from '../src/live/voice';
 import { WorkLog, shouldNarrate } from '../src/live/work';
 import { callPersona, callTitle, localCallStore, newCallId } from '../src/live/calls';
@@ -80,9 +81,11 @@ describe('work log and the decision gate', () => {
     const log = new WorkLog();
     log.apply({ type: 'run_started' });
     log.apply({ type: 'tool_call_started', toolCallId: 't1', name: 'write_file', summary: 'Write index.html', args: {} });
-    expect(log.items[0]?.state).toBe('running');
+    expect(log.items[0]).toMatchObject({ state: 'info', title: 'Started working on it' });
+    const tool = log.items.find((entry) => entry.kind === 'tool');
+    expect(tool?.state).toBe('running');
     log.apply({ type: 'tool_call_finished', toolCallId: 't1', name: 'write_file', ok: true, output: '' });
-    expect(log.items[0]?.state).toBe('ok');
+    expect(tool?.state).toBe('ok');
     expect(log.unsaid).toBeGreaterThan(3);
     log.apply({ type: 'todo_updated', todos: [{ content: 'Board', status: 'pending' }, { content: 'Snake', status: 'pending' }] });
     log.apply({ type: 'todo_updated', todos: [{ content: 'Board', status: 'completed' }, { content: 'Snake', status: 'in_progress' }] });
@@ -386,6 +389,12 @@ class FakeVoice implements LiveVoice {
     this.said.push({ text, mood });
     this.speaking = true;
     this.l.forEach((f) => f({ type: 'start', text, mood, filler: false }));
+  }
+  reactions: Vocal[] = [];
+  react(cue: Vocal): void {
+    this.reactions.push(cue);
+    this.speaking = true;
+    this.l.forEach((f) => f({ type: 'start', ...VOCALS[cue], filler: false }));
   }
   filler(text: string): void {
     this.fillers.push(text);
@@ -926,5 +935,122 @@ it('listens again after every short spoken answer even if the stream ends after 
   } finally {
     await d.stop();
     vi.useRealTimers();
+  }
+});
+
+describe('performed reactions', () => {
+  it('uses cues for streamed stage directions and legacy breath spellings without touching abbreviations', () => {
+    const parser = new TalkParser();
+    const text = 'Hhhhh. Right. [gasps] HTTP is up. *sighs* (chuckles) H H H. Hhhaaah.';
+    const out = [...[...text].flatMap((letter) => parser.feed(letter)), ...parser.end()];
+    expect(out.filter((o) => o.type === 'say').map((o) => o.vocal ?? o.text))
+      .toEqual(['sigh', 'Right.', 'gasp', 'HTTP is up.', 'sigh', 'chuckle', 'sigh', 'sigh']);
+    expect(parseTalk('[laugh] Really?')[0]).toMatchObject({ text: 'Really?', mood: 'laugh' });
+  });
+
+  it('provides real audio for every character and every reaction', async () => {
+    for (const persona of PERSONAS) {
+      const bank = await reactionBank(persona.id);
+      for (const key of [...Object.values(CLIPS), 'exhale', 'back'] as const) {
+        const data = atob(bank[key]);
+        expect(data.slice(0, 3)).toBe('ID3');
+        expect(data.length).toBeGreaterThan(800);
+      }
+    }
+  });
+
+  it('sends only actual dialogue to the speech engine and displays accessible captions', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    const { backend } = fakeBackend(['[sigh] Right. [gasp] Wait. [chuckle] Okay.']);
+    const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+    try {
+      await d.start();
+      voice.flush();
+      d.userSaid('That was me clearing my throat.');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(voice.reactions).toEqual(['sigh', 'gasp', 'chuckle']);
+      expect(voice.said.slice(1).map((line) => line.text)).toEqual(['Right.', 'Wait.', 'Okay.']);
+      expect(d.getState().lines.at(-1)?.text).toBe('[sighs] Right. [gasps] Wait. [chuckles] Okay.');
+    } finally {
+      await d.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('never spells a cue in browser fallback and stops it on interruption', async () => {
+    vi.useFakeTimers();
+    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [{ localService: true, lang: 'en-US', name: 'David' }] };
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal('SpeechSynthesisUtterance', class {});
+    const fetchSpeech = vi.fn(async () => null);
+    const speaker = new LiveSpeaker(personaById('rook'), fetchSpeech);
+    const events: VoiceEvent[] = [];
+    speaker.onEvent((e) => events.push(e));
+    try {
+      speaker.react('sigh');
+      speaker.react('gasp');
+      await vi.advanceTimersByTimeAsync(100);
+      speaker.stop();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(events).toEqual([{ type: 'start', text: '[sighs]', mood: 'weary', filler: false }]);
+      expect(synth.speak).not.toHaveBeenCalled();
+      expect(fetchSpeech).not.toHaveBeenCalled();
+    } finally {
+      speaker.close();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('handles an explicit request to stop locally, even while the agent is starting', async () => {
+  vi.useFakeTimers();
+  const voice = new FakeVoice();
+  const { backend, calls, worker } = fakeBackend(['[happy] Starting.\n@@start: make a timer', '[sigh] Fine.\n@@start: stop all the work']);
+  const stop = vi.fn(async () => undefined);
+  backend.worker.stop = stop;
+  backend.worker.start = async (text) => {
+    worker.started.push(text);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  };
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+  try {
+    await d.start();
+    voice.flush();
+    d.userSaid('Make a timer');
+    await vi.advanceTimersByTimeAsync(30);
+    expect(d.getState().work.some((item) => item.title === 'Started working on it')).toBe(false);
+    d.heardWords("Nothing for right now. Let's stop all the work.");
+    expect(stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(calls).toHaveLength(1);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(worker.started).toEqual(['make a timer']);
+    expect(worker.added).toHaveLength(0);
+    expect(voice.reactions).toHaveLength(0);
+  } finally {
+    await d.stop();
+    vi.useRealTimers();
+  }
+});
+
+it('ignores a brief isolated throat-clear transcript but keeps intentional speech and typing', async () => {
+  const voice = new FakeVoice();
+  const { backend, calls } = fakeBackend(['Hello.', 'Hey.', 'Hi.']);
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+  try {
+    await d.start();
+    voice.flush();
+    d.heardWords('E aí', 0.36, 'en-US');
+    d.heardWords('(clears throat)', 0.46, 'en-US');
+    d.heardWords('Hhhhh.', 0.35, 'en-US');
+    expect(calls).toHaveLength(0);
+    d.heardWords('E aí?', 0.42, 'pt-BR');
+    d.heardWords('E aí, tudo bem?', 1.4, 'en-US');
+    d.userSaid('E aí');
+    expect(calls).toHaveLength(3);
+  } finally {
+    await d.stop();
   }
 });

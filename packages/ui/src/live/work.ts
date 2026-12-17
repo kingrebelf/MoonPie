@@ -109,7 +109,7 @@ export class WorkLog {
         this.running = true;
         this.startedAt = now;
         this.finalText = '';
-        return null;
+        return this.add({ kind: 'note', state: 'info', title: 'Started working on it', weight: 0, at: now });
       case 'tool_call_started': {
         const args = (e['args'] && typeof e['args'] === 'object' ? e['args'] : {}) as Record<string, unknown>;
         const name = str(e['name']);

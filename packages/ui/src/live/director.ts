@@ -6,9 +6,9 @@
  * No React and no browser APIs here: the apps hand in a `LiveBackend` (models, the worker, memory) and a `LiveVoice`
  * (speech out), and subscribe to state. Stream complete thoughts and stop immediately on interruption.
  */
-import { MEMORY_KEEPER_SYSTEM, hello, vocalText, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
 import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
-import { TalkParser, parseNarration, type DirectiveOp, type TalkOut } from './protocol';
+import { TalkParser, parseNarration, type DirectiveOp, type Vocal, type TalkOut } from './protocol';
 import { WorkLog, shouldNarrate, type WorkItem, type WorkerEvent } from './work';
 
 /** Picking an earlier call back up. */
@@ -28,6 +28,12 @@ function conversationOnly(text: string): boolean {
   const opinion = /\b(?:what (?:would|should) (?:you|we|I) (?:call|name|choose|pick)|what do you think (?:of|about|we should)|what['’]s your (?:take|opinion)|how do you feel about|any (?:ideas|suggestions) for)\b/i;
   const action = /\b(?:and|then|also|please|can you|could you|would you)\s+(?:please\s+)?(?:make|build|create|write|design|save|send|generate|edit|research|find|look up|check|run|change|update)\b/i;
   return opinion.test(text) && !action.test(text);
+}
+
+// The worker belongs to this Live call. A direct stop is a control, never a new brief.
+function stopRequested(text: string): boolean {
+  const words = text.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return /^(?:(?:okay|ok|right|fine|nothing(?: for)?(?: right)? now|thats (?:all|enough)|lets|please|can you|could you|just) )*(?:stop|cancel|halt|end) (?:all )?(?:(?:the|this|that|your|our|current|background|ongoing|running) )*(?:work|tasks?|jobs?|working|everything|what youre doing)(?: for now| now| please| right now)*$/.test(words);
 }
 
 export interface ChatMessage {
@@ -83,6 +89,8 @@ export type VoiceEvent = { type: 'start'; text: string; mood: Mood; filler: bool
 export interface LiveVoice {
   /** Queue a piece of speech; it plays as soon as the ones before it are done. */
   say(text: string, mood: Mood): void;
+  /** Play a nonverbal cue. Never pronounce a caption. */
+  react(vocal: Vocal): void;
   /** A word whisker at once (from the cache when there is one); dropped when anything is already playing. */
   filler(text: string, mood?: Mood): void;
   /** Turn the voice down (the user may be starting to talk) or back up. Optional. */
@@ -171,7 +179,7 @@ const ACK_MIN_SECONDS = 0.7;
 const NOISE_WORDS = new Set(['hm', 'hmm', 'hmmm', 'mm', 'mmm', 'uh', 'um', 'umm', 'er', 'erm', 'ah', 'ahem', 'eh', 'oh', 'huh', 'you', 'cough', 'ha', 'thank you', 'thanks for watching', 'thank you for watching', 'bye']);
 export function isNoise(text: string): boolean {
   const t = text.toLowerCase().replace(/[\[(*][^\])*]*[\])*]/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
-  return !t || NOISE_WORDS.has(t);
+  return !t || NOISE_WORDS.has(t) || /^(?:h{3,}|a+he+m+|clears? throat|throat clear(?:ing)?)$/.test(t);
 }
 
 export class LiveDirector {
@@ -188,6 +196,7 @@ export class LiveDirector {
   private memories: string[] = [];
   private userName: string | null = null;
   private turn: AbortController | null = null;
+  private launching: Promise<void> | null = null;
   private narration: AbortController | null = null;
   private keeper: Promise<void> | null = null;
   private keptThrough = 0;
@@ -418,9 +427,13 @@ export class LiveDirector {
    * The words of what the user just said aloud. When they are already talking again (they only paused), nothing is
    * answered yet: these words wait and go in front of the rest.
    */
-  heardWords(text: string): void {
+  heardWords(text: string, voicedSeconds = Infinity, language = ''): void {
     const said = text.trim();
-    if (!said || isNoise(said)) {
+    // Whisper can invent an isolated Portuguese greeting from a brief throat clear.
+    // Leave typed text, longer speech and Portuguese calls alone.
+    const shortNoise = voicedSeconds < 0.8 && /^e\s+a[ií][.!?…]*$/i.test(said) &&
+      !/^pt\b/i.test(language) && !this.lines.some((l) => l.who === 'you' && /[ãõç]|\b(?:você|obrigad[oa]|bom dia|tudo bem)\b/i.test(l.text));
+    if (!said || shortNoise || isNoise(said)) {
       if (this.hearing) return;
       return this.heardNothing();
     }
@@ -488,6 +501,12 @@ export class LiveDirector {
     this.lines.push({ id: ++this.lineSeq, who: 'you', text: said });
     this.error = null;
     this.setPhase('thinking');
+    if (stopRequested(said)) {
+      const active = this.log.running || this.launching !== null;
+      this.stopWork();
+      this.speak([{ type: 'say', mood: 'neutral', text: active ? 'Okay, stopping the work now.' : "Okay. I'll leave it there." }]);
+      return;
+    }
     void this.reply();
   }
 
@@ -509,7 +528,23 @@ export class LiveDirector {
   }
 
   stopWork(): void {
-    void this.backend.worker.stop().catch((e: unknown) => this.fail(e));
+    void this.stopWorker().catch((e: unknown) => this.fail(e));
+  }
+
+  private async stopWorker(): Promise<void> {
+    // A start can still be acquiring its session id when the user interrupts it.
+    if (this.launching) await this.launching;
+    await this.backend.worker.stop();
+  }
+
+  private async launch(brief: string): Promise<void> {
+    const pending = this.backend.worker.start(brief);
+    this.launching = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.launching === pending) this.launching = null;
+    }
   }
 
   // ---- the talker ---------------------------------------------------------------------------------------------------
@@ -618,7 +653,8 @@ export class LiveDirector {
           this.speakingLine = { id: ++this.lineSeq, who: 'them', text: '', mood: o.mood };
           this.lines.push(this.speakingLine);
         }
-        this.voice.say(o.vocal ? vocalText(this.persona, o.vocal) : o.text, o.mood);
+        if (o.vocal) this.voice.react(o.vocal);
+        else this.voice.say(o.text, o.mood);
       } else void this.direct(o.op, o.arg);
     }
   }
@@ -630,15 +666,13 @@ export class LiveDirector {
         case 'start':
           if (!arg) return;
           this.backstage(`Brief: ${arg}`, 'brief');
-          this.log.add({ kind: 'note', state: 'running', title: 'Started working on it', weight: 0 });
-          this.changed();
-          await w.start(arg);
+          await this.launch(arg);
           return;
         case 'add':
           if (!arg) return;
           this.backstage(`More details: ${arg}`, 'brief');
           if (this.log.running) await w.add(arg);
-          else await w.start(arg);
+          else await this.launch(arg);
           return;
         case 'answer': {
           const a = this.log.ask;
@@ -658,7 +692,7 @@ export class LiveDirector {
         }
         case 'stop':
           this.backstage('Stop the work', 'brief');
-          await w.stop();
+          await this.stopWorker();
           return;
         case 'tune':
           if (arg) this.setAttitude(tuneAttitude(this.attitude, arg, this.persona.attitude), true);
@@ -698,7 +732,7 @@ export class LiveDirector {
         this.firstWordMs = Math.max(0, this.now() - this.stoppedAt);
       }
       if (!e.filler && this.speakingLine) {
-        // The model sees the performed beats on the next turn. Captions and saved calls stay plain.
+        // The model sees the performed beats on the next turn. Nonverbal cues have accessible captions.
         const id = this.speakingLine.id;
         const previous = this.performed.get(id);
         const tag = previous && this.speakingLine.mood === e.mood ? '' : `[${e.mood}] `;
