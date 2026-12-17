@@ -534,13 +534,16 @@ export class LiveDirector {
 
   private async reply(): Promise<void> {
     const abort = new AbortController();
-    const chatOnly = conversationOnly(this.lines.at(-1)?.text ?? '');
+    const input = this.lines.at(-1)?.text ?? '';
+    const chatOnly = conversationOnly(input);
     this.turn = abort;
     let spoke = false;
     const waiting = setTimeout(() => {
       if (!spoke && !abort.signal.aborted && !this.hearing && !this.stirring) this.whisker('think');
     }, THINK_MS);
-    // One question at a time: once a real question has been asked, the rest of the reply is not said.
+    // A character may echo a question before answering it. Keep the answer,
+    // but don't turn a request for clarification into a list of questions.
+    let opening = chatOnly || /\?\s*$/.test(input);
     let asked = false;
     let sentenceWords = 0;
     const fallback = this.mood === 'listening' || this.mood === 'thinking' ? 'neutral' : this.mood;
@@ -557,8 +560,11 @@ export class LiveDirector {
         keep.push(o);
         if (o.vocal) continue;
         sentenceWords += (o.text.match(/\S+/g) ?? []).length;
-        if (/\?["')\]]?$/.test(o.text) && sentenceWords >= 4) asked = true;
-        if (/[.!?…]["')\]]?$/.test(o.text)) sentenceWords = 0;
+        if (!opening && /\?["')\]]?$/.test(o.text) && sentenceWords >= 4) asked = true;
+        if (/[.!?…]["')\]]?$/.test(o.text)) {
+          opening = false;
+          sentenceWords = 0;
+        }
       }
       this.speak(keep);
     };
@@ -596,8 +602,10 @@ export class LiveDirector {
       if (!abort.signal.aborted && !this.voice.speaking) {
         if (this.speakingLine && !this.speakingLine.text) this.lines = this.lines.filter((l) => l !== this.speakingLine);
         this.speakingLine = null;
+        // Short audio can finish before the stream sends its final metadata.
+        // In that order the idle event still saw a live turn and showed Thinking.
+        if (this.phase === 'thinking') this.setPhase('listening');
       }
-      if (!abort.signal.aborted && !spoke && !this.voice.speaking) this.setPhase('listening');
     }
     if (this.remember && this.heardSinceKeep >= KEEP_EVERY) void this.keep(false);
   }

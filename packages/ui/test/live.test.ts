@@ -894,3 +894,37 @@ it('answers a spoken opinion or chat-only turn without dispatching a duplicate j
     vi.useRealTimers();
   }
 });
+
+it('listens again after every short spoken answer even if the stream ends after playback', async () => {
+  vi.useFakeTimers();
+  const voice = new FakeVoice();
+  const { backend } = fakeBackend([]);
+  const d = new LiveDirector({ persona: personaById('rook'), backend, voice, remember: false });
+  let n = 0;
+  backend.chat = async (req) => {
+    const line = '[smirk] Another name for the diner? [happy] Number ' + ++n + '.\n@@';
+    req.onDelta?.(line);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return line;
+  };
+  try {
+    await d.start();
+    voice.flush();
+    for (let turn = 1; turn <= 4; turn++) {
+      d.stir();
+      d.bargeIn();
+      d.heard(1);
+      d.heardWords('What would you name the diner?');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(voice.said.at(-1)?.text).toBe('Number ' + turn + '.');
+      voice.flush();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(d.getState().phase).toBe('listening');
+      expect(d.getState().caption).toBe('');
+      expect(d.getState().lines.at(-1)?.text).toContain('Number ' + turn);
+    }
+  } finally {
+    await d.stop();
+    vi.useRealTimers();
+  }
+});

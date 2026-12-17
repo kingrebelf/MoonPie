@@ -92,8 +92,8 @@ What makes speech sound like a person rather than a reader, and what Live mode d
   starts only turns the voice down (`stir`); it stops the character and cancels its reply only once it has lasted
   0.4 s (`bargeIn`), so a cough no longer loses the answer or the "it's finished" announcement. Stopping fades the
   voice over 30 ms instead of clicking.
-- **One question.** The prompt asks for at most one question, last; the director also enforces it: once a real
-  question has been spoken, the rest of that reply is not said (directives still run).
+- **Questions.** The character asks one question at a time. If it echoes a question before answering,
+  Live keeps the answer. Casual naming and opinion questions stay in the conversation.
 - **Words.** Aim for concrete reactions, natural phrasing and callbacks that fit the moment. The attitude dials
   guide the character while leaving room for a quieter response to difficult news.
 - **Sounds.** The talker can put `[chuckle]`, `[haha]`, `[hehe]`, `[sigh]`, `[groan]`, `[scoff]`, `[hmm]`, `[gasp]`,
