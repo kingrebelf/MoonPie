@@ -85,5 +85,6 @@ export * from './interpreter.js';
 export * from './oven.js';
 export * from './recipes.js';
 export * from './moonlight.js';
+export * from './frontier.js';
 export * from './recast.js';
 export * from './mcp.js';

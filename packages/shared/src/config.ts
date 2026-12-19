@@ -609,6 +609,8 @@ export const ConfigSchema = z.object({
   daily_slice: z.looseObject({}).prefault({}),
   /** Moonlight Shift (the night window, budgets, the judge); validated by `MoonlightConfigSchema` (moonlight.ts). */
   moonlight: z.looseObject({}).prefault({}),
+  /** Frontier CLIs (Claude Code, Codex, Antigravity) as models; validated by `FrontierConfigSchema` (frontier.ts). */
+  frontier: z.looseObject({}).prefault({}),
   settings: SettingsSchema.prefault({}),
 });
 export type Config = z.infer<typeof ConfigSchema>;

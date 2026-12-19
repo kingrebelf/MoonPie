@@ -97,6 +97,42 @@ export interface GatewayStream {
   finished: Promise<void>;
 }
 
+/**
+ * Models served outside the GPU pool by another module (the frontier CLIs, src/frontier/): the gateway hands their
+ * requests over before admission. The provider does its own access checks, queueing and accounting.
+ */
+export interface VirtualLlm {
+  /** Whether this model name belongs to the provider. */
+  owns(model: unknown): boolean;
+  /** `/v1/models` entries for this caller. */
+  models(principal: Principal): Record<string, unknown>[];
+  /**
+   * Answer one generation. With `sink` (a streaming request) write OpenAI chat-completion chunks as SSE and end it;
+   * without, resolve with the JSON body. `attended`: a person is driving this request (the web UI, Live, a meeting),
+   * not an agent or a schedule.
+   */
+  handle(request: VirtualLlmRequest): Promise<unknown>;
+}
+
+export interface VirtualLlmRequest {
+  principal: Principal;
+  kind: GenerationKind;
+  body: Record<string, unknown>;
+  signal: AbortSignal;
+  sink: VirtualSink | null;
+  attended: boolean;
+  /** `X-MoonPie-Conversation` (or `metadata.conversation_id`): keeps one CLI session per conversation. */
+  conversation: string | null;
+  incognito: boolean;
+}
+
+export interface VirtualSink {
+  open(): void;
+  write(chunk: string): boolean;
+  end(): void;
+  readonly opened: boolean;
+}
+
 const SSE_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
   'Cache-Control': 'no-cache',
@@ -297,6 +333,8 @@ export class LlmGateway {
   private readonly parked = new Map<string, ParkedTicket>();
   /** How long a parked place waits for its retry; `LOADING_PARK_MS` (tests shorten it). */
   loadingParkMs = LOADING_PARK_MS;
+  /** Models served by another module (the frontier CLIs); set in its `register`. */
+  virtual: VirtualLlm | null = null;
 
   constructor(
     private readonly ctx: Omit<AppContext, 'llm'>,
@@ -734,6 +772,7 @@ export class LlmGateway {
     const body: unknown = rc.req.body;
     if (!isRecord(body)) throw new ApiError(400, 'invalid_request', 'send a JSON object');
     if (!rc.principal) throw new ApiError(401, 'unauthorized', 'missing or wrong API key');
+    if (this.virtual?.owns(body.model)) return this.handleVirtual(rc, kind, body, this.virtual);
     const priority = rc.req.headers[HEADER_PRIORITY];
     const admission = this.admit(rc.principal, body.model, Array.isArray(priority) ? priority[0] : priority);
     const swarm = parseSwarmHeaders(rc.req.headers[HEADER_SWARM], rc.req.headers[HEADER_SWARM_SIZE]);
@@ -775,6 +814,64 @@ export class LlmGateway {
     }
     await this.stream(httpSink(rc), kind, body, this.newTrace(base, true, body));
     return undefined;
+  }
+
+  /** A request for a virtual model over HTTP: streamed straight to the socket, or answered as JSON. */
+  private async handleVirtual(rc: RouteContext, kind: GenerationKind, body: Record<string, unknown>, virtual: VirtualLlm): Promise<unknown> {
+    const raw = rc.reply.raw;
+    const abort = new AbortController();
+    const onClose = (): void => {
+      if (!raw.writableFinished) abort.abort();
+    };
+    raw.once('close', onClose);
+    const header = (name: string): string | null => {
+      const value = rc.req.headers[name];
+      return (Array.isArray(value) ? value[0] : value) ?? null;
+    };
+    const metadata = isRecord(body.metadata) ? body.metadata : {};
+    const conversation = header('x-moonpie-conversation') ?? (typeof metadata.conversation_id === 'string' ? metadata.conversation_id : null);
+    // A request is "attended" unless the caller says nobody is driving it (agents, schedules and scripts send `false`).
+    const attended = (header('x-moonpie-attended') ?? 'true').trim().toLowerCase() !== 'false';
+    const sink = body.stream === true ? httpSink(rc) : null;
+    try {
+      const result = await virtual.handle({ principal: rc.principal!, kind, body, signal: abort.signal, sink, attended, conversation, incognito: !!rc.incognito });
+      return sink ? undefined : result;
+    } finally {
+      raw.off('close', onClose);
+    }
+  }
+
+  /**
+   * A request for a virtual model from an in-process caller (`createGatewayFetch`): the same handling as HTTP, as a
+   * fetch `Response`. In-process callers are agents, so the request is unattended unless `attended` says otherwise.
+   */
+  async virtualResponse(principal: Principal, kind: GenerationKind, body: Record<string, unknown>, signal: AbortSignal | undefined, options: { attended?: boolean; conversation?: string | null; incognito?: boolean } = {}): Promise<Response> {
+    const virtual = this.virtual;
+    if (!virtual) throw new ApiError(404, 'model_not_found', 'no such model');
+    const abort = new AbortController();
+    signal?.addEventListener('abort', () => abort.abort(), { once: true });
+    const request = { principal, kind, body, signal: abort.signal, attended: options.attended ?? false, conversation: options.conversation ?? null, incognito: options.incognito ?? false };
+    if (body.stream !== true) {
+      const result = await virtual.handle({ ...request, sink: null });
+      return new Response(JSON.stringify(result ?? {}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    const memory = new MemorySink();
+    memory.onClose(() => abort.abort());
+    const sink: VirtualSink = {
+      get opened() {
+        return memory.opened;
+      },
+      open: () => memory.open(),
+      write: (chunk) => memory.write(chunk),
+      end: () => memory.end(),
+    };
+    void virtual.handle({ ...request, sink }).catch((error: unknown) => {
+      const apiError = error instanceof ApiError ? error : new ApiError(500, 'internal_error', error instanceof Error ? error.message : String(error));
+      if (!memory.opened) memory.open();
+      memory.write(`data: ${JSON.stringify({ error: { message: apiError.message, type: apiError.code } })}\n\n`);
+      memory.end();
+    });
+    return new Response(memory.body, { status: 200, headers: SSE_HEADERS });
   }
 
   /**

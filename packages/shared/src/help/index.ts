@@ -31,6 +31,7 @@ import { BACKUPS_HELP, BACKUPS_UI_HELP } from './settings/backups.js';
 import { DOWNLOAD_GUARD_HELP, WATCHDOG_HELP, WATCHDOG_SECTIONS } from './settings/watchdog.js';
 import { RADIO_SLICE_HELP } from './settings/radio-slice.js';
 import { MOONLIGHT_HELP } from './settings/moonlight.js';
+import { FRONTIER_HELP } from './settings/frontier.js';
 import { GENERAL_SECTIONS } from './general.js';
 import { RESTART_REQUIRED_SETTINGS } from './restart.js';
 
@@ -46,6 +47,8 @@ export const SETTINGS_HELP: HelpTable = withRestart({
   ...SHARES_HELP, ...PROP_SHOP_HELP,
   // Moonlight Shift (settings/moonlight.ts).
   ...MOONLIGHT_HELP,
+  // Frontier CLIs (settings/frontier.ts).
+  ...FRONTIER_HELP,
 });
 
 function withRestart(table: HelpTable): HelpTable {

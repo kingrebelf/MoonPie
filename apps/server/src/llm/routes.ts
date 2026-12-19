@@ -235,7 +235,8 @@ export function llmRoutes(ctx: AppContext, webTools: WebTools): RouteDef[] {
       profiles: API_PROFILES,
       auth: { scope: 'llm' },
       dialect: 'openai',
-      handler: (rc) => ({ object: 'list', data: visibleModels(rc).map(modelObject) }),
+      // Frontier CLIs (src/frontier/) follow the pool's models.
+      handler: (rc) => ({ object: 'list', data: [...visibleModels(rc).map(modelObject), ...(gateway.virtual?.models(requirePrincipal(rc)) ?? [])] }),
     },
     {
       method: 'GET',
@@ -246,6 +247,8 @@ export function llmRoutes(ctx: AppContext, webTools: WebTools): RouteDef[] {
       handler: (rc) => {
         const { id } = rc.req.params as { id: string };
         const model = ctx.models.resolve(id);
+        const virtual = !model ? gateway.virtual?.models(requirePrincipal(rc)).find((entry) => entry.id === id) : undefined;
+        if (virtual) return virtual;
         if (!model || !visibleModels(rc).some((entry) => entry.id === model.id)) {
           throw new ApiError(404, 'model_not_found', `no model named "${id}"`, { param: 'model' });
         }
