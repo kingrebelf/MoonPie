@@ -36,6 +36,8 @@ export interface GatewayFetchOptions {
   kind?: 'chat' | 'embeddings';
   /** A person drives these calls (a frontier CLI then treats them as interactive). Default false: an agent's calls. */
   attended?: boolean;
+  /** Keeps one frontier CLI session per agent session (otherwise matched by the conversation's start). */
+  conversation?: string;
 }
 
 function errorResponse(error: ApiError): Response {
@@ -74,7 +76,7 @@ export function createGatewayFetch(options: GatewayFetchOptions): typeof fetch {
     const aborted = (): DOMException => new DOMException('The operation was aborted', 'AbortError');
     try {
       // Frontier CLIs (src/frontier/) are served outside the pool; an agent's call is unattended.
-      if (ctx.llm.virtual?.owns(body.model)) return await ctx.llm.virtualResponse(principal, kind, body, signal, { attended: options.attended ?? false, incognito: options.incognito === true });
+      if (ctx.llm.virtual?.owns(body.model)) return await ctx.llm.virtualResponse(principal, kind, body, signal, { attended: options.attended ?? false, conversation: options.conversation ?? null, incognito: options.incognito === true });
       const admission = ctx.llm.admit(principal, body.model, options.priority);
       // Swarm workers of a server-side swarm or orchestrator session carry the swarm headers like any client.
       const headers = new Headers(init?.headers);

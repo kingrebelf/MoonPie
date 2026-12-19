@@ -113,4 +113,13 @@ describe('frontier CLIs', () => {
     expect((await server.call(picture!, { key: admin })).text).toBe('hello');
     expect((await server.call(picture!, { key: other })).status).toBe(404);
   }, 30_000);
+
+  it('offers the CLIs to MCP clients that may use them', async () => {
+    const list = async (key: string): Promise<string[]> => {
+      const answer = await server.call('/mcp', { key, method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, headers: { accept: 'application/json, text/event-stream' } });
+      return (answer.json?.result?.tools ?? []).map((tool: { name: string }) => tool.name);
+    };
+    expect(await list(admin)).toContain('ask_frontier_agent');
+    expect(await list(plain)).not.toContain('ask_frontier_agent');
+  });
 });

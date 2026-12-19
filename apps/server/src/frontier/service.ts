@@ -174,6 +174,9 @@ export class FrontierService implements VirtualLlm {
   private reaper: NodeJS.Timeout | null = null;
   private bridge: string | null = null;
 
+  /** Ids of the MCP keys made for admins' CLIs (see `isOwnMcpKey`). */
+  private readonly mcpKeyIds = new Set<string>();
+
   constructor(private readonly ctx: AppContext) {}
 
   // ------------------------------------------------------------------ config and access
@@ -199,8 +202,13 @@ export class FrontierService implements VirtualLlm {
     const cfg = this.cfg();
     if (!cfg.enabled) throw new ApiError(404, 'not_found', 'the frontier CLIs are turned off on this server (settings: frontier.enabled)');
     if (!principalAllows(principal, 'llm')) throw new ApiError(403, 'forbidden', 'the frontier CLIs need the llm scope');
-    if (cfg.allow === 'admins' && !isAdmin(principal)) throw new ApiError(403, 'forbidden', 'only admins may use the frontier CLIs on this server (settings: frontier.allow)');
+    if (cfg.allow === 'admins' && !isAdmin(principal) && !this.isOwnMcpKey(principal)) throw new ApiError(403, 'forbidden', 'only admins may use the frontier CLIs on this server (settings: frontier.allow)');
     return this.accountOf(principal);
+  }
+
+  /** The key Moon-Pie made for an admin's CLIs (their MCP connection) counts as that admin: one CLI may ask another. */
+  private isOwnMcpKey(principal: Principal): boolean {
+    return principal.kind === 'key' && this.mcpKeyIds.has(principal.key.id);
   }
 
   mayUse(principal: Principal): boolean {
@@ -391,7 +399,10 @@ export class FrontierService implements VirtualLlm {
       if (existsSync(file)) {
         const plaintext = readFileSync(file, 'utf8').trim();
         const found = this.ctx.keys.verify(plaintext);
-        if (found && 'key' in found && found.key && this.ctx.keys.usable(found.key)) return plaintext;
+        if (found && 'key' in found && found.key && this.ctx.keys.usable(found.key)) {
+          if (userScopes(user).includes('admin')) this.mcpKeyIds.add(found.key.id);
+          return plaintext;
+        }
       }
     } catch {
       /* make a new one */
@@ -400,6 +411,7 @@ export class FrontierService implements VirtualLlm {
     const created = this.ctx.keys.create({ name: 'Frontier CLIs', scopes, note: 'Made by Moon-Pie for the frontier CLIs\' MCP connection (docs/FRONTIER-CLIS.md).' }, `user:${account.userId}`);
     this.homeOf(account);
     writeFileSync(file, created.key, { mode: 0o600 });
+    if (userScopes(user).includes('admin')) this.mcpKeyIds.add(created.api_key.id);
     return created.key;
   }
 

@@ -707,10 +707,23 @@ export class SessionManager {
 
   // ---- creating ----
 
+  /**
+   * The model a session may use: one of the gateway's, or a frontier CLI (`claude-code`, `codex`, `antigravity`,
+   * src/frontier/) this credential may use. The CLI then does the work in its own harness, its approvals in Moon-Pie.
+   */
+  private admitModel(principal: Principal, requested: string | undefined): string {
+    const virtual = this.deps.ctx.llm.virtual;
+    if (requested && virtual?.owns(requested)) {
+      if (!virtual.models(principal).some((model) => model.id === requested.split(':')[0])) throw new ApiError(403, 'model_denied', `the model ${requested} is not installed or not allowed for this credential (settings: frontier)`, { param: 'model' });
+      return requested;
+    }
+    return this.deps.ctx.llm.admit(principal, requested).model.id;
+  }
+
   /** Validate options against server policy. Used for sessions and for every task of a fleet. */
   resolveOptions(principal: Principal, input: SessionCreateInput): { model: string; mode: AgentPermissionMode; options: SessionOptions } {
     const config = this.deps.config();
-    const admission = this.deps.ctx.llm.admit(principal, input.model);
+    const modelId = this.admitModel(principal, input.model);
     const cap = maxModeFor(config, principal);
     const mode = input.permission_mode ?? (modeAllowed(config.sessions.default_mode, cap) ? config.sessions.default_mode : cap);
     if (!modeAllowed(mode, cap)) {
@@ -722,7 +735,7 @@ export class SessionManager {
       if (unknown.length > 0) throw badRequest(`unknown tool${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}; see GET /api/agents/info`, 'tools');
     }
     return {
-      model: admission.model.id,
+      model: modelId,
       mode,
       options: {
         system_prompt: input.system_prompt?.trim() || null,
@@ -742,8 +755,8 @@ export class SessionManager {
     const out: Partial<SessionOptions> = {};
     const cap = this.deps.ctx.llm.swarms.capFor(principal.kind === 'key' ? principal.key.id : null);
     if (input.type === 'orchestrator') out.type = 'orchestrator';
-    if (input.orchestrator_model) out.orchestrator_model = this.deps.ctx.llm.admit(principal, input.orchestrator_model).model.id;
-    if (input.worker_model) out.worker_model = this.deps.ctx.llm.admit(principal, input.worker_model).model.id;
+    if (input.orchestrator_model) out.orchestrator_model = this.admitModel(principal, input.orchestrator_model);
+    if (input.worker_model) out.worker_model = this.admitModel(principal, input.worker_model);
     if (input.swarm && input.swarm.mode !== 'off') out.swarm = { mode: input.swarm.mode, max_sessions: Math.max(1, Math.min(input.swarm.max_sessions ?? cap, cap)) };
     if (out.type === 'orchestrator' && !out.swarm) out.swarm = { mode: 'auto', max_sessions: Math.min(4, cap) };
     return out;
@@ -965,7 +978,9 @@ export class SessionManager {
     const llm = new LlmClient({
       baseUrl: 'http://moonpie.in-process/v1',
       model: row.model,
-      fetch: createGatewayFetch({ ctx, principal: () => this.principalOf(identity), priority: options.priority, incognito: row.options.incognito === true }),
+      // A frontier CLI as the session's model (src/frontier/): one CLI session per agent session; a person drives it
+      // unless the run is unattended (a fleet task, a scheduled or webhook run).
+      fetch: createGatewayFetch({ ctx, principal: () => this.principalOf(identity), priority: options.priority, incognito: row.options.incognito === true, attended: options.unattended !== true, conversation: `agent:${row.id}` }),
       ...(row.options.max_tokens ? { maxTokens: row.options.max_tokens } : {}),
       extraBody: config.sessions.extra_body,
     });
