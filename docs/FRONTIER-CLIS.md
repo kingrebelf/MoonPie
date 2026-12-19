@@ -28,14 +28,18 @@ owner signs Antigravity in with an AI Studio key (or Gemini Enterprise) and sets
 ## Setting up
 
 1. Install the CLIs on the server, as the user Moon-Pie runs as:
-   - Claude Code: `npm install -g @anthropic-ai/claude-code`, or the native installer.
+   - Claude Code: `curl -fsSL https://claude.ai/install.sh | bash` (the native installer), or
+     `npm install -g @anthropic-ai/claude-code`.
    - Codex: `npm install -g @openai/codex`.
    - Antigravity: the `agy` CLI, from [antigravity.google/docs/cli/install](https://antigravity.google/docs/cli/install).
 
    Moon-Pie finds them on `PATH` and in `~/.local/bin`, `~/.npm-global/bin` and similar folders. A full path goes in
    `frontier.<cli>.binary`.
-2. Open **CLIs** and press **Sign in** on each card. A terminal opens with the CLI's own sign-in: Claude Code's
-   first-run screen, `codex login --device-auth` (a code to enter on any device), or `agy login --no-browser`.
+2. Open **CLIs** and press **Sign in** on each card. A terminal opens below the cards with the CLI's own sign-in:
+   `claude auth login --claudeai`, `codex login --device-auth` or `agy login --no-browser`. Each prints a link: open it
+   on any device, sign in with your subscription, and paste the code it shows back into the terminal (Codex instead
+   shows a code to type on its page). Until a CLI is signed in, the page shows these steps, and a chat or agent run with
+   it stops at once and says to sign in.
 3. Pick **Claude Code**, **Codex** or **Antigravity** as the model anywhere a model is chosen.
 
 **Every Moon-Pie account signs in for itself.** Each account gets its own home folder for the CLIs under

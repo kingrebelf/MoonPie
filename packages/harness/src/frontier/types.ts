@@ -177,8 +177,9 @@ export function resumeCommand(provider: FrontierProvider, binary: string, vendor
 export function loginCommand(provider: FrontierProvider, binary: string): string[] {
   switch (provider) {
     case 'claude':
-      // `claude` opens its sign-in screen on first run; `/login` there switches accounts.
-      return [binary];
+      // `claude auth login --claudeai` signs in with the Claude subscription: it prints a link to open on any device
+      // and asks for the code shown after signing in (works on a server with no browser).
+      return [binary, 'auth', 'login', '--claudeai'];
     case 'codex':
       // Device-code sign-in works on a server with no browser.
       return [binary, 'login', '--device-auth'];

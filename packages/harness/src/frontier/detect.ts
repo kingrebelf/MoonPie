@@ -62,9 +62,9 @@ export async function frontierVersion(binary: string): Promise<string | null> {
 export type FrontierSignIn = 'signed_in' | 'signed_out' | 'unknown';
 
 /**
- * Whether the CLI has a sign-in, without reading any credential: Codex answers `codex login status`; for Claude Code
- * the presence of its credentials file (or the macOS keychain, which we cannot see) is the hint; Antigravity has no
- * status command, so it is unknown until a run says otherwise.
+ * Whether the CLI has a sign-in, without reading any credential: Codex answers `codex login status`; Claude Code
+ * answers `claude auth status --json` (older versions: the presence of its credentials file is the hint); Antigravity's `agy`
+ * answers `agy login --status`, and its ACP-only build is unknown until a run says otherwise.
  */
 export async function frontierSignIn(provider: FrontierProvider, binary: string, env: NodeJS.ProcessEnv = process.env): Promise<{ state: FrontierSignIn; detail: string }> {
   const home = env.HOME || env.USERPROFILE || homedir();
@@ -77,6 +77,18 @@ export async function frontierSignIn(provider: FrontierProvider, binary: string,
   }
   if (provider === 'claude') {
     if (env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN) return { state: 'signed_in', detail: 'Signed in through the service environment' };
+    // `claude auth status --json` answers {"loggedIn": ..., "authMethod": ...} (it also sees the macOS keychain).
+    const status = await run(binary, ['auth', 'status', '--json'], 15_000, env);
+    try {
+      const parsed = JSON.parse(status.out.slice(status.out.indexOf('{'), status.out.lastIndexOf('}') + 1)) as { loggedIn?: unknown; authMethod?: unknown };
+      if (typeof parsed.loggedIn === 'boolean') {
+        return parsed.loggedIn
+          ? { state: 'signed_in', detail: typeof parsed.authMethod === 'string' && parsed.authMethod !== 'none' ? `Signed in (${parsed.authMethod})` : 'Signed in' }
+          : { state: 'signed_out', detail: 'Not signed in' };
+      }
+    } catch {
+      // An older Claude Code without `auth status`: fall back to its credentials file.
+    }
     try {
       await stat(join(env.CLAUDE_CONFIG_DIR || join(home, '.claude'), '.credentials.json'));
       return { state: 'signed_in', detail: 'Signed in' };
