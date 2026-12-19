@@ -48,7 +48,7 @@ export const MCP_SERVER_NAME = 'moonpie';
 const INSTALL_HINTS: Record<FrontierProviderId, string> = {
   claude: 'npm install -g @anthropic-ai/claude-code (or the native installer: curl -fsSL https://claude.ai/install.sh | bash)',
   codex: 'npm install -g @openai/codex',
-  gemini: 'curl -fsSL https://antigravity.google/cli/install.sh | bash (installs agy)',
+  gemini: 'the Antigravity CLI (agy): see antigravity.google/docs/cli/install',
 };
 
 const POLICY: Record<FrontierProviderId, (cfg: FrontierConfig) => string | null> = {
@@ -257,8 +257,9 @@ export class FrontierService implements VirtualLlm {
       ANTHROPIC_AUTH_TOKEN: undefined,
       CLAUDE_CODE_OAUTH_TOKEN: undefined,
       OPENAI_API_KEY: undefined,
-      GEMINI_API_KEY: undefined,
-      GOOGLE_API_KEY: undefined,
+      // Antigravity on an AI Studio key (`frontier.gemini.unattended: allow`) reads GEMINI_API_KEY from the service's
+      // environment; on a personal Google sign-in no key is passed on.
+      ...(this.cfg().gemini.unattended === 'allow' ? {} : { GEMINI_API_KEY: undefined, GOOGLE_API_KEY: undefined }),
       MOONPIE_HOME: undefined,
     };
   }

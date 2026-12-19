@@ -171,6 +171,8 @@ request schema (the `job_schema` of `GET /v1/capabilities`).
 | `whoami` | The credential, its scopes and limits. The agent is told to call it first | `GET /api/auth/whoami` |
 | `chat` | Ask a local language model (`prompt` or `messages`, optional `model`, `system`, `json`) | `POST /v1/chat/completions` |
 | `list_models` | The chat models this key may use | `GET /v1/models` |
+| `run_local_agent` | Hand a task to a local agent in a project (default "Frontier hand-offs") and wait for its answer; `session` continues one | `POST /api/projects/{id}/sessions` |
+| `ask_frontier_agent` | Hand a task to Claude Code, Codex or Antigravity on the server ([FRONTIER-CLIS.md](FRONTIER-CLIS.md)); offered only to credentials that may use them | `POST /v1/frontier/run` |
 | `list_generators` | Installed generators: loaded or cold (`wait_s`), run time, defaults, limits, presets, engines | `GET /v1/capabilities` |
 | `generate_image`, `remove_background`, `upscale_image`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_video` | Create a job and wait up to `wait_seconds` (default 45) for it; answer with the job, links to its files and a preview picture | the generator's create route |
 | `generate_speech` | Text to speech; the audio comes back inline | `POST /v1/audio/speech` |

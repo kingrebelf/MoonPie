@@ -84,6 +84,10 @@ export async function frontierSignIn(provider: FrontierProvider, binary: string,
       return { state: process.platform === 'darwin' ? 'unknown' : 'signed_out', detail: process.platform === 'darwin' ? 'Signed in through the keychain, if at all' : 'Not signed in' };
     }
   }
-  if (env.GEMINI_API_KEY || env.GOOGLE_API_KEY) return { state: 'signed_in', detail: 'API key in the service environment' };
-  return { state: 'unknown', detail: 'Antigravity says whether it is signed in when it first runs' };
+  // `agy login --status` exits 0 when signed in (antigravity.google/docs/cli/install). The `antigravity-acp`
+  // program has no such command: its answer is not known until it runs.
+  if (!/agy(\.exe|\.cmd)?$/i.test(binary)) return { state: 'unknown', detail: 'Antigravity says whether it is signed in when it first runs' };
+  const result = await run(binary, ['login', '--status'], 10_000, env);
+  const line = result.out.split('\n').find((l) => l.trim())?.trim().slice(0, 120) ?? '';
+  return result.code === 0 ? { state: 'signed_in', detail: line || 'Signed in' } : { state: 'signed_out', detail: line || 'Not signed in' };
 }

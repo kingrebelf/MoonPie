@@ -393,6 +393,7 @@ server.
 | `notify_me` | Message you on your linked chat apps | See [Notifications and schedules from agents](#notifications-and-schedules-from-agents) |
 | `schedule_task` | Draft a scheduled task (always needs your approval) | Not given to fleet tasks, scheduled runs or sub-agents |
 | `run_recipe`, `list_recipes` | Run one of your [recipes](RECIPES.md) with its blank filled in and wait for it; list them | Server sessions only. Uses your scopes, quota and queue class; off by default for webhook-started runs |
+| `ask_frontier_agent` | Hand a task to Claude Code, Codex or Antigravity running on the server with the owner's own subscription | Only for credentials that may use the [frontier CLIs](FRONTIER-CLIS.md); Gemini refuses it on a personal plan |
 | `mcp__<server>__<tool>` | Tools of the project's MCP servers | See below |
 
 `tools` on a session is an allow-list: `{"tools": ["read", "grep", "ls"]}` gives a read-only agent.

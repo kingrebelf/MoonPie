@@ -183,6 +183,7 @@ export function loginCommand(provider: FrontierProvider, binary: string): string
       // Device-code sign-in works on a server with no browser.
       return [binary, 'login', '--device-auth'];
     case 'gemini':
-      return [binary];
+      // `agy login --no-browser` prints a link to open on any device (headless servers, antigravity.google/docs/cli/install).
+      return /agy(\.exe|\.cmd)?$/i.test(binary) ? [binary, 'login', '--no-browser'] : [binary];
   }
 }
