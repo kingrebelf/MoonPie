@@ -40,7 +40,11 @@ owner signs Antigravity in with an AI Studio key (or Gemini Enterprise) and sets
    on any device, sign in with your subscription, and paste the code it shows back into the terminal (Codex instead
    shows a code to type on its page). Until a CLI is signed in, the page shows these steps, and a chat or agent run with
    it stops at once and says to sign in.
-3. Pick **Claude Code**, **Codex** or **Antigravity** as the model anywhere a model is chosen.
+3. Pick **Claude Code**, **Codex** or **Antigravity** as the model anywhere a model is chosen. The chat model picker
+   lists each CLI under its own heading: its plain entry (the CLI's default model), then its own models. Claude Code
+   offers Opus, Fable, Sonnet and Haiku (its aliases for the newest of each); Codex offers what its model list shows
+   your account (read from its own cache once it has run); Antigravity offers what `agy models` lists once signed in.
+   `frontier.<cli>.models` adds names of your own.
 
 **Every Moon-Pie account signs in for itself.** Each account gets its own home folder for the CLIs under
 `<data>/frontier/accounts/<account>/home`. Their sign-ins, settings and saved sessions live there

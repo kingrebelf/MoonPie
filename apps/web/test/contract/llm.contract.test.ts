@@ -38,8 +38,10 @@ describe('llm contract: models and health', () => {
   test('GET /v1/models and /v1/models/{id}', async () => {
     const h = harness();
     const list = conforms(LlmModelListSchema, await h.json('/v1/models'), 'model list');
-    expect(list.data.map((m) => m.id)).toEqual(LLM_DEFS.map((m) => m.id));
-    for (const m of list.data) conforms(LlmModelInfoSchema, await h.json(`/v1/models/${m.id}`), `model ${m.id}`);
+    // The server's own models, then the frontier CLIs (their own entries; /v1/models/{id} is for the server's models).
+    expect(list.data.filter((m) => !m.frontier).map((m) => m.id)).toEqual(LLM_DEFS.map((m) => m.id));
+    expect(list.data.filter((m) => m.frontier).every((m) => m.engine === 'frontier-cli')).toBe(true);
+    for (const m of list.data.filter((x) => !x.frontier)) conforms(LlmModelInfoSchema, await h.json(`/v1/models/${m.id}`), `model ${m.id}`);
     // an alias resolves to its model
     const alias = list.data[0]?.aliases[0] ?? '';
     expect(conforms(LlmModelInfoSchema, await h.json(`/v1/models/${alias}`), 'model by alias').id).toBe(list.data[0]?.id);

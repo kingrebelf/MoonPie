@@ -8,6 +8,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { KindIcon } from '../visual/kinds';
+import { BrandMark, hasBrandMark } from '../brand/marks';
 
 /** Chart series per model family: the fallback tile's colour follows every palette. */
 export const FAMILY_SERIES: Readonly<Record<string, number>> = { qwen: 1, llama: 2, gemma: 3, mistral: 4, phi: 5, deepseek: 6, 'gpt-oss': 7, glm: 8, granite: 2, kimi: 6, minimax: 7, olmo: 5, hermes: 4, cohere: 3, smollm: 8, falcon: 1, nemotron: 2 };
@@ -124,10 +125,11 @@ export function ModelLogo({ family, name, maker, uploader, size = 40, className,
   const [cornerBroken, setCornerBroken] = useState<string | null>(null);
   const series = FAMILY_SERIES[family] ?? 8;
   const showMain = mainUrl && broken !== mainUrl;
+  const brand = !showMain && hasBrandMark(family);
   const title = titleProp ?? (main ? (corner ? `${main}, uploaded by ${corner}` : main) : undefined);
   return (
     <span
-      className={clsx('mp-model-logo', showMain && 'mp-model-logo--image', !showMain && fallback && 'mp-model-logo--bare', className)}
+      className={clsx('mp-model-logo', (showMain || brand) && 'mp-model-logo--image', !showMain && !brand && fallback && 'mp-model-logo--bare', className)}
       aria-hidden
       title={title}
       data-maker={main ?? undefined}
@@ -135,7 +137,7 @@ export function ModelLogo({ family, name, maker, uploader, size = 40, className,
     >
       {showMain
         ? <img className="mp-model-logo__img" src={mainUrl} alt="" draggable={false} onError={() => setBroken(mainUrl)} />
-        : fallback ?? <span className="mp-model-logo__mark">{familyMark(family, name)}</span>}
+        : brand ? <BrandMark family={family} /> : fallback ?? <span className="mp-model-logo__mark">{familyMark(family, name)}</span>}
       {badge && (showMain || !fallback) && <span className="mp-model-logo__badge">{badge}</span>}
       {corner && cornerUrl && cornerBroken !== cornerUrl && (
         <img className="mp-model-logo__by" src={cornerUrl} alt="" draggable={false} onError={() => setCornerBroken(cornerUrl)} style={{ width: Math.round(size * 0.42), height: Math.round(size * 0.42) }} />

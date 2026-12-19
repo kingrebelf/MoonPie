@@ -15,7 +15,19 @@ export interface LlmModelInfo {
   /** Display name from `models.llm[].label`; may be empty. */
   label: string;
   /** What runs it: `llama.cpp`, `ninfer` or `external`. Older servers: absent. */
-  engine?: 'llama.cpp' | 'ninfer' | 'external';
+  engine?: 'llama.cpp' | 'ninfer' | 'external' | 'frontier-cli';
+  /** A frontier CLI (docs/FRONTIER-CLIS.md): which one, and which of its own models this entry runs. */
+  frontier?: {
+    provider: string;
+    /** The picker's heading: "Claude Code", "Codex", "Gemini (Antigravity)". */
+    group?: string;
+    /** The CLI's model name (`opus`, `gpt-6-luna`); null: whatever the CLI defaults to. */
+    model?: string | null;
+    model_label?: string;
+    description?: string;
+    version?: string | null;
+    policy?: string | null;
+  };
   /** Context tokens per slot. */
   context_length: number;
   /** The most one request may use (a unified KV cache lends it what idle slots are not using). Older servers: absent. */

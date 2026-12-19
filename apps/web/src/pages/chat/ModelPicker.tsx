@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, Eye, EyeOff, Layers } from 'lucide-react';
@@ -48,6 +48,27 @@ function liveNote(l: ModelLive): string | null {
   if (l.waiting > 0) return `All ${l.slots} slots are busy and ${l.waiting} ${l.waiting === 1 ? 'request is' : 'requests are'} waiting. Your message joins the line.`;
   if (l.busy >= l.slots) return `All ${l.slots} slots are busy. Your message waits for the next free one.`;
   return null;
+}
+
+/**
+ * The picker's order: the server's own models first, then each frontier CLI under its own heading (its plain entry,
+ * then its own models). Headings only show when there is more than one group.
+ */
+export function groupModels(models: readonly LlmModelInfo[]): { heading: string | null; model: LlmModelInfo }[] {
+  const local = models.filter((m) => !m.frontier);
+  const groups = new Map<string, LlmModelInfo[]>();
+  for (const m of models) {
+    if (!m.frontier) continue;
+    const key = m.frontier.group ?? m.frontier.provider;
+    groups.set(key, [...(groups.get(key) ?? []), m]);
+  }
+  const showHeadings = groups.size > 0;
+  const out: { heading: string | null; model: LlmModelInfo }[] = local.map((model, i) => ({ heading: showHeadings && i === 0 ? 'On this server' : null, model }));
+  for (const [heading, list] of groups) {
+    const sorted = [...list].sort((a, b) => Number(!!a.frontier?.model) - Number(!!b.frontier?.model));
+    sorted.forEach((model, i) => out.push({ heading: i === 0 ? heading : null, model }));
+  }
+  return out;
 }
 
 export interface ModelPickerProps {
@@ -121,27 +142,32 @@ export function ModelPicker({ models, value, onChange, loading, error, defaultId
             }}
           >
             <div className="chat-model__head mp-eyebrow">Answer with</div>
-            {models.map((m, i) => {
+            {groupModels(models).map(({ heading, model: m }, i) => {
               const selected = m.id === value;
               const l = live[m.id];
               const vision = m.capabilities.vision;
               const family = familyOfName(m.id, m.label);
               const note = l ? liveNote(l) : null;
+              const cli = m.frontier;
+              const variant = !!cli?.model;
               return (
+                <Fragment key={m.id}>
+                {heading && <div className="chat-model__group mp-eyebrow">{heading}</div>}
                 <motion.button
-                  key={m.id} type="button" role="option" aria-selected={selected} className={clsx('chat-model__opt', selected && 'chat-model__opt--on')}
+                  type="button" role="option" aria-selected={selected} className={clsx('chat-model__opt', selected && 'chat-model__opt--on', variant && 'chat-model__opt--sub')}
                   title={m.aliases.length > 0 ? `Also answers to ${m.aliases.join(', ')}` : undefined}
                   initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * i }}
                   onClick={() => { onChange(m.id); setOpen(false); }}
                 >
-                  <ModelLogo className="chat-model__logo" family={family} name={m.label || m.id} maker={FAMILY_MAKERS[family] ?? null} size={34} load={loadLogo} />
+                  <ModelLogo className="chat-model__logo" family={family} name={m.label || m.id} maker={FAMILY_MAKERS[family] ?? null} size={variant ? 26 : 34} load={loadLogo} />
                   <span className="chat-model__main">
                     <span className="chat-model__row">
-                      <span className="chat-model__name">{m.label || m.id}</span>
+                      <span className="chat-model__name">{cli ? (variant ? cli.model_label ?? cli.model : cli.group ?? m.label) : m.label || m.id}</span>
                       {l && <StatusPill status={STATE_STATUS[l.state]} label={STATE_LABEL[l.state]} size="sm" />}
                       {m.id === defaultId && <span className="chat-model__default">Default</span>}
                     </span>
                     <span className="chat-model__id mp-mono">{m.id}</span>
+                    {cli && <span className="chat-model__desc">{variant ? cli.description ?? `Runs ${cli.group ?? 'the CLI'} with ${cli.model_label ?? cli.model}` : `${cli.model_label ?? 'Its default model'}, through the ${cli.group ?? ''} CLI on your own subscription`}</span>}
                     <span className="chat-model__facts">
                       <span><IconMemory size={14} /> {formatTokens(m.context_length)} context</span>
                       <span>{vision ? <Eye size={13} /> : <EyeOff size={13} />} {vision ? 'Reads images' : 'Text only'}</span>
@@ -151,6 +177,7 @@ export function ModelPicker({ models, value, onChange, loading, error, defaultId
                   </span>
                   <span className="chat-model__check" aria-hidden>{selected && <Check size={16} />}</span>
                 </motion.button>
+                </Fragment>
               );
             })}
           </motion.div>

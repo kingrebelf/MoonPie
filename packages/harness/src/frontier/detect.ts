@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { access, constants, stat } from 'node:fs/promises';
+import { access, constants, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import type { FrontierProvider } from './types.js';
@@ -100,6 +100,68 @@ export async function frontierSignIn(provider: FrontierProvider, binary: string,
   // program has no such command: its answer is not known until it runs.
   if (!/agy(\.exe|\.cmd)?$/i.test(binary)) return { state: 'unknown', detail: 'Antigravity says whether it is signed in when it first runs' };
   const result = await run(binary, ['login', '--status'], 10_000, env);
-  const line = result.out.split('\n').find((l) => l.trim())?.trim().slice(0, 120) ?? '';
-  return result.code === 0 ? { state: 'signed_in', detail: line || 'Signed in' } : { state: 'signed_out', detail: line || 'Not signed in' };
+  // Skip its log lines (`W1219 17:34:59.180857 1 composite_token_storage.go:905] Failed to load stored token from
+  // keyring, ...` on a server with no keyring, which is harmless: it keeps the sign-in in a file instead).
+  const line = result.out.split('\n').map((l) => l.trim()).find((l) => l && !/^[IWEF]\d{4} \d{2}:\d{2}:\d{2}/.test(l))?.slice(0, 120) ?? '';
+  return result.code === 0 ? { state: 'signed_in', detail: line || 'Signed in' } : { state: 'signed_out', detail: 'Not signed in' };
+}
+
+/** One of a CLI's own models, as its model picker offers it. */
+export interface FrontierModelChoice {
+  /** What `--model` (or the session's model option) takes. */
+  id: string;
+  label: string;
+  description?: string;
+}
+
+/** Claude Code's model aliases: each always means the newest model of that line (`claude --help`). */
+export const CLAUDE_MODEL_CHOICES: readonly FrontierModelChoice[] = [
+  { id: 'opus', label: 'Opus', description: 'The most capable model for hard work' },
+  { id: 'fable', label: 'Fable', description: 'The frontier model' },
+  { id: 'sonnet', label: 'Sonnet', description: 'Fast and capable for everyday work' },
+  { id: 'haiku', label: 'Haiku', description: 'The fastest, for quick tasks' },
+];
+
+/**
+ * The models a CLI offers the signed-in account, without reading any credential: Claude Code's aliases; Codex's own
+ * list cache (`$CODEX_HOME/models_cache.json`, the models its picker shows, written once it has run); Antigravity's
+ * `agy models` (needs a sign-in). An empty list when the CLI does not say.
+ */
+export async function frontierModels(provider: FrontierProvider, binary: string, env: NodeJS.ProcessEnv = process.env): Promise<FrontierModelChoice[]> {
+  const home = env.HOME || env.USERPROFILE || homedir();
+  if (provider === 'claude') return [...CLAUDE_MODEL_CHOICES];
+  if (provider === 'codex') {
+    try {
+      const raw = JSON.parse(await readFile(join(env.CODEX_HOME || join(home, '.codex'), 'models_cache.json'), 'utf8')) as { models?: unknown };
+      const list = Array.isArray(raw.models) ? raw.models : [];
+      return list
+        .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')
+        .filter((m) => typeof m.slug === 'string' && m.visibility !== 'hide')
+        .sort((a, b) => (Number(a.priority) || 99) - (Number(b.priority) || 99))
+        .slice(0, 12)
+        .map((m) => ({ id: m.slug as string, label: typeof m.display_name === 'string' && m.display_name ? m.display_name : (m.slug as string), ...(typeof m.description === 'string' ? { description: m.description.slice(0, 120) } : {}) }));
+    } catch {
+      return [];
+    }
+  }
+  if (!/agy(\.exe|\.cmd)?$/i.test(binary)) return [];
+  const result = await run(binary, ['models'], 20_000, env);
+  if (result.code !== 0) return [];
+  return parseAgyModels(result.out);
+}
+
+/** The model ids in `agy models` output: one per line, maybe after a bullet, before any description. */
+export function parseAgyModels(out: string): FrontierModelChoice[] {
+  const seen = new Set<string>();
+  const models: FrontierModelChoice[] = [];
+  for (const raw of out.split('\n')) {
+    const line = raw.trim();
+    if (!line || /^[IWEF]\d{4} /.test(line) || /^(fetching|available|error)/i.test(line)) continue;
+    const match = /^(?:[-*•>]\s*)?(?:\*\s*)?([a-z][a-z0-9._/-]*\d[a-z0-9._/-]*)(?:\s+[-–(:|]\s*(.*))?/i.exec(line);
+    if (!match || seen.has(match[1]!)) continue;
+    seen.add(match[1]!);
+    const rest = match[2]?.replace(/\)$/, '').trim();
+    models.push({ id: match[1]!, label: match[1]!, ...(rest ? { description: rest.slice(0, 120) } : {}) });
+  }
+  return models.slice(0, 12);
 }
