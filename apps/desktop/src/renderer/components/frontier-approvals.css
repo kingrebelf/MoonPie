@@ -1,0 +1,8 @@
+.frontier-tray { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(400px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 12px; border-radius: 14px; background: var(--mp-surface-1); box-shadow: var(--mp-shadow-3); display: flex; flex-direction: column; gap: 8px; }
+.frontier-tray__head { display: flex; align-items: center; gap: 8px; }
+.frontier-approval { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--mp-line-2); }
+.frontier-approval--danger { border-color: var(--mp-danger); }
+.frontier-approval__head { display: flex; gap: 6px; flex-wrap: wrap; }
+.frontier-approval__title { font-weight: 600; overflow-wrap: anywhere; }
+.frontier-approval__reason { font-size: 13px; color: var(--mp-ink-3); }
+.frontier-approval__actions { display: flex; gap: 6px; flex-wrap: wrap; }

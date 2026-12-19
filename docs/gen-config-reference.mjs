@@ -458,6 +458,16 @@ const SECTIONS = [
     ],
   },
   {
+    title: '`frontier`',
+    prefix: 'frontier',
+    schema: toJson(shared.FrontierConfigSchema),
+    intro: [
+      'The frontier CLIs: Claude Code, Codex and Antigravity on the server, signed in per account with each',
+      'person\'s own subscription, offered as models. See [FRONTIER-CLIS.md](FRONTIER-CLIS.md). Everything applies at',
+      'once (a running CLI process keeps its settings until it closes).',
+    ],
+  },
+  {
     title: '`settings`',
     prefix: 'settings',
     schema: core.properties.settings,

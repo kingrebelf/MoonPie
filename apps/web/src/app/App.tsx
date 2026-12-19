@@ -28,6 +28,7 @@ const StudioPage = page(() => import('../pages/studio/StudioPage'));
 const LibraryPage = page(() => import('../pages/library/LibraryPage'));
 const AvatarPage = page(() => import('../pages/avatar/AvatarPage'));
 const LivePage = page(() => import('../pages/live/LivePage'));
+const ClisPage = page(() => import('../pages/clis/ClisPage'));
 const KeysPage = page(() => import('../pages/keys/KeysPage'));
 const SettingsPage = page(() => import('../pages/settings/SettingsPage'));
 const DocsPage = page(() => import('../pages/docs/DocsPage'));
@@ -184,6 +185,8 @@ const router = createBrowserRouter([
           { path: '/chat/:conversationId', element: <ChatPage /> },
           { path: '/docs', element: <DocsPage /> },
           { path: '/api-explorer', element: <ExplorerPage /> },
+          // The frontier CLIs (docs/FRONTIER-CLIS.md): sign-ins, sessions, approvals, terminals.
+          { path: '/clis', element: <ClisPage /> },
           { path: '/docs/:sectionId', element: <DocsPage /> },
         ],
       },

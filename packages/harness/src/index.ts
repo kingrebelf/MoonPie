@@ -18,6 +18,7 @@ export * from './orchestrator/index.js';
 export * from './swarm/index.js';
 export * from './hooks/index.js';
 export * from './plan/index.js';
+export * from './frontier/index.js';
 export { checkUrl, resolvePublic, isPublicAddress, SsrfError, type SsrfPolicy } from './net/ssrf.js';
 export { guardedFetch, type WebFetchOptions, type WebFetchResponse } from './net/fetch.js';
 export { htmlToMarkdown, htmlToText } from './net/html.js';

@@ -58,6 +58,8 @@ export const EXTENSION_SECTIONS = ['pool', 'generators', 'monitor', 'agents', 'c
   'radio', 'daily_slice',
   // Moonlight Shift (src/moonlight/).
   'moonlight',
+  // Frontier CLIs (src/frontier/).
+  'frontier',
 ] as const;
 export type ExtensionSection = (typeof EXTENSION_SECTIONS)[number];
 

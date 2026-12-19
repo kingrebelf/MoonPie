@@ -51,6 +51,7 @@ Sandbox settings are probed once per configuration; they apply to sessions loade
 | [`radio`](#radio) | Pie Radio. | no |
 | [`daily_slice`](#daily_slice) | Daily Slice. | no |
 | [`moonlight`](#moonlight) | Moonlight Shift. | no |
+| [`frontier`](#frontier) | The frontier CLIs. | no |
 | [`settings`](#settings) | Limits, the queue, sign-in, CORS, logging, the LLM runtime, batches, web tools and the tunnel. | no |
 
 Reading the tables: **Default** `unset` means the key is optional and has no default (the behaviour without it
@@ -784,6 +785,44 @@ everything applies at once. An invalid `moonlight` section falls back to the def
 | `moonlight.expire_days` | integer | `14` | min 0, max 365 | Days after which night-shift results nobody kept are deleted. 0: never. Kept results are never deleted by this. |
 | `moonlight.notify` | boolean | `true` |  | Send a morning message with the top picks to the linked chats of whoever left the wishes. |
 | `moonlight.watts_per_gpu` | number \| null | `null` | min 1, max 1000 | Watts one busy GPU draws, for the electricity estimate. Null: the power cap of the thermal profile in force. |
+
+## `frontier`
+
+**Applies at once.**
+
+The frontier CLIs: Claude Code, Codex and Antigravity on the server, signed in per account with each
+person's own subscription, offered as models. See [FRONTIER-CLIS.md](FRONTIER-CLIS.md). Everything applies at
+once (a running CLI process keeps its settings until it closes).
+
+| Key | Type | Default | Constraints | Description |
+|---|---|---|---|---|
+| `frontier.enabled` | boolean | `true` |  | Offer the frontier CLIs (Claude Code, Codex, Antigravity) that are installed on the server as models. |
+| `frontier.allow` | `"admins"` \| `"everyone"` | `"admins"` |  | Who may use them. The CLIs run commands on the server as the Moon-Pie service user (with their own approvals and sandbox), so by default only admins. `everyone`: every account with the `llm` scope, each on its own sign-in. |
+| `frontier.claude.enabled` | boolean | `true` |  | Offer this CLI as a model. It only shows once the program is installed on the server. |
+| `frontier.claude.binary` | string \| null | `null` | max length 400 | The program to run: a full path, or a name looked up on PATH and in the usual install folders. Null: find it. |
+| `frontier.claude.models` | array of string | `[]` | at most 20 items | The CLI's own model names to offer as extra entries (`<id>:<name>`), for example `opus` or `sonnet` for Claude Code. |
+| `frontier.claude.default_model` | string \| null | `null` | max length 80 | The CLI model the plain entry uses. Null: whatever the CLI itself defaults to. |
+| `frontier.claude.chat_approvals` | `"ask"` \| `"edits"` \| `"plan"` \| `"bypass"` | `"ask"` |  | What the CLI may do without asking when it runs from chat, Live or a meeting: `ask` (every action its own rules ask about comes to Moon-Pie), `edits` (file edits in its folder go ahead), `plan` (read-only), `bypass` (asks nothing). |
+| `frontier.claude.extra_args` | array of string | `[]` | at most 30 items | Extra command-line arguments, after Moon-Pie's own. |
+| `frontier.codex.enabled` | boolean | `true` |  | Offer this CLI as a model. It only shows once the program is installed on the server. |
+| `frontier.codex.binary` | string \| null | `null` | max length 400 | The program to run: a full path, or a name looked up on PATH and in the usual install folders. Null: find it. |
+| `frontier.codex.models` | array of string | `[]` | at most 20 items | The CLI's own model names to offer as extra entries (`<id>:<name>`), for example `opus` or `sonnet` for Claude Code. |
+| `frontier.codex.default_model` | string \| null | `null` | max length 80 | The CLI model the plain entry uses. Null: whatever the CLI itself defaults to. |
+| `frontier.codex.chat_approvals` | `"ask"` \| `"edits"` \| `"plan"` \| `"bypass"` | `"ask"` |  | What the CLI may do without asking when it runs from chat, Live or a meeting: `ask` (every action its own rules ask about comes to Moon-Pie), `edits` (file edits in its folder go ahead), `plan` (read-only), `bypass` (asks nothing). |
+| `frontier.codex.extra_args` | array of string | `[]` | at most 30 items | Extra command-line arguments, after Moon-Pie's own. |
+| `frontier.gemini.enabled` | boolean | `true` |  | Offer this CLI as a model. It only shows once the program is installed on the server. |
+| `frontier.gemini.binary` | string \| null | `null` | max length 400 | The program to run: a full path, or a name looked up on PATH and in the usual install folders. Null: find it. |
+| `frontier.gemini.models` | array of string | `[]` | at most 20 items | The CLI's own model names to offer as extra entries (`<id>:<name>`), for example `opus` or `sonnet` for Claude Code. |
+| `frontier.gemini.default_model` | string \| null | `null` | max length 80 | The CLI model the plain entry uses. Null: whatever the CLI itself defaults to. |
+| `frontier.gemini.chat_approvals` | `"ask"` \| `"edits"` \| `"plan"` \| `"bypass"` | `"ask"` |  | What the CLI may do without asking when it runs from chat, Live or a meeting: `ask` (every action its own rules ask about comes to Moon-Pie), `edits` (file edits in its folder go ahead), `plan` (read-only), `bypass` (asks nothing). |
+| `frontier.gemini.extra_args` | array of string | `[]` | at most 30 items | Extra command-line arguments, after Moon-Pie's own. |
+| `frontier.gemini.args` | array of string | `["acp"]` | at most 10 items | How to start Antigravity's ACP agent: `["acp"]` for `agy acp`; `[]` for the `antigravity-acp` program. |
+| `frontier.gemini.unattended` | `"never"` \| `"allow"` | `"never"` |  | Background use (a sub-agent of another agent, a scheduled or fleet run, an API key without a person). `never`: Gemini only answers when a person drives it (chat, Live, meetings, its terminal), which is what Google allows on consumer plans. `allow`: only for an Antigravity sign-in with an AI Studio API key or Gemini Enterprise. |
+| `frontier.attach_mcp` | boolean | `true` |  | Give the CLIs Moon-Pie's own MCP server, so they can hand work to local agents and models and use the studios. |
+| `frontier.idle_minutes` | integer | `20` | min 1, max 1440 | Close a chat's CLI process after this many idle minutes. The conversation carries on from the CLI's own saved session next time. |
+| `frontier.max_processes` | integer | `8` | min 1, max 64 | CLI processes one account may have running at once (chats, Live, sub-agents and terminals together). |
+| `frontier.terminal` | boolean | `true` |  | Let people open the CLIs' own screens in a terminal on the CLIs page (to sign in, and to look at or change a session by hand). |
+| `frontier.approval_timeout_minutes` | integer | `30` | min 0, max 1440 | Decline an approval nobody answered after this many minutes. 0: wait for ever. |
 
 ## `settings`
 

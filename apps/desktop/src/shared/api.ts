@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { MAX_INSTRUCTIONS, SamplingOverrideSchema } from './agent-prefs.js';
 import { MAX_FLEET_CONCURRENCY } from './types.js';
-import { CHECKPOINT_TURN_ID, type AgentCheckpointList, type AgentRevertReport } from '@moonpie/shared';
+import { CHECKPOINT_TURN_ID, type AgentCheckpointList, type AgentRevertReport, type FrontierApprovalsResponse } from '@moonpie/shared';
 import { AdminPasswordResetSchema, AgentProfileListSchema, UserCreateSchema, UserUpdateSchema, type User, type UserImpact, type UserList } from '@moonpie/shared';
 import { MEMORY_IMPORT_CONFLICTS, MemoryImportCommitSchema, MemoryImportPreviewSchema, type MemoryImportPreview, type MemoryImportResult } from '@moonpie/shared';
 import type {
@@ -471,6 +471,9 @@ export const api = {
   'sessions.stopTeam': ch<boolean>()(z.object({ sessionId: id })),
   /** `GET /api/llm/capacity` of a server: replicas, slots and what the pool could add (the swarm view). */
   'server.capacity': ch<unknown>()(z.object({ serverId: id.nullable() })),
+  /** Approvals of the frontier CLIs on the active server (docs/FRONTIER-CLIS.md); `wait` long-polls. Null: none there. */
+  'frontier.approvals': ch<FrontierApprovalsResponse | null>()(z.object({ since: z.number().int().min(0).nullable(), wait: z.number().int().min(0).max(25) })),
+  'frontier.answer': ch<boolean>()(z.object({ id, decision: z.enum(['allow_once', 'allow_always', 'deny']), feedback: z.string().max(2000).optional() })),
   'sessions.permission': ch<boolean>()(z.object({ sessionId: id, requestId: id, response: PermissionResponseSchema })),
   'sessions.answer': ch<boolean>()(
     z.object({ sessionId: id, requestId: id, answer: z.union([text(20_000), z.array(text(2000)).max(50)]), cancelled: z.boolean().optional() }),

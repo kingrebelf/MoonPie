@@ -5,7 +5,7 @@
  * and `call_api`.
  */
 import { z } from 'zod';
-import { MCP_PATH, type CapabilitiesResponse, type CapabilityEntry, type CapabilityKind, type JobFile, type JobView } from '@moonpie/shared';
+import { FRONTIER_ROUTES, MCP_PATH, type CapabilitiesResponse, type CapabilityEntry, type CapabilityKind, type JobFile, type JobView } from '@moonpie/shared';
 import type { AppContext, ServerExtension } from '../context.js';
 import { ApiError } from '../http/errors.js';
 import { buildOpenApi, principalMayCall } from '../http/openapi.js';
@@ -606,6 +606,110 @@ export function generatorsFor(extensions: readonly ServerExtension[], caller: Ca
   return [];
 }
 
+/** The frontier extension says whether this caller may hand work to a CLI (`frontier.allow`). */
+function frontierMayUse(extensions: readonly ServerExtension[], caller: Caller): boolean {
+  const extension = extensions.find((candidate) => candidate.name === 'frontier') as (ServerExtension & { service?: { mayUse(principal: unknown): boolean } | null }) | undefined;
+  return extension?.service?.mayUse(caller.principal) ?? false;
+}
+
+const AskFrontierArgs = z
+  .object({
+    agent: z.string().min(1).max(120).describe('claude, codex or gemini, or a model id from list_models (claude-code:opus)'),
+    task: z.string().min(1).max(200_000).describe('The whole task: the agent sees nothing of your conversation'),
+    session: z.string().max(80).optional().describe('Continue an earlier ask_frontier_agent conversation (its `session`)'),
+    mode: z.enum(['ask', 'edits', 'plan']).optional().describe('ask (default): the person approves each action in Moon-Pie; edits: file edits go through; plan: read-only'),
+  })
+  .strict();
+
+function askFrontierTool(): McpTool {
+  return {
+    name: 'ask_frontier_agent',
+    title: 'Ask a frontier agent',
+    description:
+      'Hand a task to another frontier coding agent running in its own official CLI on the Moon-Pie server (Claude Code, Codex, Antigravity), signed in with the person\'s own subscription. Use it only when the person asks for that agent. Its approvals go to the person in Moon-Pie. Returns its answer and a session id to continue with. Gemini only answers when the person drives it, so it refuses this.',
+    inputSchema: schemaOf(AskFrontierArgs),
+    annotations: { title: 'Ask a frontier agent', readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    run: async (raw, caller) => {
+      const args = parse(AskFrontierArgs, raw);
+      const answer = await caller.json<{ session: string; status: string; text: string }>('POST', FRONTIER_ROUTES.run, { agent: args.agent, task: args.task, mode: args.mode ?? 'ask', ...(args.session ? { session: args.session } : {}) });
+      return { content: [text(answer.text || '(no answer)'), text(`session: ${answer.session}, status: ${answer.status}`)], isError: answer.status === 'error' };
+    },
+  };
+}
+
+const LocalAgentArgs = z
+  .object({
+    task: z.string().min(1).max(200_000).describe('The whole task for the local agent'),
+    model: z.string().max(200).optional().describe('A local model id from list_models; default: the server\'s default model'),
+    project: z.string().max(200).optional().describe('Project id or name to work in (its files); default: a project named "Frontier hand-offs"'),
+    session: z.string().max(80).optional().describe('Continue an earlier run_local_agent session (its `session`)'),
+    mode: z.enum(['ask', 'auto', 'plan']).optional().describe('ask (default): the person approves risky actions in Moon-Pie; auto: the server\'s own rules decide; plan: read-only'),
+    wait_s: z.number().int().min(0).max(1800).optional().describe('How long to wait for the answer, seconds (default 600). 0: start it and return at once'),
+  })
+  .strict();
+
+const LOCAL_HANDOFF_PROJECT = 'Frontier hand-offs';
+const AGENT_DONE = new Set(['idle', 'finished', 'failed', 'interrupted']);
+
+function lastAssistantText(messages: Record<string, unknown>[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.role !== 'assistant') continue;
+    const content = message.content;
+    if (typeof content === 'string' && content.trim()) return content;
+    if (Array.isArray(content)) {
+      const joined = content.map((part) => (part && typeof part === 'object' && (part as { type?: string }).type === 'text' ? String((part as { text?: unknown }).text ?? '') : '')).join('').trim();
+      if (joined) return joined;
+    }
+  }
+  return '';
+}
+
+function runLocalAgentTool(): McpTool {
+  return {
+    name: 'run_local_agent',
+    title: 'Run a local agent',
+    description:
+      'Hand a task to one of Moon-Pie\'s own agents: a full agent (files, shell in its sandbox, web, image/3D/sound/video tools) running on a local model on the owner\'s GPUs, private and with no per-token cost. Use it when the person asks for a local agent, or for long, private or GPU-heavy work. It works in a Moon-Pie project; its approvals go to the person in Moon-Pie. Returns its final answer and a session id to continue with.',
+    inputSchema: schemaOf(LocalAgentArgs),
+    annotations: { title: 'Run a local agent', readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    run: async (raw, caller) => {
+      const args = parse(LocalAgentArgs, raw);
+      const mode = args.mode ?? 'ask';
+      let sessionId = args.session;
+      if (sessionId) {
+        await caller.json('POST', `/api/sessions/${encodeURIComponent(sessionId)}/messages`, { text: args.task });
+      } else {
+        const { projects } = await caller.json<{ projects: { id: string; name: string }[] }>('GET', '/api/projects');
+        const wanted = args.project ?? LOCAL_HANDOFF_PROJECT;
+        let project = projects.find((p) => p.id === wanted) ?? projects.find((p) => p.name.toLowerCase() === wanted.toLowerCase());
+        if (!project) {
+          if (args.project) throw new ApiError(404, 'not_found', `no project "${args.project}"`);
+          project = await caller.json<{ id: string; name: string }>('POST', '/api/projects', { name: LOCAL_HANDOFF_PROJECT, description: 'Tasks that Claude Code, Codex or Antigravity handed to local agents.' });
+        }
+        const created = await caller.json<{ id: string }>('POST', `/api/projects/${encodeURIComponent(project.id)}/sessions`, { title: args.task.slice(0, 120), prompt: args.task, permission_mode: mode, ...(args.model ? { model: args.model } : {}) });
+        sessionId = created.id;
+      }
+      const deadline = Date.now() + (args.wait_s ?? 600) * 1000;
+      let state = 'queued';
+      let error: string | null = null;
+      // Give the run a moment to leave `idle` before the first look.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      for (;;) {
+        const session = await caller.json<{ state: string; error: string | null }>('GET', `/api/sessions/${encodeURIComponent(sessionId)}`);
+        state = session.state;
+        error = session.error;
+        if (AGENT_DONE.has(state) || Date.now() >= deadline || caller.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (!AGENT_DONE.has(state)) return { content: [text(`Still working (${state}). Ask again later with session "${sessionId}", or look in Moon-Pie under Agents.`)] };
+      const transcript = await caller.json<{ messages: Record<string, unknown>[] }>('GET', `/api/sessions/${encodeURIComponent(sessionId)}/transcript`);
+      const answer = lastAssistantText(transcript.messages);
+      return { content: [text(answer || error || '(no answer)'), text(`session: ${sessionId}, state: ${state}`)], isError: state === 'failed' };
+    },
+  };
+}
+
 /** Every tool this caller may use on this listener, in the order an agent should meet them. */
 export function toolsFor(ctx: AppContext, extensions: readonly ServerExtension[], caller: Caller, options: McpOptions): McpTool[] {
   const may = (method: Method, path: string): boolean => {
@@ -627,6 +731,8 @@ export function toolsFor(ctx: AppContext, extensions: readonly ServerExtension[]
       if (may(method, path)) tools.push(generatorTool(entry, route));
     }
   }
+  if (may('POST', '/api/projects/:id/sessions') && may('GET', '/api/projects') && may('GET', '/api/sessions/:id/transcript')) tools.push(runLocalAgentTool());
+  if (may('POST', FRONTIER_ROUTES.run) && frontierMayUse(extensions, caller)) tools.push(askFrontierTool());
   if (may('GET', '/v1/jobs/:id')) tools.push(getJobTool());
   if (may('GET', '/v1/jobs')) tools.push(listJobsTool());
   if (may('GET', '/v1/jobs/:id/result')) tools.push(getJobFileTool());

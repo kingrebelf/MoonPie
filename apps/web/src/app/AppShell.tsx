@@ -14,6 +14,8 @@ import { useThemeAccountSync } from './themeSync';
 import { ModelLoadingPill } from '../components/ModelLoading';
 import { isStaleBuildError, reloadForNewBuild } from './stale-build';
 import { WatchdogAlerts } from './WatchdogAlerts';
+import { FrontierApprovals } from './FrontierApprovals';
+import '../pages/clis/clis.css';
 import { setAttentionNavigator } from './attention';
 
 /* ---------------- error boundary ---------------- */
@@ -316,6 +318,7 @@ export function AppShell() {
         </header>
         <ConnectionBanner />
         <WatchdogAlerts />
+        <FrontierApprovals />
         <ModelLoadingPill />
         <main id="main" className="shell__content" tabIndex={-1}>
           <ErrorBoundary resetKey={pathname}>

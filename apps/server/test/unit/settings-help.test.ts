@@ -35,6 +35,7 @@ const SECTION_SCHEMAS: Record<string, z.ZodType | undefined> = {
   radio: shared.RadioConfigSchema,
   daily_slice: shared.SliceConfigSchema,
   moonlight: shared.MoonlightConfigSchema,
+  frontier: shared.FrontierConfigSchema,
 };
 
 interface Node {

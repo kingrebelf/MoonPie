@@ -21,6 +21,7 @@ import { radioExtension } from './radio/index.js';
 import { sliceExtension } from './slice/index.js';
 import { recipesExtension } from './recipes/index.js';
 import { moonlightExtension } from './moonlight/index.js';
+import { frontierExtension } from './frontier/index.js';
 
 /** One pool per process: it is both an extension and the scheduler policy, and the generators run on it. */
 let poolInstance: Pool | null = null;
@@ -45,6 +46,7 @@ const pool = (): Pool => (poolInstance ??= createPool());
  *   src/showrunner/  Showrunner: a premise becomes a storyboard and then a narrated film (docs/SHOWRUNNER.md)
  *   src/recipes/     saved chains of studio jobs with blanks, and their runner (docs/RECIPES.md)
  *   src/moonlight/   the wish list the idle GPUs work through at night, and the breakfast tray (docs/MOONLIGHT.md)
+ *   src/frontier/    Claude Code, Codex and Antigravity CLIs signed in per account, offered as models (docs/FRONTIER-CLIS.md)
  *
  * Add the extension to the list below; order is registration order (and reverse stop order).
  * See apps/server/README.md, "Plugging in", for the interfaces.
@@ -85,7 +87,9 @@ export function extensions(): ServerExtension[] {
     propShopExtension({ generators }),
     // Recipes (src/recipes/, docs/RECIPES.md) and Moonlight Shift (src/moonlight/, docs/MOONLIGHT.md): after the
     // generators they run on; schedules, webhooks, channels and agents reach them through hooks.
-    recipesExtension({ generators }), moonlightExtension({ generators })];
+    recipesExtension({ generators }), moonlightExtension({ generators }),
+    // The frontier CLIs (src/frontier/, docs/FRONTIER-CLIS.md): virtual models in the LLM gateway, approvals, terminals.
+    frontierExtension()];
 }
 
 function castAndShowrunner(generators: ReturnType<typeof createGenerators>): ServerExtension[] {

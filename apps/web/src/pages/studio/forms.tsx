@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { MULTIVIEW_DEFAULT_ANGLES, multiviewAssetRequest } from '@moonpie/shared';
 import type { MultiviewAngleId } from '@moonpie/shared';
 import { Button, Callout, Field, Input, Segmented, Select, Skeleton, Slider, Switch, Textarea } from '@moonpie/ui';
-import { api, useQuery } from '../../api';
+import { ApiError, api, requestRaw, useQuery } from '../../api';
 import type { AssetRequest, CutoutRequest, ImageRequest, JobKind, SoundEngineId, SoundRequest, VideoAspect, VideoRequest } from '../../api';
 import { Disclosure, ImageDrop, Lbl, NumberField, SeedField, SourceThumb, VariationsField, dataOf, sourceOfJob } from './formParts';
 import type { ImgSource } from './formParts';
@@ -23,6 +23,9 @@ import { CastPicker } from '../workflows/cast/CastPicker';
 import { withCast } from '../workflows/cast/logic';
 import { tonight } from '../workflows/moonlight-shift/api';
 import { VideoModes } from './RecastForm';
+import { FRONTIER_ENGINES, FrontierNote, FrontierResults, isFrontierEngine, useFrontierEngines, type FrontierEngineId } from './FrontierPictures';
+import { frontierApi } from '../clis/api';
+import type { FrontierImageResult } from '@moonpie/shared';
 
 export interface Estimate {
   text: string;
@@ -192,8 +195,18 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   // The picker shows only when the server lists a second engine (older servers list none: Klein alone).
   const caps = useQuery('studio-capabilities', (signal) => api.studio.capabilities({ signal }), { refreshMs: 30_000 });
   const listed = caps.data?.generators.find((g) => g.kind === 'image')?.engines ?? [];
-  const available = (Object.keys(IMAGE_ENGINES) as ImageEngineId[]).filter((k) => k === 'klein' || listed.some((e) => e.id === k));
-  const [engine, setEngine] = useState<ImageEngineId>('klein');
+  const local = (Object.keys(IMAGE_ENGINES) as ImageEngineId[]).filter((k) => k === 'klein' || listed.some((e) => e.id === k));
+  // ChatGPT Image (Codex) and Nano Banana (Antigravity) on the person's own subscriptions (docs/FRONTIER-CLIS.md).
+  const frontier = useFrontierEngines();
+  const available: (ImageEngineId | FrontierEngineId)[] = [...local, ...frontier];
+  const [choice, setChoice] = useState<ImageEngineId | FrontierEngineId>('klein');
+  const viaCli = isFrontierEngine(choice) ? choice : null;
+  const engine: ImageEngineId = viaCli ? 'klein' : (choice as ImageEngineId);
+  const setEngine = (e: ImageEngineId): void => setChoice(e);
+  const [cliBusy, setCliBusy] = useState(false);
+  const [cliError, setCliError] = useState<string | null>(null);
+  const [cliResults, setCliResults] = useState<FrontierImageResult[]>([]);
+  const engineInfo = (id: ImageEngineId | FrontierEngineId): { label: string; sub: string } => (isFrontierEngine(id) ? FRONTIER_ENGINES[id] : IMAGE_ENGINES[id]);
   const [mode, setMode] = useState<'generate' | 'cutout'>('generate');
   const [prompt, setPrompt] = useState('');
   const [preset, setPreset] = useState<PresetId>('square');
@@ -214,12 +227,44 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
   // Image LoRAs trained in the Training studio; a key without them (or an older server) simply shows no picker.
   const loras = useQuery('image-loras-usable', (signal) => api.training.imageLoras.usable({ signal }).catch(() => []), { refreshMs: 60_000 });
   const chosenLora = loras.data?.find((l) => l.id === lora) ?? null;
-  const canRef = IMAGE_ENGINES[engine].refs;
-  const pickEngine = (e: ImageEngineId) => {
+  const canRef = viaCli ? true : IMAGE_ENGINES[engine].refs;
+  const pickEngine = (e: ImageEngineId | FrontierEngineId) => {
     // Steps follow the engine's default unless they were changed by hand.
-    if (steps === IMAGE_ENGINES[engine].steps) setSteps(IMAGE_ENGINES[e].steps);
-    setEngine(e);
+    if (!isFrontierEngine(e) && steps === IMAGE_ENGINES[engine].steps) setSteps(IMAGE_ENGINES[e].steps);
+    setChoice(e);
+    setCliError(null);
     clear();
+  };
+
+  /** A reference picture as a data URL (a library picture is fetched with the page's credentials). */
+  const dataUrlOf = async (source: ImgSource): Promise<string | null> => {
+    if (source.dataUrl) return source.dataUrl;
+    if (!source.fullUrl) return null;
+    const res = await requestRaw('GET', source.fullUrl);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  };
+
+  const askCli = async (which: FrontierEngineId): Promise<void> => {
+    setCliBusy(true);
+    setCliError(null);
+    try {
+      const images = (await Promise.all(refs.map(dataUrlOf))).filter((x): x is string => Boolean(x));
+      const size = preset === 'portrait' || preset === 'landscape' ? preset : 'square';
+      const result = await frontierApi.images({ provider: FRONTIER_ENGINES[which].provider, prompt: prompt.trim(), images, count: variations, size, model: null });
+      setCliResults((r) => [result, ...r].slice(0, 6));
+      setTried(false);
+    } catch (e) {
+      setCliError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setCliBusy(false);
+    }
   };
 
   useHandoff(ctx.handoff, (h) => {
@@ -265,6 +310,10 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
       return;
     }
     if (!prompt.trim() || prompt.length > 8000) return;
+    if (viaCli) {
+      await askCli(viaCli);
+      return;
+    }
     const usable = canRef ? refs : [];
     const uploads = usable.flatMap((r) => (r.dataUrl ? [r.dataUrl] : []));
     const ids = usable.flatMap((r) => (r.jobId ? [r.jobId] : []));
@@ -296,28 +345,29 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
             <Field label={<Lbl icon={Cpu}>Model</Lbl>}>
               <div className="st-models" role="radiogroup" aria-label="Image model">
                 {available.map((m) => (
-                  <button key={m} type="button" role="radio" aria-checked={m === engine} className={`st-model st-model--logo${m === engine ? ' is-on' : ''}`} onClick={() => pickEngine(m)}>
-                    <GeneratorAvatar kind="image" id={m} name={IMAGE_ENGINES[m].label} size={28} kindBadge={false} className="st-model__logo" />
-                    <b>{IMAGE_ENGINES[m].label}</b>
-                    <small>{IMAGE_ENGINES[m].sub}</small>
-                    {m === engine && <motion.span layoutId="st-image-model-ring" className="st-shape__ring" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+                  <button key={m} type="button" role="radio" aria-checked={m === choice} className={`st-model st-model--logo${m === choice ? ' is-on' : ''}`} onClick={() => pickEngine(m)}>
+                    <GeneratorAvatar kind="image" id={m} name={engineInfo(m).label} size={28} kindBadge={false} className="st-model__logo" />
+                    <b>{engineInfo(m).label}</b>
+                    <small>{engineInfo(m).sub}</small>
+                    {m === choice && <motion.span layoutId="st-image-model-ring" className="st-shape__ring" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
                   </button>
                 ))}
               </div>
             </Field>
           )}
+          {viaCli && <FrontierNote engine={viaCli} />}
           <PromptField value={prompt} onChange={setPrompt} error={promptErr} placeholder="A ringed gas giant rising over a frozen moon, volumetric light" ideas={IMAGE_IDEAS} />
           <Field label={<Lbl icon={Proportions}>Size</Lbl>}>
             <ShapeTiles label="Size" value={preset} onChange={pick} options={SIZE_PRESETS.map((p) => ({ ...p, sub: p.w ? `${p.w}×${p.h}` : `${width}×${height}` }))} />
           </Field>
-          {preset === 'custom' && (
+          {preset === 'custom' && !viaCli && (
             <div className="st-pair">
               <NumberField label="Width" value={width} onChange={setWidth} min={256} max={1536} step={16} suffix="px" hint="Multiple of 16." />
               <NumberField label="Height" value={height} onChange={setHeight} min={256} max={1536} step={16} suffix="px" />
             </div>
           )}
-          {!compare.on && <VariationsField value={variations} onChange={setVariations} noun="image" />}
-          {compare.panel({ prompt, seed, noun: 'image' })}
+          {(!compare.on || viaCli) && <VariationsField value={variations} onChange={setVariations} noun="image" />}
+          {!viaCli && compare.panel({ prompt, seed, noun: 'image' })}
           {canRef ? (
             <Field label={<Lbl icon={ImagePlus}>Reference images</Lbl>} optional hint="Steer subject and style with up to four pictures." action={<CastPicker action="Put a character in the picture" onPick={(c) => setRefs((r) => withCast(r, c, 4))} />}>
               <ImageDrop value={refs} onChange={setRefs} max={4} gallery={ctx.library} compact prompt="Drop reference pictures" />
@@ -325,7 +375,7 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
           ) : (
             <p className="st-hint">{IMAGE_ENGINES[engine].label} makes pictures from text only: pick FLUX.2 Klein to edit or use reference pictures.</p>
           )}
-          {engine === 'klein' && Boolean(loras.data?.length) && (
+          {engine === 'klein' && !viaCli && Boolean(loras.data?.length) && (
             <Field
               label={<Lbl icon={Wand2}>LoRA</Lbl>}
               optional
@@ -335,6 +385,16 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
               {chosenLora && <Slider label="Strength" value={loraScale} onChange={setLoraScale} min={0} max={2} step={0.05} format={(v) => v.toFixed(2)} />}
             </Field>
           )}
+          {viaCli ? (
+            <div className="st-go">
+              {cliError && <Callout tone="danger" title={`${FRONTIER_ENGINES[viaCli].label} did not make it`} className="st-go__error">{cliError}</Callout>}
+              <div className="st-go__row">
+                <Button type="submit" variant="gold" size="lg" block loading={cliBusy} icon={<Sparkles size={17} />} className="st-go__btn">
+                  {variations > 1 ? `Ask ${FRONTIER_ENGINES[viaCli].label} for ${variations}` : `Ask ${FRONTIER_ENGINES[viaCli].label}`}
+                </Button>
+              </div>
+            </div>
+          ) : (<>
           <Disclosure summary={`${steps} steps · seed ${seed || 'random'}`}>
             <Slider label="Steps" value={steps} onChange={setSteps} min={1} max={12} format={(v) => `${v}`} />
             <p className="st-hint">{engine === 'zimage' ? 'Z-Image-Turbo is tuned for 8 steps; 4 is about twice as fast and looks nearly as good.' : 'The model is distilled: 4 steps is the sweet spot. More steps trade time for detail.'}</p>
@@ -343,6 +403,8 @@ export function ImageForm({ ctx }: { ctx: FormCtx }) {
           </Disclosure>
           <GenerateBar ctx={ctx} error={error} label={compare.on ? compare.label('image') : variations > 1 ? `Generate ${variations} images` : 'Generate image'} {...(compare.on ? { icon: compare.icon } : {})} estimate={ctx.estimate} />
           {compare.dialog}
+          </>)}
+          <FrontierResults results={cliResults} onReference={(dataUrl, name) => setRefs((r) => [...r, { key: `cli-${Date.now()}`, name, dataUrl }].slice(-4))} />
         </>
       ) : (
         <>

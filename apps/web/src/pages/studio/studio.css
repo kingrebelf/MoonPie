@@ -605,3 +605,10 @@ button.st-tab { border: 0; background: none; font: inherit; cursor: pointer; }
 .st-row-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .st-av-modes { display: flex; flex-direction: column; gap: 14px; }
 .st-av-tier { margin: 0; }
+
+/* Pictures from the frontier CLIs (FrontierPictures.tsx) */
+.st-frontier { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.st-frontier__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.st-frontier-pic { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-frontier-pic img, .st-frontier-pic__wait { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--mp-surface-inset); }
+.st-frontier-pic figcaption { display: flex; flex-wrap: wrap; gap: 4px; }
