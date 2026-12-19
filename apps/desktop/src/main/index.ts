@@ -31,6 +31,7 @@ import { SecretStore, type SecretBackend } from './secrets.js';
 import { admin, listModels, projects, serverOverview, serverSessions, testConnection, testVision } from './server-api.js';
 import { serverCapacity } from './teams.js';
 import { frontierAnswer, frontierApprovals } from './frontier.js';
+import { pcModels } from './frontier-local.js';
 import { MediaService, setModelLoadingReporter } from './media.js';
 import { VoiceIoService } from './voice-io.js';
 import { LiveService } from './live.js';
@@ -653,8 +654,11 @@ async function main(): Promise<void> {
     'servers.remove': ({ serverId }) => servers.remove(serverId),
     'servers.models': async ({ serverId }) => {
       const res = await listModels(serverAuth(serverId));
-      noteModels(res.models);
-      return res;
+      // Claude Code, Codex and Antigravity installed on this PC (main/frontier-local.ts).
+      const pc = await pcModels().catch(() => []);
+      const models = [...res.models, ...pc];
+      noteModels(models);
+      return { ...res, models };
     },
     'servers.testVision': async ({ serverId, model }) => {
       const res = await testVision(serverAuth(serverId), model);

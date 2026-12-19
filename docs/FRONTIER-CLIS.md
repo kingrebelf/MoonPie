@@ -106,6 +106,20 @@ terminals off with `frontier.terminal: false`.
   about these tools when it starts, so "have a local agent do the tests" or "ask Codex" just works.
 - API: `POST /v1/frontier/run` `{ agent: "claude" | "codex" | "gemini" | "<model id>", task, session?, mode? }`.
 
+## On your own PC (desktop app)
+
+The desktop app also runs the CLIs **installed on your own PC**, signed in as you normally are there. Each one shows
+in the model picker as **Claude Code (this PC)**, **Codex (this PC)** or **Antigravity (this PC)**, with the ids
+`pc:claude-code`, `pc:codex` and `pc:antigravity`, plus `pc:claude-code:<model>` for a model of its own. This way
+everyone who uses the app can bring their own subscription, and the server does not need the CLIs at all.
+
+- Pick one as the model of an ordinary session on a local folder. The CLI works in that folder.
+- Its approvals come to the app's own approvals inbox, like any agent's.
+- When the app has a server, the CLI also gets the server's MCP tools (run_local_agent, chat, the studios) through the
+  app's own key.
+- Not available for orchestrator sessions, swarms or remote folders. Antigravity does not run in scheduled tasks.
+- File undo comes from the CLI itself. Moon-Pie's "Revert this turn" does not cover these sessions.
+
 ## Sessions and processes
 
 Every chat, agent, Live call, sub-agent task and picture request has a CLI session, listed on the CLIs page. Its
