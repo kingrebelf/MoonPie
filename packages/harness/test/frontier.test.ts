@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { FrontierAgent, frontierSessionOf, type FrontierAgentConfig } from '../s
 import { ClaudeCodeDriver } from '../src/frontier/claude.js';
 import { CodexDriver } from '../src/frontier/codex.js';
 import { frontierContext } from '../src/frontier/context.js';
-import { frontierSignIn } from '../src/frontier/detect.js';
+import { frontierModels, frontierSignIn, parseAgyModels } from '../src/frontier/detect.js';
 import type { FrontierEvent, FrontierProvider } from '../src/frontier/types.js';
 import { resumeCommand } from '../src/frontier/types.js';
 
@@ -200,5 +200,19 @@ describe('frontier helpers', () => {
     expect(await frontierSignIn('gemini', agy, { ...process.env, HOME: dir })).toEqual({ state: 'signed_out', detail: 'Not signed in' });
     writeFileSync(nodePath.join(dir, 'signed'), '');
     expect(await frontierSignIn('gemini', agy, { ...process.env, HOME: dir })).toEqual({ state: 'signed_in', detail: 'Signed in as ben' });
+  });
+
+  it('lists each CLI\'s own models', async () => {
+    const dir = mkdtempSync(nodePath.join(tmpdir(), 'cli-models-'));
+    expect((await frontierModels('claude', '/x/claude', { HOME: dir })).map((m) => m.id)).toEqual(['opus', 'fable', 'sonnet', 'haiku']);
+    mkdirSync(nodePath.join(dir, '.codex'));
+    writeFileSync(nodePath.join(dir, '.codex', 'models_cache.json'), JSON.stringify({ models: [
+      { slug: 'gpt-b', display_name: 'GPT-B', visibility: 'list', priority: 2 },
+      { slug: 'hidden', display_name: 'Hidden', visibility: 'hide', priority: 1 },
+      { slug: 'gpt-a', display_name: 'GPT-A', visibility: 'list', priority: 1, description: 'Fast' },
+    ] }));
+    expect(await frontierModels('codex', '/x/codex', { HOME: dir })).toEqual([{ id: 'gpt-a', label: 'GPT-A', description: 'Fast' }, { id: 'gpt-b', label: 'GPT-B' }]);
+    expect(await frontierModels('codex', '/x/codex', { HOME: dir, CODEX_HOME: nodePath.join(dir, 'none') })).toEqual([]);
+    expect(parseAgyModels('Fetching available models...\n  gemini-3.5-pro - Most capable\n* gemini-3.5-flash (default)\nW1219 12:00:00.1 x.go:1] noise\n').map((m) => m.id)).toEqual(['gemini-3.5-pro', 'gemini-3.5-flash']);
   });
 });

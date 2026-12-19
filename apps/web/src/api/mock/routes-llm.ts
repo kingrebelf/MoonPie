@@ -148,7 +148,7 @@ export function registerLlm(router: Router, _world: unknown, flags: MockFlags): 
     setTimeout(visit, 1500);
   }
 
-  router.get('/v1/models', () => json({ object: 'list', data: LLM_DEFS.map(info) }));
+  router.get('/v1/models', () => json({ object: 'list', data: [...LLM_DEFS.map(info), ...FRONTIER_MODELS] }));
   router.get('/v1/models/:id', (ctx) => {
     const d = LLM_DEFS.find((m) => m.id === ctx.params['id'] || m.aliases.includes(ctx.params['id'] ?? ''));
     return d ? json(info(d)) : json({ error: { message: `no model named "${ctx.params['id'] ?? ''}"`, type: 'not_found_error', param: 'model', code: 'model_not_found' } }, 404);
@@ -558,3 +558,19 @@ export function registerLlm(router: Router, _world: unknown, flags: MockFlags): 
     return json(body);
   });
 }
+
+/** The frontier CLIs as the real server lists them for an admin (docs/FRONTIER-CLIS.md). */
+const frontierModel = (provider: string, group: string, base: string, context: number, model: string | null, label: string, description?: string): LlmModelInfo => ({
+  id: model ? `${base}:${model}` : base, object: 'model', created: 0, owned_by: 'frontier', aliases: [],
+  label: model ? `${group} · ${label}` : group, engine: 'frontier-cli', context_length: context, max_context_length: context,
+  capabilities: { chat: true, embeddings: false, vision: true },
+  frontier: { provider, group, model, model_label: label, ...(description ? { description } : {}), version: '1.0.0', policy: null },
+});
+const FRONTIER_MODELS: LlmModelInfo[] = [
+  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, null, 'Its default model'),
+  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, 'opus', 'Opus', 'The most capable model for hard work'),
+  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, 'sonnet', 'Sonnet', 'Fast and capable for everyday work'),
+  frontierModel('codex', 'Codex', 'codex', 272_000, null, 'Its default model'),
+  frontierModel('codex', 'Codex', 'codex', 272_000, 'gpt-6-luna', 'GPT-6-Luna', 'Fast and affordable model for easier tasks.'),
+  frontierModel('gemini', 'Gemini (Antigravity)', 'antigravity', 1_000_000, null, 'Its default model'),
+];

@@ -23,10 +23,14 @@ export const FAMILY_MAKERS: Readonly<Record<string, string>> = {
   smollm: 'HuggingFaceTB',
   falcon: 'tiiuae',
   nemotron: 'nvidia',
+  // The frontier CLIs (docs/FRONTIER-CLIS.md). Claude Code and Gemini draw their own marks (BRAND_MARKS in
+  // @moonpie/ui's model-logo); Codex shows OpenAI's logo.
+  codex: 'openai',
 };
 
 /** Name patterns of the families above, first match wins (the server's `familyOf` and the chat model picker). */
 const FAMILY_PATTERNS: readonly [RegExp, string][] = [
+  [/claude/, 'claude'], [/codex/, 'codex'], [/gemini|antigravity/, 'gemini'],
   [/qwen|qwq/, 'qwen'], [/llama/, 'llama'], [/gemma/, 'gemma'], [/mistral|mixtral|devstral|magistral|ministral/, 'mistral'], [/phi-?\d/, 'phi'],
   [/deepseek/, 'deepseek'], [/gpt-oss|gptoss/, 'gpt-oss'], [/glm/, 'glm'], [/granite/, 'granite'], [/kimi/, 'kimi'], [/minimax/, 'minimax'],
   [/olmo/, 'olmo'], [/hermes/, 'hermes'], [/command|cohere|aya/, 'cohere'], [/smollm/, 'smollm'], [/falcon/, 'falcon'], [/nemotron/, 'nemotron'],

@@ -300,6 +300,8 @@
 }
 .mp-model-logo__img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; animation: mp-model-logo-in 0.2s ease-out; }
 .mp-model-logo__mark { line-height: 1; }
+/* A mark drawn here (Claude, Gemini): on the light plate, like a fetched logo. */
+.mp-model-logo__brand { width: 62%; height: 62%; display: block; }
 /* The uploader, small in the corner. */
 .mp-model-logo__by {
   position: absolute; right: -4px; bottom: -4px; border-radius: 32%; object-fit: cover;

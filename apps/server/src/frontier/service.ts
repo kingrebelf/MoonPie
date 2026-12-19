@@ -7,11 +7,13 @@ import {
   FrontierAgent,
   findFrontierBinary,
   frontierContext,
+  frontierModels,
   frontierSignIn,
   frontierVersion,
   resumeCommand,
   loginCommand,
   type FrontierEvent,
+  type FrontierModelChoice,
   type FrontierProvider,
   type HarnessEvent,
   type PermissionMode,
@@ -169,6 +171,8 @@ export class FrontierService implements VirtualLlm {
   private readonly approvalWaiters = new Set<() => void>();
   private readonly detected = new Map<FrontierProviderId, Detected>();
   private readonly signIns = new Map<string, { state: FrontierSignInState; detail: string; at: number }>();
+  /** Each account's models per CLI, as the CLI lists them (account id|provider). */
+  private readonly choices = new Map<string, { models: FrontierModelChoice[]; at: number; pending: boolean }>();
   private readonly terminals = new Map<string, { terminal: Terminal; account: string; provider: FrontierProviderId; action: string; session: string | null }>();
   private readonly files = new Map<string, { account: string; path: string; mime: string }>();
   private reaper: NodeJS.Timeout | null = null;
@@ -301,9 +305,36 @@ export class FrontierService implements VirtualLlm {
     return result;
   }
 
-  private modelsOf(provider: FrontierProviderId, cfg: FrontierConfig): string[] {
+  /**
+   * The CLI's own models this account can pick: what the CLI lists (refreshed in the background every 10 minutes, and
+   * after a sign-in), then the owner's extra names from `frontier.<cli>.models`.
+   */
+  private choicesOf(account: FrontierAccount | null, provider: FrontierProviderId, binary: string | null): FrontierModelChoice[] {
+    const cfg = this.cfg();
+    const listed: FrontierModelChoice[] = [];
+    if (account && binary) {
+      const key = `${account.id}|${provider}`;
+      const cached = this.choices.get(key);
+      if (!cached || (!cached.pending && Date.now() - cached.at > 10 * 60_000)) {
+        const entry = { models: cached?.models ?? [], at: Date.now(), pending: true };
+        this.choices.set(key, entry);
+        const env = { ...process.env, ...this.envFor(account, binary) } as NodeJS.ProcessEnv;
+        for (const [name, value] of Object.entries(this.envFor(account, binary))) if (value === undefined) delete env[name];
+        void frontierModels(provider, binary, env)
+          .then((models) => { entry.models = models; })
+          .catch(() => undefined)
+          .finally(() => { entry.pending = false; entry.at = Date.now(); });
+      }
+      listed.push(...(this.choices.get(key)?.models ?? []));
+    }
+    for (const name of cfg[provider].models) if (!listed.some((m) => m.id === name)) listed.push({ id: name, label: name });
+    return listed;
+  }
+
+  private modelsOf(provider: FrontierProviderId, cfg: FrontierConfig, account: FrontierAccount | null = null, binary: string | null = null): string[] {
     const id = FRONTIER_MODEL_IDS[provider];
-    return [id, ...cfg[provider].models.map((name) => `${id}:${name}`)];
+    void cfg;
+    return [id, ...this.choicesOf(account, provider, binary).map((m) => `${id}:${m.id}`)];
   }
 
   async status(principal: Principal, refresh = false): Promise<FrontierStatus> {
@@ -323,7 +354,7 @@ export class FrontierService implements VirtualLlm {
         version: found.version,
         sign_in: sign.state,
         sign_in_detail: sign.detail,
-        models: this.modelsOf(provider, cfg),
+        models: this.modelsOf(provider, cfg, account, found.binary),
         policy: POLICY[provider](cfg),
         install_hint: INSTALL_HINTS[provider],
         images: provider !== 'claude',
@@ -349,20 +380,38 @@ export class FrontierService implements VirtualLlm {
       if (!cfg[provider].enabled) continue;
       const found = this.detectedNow(provider);
       if (!found?.binary) continue;
-      for (const id of this.modelsOf(provider, cfg)) {
-        const variant = id.includes(':') ? id.slice(id.indexOf(':') + 1) : null;
+      let account: FrontierAccount | null = null;
+      try {
+        account = this.accountOf(principal);
+      } catch {
+        account = null;
+      }
+      const base = FRONTIER_MODEL_IDS[provider];
+      const entries: { id: string; choice: FrontierModelChoice | null }[] = [
+        { id: base, choice: null },
+        ...this.choicesOf(account, provider, found.binary).map((choice) => ({ id: `${base}:${choice.id}`, choice })),
+      ];
+      for (const { id, choice } of entries) {
         out.push({
           id,
           object: 'model',
           created: 0,
           owned_by: 'frontier',
           aliases: [],
-          label: `${FRONTIER_PROVIDER_LABELS[provider]}${variant ? ` · ${variant}` : ''}`,
+          label: `${FRONTIER_PROVIDER_LABELS[provider]}${choice ? ` · ${choice.label}` : ''}`,
           engine: 'frontier-cli',
           context_length: provider === 'claude' ? 200_000 : provider === 'codex' ? 272_000 : 1_000_000,
           max_context_length: provider === 'claude' ? 200_000 : provider === 'codex' ? 272_000 : 1_000_000,
           capabilities: { chat: true, embeddings: false, vision: true },
-          frontier: { provider, version: found.version, policy: POLICY[provider](cfg) },
+          frontier: {
+            provider,
+            group: FRONTIER_PROVIDER_LABELS[provider],
+            model: choice ? choice.id : null,
+            model_label: choice ? choice.label : cfg[provider].default_model ? cfg[provider].default_model : 'Its default model',
+            ...(choice?.description ? { description: choice.description } : {}),
+            version: found.version,
+            policy: POLICY[provider](cfg),
+          },
         });
       }
     }
@@ -1000,6 +1049,7 @@ export class FrontierService implements VirtualLlm {
       onExit: () => {
         if (session) session.inTerminal = false;
         this.signIns.delete(`${account.id}|${input.provider}`);
+        this.choices.delete(`${account.id}|${input.provider}`);
         setTimeout(() => this.terminals.delete(terminal.id), 10 * 60_000).unref();
       },
     });
