@@ -15,7 +15,7 @@ const FIXTURES = resolve(__dirname, '../../../../packages/harness/test/fixtures/
 /** A launcher for a stand-in: answers `--version` and `login status` like the real program, runs the fake otherwise. */
 function launcher(dir: string, name: string, fake: string): string {
   const path = join(dir, name);
-  writeFileSync(path, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "${name} 9.9.9-test"; exit 0; fi\nif [ "$1" = "login" ]; then echo "Logged in using ChatGPT"; exit 0; fi\nexec "${process.execPath}" "${join(FIXTURES, fake)}" "$@"\n`);
+  writeFileSync(path, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "${name} 9.9.9-test"; exit 0; fi\nif [ "$1" = "login" ]; then echo "Logged in using ChatGPT"; exit 0; fi\nif [ "$1" = "auth" ]; then if [ -f "$CLAUDE_CONFIG_DIR/.credentials.json" ]; then echo '{"loggedIn": true, "authMethod": "claude.ai"}'; exit 0; fi; echo '{"loggedIn": false}'; exit 1; fi\nexec "${process.execPath}" "${join(FIXTURES, fake)}" "$@"\n`);
   chmodSync(path, 0o755);
   return path;
 }
