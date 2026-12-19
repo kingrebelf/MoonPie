@@ -30,6 +30,7 @@ import { Runtime } from './runtime.js';
 import { SecretStore, type SecretBackend } from './secrets.js';
 import { admin, listModels, projects, serverOverview, serverSessions, testConnection, testVision } from './server-api.js';
 import { serverCapacity } from './teams.js';
+import { frontierAnswer, frontierApprovals } from './frontier.js';
 import { MediaService, setModelLoadingReporter } from './media.js';
 import { VoiceIoService } from './voice-io.js';
 import { LiveService } from './live.js';
@@ -750,6 +751,8 @@ async function main(): Promise<void> {
     'sessions.messageWorker': ({ sessionId, workerId, text }) => sessions.messageWorker(sessionId, workerId, text),
     'sessions.stopTeam': ({ sessionId }) => sessions.stopTeam(sessionId),
     'server.capacity': ({ serverId }) => serverCapacity(servers.auth(serverId ?? settings.value.activeServerId)),
+    'frontier.approvals': ({ since, wait }) => frontierApprovals(servers.auth(settings.value.activeServerId), since, wait),
+    'frontier.answer': ({ id, decision, feedback }) => frontierAnswer(servers.auth(settings.value.activeServerId), id, decision, feedback),
     'sessions.permission': ({ sessionId, requestId, response }) => {
       approvals.noteScope(`s:${sessionId}:${requestId}`, response.scope);
       return sessions.resolvePermission(sessionId, requestId, response);

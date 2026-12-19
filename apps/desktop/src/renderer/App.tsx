@@ -30,6 +30,7 @@ import { apiExplorerUrl, modelsPageUrl } from '../shared/server-links';
 import { call, platform } from './lib/ipc';
 import { activeServer, useApp, type Route } from './lib/store';
 import { ApprovalsDrawer } from './components/Approvals';
+import { FrontierApprovals } from './components/FrontierApprovals';
 import { UpdateBanner } from './components/UpdateBanner';
 import { WindowControls } from './components/WindowControls';
 import { ModelLoadingPill } from './components/ModelLoading';
@@ -399,6 +400,7 @@ export default function App() {
             </main>
           </div>
           <ApprovalsDrawer />
+          <FrontierApprovals />
           <Palette />
           <UpdateBanner />
           <ModelLoadingPill />
