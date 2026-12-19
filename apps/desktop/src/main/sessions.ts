@@ -44,6 +44,7 @@ import { REMOTE_BUSY_STATES, clientFor, serverSessions, type RemoteSessionHandle
 import { fitImages } from './server-projects.js';
 import { endIncognito, incognitoAuth, IncognitoArea } from './incognito.js';
 import type { Servers } from './servers.js';
+import { createPcAgent, parsePcModel } from './frontier-local.js';
 import { effectiveSwarmMode, ownerParallel, serverCapacity, workerConfigOf, type TeamHandle } from './teams.js';
 import { scheduledAgentConfig, type ScheduledAgentOptions } from './schedules-exec.js';
 import { SessionVersionStore, type EditableSession } from './branches.js';
@@ -441,6 +442,34 @@ export class SessionManager {
           handle = await this.store.create({ id: m.id, cwd: lease.env.cwd, envId: lease.env.id, model: m.model, title: m.title });
         }
         e.hasHarnessFile = !m.incognito;
+        // A frontier CLI on this PC as the model (main/frontier-local.ts): the CLI is the agent loop.
+        if (parsePcModel(m.model)) {
+          if (m.kind === 'orchestrator') throw new AppError('invalid_request', 'A CLI on this PC cannot coordinate an orchestrator session; pick it for an ordinary session.');
+          if (lease.env.kind !== 'local') throw new AppError('invalid_request', 'A CLI on this PC works in a folder on this PC: pick a local folder for the session.');
+          let pc;
+          try {
+            pc = await createPcAgent({
+              model: m.model,
+              cwd: lease.env.cwd,
+              permissionMode: m.permissionMode,
+              session: handle,
+              ...(initialMessages ? { initialMessages } : {}),
+              ...(initialTodos ? { initialTodos } : {}),
+              onEvent: (event) => this.onEvent(e, event),
+              server: m.serverId || this.ctx.settings.value.activeServerId ? this.servers.auth(m.serverId) : null,
+              unattended: !!m.scheduled,
+            });
+          } catch (err) {
+            throw new AppError('invalid_request', err instanceof Error ? err.message : String(err));
+          }
+          e.controller = null;
+          e.lease = lease;
+          // It has the parts of Agent's interface sessions use (run, steer, abort, permissions, transcript, usage).
+          e.agent = pc as unknown as Agent;
+          e.carry = null;
+          e.usageBase = m.usage;
+          return e.agent;
+        }
         e.controller = m.computerUse ? this.computer.create(m.id) : null;
         const config = scheduledAgentConfig(await this.runtime.config({ serverId: m.serverId, model: m.model, env: lease.env, spec: m.env, mode: m.permissionMode, modeNow: () => e.meta.permissionMode, computer: e.controller, incognito: m.incognito ?? null, sessionId: m.id, instructions: m.instructions ?? null, sampling: m.sampling ?? null }), m.scheduled);
         if (m.kind === 'orchestrator') {
@@ -816,7 +845,7 @@ export class SessionManager {
       throw err;
     }
     if (e.controller) this.computer.setActive(id, true);
-    const swarmMode = e.meta.kind === 'orchestrator' ? 'off' : effectiveSwarmMode(e.meta, this.ctx.settings.value);
+    const swarmMode = e.meta.kind === 'orchestrator' || parsePcModel(e.meta.model) ? 'off' : effectiveSwarmMode(e.meta, this.ctx.settings.value);
     const orchestrator = e.orchestrator;
     if (orchestrator) {
       e.team = {
@@ -1039,6 +1068,7 @@ export class SessionManager {
     }
     if (e.meta.incognito) throw new AppError('incognito_unavailable', 'An incognito session keeps no copies of files, so its changes cannot be reverted.');
     if (e.running) throw new AppError('busy', 'Wait for the agent to finish, or stop it, before reverting its changes.');
+    if (parsePcModel(e.meta.model)) throw new AppError('revert_failed', 'A CLI on this PC keeps its own undo: open the CLI in its folder to undo its changes.');
     const agent = await this.ensureAgent(e);
     let report;
     try {
