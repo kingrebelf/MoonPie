@@ -5,7 +5,7 @@
  * app's own approvals inbox, like any agent's. Nothing goes through the server, except that the CLI gets the
  * server's MCP tools (local agents and models, the studios) when the app has a server.
  */
-import { FRONTIER_LABELS, FrontierAgent, findFrontierBinary, frontierContext, frontierVersion, type FrontierProvider, type HarnessEventListener, type PermissionMode, type SessionHandle, type TodoItem, type TranscriptMessage } from '@moonpie/harness';
+import { FRONTIER_LABELS, FrontierAgent, findFrontierBinary, frontierContext, frontierModels, frontierVersion, type FrontierModelChoice, type FrontierProvider, type HarnessEventListener, type PermissionMode, type SessionHandle, type TodoItem, type TranscriptMessage } from '@moonpie/harness';
 import type { ModelInfo } from '../shared/types.js';
 import type { ServerAuth } from './server-api.js';
 
@@ -47,16 +47,31 @@ export async function detectPcClis(force = false): Promise<Partial<Record<Fronti
   return cache?.found ?? {};
 }
 
-/** Model entries for the CLIs installed on this PC. */
+const choiceCache = new Map<FrontierProvider, { at: number; models: FrontierModelChoice[] }>();
+
+/** The CLI's own models (its list, cached for 10 minutes; an empty list when it does not say). */
+async function choicesOf(provider: FrontierProvider, binary: string): Promise<FrontierModelChoice[]> {
+  const hit = choiceCache.get(provider);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.models;
+  const models = await frontierModels(provider, binary).catch(() => []);
+  choiceCache.set(provider, { at: Date.now(), models });
+  return models;
+}
+
+/** Model entries for the CLIs installed on this PC: each CLI's plain entry, then its own models, under its heading. */
 export async function pcModels(): Promise<ModelInfo[]> {
   const found = await detectPcClis();
-  return (Object.keys(found) as FrontierProvider[]).map((provider) => ({
-    id: `${PC_PREFIX}${MODEL_OF[provider]}`,
-    label: `${FRONTIER_LABELS[provider]} (this PC)`,
-    vision: true,
-    contextWindow: CONTEXT[provider],
-    engine: 'cli-on-this-pc',
-  }));
+  const out: ModelInfo[] = [];
+  for (const provider of Object.keys(found) as FrontierProvider[]) {
+    const group = `${FRONTIER_LABELS[provider]} (this PC)`;
+    const base = `${PC_PREFIX}${MODEL_OF[provider]}`;
+    const common = { vision: true, contextWindow: CONTEXT[provider], engine: 'cli-on-this-pc', group };
+    out.push({ id: base, label: group, choice: null, ...common });
+    for (const choice of await choicesOf(provider, found[provider]!.binary)) {
+      out.push({ id: `${base}:${choice.id}`, label: `${group} · ${choice.label}`, choice: choice.label, description: choice.description ?? null, ...common });
+    }
+  }
+  return out;
 }
 
 export interface PcAgentOptions {

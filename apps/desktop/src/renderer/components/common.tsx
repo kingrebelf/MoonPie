@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DependencyList, type ReactNode } from 'react';
 import { Check, ClipboardList, Cloud, Container, EyeOff, FolderOpen, Hand, Laptop, Server, ShieldAlert, ShieldCheck, Zap } from 'lucide-react';
-import { Button, Callout, Checkbox, Dialog, IconTile, Input, type MenuEntry, type ToneValue } from '@moonpie/ui';
+import { Button, Callout, Checkbox, Dialog, IconTile, Input, ModelLogo, type MenuEntry, type ModelLogoLoader, type ToneValue } from '@moonpie/ui';
+import { FAMILY_MAKERS, familyOfName } from '@moonpie/shared';
 import { MODEL_PRESETS, PERMISSION_MODES, modelLabel, type EnvSpec, type ModelInfo, type PermissionMode, type Settings } from '../../shared/types';
 import { call, errorMessage } from '../lib/ipc';
 import { useApp } from '../lib/store';
@@ -77,7 +78,19 @@ export function useNow(ms = 1000, active = true): number {
 const modelCache = new Map<string, { at: number; models: ModelInfo[] }>();
 
 /** Models offered by a server (cached for a minute), with the two presets always present. */
-export function useModels(serverId: string | null | undefined): { id: string; label: string; blurb: string; vision: boolean | null; engine: string | null }[] {
+export interface ModelChoice {
+  id: string;
+  label: string;
+  blurb: string;
+  vision: boolean | null;
+  engine: string | null;
+  /** A frontier CLI's heading ("Claude Code", "Codex (this PC)"); null for the server's own models. */
+  group?: string | null;
+  /** The CLI's own model ("Opus"); null: the CLI's default. */
+  choice?: string | null;
+}
+
+export function useModels(serverId: string | null | undefined): ModelChoice[] {
   const [models, setModels] = useState<ModelInfo[]>(() => (serverId ? (modelCache.get(serverId)?.models ?? []) : []));
   useEffect(() => {
     if (!serverId) return;
@@ -98,11 +111,16 @@ export function useModels(serverId: string | null | undefined): { id: string; la
       live = false;
     };
   }, [serverId]);
-  const out = MODEL_PRESETS.map((p) => {
+  const out: ModelChoice[] = MODEL_PRESETS.map((p) => {
     const m = models.find((x) => x.id === p.id);
     return { ...p, vision: m?.vision ?? null, engine: m?.engine ?? null };
   });
-  for (const m of models) if (!out.some((o) => o.id === m.id)) out.push({ id: m.id, label: m.id, blurb: 'Offered by this server.', vision: m.vision, engine: m.engine ?? null });
+  for (const m of models) {
+    if (out.some((o) => o.id === m.id)) continue;
+    if (m.group) {
+      out.push({ id: m.id, label: m.label, blurb: m.description ?? (m.choice ? `${m.group} with ${m.choice}.` : `${m.group}: its default model, on your own subscription.`), vision: m.vision, engine: m.engine ?? null, group: m.group, choice: m.choice ?? null });
+    } else out.push({ id: m.id, label: m.id, blurb: 'Offered by this server.', vision: m.vision, engine: m.engine ?? null });
+  }
   return out;
 }
 
@@ -330,19 +348,48 @@ export function modeMenuItems(value: PermissionMode, onPick: (mode: PermissionMo
 }
 
 /** The server's models (and the current one) as menu items. */
-export function modelMenuItems(models: ReturnType<typeof useModels>, value: string, onPick: (model: string) => void): MenuEntry[] {
-  const list = models.some((m) => m.id === value) ? models : [...models, { id: value, label: value, blurb: 'Current model.', vision: null, engine: null }];
-  return [
-    { heading: 'Model' },
-    ...list.map((m) => ({
+/**
+ * The model menu: the server's own models under "Model", then each frontier CLI under its own heading (its plain
+ * entry, then its own models), each with its maker's logo.
+ */
+export function modelMenuItems(models: ReturnType<typeof useModels>, value: string, onPick: (model: string) => void, serverId?: string | null): MenuEntry[] {
+  const list: ModelChoice[] = models.some((m) => m.id === value) ? models : [...models, { id: value, label: value, blurb: 'Current model.', vision: null, engine: null }];
+  const item = (m: ModelChoice): MenuEntry => {
+    const family = familyOfName(m.id, m.label);
+    return {
       id: m.id,
-      label: m.label,
-      detail: `${m.label === m.id ? m.blurb : m.id}${m.vision === true ? ' · sees images' : ''}`,
+      label: m.group ? (m.choice ?? m.group) : m.label,
+      icon: <ModelLogo family={family} name={m.label} maker={FAMILY_MAKERS[family] ?? null} size={m.group && m.choice ? 16 : 20} {...(serverId ? { load: logoLoaderFor(serverId) } : {})} />,
+      detail: m.group ? `${m.blurb}${m.choice ? '' : ` · ${m.id}`}` : `${m.label === m.id ? m.blurb : m.id}${m.vision === true ? ' · sees images' : ''}`,
       checked: value === m.id,
       testId: `model-${m.id}`,
       onSelect: () => onPick(m.id),
-    })),
-  ];
+    };
+  };
+  const groups = new Map<string, ModelChoice[]>();
+  for (const m of list) if (m.group) groups.set(m.group, [...(groups.get(m.group) ?? []), m]);
+  const out: MenuEntry[] = [{ heading: groups.size ? 'On the server' : 'Model' }, ...list.filter((m) => !m.group).map(item)];
+  for (const [heading, entries] of groups) {
+    out.push({ heading }, ...[...entries].sort((a, b) => Number(!!a.choice) - Number(!!b.choice)).map(item));
+  }
+  return out;
+}
+
+/** One logo loader per server, for the window's life: main asks the server, which fetches and caches from Hugging Face. */
+const logoLoaders = new Map<string, ModelLogoLoader>();
+function logoLoaderFor(serverId: string): ModelLogoLoader {
+  let load = logoLoaders.get(serverId);
+  if (!load) {
+    load = (name) => call('models.hub.avatar', { serverId, name });
+    logoLoaders.set(serverId, load);
+  }
+  return load;
+}
+
+/** A model's name for chips and titles: a CLI entry's own label ("Claude Code · Opus"), else the preset or the id. */
+export function modelName(models: readonly ModelChoice[], id: string): string {
+  const m = models.find((x) => x.id === id);
+  return m?.group ? m.label : modelLabel(id);
 }
 
 export { modelLabel };

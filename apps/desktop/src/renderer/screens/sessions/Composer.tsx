@@ -6,7 +6,7 @@ import { modeLabel, modelLabel, type Attachment, type EnvSpec, type PermissionMo
 import { composerDrafts } from './drafts';
 import { call } from '../../lib/ipc';
 import { useApp } from '../../lib/store';
-import { BypassConfirm, MODE_ICONS, envIcon, modeMenuItems, modelMenuItems, modeTone, useModels } from '../../components/common';
+import { BypassConfirm, MODE_ICONS, envIcon, modeMenuItems, modelMenuItems, modelName, modeTone, useModels } from '../../components/common';
 import { EnvPicker } from '../../components/EnvPicker';
 import { MediaChipRow } from './MediaCards';
 import { handleMediaDrop, useComposerInserts } from '../studio/bus';
@@ -340,8 +340,8 @@ export function Composer(props: ComposerProps) {
             label="Model"
             align="start"
             tooltip={running ? 'The model can change once the agent is idle' : 'Model for this session'}
-            items={modelMenuItems(models, props.model, props.onModel)}
-            trigger={chipButton({ icon: null, label: modelLabel(props.model), testId: 'composer-model', disabled: running || props.remote })}
+            items={modelMenuItems(models, props.model, props.onModel, props.serverId)}
+            trigger={chipButton({ icon: null, label: modelName(models, props.model), testId: 'composer-model', disabled: running || props.remote })}
           />
           <Menu
             label="Permission mode"
