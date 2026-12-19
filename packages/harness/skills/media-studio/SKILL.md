@@ -31,6 +31,8 @@ one line, and offer the faster or better option.
   but doing it lets you check the cut-out). Export extra formats only if asked (`formats`).
 - **Game-ready prop with sound** ("a crate with a matching sound"): the 3D chain above,
   then `generate_sound` describing the material and action ("wooden crate thud, short").
+- **Bigger picture / 4K-8K texture**: `upscale_image` with `scale` 2, 4 or 8 (long side up to 8192 px). For many
+  files, give each one an `output` path (e.g. next to the source in an `8k/` folder) and go one by one.
 - **Edit**: `edit_image` with the path of the picture; describe what changes and what stays.
 - **Animate a picture**: `generate_video` with `image` = the picture (start frame).
 - **Clip with sound**: `generate_video`, then `generate_sound` with seconds = the clip length.

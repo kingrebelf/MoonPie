@@ -1,4 +1,4 @@
-import { AudioWaveform, Box, Clapperboard, ImagePlus, LayoutGrid, LibraryBig, MicVocal, Music, Scissors, Sparkles, Speech, WandSparkles, type LucideIcon } from 'lucide-react';
+import { AudioWaveform, Box, Clapperboard, ImagePlus, LayoutGrid, LibraryBig, Maximize2, MicVocal, Music, Scissors, Sparkles, Speech, WandSparkles, type LucideIcon } from 'lucide-react';
 
 /** A picture for each media tool, so a transcript shows at a glance what an agent made. */
 const ICONS: Record<string, LucideIcon> = {
@@ -6,6 +6,7 @@ const ICONS: Record<string, LucideIcon> = {
   generate_image: ImagePlus,
   edit_image: WandSparkles,
   remove_background: Scissors,
+  upscale_image: Maximize2,
   image_to_3d: Box,
   generate_sound: AudioWaveform,
   generate_music: Music,

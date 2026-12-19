@@ -72,9 +72,11 @@ export function unifiedRoutes(api: Api, only: Studio | null = null, profiles: re
   }, create);
   add('POST', '/v1/images/upscale', ['images'], (rc, who) => {
     const input = body(rc);
-    if (typeof input.image_id !== 'string') throw new ApiError(422, 'invalid_request', 'image_id is required');
-    return api.created(rc, null, [api.gen.upscale(api.caller(rc, who), api.job(who, input.image_id, ['image', 'cutout'], 'Unknown image id'), input)]);
-  }, { generation: true });
+    const upload = input.image ?? input.image_base64;
+    if (typeof input.image_id !== 'string' && upload === undefined) throw new ApiError(422, 'invalid_request', 'image_id (a library image) or image (an uploaded picture) is required');
+    const source = typeof input.image_id === 'string' ? api.job(who, input.image_id, ['image', 'cutout'], 'Unknown image id') : { image: upload };
+    return api.created(rc, null, [api.gen.upscale(api.caller(rc, who), source, input)]);
+  }, create);
   add('POST', '/v1/assets', ['3d'], (rc, who) => api.assetsCreate(rc, who, null), create);
   add('POST', '/v1/sounds', ['sound'], (rc, who) => api.created(rc, null, api.gen.sounds(api.caller(rc, who), body(rc))), { generation: true });
   add('POST', '/v1/music', ['sound'], (rc, who) => api.created(rc, null, api.music(rc, who)), create);

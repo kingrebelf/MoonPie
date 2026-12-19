@@ -19,6 +19,7 @@ export interface HttpMediaProviderOptions {
 const CREATE_PATH: Record<MediaJobKind, string> = {
   image: '/v1/images/generations',
   cutout: '/v1/images/cutout',
+  upscale: '/v1/images/upscale',
   '3d': '/v1/assets',
   sound: '/v1/sounds',
   music: '/v1/music',
