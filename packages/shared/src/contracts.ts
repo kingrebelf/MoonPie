@@ -10,7 +10,7 @@ import type { QueueSnapshot, ReplicaSnapshot } from './queue.js';
 // ---- Section 8: GPU scheduler (the pool) ----------------------------------------------------------------------
 
 /** `decisions`: an always-on service the pool owns and moves between GPUs (the OpenJev decision server). */
-export type PoolModelKind = 'llm' | 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'train' | 'decisions' | 'external';
+export type PoolModelKind = 'llm' | 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'train' | 'render' | 'decisions' | 'external';
 
 export interface PoolModelSpawn {
   cmd: string;
@@ -194,7 +194,7 @@ export interface PoolSwitch {
 // ---- Section 9: generator jobs --------------------------------------------------------------------------------
 
 /** `train`: a training run of the Training studio (docs/TRAINING.md), and its helper jobs (dataset import, export, samples). */
-export type JobKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'train';
+export type JobKind = 'image' | 'cutout' | '3d' | 'sound' | 'music' | 'video' | 'avatar' | 'voice' | 'train' | 'render';
 export const JOB_ID_PREFIX: Record<JobKind, string> = {
   image: 'img_',
   cutout: 'img_',
@@ -205,6 +205,7 @@ export const JOB_ID_PREFIX: Record<JobKind, string> = {
   avatar: 'avt_',
   voice: 'tts_',
   train: 'tr_',
+  render: 'rnd_',
 };
 export type JobState = 'queued' | 'loading' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 

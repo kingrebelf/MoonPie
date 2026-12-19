@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Render explainer</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* The worked example: three glossy spheres on a floor, drawn so they can be "rendered" with t. */
+  .pic { position: absolute; overflow: hidden; border-radius: 14px; background: radial-gradient(120% 90% at 50% 10%, #2a2552 0%, #121029 60%, #07061a 100%); border: 1px solid var(--line); }
+  .pic .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(180deg, #1b1934, #0b0a1c); }
+  .pic .ball { position: absolute; border-radius: 50%; }
+  .pic .shadow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0)); }
+  .noise { position: absolute; inset: 0; background-image: repeating-radial-gradient(circle at 17% 32%, rgba(255,255,255,0.22) 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 63%, rgba(0,0,0,0.5) 0 1px, transparent 1px 4px); mix-blend-mode: overlay; background-size: 7px 7px, 9px 9px; }
+  .strip { position: absolute; left: 0; right: 0; overflow: hidden; }
+  .strip .pic { border-radius: 0; border: 0; }
+  .gpu { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; background: rgba(7, 6, 26, 0.8); border: 1px solid var(--line); }
+  .cut { position: absolute; left: -6px; right: -6px; height: 0; border-top: 2px dashed var(--gold); }
+  .lane { position: absolute; left: 60px; width: 760px; display: flex; align-items: center; gap: 14px; }
+  .lane .frames { flex: 1; display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; }
+  .lane .frames i { height: 34px; border-radius: 5px; background: rgba(6, 5, 22, 0.7); border: 1px solid var(--line); }
+  .film { position: absolute; display: flex; gap: 6px; }
+  .film i { width: 44px; height: 30px; border-radius: 4px; background: var(--s2); border: 1px solid var(--line); }
+  .bubble { position: absolute; padding: 14px 18px; border-radius: 18px; font-size: 21px; line-height: 1.35; max-width: 520px; }
+  .bubble.me { background: var(--s3); color: var(--ink1); border-bottom-right-radius: 4px; }
+  .bubble.ai { background: var(--s1); border: 1px solid var(--line); color: var(--ink2); border-bottom-left-radius: 4px; }
+  .tool { position: absolute; padding: 12px 16px; border-radius: 14px; background: rgba(7, 6, 26, 0.75); border: 1px solid var(--line); font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--ink2); width: 520px; }
+  .tool b { color: var(--gold); }
+  .code { position: absolute; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.5; color: var(--ink3); white-space: pre; }
+  .rack { position: absolute; display: flex; gap: 14px; }
+  .card-gpu { width: 170px; padding: 14px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); text-align: center; }
+  .card-gpu b { display: block; font-size: 20px; margin-bottom: 6px; }
+  .card-gpu small { color: var(--ink3); font-size: 15px; }
+  .card-gpu .bar { height: 8px; border-radius: 4px; margin-top: 10px; background: rgba(6, 5, 22, 0.7); overflow: hidden; }
+  .card-gpu .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+
+  <!-- 1. What it is -->
+  <section data-from="0" data-to="9">
+    <div class="abs" style="left:80px; top:150px; width:520px">
+      <div class="eyebrow" data-at="0.2">Workflows · Make</div>
+      <h1 data-at="0.4" style="margin-top:14px">Render</h1>
+      <p class="lead" data-at="1.0">Blender + Cycles on your own GPUs.<br>One, two or three of them at once.</p>
+      <p data-at="2.0"><span class="chip gold">Blender 4.2</span> <span class="chip violet">Cycles</span> <span class="chip mint">up to 3 GPUs</span></p>
+    </div>
+    <div class="abs card" data-at="0.8" style="left:650px; top:130px; padding:14px">
+      <div style="position:relative; width:540px; height:304px"><div class="pic" id="hero" style="inset:0"></div></div>
+    </div>
+    <div class="rack" data-at="3.4" style="left:650px; top:490px">
+      <div class="card-gpu"><b>GPU 1</b><small>Cycles</small><div class="bar"><i id="hb1"></i></div></div>
+      <div class="card-gpu"><b>GPU 2</b><small>Cycles</small><div class="bar"><i id="hb2"></i></div></div>
+      <div class="card-gpu"><b>GPU 3</b><small>Cycles</small><div class="bar"><i id="hb3"></i></div></div>
+    </div>
+  </section>
+
+  <!-- 2. The form -->
+  <section data-from="9" data-to="21">
+    <div class="shot" style="left:40px; top:40px; width:760px"><img src="shots/form.jpg" alt=""></div>
+    <div class="ring" id="r-src" style="left:50px; top:70px; width:100px; height:32px"></div>
+    <div class="ring" id="r-mode" style="left:308px; top:70px; width:72px; height:32px"></div>
+    <div class="ring" id="r-gpus" style="left:48px; top:420px; width:80px; height:32px"></div>
+    <div class="abs eyebrow" data-at="9.3" style="left:850px; top:70px">Workflows › Render</div>
+    <div class="callout" data-at="10.2" style="left:850px; top:112px; --tone:var(--violet)"><b>1</b><span>The scene<small>a .blend, or Blender Python that builds it</small></span></div>
+    <div class="callout" data-at="14.6" style="left:850px; top:222px; --tone:var(--mint)"><b>2</b><span>A still or an animation<small>size, samples and frames default to the scene's</small></span></div>
+    <div class="callout" data-at="17.4" style="left:850px; top:332px; --tone:var(--gold)"><b>3</b><span>How many GPUs<small>1, 2 or 3; more finish sooner</small></span></div>
+    <div class="callout" data-at="19.0" style="left:850px; top:442px; --tone:var(--ice)"><b>⚡</b><span>Quick preview first<small>half size, 16 samples, one GPU</small></span></div>
+  </section>
+
+  <!-- 3. A still in strips -->
+  <section data-from="21" data-to="31">
+    <h2 class="abs" data-at="21.2" style="left:60px; top:40px">A still: <span style="color:var(--gold)">one strip per GPU</span></h2>
+    <div class="abs" style="left:60px; top:130px; width:640px; height:360px; border-radius:14px; overflow:hidden; border:1px solid var(--line)" id="stripbox">
+      <div class="strip" id="s1" style="top:0; height:120px"></div>
+      <div class="strip" id="s2" style="top:120px; height:120px"></div>
+      <div class="strip" id="s3" style="top:240px; height:120px"></div>
+      <div class="cut" id="c1" style="top:120px"></div>
+      <div class="cut" id="c2" style="top:240px"></div>
+    </div>
+    <span class="abs gpu" id="g1" style="left:720px; top:170px; color:var(--mint)">GPU 1 · <span id="n1">0</span>/128</span>
+    <span class="abs gpu" id="g2" style="left:720px; top:290px; color:var(--ice)">GPU 2 · <span id="n2">0</span>/128</span>
+    <span class="abs gpu" id="g3" style="left:720px; top:410px; color:var(--orchid)">GPU 3 · <span id="n3">0</span>/128</span>
+    <div class="callout" data-at="26.4" style="left:930px; top:170px; --tone:var(--gold)"><b>+</b><span>Strips overlap by 24 rows<small>the denoiser sees past the edge</small></span></div>
+    <div class="callout" data-at="28.0" style="left:930px; top:300px; --tone:var(--mint)"><b>=</b><span>Joined into one picture<small>pixel for pixel the whole frame</small></span></div>
+    <span class="abs chip" data-at="22.6" style="left:60px; top:520px">GPU 0 · chat model · left alone</span>
+  </section>
+
+  <!-- 4. An animation by frames -->
+  <section data-from="31" data-to="42">
+    <h2 class="abs" data-at="31.2" style="left:60px; top:40px">An animation: <span style="color:var(--gold)">runs of frames</span></h2>
+    <div class="lane" data-at="31.6" style="top:150px"><span class="gpu" style="color:var(--mint)">GPU 1</span><div class="frames" id="L1"></div></div>
+    <div class="lane" data-at="31.9" style="top:210px"><span class="gpu" style="color:var(--ice)">GPU 2</span><div class="frames" id="L2"></div></div>
+    <div class="lane" data-at="32.2" style="top:270px"><span class="gpu" style="color:var(--orchid)">GPU 3</span><div class="frames" id="L3"></div></div>
+    <div class="abs lead" data-at="33.6" style="left:60px; top:340px; width:760px; font-size:22px">48 frames, 12 runs of 4. A GPU that finishes early takes the next run.</div>
+    <div class="abs card" data-at="37.4" style="left:880px; top:140px; padding:12px; width:340px">
+      <div style="position:relative; width:314px; height:177px"><div class="pic" id="spin" style="inset:0"></div></div>
+      <div style="padding:10px 4px 2px; font-size:20px; font-weight:600">Spheres turntable <span style="color:var(--ink3); font-weight:400">· 2 s</span></div>
+    </div>
+    <span class="abs chip mint" data-at="38.6" style="left:880px; top:400px">video.mp4</span>
+    <span class="abs chip gold" data-at="39.0" style="left:1010px; top:400px">frames.zip</span>
+    <div class="shot" data-at="39.4" style="left:60px; top:420px; width:760px"><img src="shots/renders.jpg" alt=""></div>
+  </section>
+
+  <!-- 5. Agents -->
+  <section data-from="42" data-to="55">
+    <h2 class="abs" data-at="42.2" style="left:60px; top:40px">Agents can render too</h2>
+    <div class="bubble me" data-at="43.0" style="right:60px; top:110px">Make a turntable of three glossy spheres, 2 seconds.</div>
+    <div class="tool" data-at="45.4" style="left:60px; top:210px"><b>render_scene</b> preview: true · one GPU<br><span id="t1">rendering…</span></div>
+    <div class="code" data-at="45.0" data-until="52.0" style="left:680px; top:230px">import bpy, math
+scene = bpy.context.scene
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1)
+bpy.ops.object.light_add(type="AREA")
+bpy.ops.object.camera_add(location=(0, -10, 3.5))
+scene.camera = bpy.context.object
+scene.frame_start, scene.frame_end = 1, 48</div>
+    <div class="abs" data-at="47.6" style="left:60px; top:300px; width:260px; height:146px"><div class="pic" id="prev" style="inset:0; filter:blur(1.2px)"></div></div>
+    <div class="bubble ai" data-at="48.6" style="left:340px; top:320px; max-width:300px">The camera frames them well. Rendering it for real.</div>
+    <div class="tool" data-at="50.0" style="left:60px; top:470px"><b>render_scene</b> mode: animation · gpus: 3<br><span id="t2">waiting</span></div>
+    <div class="abs" data-at="52.6" style="left:700px; top:300px; width:500px; height:281px"><div class="pic" id="final" style="inset:0"></div></div>
+  </section>
+
+  <!-- 6. Where it is -->
+  <section data-from="55" data-to="67">
+    <div class="abs" style="left:0; right:0; top:170px; text-align:center">
+      <h1 data-at="55.4">Render</h1>
+      <p class="lead" data-at="56.0">Workflows › Make › Render · the <span style="color:var(--gold)">render_scene</span> tool · <span style="font-family:'JetBrains Mono',monospace; font-size:22px">POST /v1/renders</span></p>
+      <p data-at="57.4"><span class="chip">🔒 sandbox, no network</span> <span class="chip">GPU 0 left to the chat model</span> <span class="chip gold">GPUs 1 · 2 · 3</span></p>
+    </div>
+  </section>
+
+  <div id="cap"></div>
+  <div id="progress"></div>
+</div>
+<script src="kit.js"></script>
+<script src="narration.js"></script>
+<script>
+  const { clamp, ease, prog, lerp, rand } = kit;
+  window.DURATION = 67;
+
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('i');
+    s.style.left = `${rand(i, 1) * 1280}px`;
+    s.style.top = `${rand(i, 2) * 720}px`;
+    s.style.opacity = String(0.15 + rand(i, 3) * 0.5);
+    document.getElementById('stars').appendChild(s);
+  }
+
+  const BALLS = [['#ffd36a', '#b07a10'], ['#ff6f8a', '#8a1f3a'], ['#7cc4ff', '#1d4d8f']];
+  /** Draw the spheres into `el` (sized by its box); returns a function that draws it at angle a (radians) and clean q (0..1). */
+  function scene(el) {
+    el.insertAdjacentHTML('afterbegin', '<div class="floor"></div>' + BALLS.map(() => '<div class="shadow"></div><div class="ball"></div>').join('') + '<div class="noise"></div>');
+    const balls = [...el.querySelectorAll('.ball')];
+    const shadows = [...el.querySelectorAll('.shadow')];
+    const noise = el.querySelector('.noise');
+    return (a, q = 1) => {
+      const w = el.clientWidth || el.parentElement.clientWidth;
+      const h = el.clientHeight || el.parentElement.clientHeight;
+      const order = BALLS.map((_, i) => {
+        const ang = a + (i * 2 * Math.PI) / 3;
+        return { i, x: Math.sin(ang), z: Math.cos(ang) };
+      }).sort((p, r) => r.z - p.z);
+      order.forEach((p, k) => {
+        const depth = 0.75 + 0.25 * (1 - p.z) / 2;
+        const r = h * 0.2 * depth;
+        const cx = w / 2 + p.x * w * 0.26;
+        const cy = h * 0.6 - (1 - depth) * h * 0.15;
+        const [c1, c2] = BALLS[p.i];
+        const b = balls[p.i];
+        b.style.cssText = `left:${cx - r}px; top:${cy - r}px; width:${2 * r}px; height:${2 * r}px; z-index:${k + 2}; background: radial-gradient(circle at 35% 30%, #fffbe8 0 6%, ${c1} 22%, ${c2} 78%, #05040f 100%)`;
+        const s = shadows[p.i];
+        s.style.cssText = `left:${cx - r * 1.1}px; top:${cy + r * 0.72}px; width:${2.2 * r}px; height:${0.6 * r}px; z-index:1`;
+      });
+      noise.style.opacity = String(1 - q);
+      el.style.filter = q < 1 ? `contrast(${0.7 + 0.3 * q}) brightness(${0.75 + 0.25 * q})` : '';
+    };
+  }
+  const hero = scene(document.getElementById('hero'));
+  const spin = scene(document.getElementById('spin'));
+  const prev = scene(document.getElementById('prev'));
+  const fin = scene(document.getElementById('final'));
+
+  // Section 3: one picture whose three strips fill in on their own.
+  const strips = ['s1', 's2', 's3'].map((id, i) => {
+    const el = document.getElementById(id);
+    el.innerHTML = `<div class="pic" style="left:0; top:${-120 * i}px; width:640px; height:360px"></div>`;
+    return scene(el.firstChild);
+  });
+
+  // Section 4: frames light up lane by lane, runs of four, a GPU that is done takes the next run.
+  const LANES = ['L1', 'L2', 'L3'].map((id) => { const el = document.getElementById(id); for (let i = 0; i < 16; i++) el.appendChild(document.createElement('i')); return el; });
+  const TONES = ['var(--mint)', 'var(--ice)', 'var(--orchid)'];
+  const RUN_S = [1.1, 1.35, 1.2]; // seconds per run on each GPU
+
+  const ring = (id, t, a, b) => { document.getElementById(id).style.opacity = String(Math.min(prog(t, a, a + 0.3), 1 - prog(t, b, b + 0.3))); };
+
+  window.seek = (t) => {
+    kit.base(t);
+    // 1: a turntable, and three GPUs at work.
+    hero(t * 0.6, 1);
+    ['hb1', 'hb2', 'hb3'].forEach((id, i) => { document.getElementById(id).style.width = `${((t * (0.5 + i * 0.13)) % 1) * 100}%`; });
+    // 2: the form's parts.
+    ring('r-src', t, 10.2, 14.2);
+    ring('r-mode', t, 14.6, 17.2);
+    ring('r-gpus', t, 17.4, 20.6);
+    // 3: each strip goes from noise to clean at its own pace, then the cuts close.
+    const speed = [1, 0.86, 0.93];
+    strips.forEach((draw, i) => {
+      const q = ease(prog(t, 22.2, 22.2 + 4.6 / speed[i]));
+      draw(0.4, q);
+      document.getElementById(`n${i + 1}`).textContent = String(Math.round(q * 128));
+    });
+    const joined = prog(t, 28.0, 28.8);
+    for (const id of ['c1', 'c2']) document.getElementById(id).style.opacity = String(1 - joined);
+    for (const id of ['g1', 'g2', 'g3']) document.getElementById(id).style.opacity = String(Math.min(prog(t, 21.6, 22.0), 1 - joined * 0.6));
+    // 4: runs of four frames handed out in turn; the next free GPU takes the next run.
+    const start = 32.4;
+    const free = [start, start, start];
+    const done = LANES.map(() => []);
+    for (let run = 0; run < 12; run++) {
+      const g = free.indexOf(Math.min(...free));
+      done[g].push({ run, from: free[g], to: free[g] + RUN_S[g] * 4 / 4 * 1.0 });
+      free[g] += RUN_S[g];
+    }
+    LANES.forEach((lane, g) => {
+      const cells = [...lane.children];
+      cells.forEach((c) => { c.style.background = 'rgba(6, 5, 22, 0.7)'; c.textContent = ''; });
+      let slot = 0;
+      for (const r of done[g]) {
+        for (let k = 0; k < 4; k++) {
+          const cell = cells[slot++];
+          if (!cell) continue;
+          const p = prog(t, r.from + (k / 4) * (r.to - r.from), r.from + ((k + 1) / 4) * (r.to - r.from));
+          cell.style.background = p >= 1 ? TONES[g] : p > 0 ? `color-mix(in srgb, ${TONES[g]} ${Math.round(p * 60)}%, rgba(6,5,22,0.7))` : 'rgba(6, 5, 22, 0.7)';
+        }
+      }
+    });
+    spin(t * 1.4, 1);
+    // 5: the agent's preview, then the real render.
+    prev(0.9, 0.55);
+    document.getElementById('t1').textContent = t < 47.4 ? 'rendering…' : '✓ preview.png · 640×360 · 16 samples · 6 s';
+    const p2 = prog(t, 50.6, 53.6);
+    document.getElementById('t2').textContent = p2 <= 0 ? 'waiting for GPUs' : p2 < 1 ? `rendering 48 frames · ${Math.round(p2 * 12)} of 12 runs · GPUs 1, 2, 3` : '✓ video.mp4 · frames.zip · 48 frames';
+    fin(t * 1.4, 1);
+  };
+  window.seek(0);
+</script>
+</body>
+</html>

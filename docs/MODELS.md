@@ -19,7 +19,11 @@ GPU pool sets aside when the model is loaded (measured on Tesla V100 cards; othe
 |---|---|---|---|---|---|---|
 | [Qwen3.8-27B (Standard)](#qwen38-27b) | Chat, tools, agents, vision | Apache-2.0 | Yes | 17 GB | 7.6 GB (20 GB for the recommended file) | 4 GB |
 | [Qwen3.8-27B OBLITERATED (Uncensored)](#qwen38-27b-uncensored) | Chat, tools, agents, vision | Apache-2.0 | Yes | 17 GB | 12 GB (20 GB for the recommended file) | 4 GB |
+| [Qwen4-35B-A3B (Default, split mode)](#qwen4-35b-a3b) | Chat, tools, agents, vision | Apache-2.0 | Yes | 25 GB | 7.6 GB (7.6 GB for the recommended file) | 4 GB |
+| [Qwen4-35B-A3B on NInfer (fast engine for V100 / RTX 5090)](#qwen4-35b-a3b-ninfer) | Chat, tools, agents | Apache-2.0 | Yes | 34 GB | 29 GB (29 GB for the recommended file) | 4 GB |
+| [Qwen4-35B-A3B 1M context on NInfer (on demand)](#qwen4-35b-a3b-1m) | Chat, tools, agents | Apache-2.0 | Yes | 34 GB | 29 GB (29 GB for the recommended file) | 4 GB |
 | [FLUX.2 Klein 4B (images)](#image) | Text-to-image and reference-image editing | Apache-2.0 | Yes | 16 GB | 22 GB | 20 GB |
+| [FLUX.2 Klein 4B (images, any GPU)](#image-vulkan) | The same image model run by stable-diffusion.cpp on Vulkan, for cards the CUDA image worker cannot use: AMD (RX 400 series and newer), Intel Arc, NVIDIA cards under 23 GB | Apache-2.0 | Yes | 5.3 GB | 3.4 GB | 5.9 GB |
 | [BiRefNet (background removal)](#cutout) | Cuts the subject out of a picture | MIT | Yes | 580 MB | 2.9 GB | 2.0 GB |
 | [TRELLIS.2 4B (image to 3D)](#3d) | Turns one picture into a textured 3D model (GLB with PBR materials) | MIT + DINOv3 License | Check first | 17 GB | 22 GB | 37 GB |
 | [MOSS-SoundEffect v2.0 (sound effects)](#sound) | Text-to-sound-effect, up to long clips, with good prompt following | Apache-2.0 | Yes | 11 GB | 17 GB | 13 GB |
@@ -37,9 +41,9 @@ GGUF model needs no code: see [Adding a model](#adding-a-model).
 
 ### qwen3.8-27b
 
-**Qwen3.8-27B (Standard).** The default chat and agent model: text, tool calling, reasoning, and vision when the optional projector is installed. This is the model the API serves as `default`.
+**Qwen3.8-27B (Standard).** The previous default chat and agent model (a dense 27B: every layer on the GPU): text, tool calling, reasoning, and vision when the optional projector is installed.
 
-- API id: `qwen3.8-27b` (also `default`). Aliases: `qwen3.8-27b-standard`, `qwen3.8-flash-next-iq3_s`, `qwen3.8-flash-next`.
+- API id: `qwen3.8-27b`. Aliases: `qwen3.8-27b-standard`, `qwen3.8-flash-next-iq3_s`, `qwen3.8-flash-next`.
 - Licence: Apache-2.0. Commercial use: yes. Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth.
 - Context the model was trained for: 262,144 tokens. The wizard sets the context per slot from the VRAM that is left (an estimate of 80 MB per 1,000 tokens).
 
@@ -78,6 +82,55 @@ Pinned revision: `a58c3b53b3ce71551eafde2ed5ec8df48e0f4ff8`. Full hashes are in 
 
 - **Vision projector.** Lets the model read images. About 1.3 GB more VRAM.
 
+### qwen4-35b-a3b
+
+**Qwen4-35B-A3B (Default, split mode).** The default chat and agent model: a mixture of experts with 35B parameters of which about 3B run per token, so it answers fast even when most of it is off the GPU. Runs in split mode: the parts every token uses go on the GPU, the other experts go to RAM when it has room or are read from the SSD, and the n-gram table stays on the SSD. Text, tool calling, reasoning, and vision with the projector. This is the model the API serves as `default`.
+
+- API id: `qwen4-35b-a3b` (also `default`). Aliases: `qwen4-35b`, `qwen4`, `qwen4-35b-a3b-ud-q4_k_xl`.
+- Licence: Apache-2.0. Commercial use: yes. Weights by Alibaba/Qwen under Apache-2.0; GGUF conversion by Unsloth.
+- Context the model was trained for: 1,048,576 tokens. The wizard sets the context per slot from the VRAM that is left (an estimate of 25 MB per 1,000 tokens).
+
+| File | Repository | Size | Smallest GPU | sha256 |
+|---|---|---|---|---|
+| `UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` **(recommended)** | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | 25 GB | 7.6 GB | `df7f699db92f4950…` |
+| `mmproj-BF16.gguf` (optional: vision projector) | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | 903 MB | +1.0 GB | `db3ccef727493272…` |
+| `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` (optional: mtp draft head (speculative decoding)) | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | 2.0 GB | +2.1 GB | `09ee7bbed8eb6e81…` |
+
+Pinned revision: `252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c`. Full hashes are in `installer/catalog/llm.json`; the downloader checks them.
+
+- **Vision projector.** Lets the model read images (`image_url` parts in chat). About 1 GB more VRAM.
+- **MTP draft head (speculative decoding).** Predicts several tokens ahead; llama-server runs it with `--spec-type draft-mtp`. Reported 1.2 to 1.35 times faster output for about 2.2 GB of VRAM. Needs a llama.cpp build with MTP support.
+
+### qwen4-35b-a3b-ninfer
+
+**Qwen4-35B-A3B on NInfer (fast engine for V100 / RTX 5090).** The same Qwen4-35B-A3B, served by NInfer instead of llama.cpp: about 1.7 times as fast on the cards it builds for (measured on a V100S: 188 to 196 tokens per second for one chat, 255 in total for four), up to four chats in one batch, tool calls and up to 262k tokens of context from one shared pool. Needs a whole card with 32 GB and a CUDA build of NInfer during install. Text only (no vision projector).
+
+- API id: `qwen4-35b-a3b-ninfer`. Aliases: none.
+- Licence: Apache-2.0. Commercial use: yes. Weights by Alibaba/Qwen under Apache-2.0; NInfer artifact by Neroued (Apache-2.0).
+- Context the model was trained for: 1,048,576 tokens. The wizard sets the context per slot from the VRAM that is left (an estimate of 80 MB per 1,000 tokens).
+
+| File | Repository | Size | Smallest GPU | sha256 |
+|---|---|---|---|---|
+| `qwen4_35b_a3b.ninfer` **(recommended)** | [neroued/Qwen4-35B-A3B-NInfer](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) | 34 GB | 29 GB | `7bc003cc38e087cd…` |
+
+Pinned revision: `1aecb886299af09513dd714caf5c608ea836c24c`. Full hashes are in `installer/catalog/llm.json`; the downloader checks them.
+
+
+### qwen4-35b-a3b-1m
+
+**Qwen4-35B-A3B 1M context on NInfer (on demand).** A second way to run the NInfer Qwen4-35B-A3B, for one chat of up to a million tokens (its full native context) on one 32 GB V100. Same artifact, nothing more to download. Loads only when a request asks for it and leaves the card when idle. Measured on a V100S: it found three facts hidden at 10, 50 and 90% of a 1,034,355-token prompt; answers at 105 to 171 tokens per second; reading the prompt takes about 4 minutes at 250k, 11 at 500k and 27 at 1M. One chat at a time, text only, about 22 GB of RAM.
+
+- API id: `qwen4-35b-a3b-1m`. Aliases: `qwen4-1m`.
+- Licence: Apache-2.0. Commercial use: yes. Weights by Alibaba/Qwen under Apache-2.0; NInfer artifact by Neroued (Apache-2.0).
+- Context the model was trained for: 1,048,576 tokens. The wizard sets the context per slot from the VRAM that is left (an estimate of 80 MB per 1,000 tokens).
+
+| File | Repository | Size | Smallest GPU | sha256 |
+|---|---|---|---|---|
+| `qwen4_35b_a3b.ninfer` **(recommended)** | [neroued/Qwen4-35B-A3B-NInfer](https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer) | 34 GB | 29 GB | `7bc003cc38e087cd…` |
+
+Pinned revision: `1aecb886299af09513dd714caf5c608ea836c24c`. Full hashes are in `installer/catalog/llm.json`; the downloader checks them.
+
+
 ## Image, 3D, sound, video, avatar and voice
 
 Each of these runs in a Python worker (`workers/<id>/`) with its own environment. The sizes, revisions and hashes
@@ -95,11 +148,31 @@ below come from the worker manifests.
 | Download | Revision | Size | Needed |
 |---|---|---|---|
 | [black-forest-labs/FLUX.2-klein-4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) (1 file) | `e7b7dc27f91d` | 16 GB | yes |
+| [black-forest-labs/FLUX.2-klein-base-4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) (13 files) | - | 7.8 GB | optional: only for training image LoRAs (op train_lora) |
 
 Things the installer handles or warns about:
 
 - ONE merged venv. The live server split this environment across two users (web stack in one venv, torch from another through PYTHONPATH). Build a single venv from requirements.txt and leave PYTHONPATH empty.
 - The worker refuses GPUs that are not Tesla V100 unless IMAGE_ALLOW_ANY_GPU=1 is set. The installer sets it for every other card.
+
+### image-vulkan
+
+**FLUX.2 Klein 4B (images, any GPU).** The same image model run by stable-diffusion.cpp on Vulkan, for cards the CUDA image worker cannot use: AMD (RX 400 series and newer), Intel Arc, NVIDIA cards under 23 GB. Serves the same routes as `image`.
+
+- Licence: Apache-2.0. Commercial use: yes. FLUX.2 [klein] 4B (GGUF by leejet), Qwen3 4B and the FLUX.2 VAE are Apache-2.0; stable-diffusion.cpp is MIT.
+- Needs: a GPU with 3.4 GB or more; the pool reserves 6.3 GB; about 5.9 GB of host RAM.
+- Scheduling: has a home GPU and stays loaded there until another model needs the card.
+- Python environment: `image-sdcpp` (uv, Python 3.12), from `workers/image-sdcpp/requirements.txt`.
+
+| Download | Revision | Size | Needed |
+|---|---|---|---|
+| [leejet/FLUX.2-klein-4B-GGUF](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF) (1 file) | `3b1f5a9dc3ab` | 2.5 GB | yes |
+| [unsloth/Qwen3-4B-GGUF](https://huggingface.co/unsloth/Qwen3-4B-GGUF) (1 file) | `22c9fc8a8c77` | 2.5 GB | yes |
+| [Comfy-Org/Flux-2-Klein-4B](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B) (1 file) | `5b3abca5c0dc` | 336 MB | yes |
+
+Things the installer handles or warns about:
+
+- No PyTorch. sd-cli is built by scripts/install-sdcpp.sh (Vulkan by default; --backend rocm, cuda or cpu) and linked to <runtime>/bin/sd-cli; install.sh offers to build it on cards without CUDA.
 
 ### cutout
 
@@ -391,9 +464,3 @@ an `external` entry. Moon-Pie queues, limits and accounts requests to it and nev
 
 When you choose "use existing files", nothing is copied or moved: the installer makes symbolic links, and
 `moonpie-setup uninstall` never follows them.
-
-## Mixture-of-experts models in split mode
-
-Qwen4-35B-A3B, the default chat model of a new install, runs in **split mode**: the parts every token uses go on the
-GPU within the model's `vram_mb`, and the other experts go to RAM or are read from the SSD. Set `offload` on any MoE
-model entry to do the same, and `backup_dir` to keep a copy of its files on a second drive. See [OFFLOAD.md](OFFLOAD.md).

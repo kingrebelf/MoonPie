@@ -135,4 +135,22 @@ describe('LLM load failures and the request queue', () => {
     expect((await server.call('/api/pool/models/main/load', { key: admin, method: 'POST' })).status).toBe(200);
     await waitFor(() => server.pool.scheduler.snapshot().models?.find((model) => model.id === 'main')?.healthy === true, 3000, 'the unhealthy mark to clear');
   });
+
+  it('an admin unload clears the record of a failed replica, which holds no port', async () => {
+    // 2026-12-14: unload of a model whose only replica had failed answered `unloading: []`, and the record (with the
+    // port another replica had been given since) stayed until the server restarted.
+    await boot([0, 1], { load_retry: { max_failures: 1, backoff_s: 60, avoid_gpu_s: 0, unhealthy_retry_s: 0 } });
+    const admin = server.createKey({ scopes: ['admin', 'llm'] }).key;
+    expect((await server.call('/api/pool/models/main/load', { key: admin, method: 'POST' })).status).toBe(200);
+    await waitFor(() => server.app.ctx.replicas.listReplicas().some((replica) => replica.model === 'main' && replica.state === 'failed'), 10_000, 'the pinned load to fail');
+    const failed = server.app.ctx.replicas.listReplicas().find((replica) => replica.model === 'main')!;
+    expect(failed.port).toBeNull();
+    expect(server.pool.scheduler.snapshot().replicas.find((replica) => replica.id === failed.id)).toMatchObject({ state: 'failed', port: null });
+
+    const unloaded = await server.call('/api/pool/models/main/unload', { key: admin, method: 'POST' });
+    expect(unloaded.status).toBe(200);
+    expect(unloaded.json).toMatchObject({ ok: true, pinned: false, unloading: [failed.id] });
+    await waitFor(() => server.app.ctx.replicas.listReplicas().length === 0, 3000, 'the failed record to be cleared');
+    expect(server.pool.scheduler.snapshot().replicas.some((replica) => replica.model === 'main')).toBe(false);
+  });
 });

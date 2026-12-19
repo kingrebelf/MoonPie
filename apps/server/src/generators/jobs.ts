@@ -19,7 +19,7 @@ import { JOB_NOT_HIDDEN, JOB_PARENT_ID } from '../db/job-sql.js';
 import { VariationBatches, batchTag, leaderOwnFiles, moveBatchOutput, seedOf } from './batch.js';
 
 /** `outputs/<dir>/<job>/` per kind (ARCHITECTURE section 3). */
-export const KIND_DIR: Record<JobKind, string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', video: 'video', avatar: 'avatar', voice: 'voice', train: 'train' };
+export const KIND_DIR: Record<JobKind, string> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'music', video: 'video', avatar: 'avatar', voice: 'voice', train: 'train', render: 'render' };
 export const TERMINAL: readonly JobState[] = ['succeeded', 'failed', 'cancelled'];
 /**
  * Incognito jobs (docs/INCOGNITO.md) keep their files here, `outputs/incognito/<dir>/<job>/`, never in the library

@@ -445,7 +445,14 @@ export class ReplicaManager extends EventEmitter<ReplicaEvents> implements Repli
         replica.healthy = false;
         replica.lastError = `${ninfer ? 'ninfer-serve' : 'llama-server'} did not stay up; see ${child.status().log_file ?? 'its log'}`;
         this.logSwitch(replica, 'load', cause, Date.now() - startedAt, false);
+        // The record stays (state and error for the pool and the UI), but it owns nothing any more: the port goes back
+        // to the free list and the child, whose argv still names that port, is forgotten, so neither a restart of it
+        // nor dropping the record later can touch a port another replica has been given since (2026-12-14: a failed
+        // replica's later drop freed the port of the replica that had taken it, and the retry was given it again).
         this.reservedPorts.delete(port);
+        replica.port = null;
+        replica.child = null;
+        void this.supervisor.remove(child.id).catch((error: unknown) => this.log?.warn({ replica: id, err: errorMessage(error) }, 'removing a failed replica\'s child failed'));
         this.emit('state', this.snapshot(replica));
         this.emit('failed', replica.model, replica.lastError, !this.hasLiveReplica(replica.model));
       }

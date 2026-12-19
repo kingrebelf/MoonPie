@@ -1270,7 +1270,10 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
     if (this.cfg.pinned.includes(modelId)) this.patchPool({ pinned: this.cfg.pinned.filter((id) => id !== modelId) });
   }
 
-  /** Unpin a model and unload its replicas once they are idle. Returns the replica ids being unloaded. */
+  /**
+   * Unpin a model and unload its replicas once they are idle, and clear the records of its failed LLM replicas (they
+   * hold nothing, but stay listed until a retry or this replaces them). Returns the replica ids being unloaded.
+   */
   unloadModel(modelId: string, cause: string): string[] {
     this.unpin(modelId);
     const ids = this.allReplicas().filter((replica) => replica.model === modelId && (replica.state === 'ready' || replica.state === 'draining')).map((replica) => replica.id);
@@ -1280,7 +1283,11 @@ export class PoolScheduler extends EventEmitter<PoolEvents> implements Scheduler
       else this.host?.replicas.setDraining(id, true);
       void this.unload(id, cause, false).catch((error: unknown) => this.ctx?.log.warn({ replica: id, error: errorMessage(error) }, 'unload failed'));
     }
-    return ids;
+    const failed = (this.host?.replicas.listReplicas() ?? []).filter((snapshot) => snapshot.model === modelId && snapshot.type === 'llama-server' && snapshot.state === 'failed').map((snapshot) => snapshot.id);
+    for (const id of failed) {
+      void this.unload(id, cause, false).catch((error: unknown) => this.ctx?.log.warn({ replica: id, error: errorMessage(error) }, 'clearing a failed replica failed'));
+    }
+    return [...ids, ...failed];
   }
 
   /** "Enable anyway" (Settings → Hardware): register `model` on every card whatever the scan says, or stop doing so. */

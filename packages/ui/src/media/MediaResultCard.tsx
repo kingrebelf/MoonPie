@@ -127,6 +127,10 @@ function ResultBody(props: BodyProps) {
       return <div className="mp-mres__stack">{props.files.map((f) => <AudioView key={f.path} {...props} file={f} />)}</div>;
     case 'video':
       return <div className="mp-mres__stack">{props.files.map((f) => <VideoView key={f.path} {...props} file={f} />)}</div>;
+    case 'render':
+      return props.files.some((f) => f.mime.startsWith('video/'))
+        ? <div className="mp-mres__stack">{props.files.map((f) => <VideoView key={f.path} {...props} file={f} />)}</div>
+        : <ImageGrid {...props} />;
     default:
       return null;
   }

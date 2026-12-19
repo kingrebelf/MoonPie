@@ -31,7 +31,7 @@ describe('generator contract (mock)', () => {
     const h = harness();
     const all = conforms(JobListSchema, await h.json('/v1/jobs?limit=200'), 'job list');
     expect(all.total).toBe(all.jobs.length);
-    expect(new Set(all.jobs.map((j) => j.kind))).toEqual(new Set(['image', 'cutout', '3d', 'sound', 'music', 'video', 'voice']));
+    expect(new Set(all.jobs.map((j) => j.kind))).toEqual(new Set(['image', 'cutout', '3d', 'sound', 'music', 'video', 'voice', 'render']));
     expect([...all.jobs].sort((a, b) => b.created_at - a.created_at).map((j) => j.id)).toEqual(all.jobs.map((j) => j.id));
     const page = conforms(JobListSchema, await h.json('/v1/jobs?limit=2&offset=1'), 'job page');
     expect(page.total).toBe(all.total);

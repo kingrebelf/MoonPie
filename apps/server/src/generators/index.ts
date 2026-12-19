@@ -31,6 +31,7 @@ import { TRANSLATE_PREPARER, TranslateService, translateRoutes } from './transla
 import { TasteService, tasteRoutes } from './taste.js';
 import { LibraryBrain, brainRoutes } from './brain.js';
 import { RECAST_PREPARER, RecastService, recastRoutes } from './recast.js';
+import { RENDER_PREPARER, RenderService, renderRoutes } from './render.js';
 
 export { JobService } from './jobs.js';
 export type { JobRecord, JobParams, SubmitInput } from './jobs.js';
@@ -77,6 +78,8 @@ export interface GeneratorsExtension extends ServerExtension {
   lyricVideo: LyricVideoService | null;
   /** The Avatar studio (profiles, talking videos): Daily Slice renders its video briefing through it. */
   avatarStudio: AvatarStudio | null;
+  /** Blender + Cycles renders (generators/render.ts, docs/RENDER.md). */
+  render: RenderService | null;
 }
 
 /**
@@ -100,6 +103,7 @@ export function createGenerators(pool: PoolScheduler): GeneratorsExtension {
     taste: null,
     brain: null,
     foley: null,
+    render: null,
     lyricVideo: null,
     avatarStudio: null,
     register(ctx) {
@@ -229,6 +233,12 @@ export function createGenerators(pool: PoolScheduler): GeneratorsExtension {
       recast.profilePicture = (principal, id) => avatarStudio.referencePicture(principal, id);
       jobs.preparers.set(RECAST_PREPARER, (record) => recast.prepare(record));
       ctx.routes.addAll(withJobCallbacks(recastRoutes(api, recast), callbacks));
+      // Render: Blender + Cycles scenes split over up to N GPUs (generators/render.ts).
+      const render = new RenderService(api);
+      extension.render = render;
+      jobs.preparers.set(RENDER_PREPARER, (record) => render.prepare(record));
+      extension.capabilities.renderInfo = () => render.info();
+      ctx.routes.addAll(withJobCallbacks(renderRoutes(api, render), callbacks));
       ctx.routes.addAll(avatarTranslateRoutes(avatarTranslate));
       // Oven Window (`/oven`): the read-only wall view of the GPUs and their jobs.
       ctx.routes.addAll(ovenRoutes(api));

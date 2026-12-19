@@ -43,7 +43,8 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
     const child = this.children.get(id);
     if (!child) return;
     await child.stop();
-    this.children.delete(id);
+    // Two removals of one child may overlap; a child added under the same id meanwhile is not this one's to forget.
+    if (this.children.get(id) === child) this.children.delete(id);
     child.dispose();
   }
 

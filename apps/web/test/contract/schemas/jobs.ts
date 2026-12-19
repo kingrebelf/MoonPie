@@ -10,7 +10,7 @@ import type {
 } from '@moonpie/shared';
 import { mirror } from '../harness';
 
-const JobKindSchema = z.enum(['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train']);
+const JobKindSchema = z.enum(['image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'render']);
 const JobStateSchema = z.enum(['queued', 'loading', 'running', 'succeeded', 'failed', 'cancelled']);
 const url = z.string().regex(/^\/v1\//);
 
@@ -35,7 +35,7 @@ export const JobCallbackRedeliverSchema = mirror<JobCallbackRedeliver>()(z.stric
 
 export const JobViewSchema = mirror<JobView>()(
   z.strictObject({
-    id: z.string().regex(/^(img|a3d|snd|mus|vid|avt|tts|tr)_[A-Za-z0-9]{8,40}$/),
+    id: z.string().regex(/^(img|a3d|snd|mus|vid|avt|tts|tr|rnd)_[A-Za-z0-9]{8,40}$/),
     kind: JobKindSchema,
     model: z.string().min(1),
     op: z.string().min(1),

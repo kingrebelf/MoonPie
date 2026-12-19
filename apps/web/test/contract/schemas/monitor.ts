@@ -25,7 +25,7 @@ const pct = z.number().min(0).max(100);
 const ratio = z.number().min(0).max(1);
 const count = z.number().int().nonnegative();
 const classCounts = z.strictObject({ interactive: count, standard: count, batch: count });
-const KINDS = ['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'decisions', 'external'] as const;
+const KINDS = ['llm', 'image', 'cutout', '3d', 'sound', 'music', 'video', 'avatar', 'voice', 'train', 'render', 'decisions', 'external'] as const;
 
 // ---- pool ---------------------------------------------------------------------------------------------------
 
