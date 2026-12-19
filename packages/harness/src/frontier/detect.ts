@@ -100,6 +100,8 @@ export async function frontierSignIn(provider: FrontierProvider, binary: string,
   // program has no such command: its answer is not known until it runs.
   if (!/agy(\.exe|\.cmd)?$/i.test(binary)) return { state: 'unknown', detail: 'Antigravity says whether it is signed in when it first runs' };
   const result = await run(binary, ['login', '--status'], 10_000, env);
-  const line = result.out.split('\n').find((l) => l.trim())?.trim().slice(0, 120) ?? '';
-  return result.code === 0 ? { state: 'signed_in', detail: line || 'Signed in' } : { state: 'signed_out', detail: line || 'Not signed in' };
+  // Skip its log lines (`W1219 17:34:59.180857 1 composite_token_storage.go:905] Failed to load stored token from
+  // keyring, ...` on a server with no keyring, which is harmless: it keeps the sign-in in a file instead).
+  const line = result.out.split('\n').map((l) => l.trim()).find((l) => l && !/^[IWEF]\d{4} \d{2}:\d{2}:\d{2}/.test(l))?.slice(0, 120) ?? '';
+  return result.code === 0 ? { state: 'signed_in', detail: line || 'Signed in' } : { state: 'signed_out', detail: 'Not signed in' };
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { FrontierAgent, frontierSessionOf, type FrontierAgentConfig } from '../s
 import { ClaudeCodeDriver } from '../src/frontier/claude.js';
 import { CodexDriver } from '../src/frontier/codex.js';
 import { frontierContext } from '../src/frontier/context.js';
+import { frontierSignIn } from '../src/frontier/detect.js';
 import type { FrontierEvent, FrontierProvider } from '../src/frontier/types.js';
 import { resumeCommand } from '../src/frontier/types.js';
 
@@ -189,5 +190,15 @@ describe('frontier helpers', () => {
     expect(text).toContain('mcp__moonpie__run_local_agent');
     expect(text).toContain('Codex');
     expect(frontierContext({ provider: 'codex', surface: 'live', mcpServerName: 'moonpie' })).toContain('moonpie.run_local_agent');
+  });
+
+  it('reads Antigravity\'s sign-in past its keyring log line', async () => {
+    const dir = mkdtempSync(nodePath.join(tmpdir(), 'agy-'));
+    const agy = nodePath.join(dir, 'agy');
+    writeFileSync(agy, `#!/bin/sh\necho "W1219 17:34:59.180857 1 composite_token_storage.go:905] Failed to load stored token from keyring, falling back to file" >&2\nif [ -f "$HOME/signed" ]; then echo "Signed in as ben"; exit 0; fi\necho "Error: not signed in; run 'agy login' to sign in"; exit 1\n`);
+    chmodSync(agy, 0o755);
+    expect(await frontierSignIn('gemini', agy, { ...process.env, HOME: dir })).toEqual({ state: 'signed_out', detail: 'Not signed in' });
+    writeFileSync(nodePath.join(dir, 'signed'), '');
+    expect(await frontierSignIn('gemini', agy, { ...process.env, HOME: dir })).toEqual({ state: 'signed_in', detail: 'Signed in as ben' });
   });
 });
