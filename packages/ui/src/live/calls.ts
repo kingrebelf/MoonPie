@@ -3,12 +3,17 @@
  * them can be read again or carried on. Where they are kept is the app's choice (`LiveBackend.calls`): the web app
  * keeps them with the user's chat history on the server, the desktop app on the computer (`localCallStore`).
  */
+import type { Meeting } from './meeting';
 import type { Attitude } from './personas';
 
 export interface CallLine {
   who: 'you' | 'them';
   text: string;
   cut?: boolean;
+  /** Full answer from the working agent, shown as Markdown. */
+  agent?: boolean;
+  role?: string;
+  conclusion?: boolean;
   /** Which character said it (they can be switched mid-call). */
   persona?: string;
 }
@@ -21,6 +26,8 @@ export interface SavedCall {
   createdAt: number;
   updatedAt: number;
   lines: CallLine[];
+  sessionId?: string;
+  meeting?: Meeting;
 }
 
 export interface CallSummary {
@@ -39,7 +46,7 @@ export interface CallStore {
   remove(id: string): Promise<void>;
 }
 
-/** Call ids: also the chat-history ids on the server, where this prefix keeps them out of the chat list. */
+/** Call ids: also the chat-history ids on the server, where this prefix distinguishes them from ordinary chats. */
 export const CALL_ID_PREFIX = 'live_';
 
 /** A new call id. It names the character it started with, so a list of bare ids can show who it was with. */
@@ -62,7 +69,7 @@ export function callTitle(lines: readonly CallLine[], personaName: string): stri
 }
 
 export function summarize(call: SavedCall): CallSummary {
-  return { id: call.id, title: call.title, persona: call.persona, createdAt: call.createdAt, updatedAt: call.updatedAt, lines: call.lines.length };
+  return { id: call.id, title: call.title, persona: call.meeting ? 'meeting' : call.persona, createdAt: call.createdAt, updatedAt: call.updatedAt, lines: call.lines.length };
 }
 
 /** Calls kept in this browser's / app's storage (the desktop app, and the web app's fallback). */

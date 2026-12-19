@@ -565,3 +565,6 @@
 /* Find in this chat (UI-F06): floats over the top of the transcript. */
 .chat-find { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; width: min(760px, calc(100% - 32px)); }
 .chat-empty__how { display: flex; justify-content: center; margin-top: 6px; }
+
+.chat-compact { display: grid; gap: 8px; margin-top: 12px; line-height: 1.5; font-size: 12px; }
+.chat-compact__buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

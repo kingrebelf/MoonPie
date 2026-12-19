@@ -8,14 +8,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import clsx from 'clsx';
 import {
   AlertTriangle, Brain, CheckCircle2, Circle, Clapperboard, Eye, EyeOff, Hand, HelpCircle, Loader2, MessageSquareText, Mic, MicOff, Phone, PhoneOff, Send, ShieldQuestion,
-  Plus, Square, Trash2, Users, Wrench, XCircle,
+  Square, Users, Wrench, XCircle,
 } from 'lucide-react';
-import { Button, Callout, Input, Segmented, StatusPill } from '../components/core';
-import type { CallSummary, SavedCall } from './calls';
+import { Button, Callout, Segmented, StatusPill } from '../components/core';
+import { Markdown } from '../markdown/Markdown';
+import type { SavedCall } from './calls';
 import { LiveDirector, type LiveBackend, type LiveState } from './director';
+import { MeetingRoom } from './MeetingRoom';
+import { initialMeeting, readMeeting, type Meeting } from './meeting';
 import { LiveFace } from './LiveFace';
 import { PERSONAS, TRAITS, allWhiskers, personaById, type Attitude, type Persona } from './personas';
-import { LiveMic, LiveSpeaker, type SpeechFetch } from './voice';
+import { LiveMic, LiveSpeaker, voiceRequest, type SpeechFetch } from './voice';
 import type { WorkItem } from './work';
 import './live.css';
 
@@ -28,7 +31,13 @@ export interface LiveStageProps {
   /** Keep memories about the user (off in incognito). */
   remember?: boolean;
   /** Open the background agent's own session (its full transcript). */
-  onOpenWork?: (() => void) | null;
+  onOpenWork?: (id: string) => void;
+  callId?: string | null;
+  onSaved?: (id: string) => void;
+  models?: readonly { id: string; label?: string | null }[];
+  defaultVoice?: string;
+  defaultWorker?: string;
+  modelKey?: string;
   /** Where the user's choices are kept (persona, chattiness). */
   storageKey?: string;
 }
@@ -118,9 +127,9 @@ function WorkFeed({ items, backstage, state, director }: { items: WorkItem[]; ba
       {state.permission && (
         <div className="live-need" data-testid="live-permission">
           <ShieldQuestion size={16} aria-hidden />
-          <span>Wants to {state.permission.summary || state.permission.tool}</span>
-          <Button size="sm" variant="primary" onClick={() => director?.decide(true)}>Allow</Button>
-          <Button size="sm" variant="ghost" onClick={() => director?.decide(false)}>Refuse</Button>
+          <span>{state.permission.summary || state.permission.tool}{state.pendingCount > 1 ? ` · ${state.pendingCount} requests waiting` : ''}</span>
+          <Button size="sm" variant="primary" onClick={() => director?.decide(true, state.permission?.requestId)}>Allow</Button>
+          <Button size="sm" variant="ghost" onClick={() => director?.decide(false, state.permission?.requestId)}>Refuse</Button>
         </div>
       )}
       {state.ask && state.ask.options.length > 0 && (
@@ -177,7 +186,8 @@ function AttitudeDials({ name, value, defaults, onChange }: { name: string; valu
   );
 }
 
-export function LiveStage({ backend, speech, transcribe, remember = true, onOpenWork = null, storageKey = 'moonpie.live' }: LiveStageProps) {
+export function LiveStage({ backend, speech, transcribe, remember = true, onOpenWork, storageKey = 'moonpie.live',
+  callId = null, onSaved, models = [], defaultVoice, defaultWorker, modelKey = storageKey }: LiveStageProps) {
   const [personaId, setPersonaId] = useState<string>(() => load(`${storageKey}.persona`, PERSONAS[0]?.id ?? 'rook'));
   const persona = personaById(personaId);
   const [chatty, setChatty] = useState<'0' | '1' | '2'>(() => load(`${storageKey}.chatty`, '1'));
@@ -196,13 +206,25 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       }),
     [storageKey],
   );
-  // The call list (like the chat list): past calls to read again or carry on.
-  const [calls, setCalls] = useState<CallSummary[]>([]);
   const [resume, setResume] = useState<SavedCall | null>(null);
-  const refreshCalls = useCallback(() => {
-    void backend.calls?.list().then(setCalls, () => undefined);
-  }, [backend]);
-  useEffect(refreshCalls, [refreshCalls]);
+  const [meeting, setRoom] = useState<Meeting | null>(null);
+  const [draftTarget, setDraftTarget] = useState('');
+  const [loading, setLoading] = useState(!!callId);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceModel, setVoiceModel] = useState(() => load(`${modelKey}.voiceModel`, ''));
+  const [workerModel, setWorkerModel] = useState(() => load(`${modelKey}.workerModel`, ''));
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const saved = useCallback((call: SavedCall) => {
+    window.dispatchEvent(new Event('moonpie-live-saved'));
+    if (mounted.current) onSaved?.(call.id);
+  }, [onSaved]);
+  useEffect(() => {
+    backend.configureModels?.(voiceModel, workerModel);
+  }, [backend, voiceModel, workerModel]);
   const personaRef = useRef(persona);
   personaRef.current = persona;
   const [micError, setMicError] = useState<string | null>(null);
@@ -213,6 +235,7 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   speaker.fetchSpeech = speech ?? (async () => null);
   speaker.browserOnly = speech === null;
   const mic = useRef<LiveMic | null>(null);
+  const micAttempt = useRef(0);
   const transcribing = useRef<AbortController | null>(null);
   /** Sentences are turned into text side by side but handed over in the order they were said. */
   const heardOrder = useRef<Promise<void>>(Promise.resolve());
@@ -221,7 +244,22 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   const idle = useMemo(() => new LiveDirector({ persona, backend, voice: speaker }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const active = director ?? idle;
   const state = useSyncExternalStore(active.subscribe, active.getState, active.getState);
-  const live = director !== null;
+  const live = director !== null && voiceOn;
+  const target = director ? state.target : draftTarget;
+  const address = (id: string) => director ? director.address(id) : setDraftTarget(id);
+  const changeMeeting = (next: Meeting | null) => {
+    if (next) save(`${modelKey}.meeting`, next);
+    setDraftTarget('');
+    setRoom(next);
+    director?.setMeeting(next);
+  };
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    setWaiting(false);
+    if (state.phase !== 'thinking' && state.phase !== 'starting') return;
+    const timer = setTimeout(() => setWaiting(true), 3500);
+    return () => clearTimeout(timer);
+  }, [state.phase]);
 
   const pick = useCallback(
     (p: Persona) => {
@@ -231,15 +269,16 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       speaker.clearFillers();
       if (director) {
         director.setPersona(p, attitudeOf(p));
-        void speaker.prime(allWhiskers(p));
+        if (live) void speaker.prime(allWhiskers(p));
       }
     },
-    [attitudeOf, director, speaker, storageKey],
+    [attitudeOf, director, live, speaker, storageKey],
   );
 
   const startMic = useCallback(
     async (d: LiveDirector) => {
       if (!transcribe) return;
+      const attempt = ++micAttempt.current;
       setMicError(null);
       const m = new LiveMic(
         {
@@ -254,10 +293,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
             d.heard(seconds);
             // A sentence still being turned into text is not thrown away when the next one ends: both are kept, in order.
             const abort = (transcribing.current ??= new AbortController());
-            const words = transcribe(wav, abort.signal).catch(() => '');
+            const words = voiceRequest(abort.signal, 18_000, (signal) => transcribe(wav, signal));
             heardOrder.current = heardOrder.current.then(async () => {
               const said = await words;
-              if (!abort.signal.aborted) d.heardWords(said);
+              if (abort.signal.aborted) return;
+              setMicError(said === null ? 'Speech recognition is unavailable. Try speaking again or type below.' : null);
+              d.heardWords(said ?? '', seconds, navigator.language);
             });
           },
         },
@@ -265,9 +306,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
       );
       try {
         await m.start();
+        if (attempt !== micAttempt.current || d.getState().phase === 'off') return m.stop();
         mic.current = m;
         setMicOn(true);
       } catch (e) {
+        m.stop();
+        if (attempt !== micAttempt.current || d.getState().phase === 'off') return;
         setMicError(e instanceof Error && e.name === 'NotAllowedError' ? 'The microphone is blocked for this page. Allow it in the browser, or type instead.' : 'No microphone could be opened. You can type instead.');
         setMicOn(false);
       }
@@ -276,44 +320,43 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
   );
 
   const stopMic = useCallback(() => {
+    ++micAttempt.current;
     mic.current?.stop();
     mic.current = null;
     setMicOn(false);
   }, []);
 
-  const start = useCallback(async () => {
-    speaker.unlock();
-    speaker.persona = persona;
-    const d = new LiveDirector({ persona, backend, voice: speaker, resume, keepCall: remember, onSaved: refreshCalls, chattiness: Number(chatty), remember, autoApprove: auto, onAutoApprove: setAuto, attitude: attitudeOf(persona), onAttitude: (a) => keepAttitude(personaRef.current.id, a) });
-    setDirector(d);
-    await d.start();
-    // After the greeting has been asked for, so it is never queued behind these.
-    void speaker.prime(allWhiskers(persona));
-    if (micWanted) await startMic(d);
-  }, [attitudeOf, auto, backend, chatty, keepAttitude, micWanted, persona, refreshCalls, remember, resume, speaker, startMic]);
+  const start = useCallback(async (withMic: boolean, typing = false) => {
+    setMicError(null);
+    if (!typing) speaker.unlock();
+    speaker.selectPersona(meeting ? personaById(meeting.members[0]?.id) : persona);
+    setVoiceOn(!typing);
+    const d = director ?? new LiveDirector({ persona, backend, voice: speaker, resume, meeting, target: draftTarget, keepCall: remember, onSaved: saved, chattiness: Number(chatty), remember, autoApprove: auto, onAutoApprove: setAuto, attitude: attitudeOf(persona), onAttitude: (a) => keepAttitude(personaRef.current.id, a) });
+    if (!director) {
+      setDirector(d);
+      await d.start(typing);
+    } else d.setTextOnly(typing);
+    if (!typing && mounted.current && d.getState().phase !== 'off') {
+      if (!meeting) void speaker.prime(allWhiskers(persona));
+      if (withMic) await startMic(d);
+    }
+    return d;
+  }, [attitudeOf, auto, backend, chatty, director, draftTarget, keepAttitude, meeting, persona, saved, remember, resume, speaker, startMic]);
 
-  const openCall = useCallback(
-    async (id: string | null) => {
-      if (director) return;
-      if (!id) return setResume(null);
-      const call = await backend.calls?.load(id).catch(() => null);
-      if (!call) return refreshCalls();
+  useEffect(() => {
+    if (!callId) return;
+    let done = false;
+    void backend.calls?.load(callId).then((call) => {
+      if (done || !call) return;
       setResume(call);
+      setRoom(readMeeting(call.meeting));
       const p = personaById(call.persona);
       setPersonaId(p.id);
       speaker.persona = p;
-    },
-    [backend, director, refreshCalls, speaker],
-  );
-
-  const removeCall = useCallback(
-    async (id: string) => {
-      await backend.calls?.remove(id).catch(() => undefined);
-      if (resume?.id === id) setResume(null);
-      refreshCalls();
-    },
-    [backend, refreshCalls, resume],
-  );
+      if (call.attitude) setAttitudes((prev) => ({ ...prev, [p.id]: call.attitude! }));
+    }).catch(() => undefined).finally(() => { if (!done) setLoading(false); });
+    return () => { done = true; };
+  }, [backend, callId, speaker]);
 
   const dial = useCallback(
     (a: Attitude) => {
@@ -328,15 +371,15 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     stopMic();
     transcribing.current?.abort();
     transcribing.current = null;
-    const d = director;
-    setDirector(null);
-    await d?.stop();
-    setResume(null);
-    refreshCalls();
-  }, [director, refreshCalls, stopMic]);
+    setMicError(null);
+    director?.setTextOnly(true);
+    setVoiceOn(false);
+  }, [director, stopMic]);
 
   useEffect(() => () => {
     mic.current?.stop();
+    transcribing.current?.abort();
+    transcribing.current = null;
     void director?.stop();
   }, [director]);
   useEffect(() => () => speaker.close(), [speaker]);
@@ -353,89 +396,86 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
 
   // Escape stops the character talking.
   useEffect(() => {
-    if (!director) return;
+    if (!director || !(live || meeting)) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') director.interrupt();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [director]);
+  }, [director, live, meeting]);
 
-  const send = (): void => {
-    const t = text.trim();
-    if (!t || !director) return;
+  const send = async (message = text, group = false): Promise<void> => {
+    const t = message.trim();
+    if (!t || (!live && state.permission) || state.phase === 'starting') return;
+    // A typed correction must not be interrupted later by a stale transcription.
+    transcribing.current?.abort();
+    transcribing.current = null;
     setText('');
-    director.userSaid(t);
+    const d = director ?? await start(false, true);
+    if (group) d.address('');
+    if (d.getState().phase !== 'off') d.userSaid(t);
   };
 
   const [label, status] = [PHASE_LABEL[state.phase][1], PHASE_LABEL[state.phase][0]];
   const level = useCallback(() => speaker.level(), [speaker]);
   const vowel = useCallback(() => speaker.vowel(), [speaker]);
   const heardLevel = useCallback(() => micLevel.value, [micLevel]);
-  const recent = live ? state.lines.slice(-6) : (resume?.lines ?? []).slice(-6).map((l, i) => ({ ...l, id: i }));
-  const viewing = !live && resume !== null;
+  const lines = director ? state.lines : (resume?.lines ?? []).map((l, i) => ({ ...l, id: i }));
+  const sessionId = backend.sessionId?.() ?? resume?.sessionId;
+  const scroll = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    const el = scroll.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [lines.length, lines.at(-1)?.text, state.running, state.permission, state.ask, live]);
+  const modelSelect = (voice: boolean) => {
+    const value = voice ? voiceModel : workerModel;
+    const fallback = voice ? defaultVoice : defaultWorker;
+    const locked = !voice && (!!backend.sessionId?.() || state.running);
+    return (
+      <label className="live-model" title={locked ? 'Start a new Live chat to change the agent model.' : undefined}>
+        {voice ? 'Voice model' : 'Background agent model'}
+        <select className="live-switch" disabled={locked} value={value} onChange={(e) => {
+          const next = e.target.value;
+          if (voice) setVoiceModel(next);
+          else setWorkerModel(next);
+          save(`${modelKey}.${voice ? 'voiceModel' : 'workerModel'}`, next);
+        }}>
+          <option value="">{voice ? 'Auto' : 'Default'}{fallback ? ` · ${fallback}` : ''}</option>
+          {value && !models.some((m) => m.id === value) && <option value={value}>{value} (unavailable)</option>}
+          {models.map((m) => <option value={m.id} key={m.id}>{m.label || m.id}</option>)}
+        </select>
+      </label>
+    );
+  };
 
-  const list = backend.calls ? (
-    <aside className="live-calls" aria-label="Calls" data-testid="live-calls">
-      <Button variant={resume === null && !live ? 'primary' : 'ghost'} icon={<Plus size={15} />} disabled={live} onClick={() => void openCall(null)}>
-        New call
-      </Button>
-      <ul className="live-calls__list">
-        {calls.map((c) => (
-          <li key={c.id} className={clsx('live-call', (live ? state.callId : resume?.id) === c.id && 'live-call--on')}>
-            <button type="button" className="live-call__open" disabled={live} onClick={() => void openCall(c.id)} title={live ? 'End this call to open another' : c.title}>
-              <span className="live-call__title">{c.title}</span>
-              <span className="live-call__meta">{personaById(c.persona).name} · {new Date(c.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-            </button>
-            {!live && (
-              <button type="button" className="live-call__remove" aria-label={`Delete ${c.title}`} onClick={() => void removeCall(c.id)}>
-                <Trash2 size={13} />
-              </button>
-            )}
-          </li>
-        ))}
-        {calls.length === 0 && <li className="live-muted live-calls__empty">Your calls show up here, like your chats.</li>}
-      </ul>
-    </aside>
-  ) : null;
+  if (loading) return <p className="live-muted">Loading conversation…</p>;
+  if (callId && !resume) return <Callout tone="warn">This Live chat couldn’t be loaded. Reopen it from history or start a new one.</Callout>;
 
   return (
-    <div className={clsx('live-wrap', list && 'live-wrap--list')}>
-    {list}
     <div className="live" data-phase={state.phase} data-testid="live">
-      {!live && (
-        <section className="live-card">
-          <h2>Pick who you talk to</h2>
-          <p className="live-muted">They chat with you while an agent does the work in the background, with every tool it normally has. Interrupt any time by talking, pressing Stop or Escape.</p>
-          <PersonaPicker value={persona.id} onPick={pick} />
-        </section>
-      )}
-
-      <section className="live-main">
-        <div className="live-stage">
-          <LiveFace persona={live ? state.persona : persona} mood={live ? state.mood : persona.resting} level={level} vowel={vowel} heard={live && micOn ? heardLevel : undefined} attentive={live && state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
-          <div className="live-stage__top">
-            <StatusPill status={status} label={label} data-testid="live-phase" data-phase={state.phase} />
-            {state.running && <StatusPill status="running" label="Working in the background" />}
-            {state.firstWordMs !== null && <span className="live-stage__ms" title="From what you said to the first spoken word">{(state.firstWordMs / 1000).toFixed(1)} s</span>}
-          </div>
-          {state.caption && <p className="live-stage__caption" data-testid="live-caption">{state.caption}</p>}
-          {!live && (
-            <div className="live-stage__start">
-              <Button variant="primary" size="lg" icon={<Phone size={18} />} onClick={() => void start()} data-testid="live-start">
-                {viewing ? `Carry on with ${persona.name}` : `Talk to ${persona.name}`}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {live && (
-          <div className="live-controls">
-            <Button variant={state.phase === 'speaking' ? 'primary' : 'default'} icon={<Square size={15} />} onClick={() => director?.interrupt()} disabled={state.phase !== 'speaking' && state.phase !== 'thinking'} title="Stop talking (Esc)" data-testid="live-interrupt">
+      <div className="live-bar">
+        <Segmented size="sm" aria-label="Live mode" value={meeting ? 'meeting' : 'solo'}
+          options={[{ value: 'solo', label: 'Solo' }, { value: 'meeting', label: 'Meeting' }]}
+          onChange={(value) => changeMeeting(value === 'meeting' ? readMeeting(load(`${modelKey}.meeting`, null)) ?? initialMeeting(persona.id) : null)} />
+        {!meeting && <select className="live-switch" aria-label="Switch character" value={persona.id} onChange={(e) => pick(personaById(e.target.value))}>
+          {PERSONAS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>}
+        {meeting && !live && state.floor && <Button size="sm" icon={<Square size={15} />} onClick={() => director?.interrupt()}>Stop discussion</Button>}
+        {!live ? (
+          <>
+            <Button variant="primary" size="sm" icon={<Phone size={15} />} disabled={state.phase === 'starting'} onClick={() => void start(micWanted)} data-testid="live-start">
+              {micWanted && transcribe ? (meeting ? 'Join by voice' : `Talk to ${persona.name}`) : 'Start voice'}
+            </Button>
+            {transcribe && micWanted && <Button size="sm" icon={<MicOff size={15} />} disabled={state.phase === 'starting'} onClick={() => void start(false)} data-testid="live-start-muted">Start muted</Button>}
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant={state.phase === 'speaking' ? 'primary' : 'default'} icon={<Square size={15} />} onClick={() => director?.interrupt()} disabled={state.phase !== 'speaking' && state.phase !== 'thinking'} title="Stop talking (Esc)" data-testid="live-interrupt">
               Stop
             </Button>
             {transcribe && (
-              <Button
+              <Button size="sm"
                 icon={micOn ? <Mic size={15} /> : <MicOff size={15} />}
                 active={micOn}
                 onClick={() => {
@@ -450,6 +490,90 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
                 {micOn ? 'Mic on' : 'Mic off'}
               </Button>
             )}
+            <Button size="sm" variant="danger" disabled={state.phase === 'starting'} icon={<PhoneOff size={15} />} onClick={() => void end()} data-testid="live-end">End voice</Button>
+          </>
+        )}
+        {state.running && <Button size="sm" variant="ghost" icon={<Hand size={15} />} onClick={() => director?.stopWork()}>Stop the work</Button>}
+        {onOpenWork && sessionId && <Button size="sm" variant="ghost" onClick={() => onOpenWork(sessionId)}>Open the agent</Button>}
+      </div>
+      <div className="live-body" data-voice={live} data-meeting={!!meeting}>
+        {meeting && <MeetingRoom meeting={meeting} change={changeMeeting} target={target} address={address}
+          models={models} state={state} live={live} level={level} vowel={vowel} heard={micOn ? heardLevel : undefined} />}
+        {!meeting && live && (
+          <div className="live-stage">
+            <LiveFace persona={state.persona} mood={state.mood} level={level} vowel={vowel} heard={micOn ? heardLevel : undefined} speaking={state.phase === 'speaking'} attentive={state.phase === 'hearing'} nods={state.nods} className="live-stage__face" />
+            <div className="live-stage__top">
+              <StatusPill status={status} label={waiting ? 'Waiting for the server' : label} data-testid="live-phase" data-phase={state.phase} />
+              {state.firstWordMs !== null && <span className="live-stage__ms">{(state.firstWordMs / 1000).toFixed(1)} s</span>}
+            </div>
+          </div>
+        )}
+        <div className="live-thread" ref={scroll} onScroll={(e) => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}>
+          {!lines.length && meeting && (
+            <div className="live-welcome live-meeting-intro">
+              <Users size={25} aria-hidden />
+              <h2>What’s on the table?</h2>
+              <p>Share an idea with everyone, or say a name to ask one person.</p>
+              <p className="live-muted">Try “{personaById(meeting.members[0]?.id).name}, what could go wrong?” or “Hash it out and come to a consensus.”</p>
+            </div>
+          )}
+          {!lines.length && !meeting && !live && (
+            <div className="live-welcome">
+              <LiveFace persona={persona} mood={persona.resting} still columns={96} className="live-welcome__face" />
+              <h2>Live with {persona.name}</h2>
+              <p className="live-muted">Message the agent directly, or start voice to talk with {persona.name}.</p>
+            </div>
+          )}
+          <div className="live-talk selectable" aria-label="Conversation" data-testid="live-talk">
+            {lines.map((l) => (
+              <div key={l.id} className={clsx('live-line', `live-line--${l.who}`, l.conclusion && 'live-line--conclusion')}>
+                <span className="live-line__who">{l.who === 'you' ? (state.userName ?? 'You') : l.agent ? 'Agent' : personaById(l.persona ?? persona.id).name}
+                  {l.role && <span className="live-line__role"> · {l.role}</span>}{l.conclusion && ' · Meeting summary'}</span>
+                {l.agent ? <Markdown source={l.text} relativeLinks={false} /> : <span>{l.text}{l.cut && <span className="live-muted"> (cut off)</span>}</span>}
+              </div>
+            ))}
+            {state.running && <StatusPill status="running" label="Working in the background" />}
+          </div>
+          {state.work.length > 0 && (state.running || state.ask || state.permission || backstage || state.work.some((i) => i.kind === 'error')) && (
+            <WorkFeed items={state.work} backstage={backstage} state={state} director={director} />
+          )}
+        </div>
+      </div>
+      {micError && <Callout tone="warn">{micError}</Callout>}
+      {state.error && <Callout tone="danger" title="Something went wrong">{state.error}</Callout>}
+      <div className="live-dock">
+        {meeting && <div className="live-address">
+          <select className="live-switch" aria-label="Who should respond next" value={target} onChange={(e) => address(e.target.value)}>
+            <option value="">Everyone</option>
+            {meeting.members.map((m) => <option key={m.id} value={m.id}>{personaById(m.id).name} only</option>)}
+            <option value="agent">Background agent</option>
+          </select>
+          <span className="live-muted">{target === 'agent' ? 'Send the next request to the agent with tools.' :
+            target ? 'For the next reply' : live && micOn ? 'Speak to interrupt' : 'Click a face to ask just them'}</span>
+          <Button size="sm" disabled={(!lines.length && !text.trim()) || state.phase === 'starting' || !!state.permission || !!state.ask}
+            onClick={() => {
+              following.current = true;
+              void send([text.trim(), 'Please hash it out and come to a consensus.'].filter(Boolean).join('\n'), true);
+            }}>Hash it out</Button>
+        </div>}
+        <form className="live-type" onSubmit={(e) => { e.preventDefault(); following.current = true; void send(); }}>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={meeting && !state.ask ? target === 'agent' ? 'Give the agent a task' : target ? `Ask ${personaById(target).name}` : 'Share an idea or ask the group' : live ? (micOn ? 'Talk, or type here' : `Type to ${persona.name}`) : state.ask ? 'Answer the agent' : 'Message the agent'} aria-label="Say something" data-testid="live-input"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+            }} />
+          <Button type="submit" variant="primary" icon={<Send size={15} />} disabled={!text.trim() || state.phase === 'starting' || (!live && !!state.permission)}>Send</Button>
+        </form>
+        <div className="live-models">
+          {modelSelect(true)}{modelSelect(false)}
+        </div>
+        <details className="live-options">
+          <summary>Voice and agent settings</summary>
+          {!meeting && <PersonaPicker value={persona.id} onPick={pick} />}
+          {!meeting && <AttitudeDials name={persona.name} value={attitude} defaults={persona.attitude} onChange={dial} />}
+          <div className="live-controls">
             <Segmented
               size="sm"
               aria-label="How often they talk about the work"
@@ -468,66 +592,11 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
             <Button variant="ghost" icon={backstage ? <EyeOff size={15} /> : <Eye size={15} />} onClick={() => setBackstage(!backstage)} data-testid="live-backstage">
               {backstage ? 'Hide behind the scenes' : 'Behind the scenes'}
             </Button>
-            {state.running && (
-              <Button variant="ghost" icon={<Hand size={15} />} onClick={() => director?.stopWork()}>
-                Stop the work
-              </Button>
-            )}
-            {onOpenWork && (
-              <Button variant="ghost" onClick={onOpenWork}>
-                Open the agent
-              </Button>
-            )}
-            <select className="live-switch" aria-label="Switch character" value={persona.id} onChange={(e) => pick(personaById(e.target.value))}>
-              {PERSONAS.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-            <Button variant="danger" icon={<PhoneOff size={15} />} onClick={() => void end()} data-testid="live-end">
-              End
-            </Button>
           </div>
-        )}
-
-        <AttitudeDials name={live ? state.persona.name : persona.name} value={attitude} defaults={(live ? state.persona : persona).attitude} onChange={dial} />
-        {micError && <Callout tone="warn">{micError}</Callout>}
-        {state.error && <Callout tone="danger" title="Something went wrong">{state.error}</Callout>}
-
-        {live && (
-          <form
-            className="live-type"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-          >
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={micOn ? 'Talk, or type here' : `Type to ${persona.name}`} aria-label="Say something" data-testid="live-input" />
-            <Button type="submit" variant="primary" icon={<Send size={15} />} disabled={!text.trim()}>
-              Say
-            </Button>
-          </form>
-        )}
-
-        {recent.length > 0 && (
-          <div className="live-talk" aria-label="Conversation" data-testid="live-talk">
-            {recent.map((l) => (
-              <p key={l.id} className={clsx('live-line', `live-line--${l.who}`)}>
-                <span className="live-line__who">{l.who === 'you' ? (state.userName ?? 'You') : state.persona.name}</span>
-                <span>{l.text}{l.cut && <span className="live-muted"> (cut off)</span>}</span>
-              </p>
-            ))}
-          </div>
-        )}
-
-        <WorkFeed items={state.work} backstage={backstage} state={state} director={director} />
-        {live && remember && (
-          <p className="live-muted live-memo">
-            <Brain size={13} aria-hidden /> {state.userName ? `Talking with ${state.userName}. ` : ''}
-            {state.memories ? `${state.memories} things remembered about you.` : 'Nothing remembered about you yet.'} New facts are saved to your memory as you talk.
-          </p>
-        )}
-      </section>
-    </div>
+          {!meeting && remember && director && <p className="live-muted live-memo"><Brain size={13} aria-hidden />{state.memories} saved memories. New facts can be remembered as you talk.</p>}
+          {backend.sessionId?.() && <p className="live-muted">Start a new Live chat to change the background agent model.</p>}
+        </details>
+      </div>
     </div>
   );
 }

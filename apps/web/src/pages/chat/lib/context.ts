@@ -68,10 +68,10 @@ export function estimateChatParts(input: Omit<ChatContextInput, 'limit' | 'draft
 }
 
 /** The last answer the server counted the context of: its index, and the count. */
-export function lastMeasured(messages: readonly ChatMsg[]): { index: number; tokens: number } | null {
+export function lastMeasured(messages: readonly ChatMsg[], after?: number): { index: number; tokens: number } | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
-    if (m.role !== 'assistant' || !m.stats) continue;
+    if (m.role !== 'assistant' || !m.stats || (after !== undefined && m.createdAt <= after)) continue;
     if (m.stats.contextTokens !== undefined) return { index: i, tokens: m.stats.contextTokens };
     // Answers saved before `contextTokens` existed: without tool rounds the one request's prompt + output is it.
     if (m.stats.promptTokens !== undefined && !m.stats.estimated && !(m.rounds?.length)) return { index: i, tokens: m.stats.promptTokens + m.stats.tokens };
@@ -83,7 +83,8 @@ export function lastMeasured(messages: readonly ChatMsg[]): { index: number; tok
 export function chatContext(full: ChatContextInput): ContextUsageInput {
   const cut = summaryStart(full.messages);
   const input = cut ? { ...full, messages: full.messages.slice(cut.index), systemPrompt: [full.systemPrompt, summaryBlock(cut.summary.text)].filter((t) => t.trim()).join('\n\n') } : full;
-  const measured = lastMeasured(input.messages);
+  // A manually retained answer was measured against the original, longer history.
+  const measured = lastMeasured(input.messages, cut?.summary.at);
   const draftTokens = input.draft?.trim() ? estimateTokens(input.draft) + PER_MESSAGE : 0;
   if (!measured) {
     const parts = estimateChatParts(input, input.messages);
@@ -112,4 +113,13 @@ export function planCompaction(input: ChatContextInput, point: number): { upTo: 
   const replaced = upTo - from;
   if (replaced < 2) return null;
   return { upTo, used, replaced };
+}
+
+/** Keep the most recent user turn and its answer together. Never re-summarise the same prefix. */
+export function manualBoundary(messages: readonly ChatMsg[]): number | null {
+  const from = summaryStart(messages)?.index ?? 0;
+  for (let i = messages.length - 1; i >= from + 2; i--) {
+    if (messages[i]?.role === 'user') return i;
+  }
+  return null;
 }

@@ -1,13 +1,10 @@
-/**
- * Automatic compaction of the web chat: once a chat fills the compaction point (Sampling, "Compact at"; 128k by
- * default, at most 3/4 of the model's context), the messages before the one being answered are summarised first and
- * the model gets the summary instead of them. The model is a fake stream. No server is called.
- */
+// Chat compaction uses an isolated stream. No server or real account is involved.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatRequest, ChatStreamEvent } from '../../src/api';
 
 const requests: ChatRequest[] = [];
 let failSummary = false;
+let truncate = false;
 
 vi.mock('../../src/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/api')>();
@@ -24,7 +21,7 @@ vi.mock('../../src/api', async (importOriginal) => {
             if (failSummary) throw new Error('model gone');
             yield { type: 'content', delta: '<think>hm</think>## Goal\nA CRM for a cleaning company.' } as ChatStreamEvent;
             yield { type: 'usage', prompt_tokens: 140_000, completion_tokens: 900, total_tokens: 140_900, cached_tokens: 0, tokens_per_s: null, prompt_tokens_per_s: null } as ChatStreamEvent;
-            yield { type: 'done', finish_reason: 'stop' } as ChatStreamEvent;
+            yield { type: 'done', finish_reason: truncate ? 'length' : 'stop' } as ChatStreamEvent;
             return;
           }
           yield { type: 'content', delta: 'Answer.' } as ChatStreamEvent;
@@ -62,21 +59,26 @@ const stored = () => chatStore.get().conversations.find((c) => c.id === 'c1')!.m
 beforeEach(() => {
   requests.length = 0;
   failSummary = false;
+  truncate = false;
   samplingStore.set({ ...DEFAULT_SAMPLING, useMemory: false });
   engine.setRunLimit(2);
 });
 
 describe('compaction settings', () => {
-  it('compacts at 128k by default, at most 3/4 of the context, and 0 turns it off', () => {
-    expect(DEFAULT_SAMPLING.compactAt).toBe(131_072);
-    expect(compactionPoint(131_072, 262_144)).toBe(131_072);
-    expect(compactionPoint(131_072, 65_536)).toBe(49_152);
-    expect(compactionPoint(131_072, null)).toBe(131_072);
-    expect(compactionPoint(0, 262_144)).toBe(0);
-    expect(normalizeSampling({}).compactAt).toBe(131_072);
-    expect(normalizeSampling({ compactAt: 0 }).compactAt).toBe(0);
-    expect(normalizeSampling({ compactAt: 100 }).compactAt).toBe(8192);
-    expect(normalizeSampling({ compactAt: 'junk' }).compactAt).toBe(131_072);
+  it('waits for 80% of the actual window, rounding up, and migrates old preferences', () => {
+    expect(DEFAULT_SAMPLING.autoCompact).toBe(true);
+    expect(compactionPoint(true, 1_048_576)).toBe(838_861);
+    expect(compactionPoint(true, 262_144)).toBe(209_716);
+    expect(compactionPoint(true, 65_536)).toBe(52_429);
+    expect(compactionPoint(true, null)).toBe(0);
+    expect(compactionPoint(true, 0)).toBe(0);
+    expect(compactionPoint(false, 262_144)).toBe(0);
+    expect(normalizeSampling({}).autoCompact).toBe(true);
+    expect(normalizeSampling({ compactAt: 0 }).autoCompact).toBe(false);
+    expect(normalizeSampling({ compactAt: '0' }).autoCompact).toBe(false);
+    expect(normalizeSampling({ compactAt: 131_072 }).autoCompact).toBe(true);
+    expect(normalizeSampling({ autoCompact: false, compactAt: 131_072 }).autoCompact).toBe(false);
+    expect(normalizeSampling({ compactAt: 'junk' }).autoCompact).toBe(true);
     // The reply limit field now goes up to the 256k contexts.
     expect(normalizeSampling({ maxTokens: 200_000 }).maxTokens).toBe(200_000);
   });
@@ -115,7 +117,7 @@ describe('the request after a compaction', () => {
 
 describe('the engine', () => {
   it('summarises first when the chat is past the point, then answers with the summary', async () => {
-    const id = put(longChat(140_000));
+    const id = put(longChat(220_000));
     await engine.startRun({ convId: id, model: 'm', vision: false, contextLimit: 262_144 });
     expect(requests).toHaveLength(2);
     const [summarise, answer] = requests;
@@ -131,8 +133,8 @@ describe('the engine', () => {
     expect(answer!.messages[1]).toEqual({ role: 'user', content: 'Now the customer portal' });
     const saved = stored();
     expect(saved[4]!.summary).toMatchObject({ text: '## Goal\nA CRM for a cleaning company.', replaced: 4, tokens: 900 });
-    // The context it had: the measured 140k plus the estimate of the new question.
-    expect(saved[4]!.summary!.fromTokens).toBeGreaterThan(140_000);
+    // The context it had: the measured 220k plus the estimate of the new question.
+    expect(saved[4]!.summary!.fromTokens).toBeGreaterThan(220_000);
     // Everything stays on screen; the answer is saved after the question.
     expect(saved).toHaveLength(6);
     expect(saved[5]!.content).toBe('Answer.');
@@ -143,15 +145,15 @@ describe('the engine', () => {
     await engine.startRun({ convId: 'c1', model: 'm', vision: false, contextLimit: 262_144 });
     expect(requests).toHaveLength(1);
     requests.length = 0;
-    samplingStore.set({ ...DEFAULT_SAMPLING, useMemory: false, compactAt: 0 });
-    put(longChat(200_000));
+    samplingStore.set({ ...DEFAULT_SAMPLING, useMemory: false, autoCompact: false });
+    put(longChat(230_000));
     await engine.startRun({ convId: 'c1', model: 'm', vision: false, contextLimit: 262_144 });
     expect(requests).toHaveLength(1);
     expect(stored()[4]!.summary).toBeUndefined();
   });
 
-  it('compacts sooner on a small model: at 3/4 of its context', async () => {
-    put(longChat(50_000));
+  it('compacts sooner on a small model: at 80% of its context', async () => {
+    put(longChat(53_000));
     await engine.startRun({ convId: 'c1', model: 'm', vision: false, contextLimit: 65_536 });
     expect(requests).toHaveLength(2);
     expect(stored()[4]!.summary).toBeDefined();
@@ -159,12 +161,78 @@ describe('the engine', () => {
 
   it('answers with the whole chat when the summary fails', async () => {
     failSummary = true;
-    put(longChat(140_000));
+    put(longChat(220_000));
     await engine.startRun({ convId: 'c1', model: 'm', vision: false, contextLimit: 262_144 });
     expect(requests).toHaveLength(2);
     expect(requests[1]!.messages.map((m) => m.content)).toContain('Build a CRM');
     expect(stored()[4]!.summary).toBeUndefined();
     expect(stored()[5]!.content).toBe('Answer.');
     expect(stored()[5]!.error).toBeUndefined();
+  });
+});
+
+describe('manual compaction and boundaries', () => {
+  const opts = { convId: 'c1', model: 'm', vision: false, contextLimit: 1_048_576 };
+  it('does not trigger one token early and triggers at the first integer at or above 80%', () => {
+    const input = { messages: longChat(10), systemPrompt: '', memory: '', tools: [], vision: false, limit: 1_048_576 };
+    const point = compactionPoint(true, input.limit);
+    const extra = (chatContext(input).used ?? 0) - 10;
+    expect(planCompaction({ ...input, messages: longChat(point - extra - 1) }, point)).toBeNull();
+    expect(planCompaction({ ...input, messages: longChat(point - extra) }, point)).toMatchObject({ used: point });
+  });
+
+  it('folds only older turns even with automatic off, ignores old token counts and is reversible', async () => {
+    const messages = longChat(900_000).slice(0, 4);
+    put(messages);
+    samplingStore.set({ ...DEFAULT_SAMPLING, autoCompact: false, useMemory: false });
+    const run = engine.compactNow(opts);
+    expect(engine.isRunning('c1')).toBe(true);
+    expect(await engine.compactNow(opts)).toBe('busy');
+    expect(await run).toBe('saved');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.messages.map(m => m.content)).toContain('Build a CRM');
+    expect(requests[0]!.messages.map(m => m.content)).not.toContain('Add a map');
+    expect(requests[0]!.tools).toBeUndefined();
+    expect(stored()).toHaveLength(4);
+    expect(stored()[2]!.summary?.replaced).toBe(2);
+    expect(stored()[3]).toEqual(messages[3]);
+    expect(chatContext({ messages: stored(), systemPrompt: '', memory: '', tools: [], vision: false, limit: 1_048_576 }).used).toBeLessThan(1000);
+    expect(await engine.compactNow(opts)).toBe('empty');
+    expect(engine.undoCompaction('c1')).toBe(true);
+    expect(stored()).toEqual(messages);
+    expect(engine.undoCompaction('c1')).toBe(false);
+  });
+
+  it('never modifies a single turn, a failed or truncated summary, a stopped chat or a changed branch', async () => {
+    put(longChat(10).slice(0, 2));
+    expect(await engine.compactNow(opts)).toBe('empty');
+    expect(requests).toHaveLength(0);
+    const messages = longChat(10).slice(0, 4);
+    put(messages);
+    failSummary = true;
+    expect(await engine.compactNow(opts)).toBe('failed');
+    failSummary = false;
+    truncate = true;
+    expect(await engine.compactNow(opts)).toBe('failed');
+    truncate = false;
+    const stop = engine.compactNow(opts);
+    engine.stopRun('c1');
+    expect(await stop).toBe('cancelled');
+    expect(stored()).toEqual(messages);
+    const late = engine.compactNow(opts);
+    const branch = longChat(12);
+    put(branch);
+    expect(await late).toBe('failed');
+    expect(stored()).toEqual(branch);
+    expect(engine.isRunning('c1')).toBe(false);
+  });
+
+  it('does not compact at the old 128k default or with an unknown window', async () => {
+    put(longChat(810_000));
+    await engine.startRun(opts);
+    put(longChat(900_000));
+    await engine.startRun({ ...opts, contextLimit: null });
+    expect(requests).toHaveLength(2);
+    expect(stored()[4]?.summary).toBeUndefined();
   });
 });

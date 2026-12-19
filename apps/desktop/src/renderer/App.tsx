@@ -36,7 +36,6 @@ import { ModelLoadingPill } from './components/ModelLoading';
 import Onboarding from './screens/Onboarding';
 import SessionsScreen from './screens/sessions/SessionsScreen';
 import StudioScreen from './screens/Studio';
-import LiveScreen from './screens/Live';
 import FleetScreen from './screens/Fleet';
 import SchedulesScreen from './screens/Schedules';
 import EnvironmentsScreen from './screens/Environments';
@@ -73,7 +72,7 @@ const NAV: { id: Route; label: string; Icon: IconLike; icon: ReactNode; tone: Ac
 
 const SCREENS: Record<Route, () => ReactNode> = {
   sessions: () => <SessionsScreen />,
-  live: () => <LiveScreen />,
+  live: () => <SessionsScreen />,
   studio: () => <StudioScreen />,
   fleet: () => <FleetScreen />,
   schedules: () => <SchedulesScreen />,

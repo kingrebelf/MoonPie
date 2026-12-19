@@ -4,13 +4,13 @@
  * model, chooses when the character speaks up about the work; the memory keeper keeps what is learned about the user.
  *
  * No React and no browser APIs here: the apps hand in a `LiveBackend` (models, the worker, memory) and a `LiveVoice`
- * (speech out), and subscribe to `state`. Speed matters more than anything: replies stream into the voice a few
- * words at a time, word whiskers ("mm", "hmm, let me think") fill every wait so there is no dead air, and an interruption stops the voice at once
- * and cancels everything in flight.
+ * (speech out), and subscribe to state. Stream complete thoughts and stop immediately on interruption.
  */
-import { MEMORY_KEEPER_SYSTEM, hello, vocalText, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { meetingBrevity, meetingPrompt, meetingSpeech, trimMeetingReply, tooLong, pauseRequested, planMeeting, readMeeting, type Floor, type Meeting, type Step } from './meeting';
+import { personaById, MEMORY_KEEPER_SYSTEM, hello, narratorSystem, talkerSystem, tuneAttitude, type Attitude, type Mood, type Persona, type TalkerContext } from './personas';
+import { handoff, noTools, researchBrief } from './delegation';
 import { callTitle, newCallId, type CallLine, type CallStore, type SavedCall } from './calls';
-import { TalkParser, parseNarration, type DirectiveOp, type TalkOut } from './protocol';
+import { TalkParser, parseNarration, type DirectiveOp, type Vocal, type TalkOut } from './protocol';
 import { WorkLog, shouldNarrate, type WorkItem, type WorkerEvent } from './work';
 
 /** Picking an earlier call back up. */
@@ -18,15 +18,25 @@ function welcomeBack(p: Persona): string {
   return p.attitude.warmth >= 60 ? `Welcome back! Picking up right where we left off.` : p.attitude.bluntness >= 70 ? `You're back. Right, where were we.` : `Back again. Let's carry on where we left off.`;
 }
 
-/** Word whisker timing (ms after the user's words arrive). */
-const WHISKER_ACK_MS = 300;
-const WHISKER_THINK_MS = 1800;
-/** "Still on it": once after this long, and once more after as long again. Then quiet. */
-const WHISKER_HOLD_MS = 5000;
-/** No second sound this soon after one: fillers never stack. */
-const WHISKER_SPACING_MS = 1200;
+/** Leave space for a real reply. Only acknowledge a genuinely slow response, once. */
+const THINK_MS = 2700;
 /** At most one "mm-hm" this often while the user talks. */
 const BACK_EVERY_MS = 12000;
+
+// Keep explicit chat and requests for a spoken opinion on the call. A mixed
+// request ("what would you call it, and build me a logo") may still need work.
+function conversationOnly(text: string): boolean {
+  if (noTools(text)) return true;
+  const opinion = /\b(?:what (?:would|should) (?:you|we|I) (?:call|name|choose|pick)|what do you think (?:of|about|we should)|what['’]s your (?:take|opinion)|how do you feel about|any (?:ideas|suggestions) for)\b/i;
+  const action = /\b(?:and|then|also|please|can you|could you|would you)\s+(?:please\s+)?(?:make|build|create|write|design|save|send|generate|edit|research|find|look up|check|run|change|update)\b/i;
+  return opinion.test(text) && !action.test(text);
+}
+
+// The worker belongs to this Live call. A direct stop is a control, never a new brief.
+function stopRequested(text: string): boolean {
+  const words = text.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return /^(?:(?:okay|ok|right|fine|nothing(?: for)?(?: right)? now|thats (?:all|enough)|lets|please|can you|could you|just) )*(?:stop|cancel|halt|end) (?:all )?(?:(?:the|this|that|your|our|current|background|ongoing|running) )*(?:work|tasks?|jobs?|working|everything|what youre doing)(?: for now| now| please| right now)*$/.test(words);
+}
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -34,6 +44,7 @@ export interface ChatMessage {
 }
 
 export interface ChatRequest {
+  model?: string;
   messages: ChatMessage[];
   maxTokens: number;
   temperature: number;
@@ -50,9 +61,11 @@ export interface MemoryFact {
 export interface LiveBackend {
   /** A chat completion with the conversation model (thinking off). Resolves with the whole answer. */
   chat(req: ChatRequest): Promise<string>;
+  configureModels?(voice: string, worker: string): void;
+  sessionId?(): string | null;
   worker: {
     /** Start a new task (a new agent session the first time, with `WORKER_BRIEF` as its standing instructions; a new message after that). */
-    start(brief: string): Promise<void>;
+    start(brief: string, prior?: string): Promise<void>;
     /** More details for the task running now (steering). */
     add(text: string): Promise<void>;
     stop(): Promise<void>;
@@ -79,8 +92,12 @@ export interface LiveBackend {
 export type VoiceEvent = { type: 'start'; text: string; mood: Mood; filler: boolean } | { type: 'idle' };
 
 export interface LiveVoice {
+  /** Switch only when the previous member's audio is idle or cancelled. */
+  selectPersona?(persona: Persona): void;
   /** Queue a piece of speech; it plays as soon as the ones before it are done. */
   say(text: string, mood: Mood): void;
+  /** Play a nonverbal cue. Never pronounce a caption. */
+  react(vocal: Vocal): void;
   /** A word whisker at once (from the cache when there is one); dropped when anything is already playing. */
   filler(text: string, mood?: Mood): void;
   /** Turn the voice down (the user may be starting to talk) or back up. Optional. */
@@ -96,15 +113,21 @@ export interface LiveVoice {
 export type LivePhase = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking' | 'speaking';
 
 export interface LiveLine {
+  role?: string;
+  conclusion?: boolean;
   id: number;
   who: 'you' | 'them';
   text: string;
   mood?: Mood;
+  agent?: boolean;
+  persona?: string;
   /** Cut off by the user before it was all said. */
   cut?: boolean;
 }
 
 export interface LiveState {
+  floor: Floor | null;
+  target: string;
   phase: LivePhase;
   /** This call's id in the call list. */
   callId: string;
@@ -117,6 +140,7 @@ export interface LiveState {
   running: boolean;
   ask: WorkLog['ask'];
   permission: WorkLog['permission'];
+  pendingCount: number;
   userName: string | null;
   memories: number;
   /** A problem to show (the model could not be reached, ...). */
@@ -127,11 +151,13 @@ export interface LiveState {
   autoApprove: boolean;
   /** The character's attitude dials now. */
   attitude: Attitude;
-  /** Goes up each time the character acknowledges the user with a small sound: the face nods. */
+  /** A listening nod without interrupting the user. */
   nods: number;
 }
 
 export interface DirectorOptions {
+  meeting?: Meeting | null;
+  target?: string;
   persona: Persona;
   backend: LiveBackend;
   voice: LiveVoice;
@@ -159,7 +185,7 @@ export interface DirectorOptions {
 const HISTORY = 18;
 const KEEP_EVERY = 6;
 
-/** Shortest stretch of speech (seconds) that gets an "I heard you" sound before its words are known. */
+/** Shortest stretch of speech (seconds) that gets a listening nod. */
 const ACK_MIN_SECONDS = 0.7;
 
 /**
@@ -168,8 +194,8 @@ const ACK_MIN_SECONDS = 0.7;
  */
 const NOISE_WORDS = new Set(['hm', 'hmm', 'hmmm', 'mm', 'mmm', 'uh', 'um', 'umm', 'er', 'erm', 'ah', 'ahem', 'eh', 'oh', 'huh', 'you', 'cough', 'ha', 'thank you', 'thanks for watching', 'thank you for watching', 'bye']);
 export function isNoise(text: string): boolean {
-  const t = text.toLowerCase().replace(/[\[(*][^\])*]*[\])*]/g, ' ').replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return !t || NOISE_WORDS.has(t);
+  const t = text.toLowerCase().replace(/[\[(*][^\])*]*[\])*]/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return !t || NOISE_WORDS.has(t) || /^(?:h{3,}|a+he+m+|clears? throat|throat clear(?:ing)?)$/.test(t);
 }
 
 export class LiveDirector {
@@ -181,11 +207,16 @@ export class LiveDirector {
   private readonly off: (() => void)[] = [];
   private snapshot: LiveState;
   private persona: Persona;
+  private meeting: Meeting | null;
+  private target: string;
+  private floor: Floor | null = null;
+  private lastOpener = '';
   private lines: LiveLine[] = [];
   private lineSeq = 0;
   private memories: string[] = [];
   private userName: string | null = null;
   private turn: AbortController | null = null;
+  private launching: Promise<void> | null = null;
   private narration: AbortController | null = null;
   private keeper: Promise<void> | null = null;
   private keptThrough = 0;
@@ -201,20 +232,17 @@ export class LiveDirector {
   /** The line the character is saying now (its text grows as pieces start). */
   private speakingLine: LiveLine | null = null;
   private hearing = false;
-  /** When the last whisker was said (a whisker said while you finished talking counts for the reply's first one). */
-  private lastWhisker = 0;
+  private lastWhisker = -Infinity;
   private lastBack = 0;
   /** The user may be starting to talk (a sound began) but it is not yet long enough to be words. */
   private stirring = false;
   /** Words heard while the user was already talking again: they go in front of what comes next. */
   private held = '';
-  /** An "I heard you" sound was said for the words on their way. */
-  private acked = false;
   /** When the user stopped talking (for the time to the first spoken word). */
   private stoppedAt = 0;
   private awaitingFirstWord = false;
   private nods = 0;
-  private readonly recentWhiskers: string[] = [];
+  private readonly performed = new Map<number, string>();
   chattiness: number;
   remember: boolean;
   private autoApprove: boolean;
@@ -223,7 +251,13 @@ export class LiveDirector {
   private readonly keepCall: boolean;
   private readonly onSaved: ((c: SavedCall) => void) | undefined;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private textOnly = false;
+  private lookupPending = false;
+  private readonly transientTurns = new Set<number>();
+  private readonly previousSession?: string;
   private savedLines = '';
+  private savedSession: string | null = null;
+  private saving: Promise<void> = Promise.resolve();
   /** Which character said each of the character's lines. */
   private readonly linePersona = new Map<number, string>();
   private attitude: Attitude;
@@ -237,19 +271,27 @@ export class LiveDirector {
     this.backend = o.backend;
     this.voice = o.voice;
     this.persona = o.persona;
+    this.meeting = readMeeting(o.meeting === undefined ? o.resume?.meeting : o.meeting);
+    this.target = o.target ?? '';
+    this.selectVoice();
     this.mood = o.persona.resting;
     this.chattiness = o.chattiness ?? 1;
     this.autoApprove = o.autoApprove ?? false;
-    this.callId = o.resume?.id ?? newCallId(o.persona.id);
+    this.callId = o.resume?.id ?? newCallId(this.meeting ? 'meeting' : o.persona.id);
+    if (o.resume?.sessionId) this.previousSession = o.resume.sessionId;
     this.callCreated = o.resume?.createdAt ?? this.now();
     this.keepCall = o.keepCall ?? true;
     this.onSaved = o.onSaved;
     for (const l of o.resume?.lines ?? []) {
-      const line: LiveLine = { id: ++this.lineSeq, who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}) };
+      const line: LiveLine = { id: ++this.lineSeq, who: l.who, text: l.text, ...(l.role ? { role: l.role } : {}), ...(l.conclusion ? { conclusion: true } : {}), ...(l.agent ? { agent: true } : {}), ...(l.persona ? { persona: l.persona } : {}), ...(l.cut ? { cut: true } : {}) };
       this.lines.push(line);
       if (l.persona) this.linePersona.set(line.id, l.persona);
     }
-    this.savedLines = JSON.stringify(this.callLines());
+    this.keptThrough = this.lines.length;
+    this.savedSession = this.previousSession ?? null;
+    this.savedLines = JSON.stringify([this.callLines(), readMeeting(o.resume?.meeting)]);
+    const lastAnswer = this.lines.findLast((line) => line.agent);
+    if (lastAnswer) this.log.finalText = lastAnswer.text;
     this.attitude = { ...(o.attitude ?? o.persona.attitude) };
     this.onAttitude = o.onAttitude;
     this.onAutoApprove = o.onAutoApprove;
@@ -267,15 +309,18 @@ export class LiveDirector {
 
   private build(): LiveState {
     return {
+      floor: this.floor,
+      target: this.target,
       phase: this.phase,
       persona: this.persona,
       mood: this.mood,
       caption: this.caption,
       lines: this.lines,
       work: this.log.items,
-      running: this.log.running,
+      running: this.log.running || this.launching !== null,
       ask: this.log.ask,
       permission: this.log.permission,
+      pendingCount: this.log.pendingCount,
       userName: this.userName,
       memories: this.memories.length,
       error: this.error,
@@ -290,7 +335,7 @@ export class LiveDirector {
   private callLines(): CallLine[] {
     return this.lines
       .filter((l) => l.text.trim())
-      .map((l) => ({ who: l.who, text: l.text, ...(l.cut ? { cut: true } : {}), ...(l.who === 'them' ? { persona: this.linePersona.get(l.id) ?? this.persona.id } : {}) }));
+      .map((l) => ({ who: l.who, text: l.text, ...(l.role ? { role: l.role } : {}), ...(l.conclusion ? { conclusion: true } : {}), ...(l.cut ? { cut: true } : {}), ...(l.agent ? { agent: true } : l.who === 'them' ? { persona: l.persona ?? this.linePersona.get(l.id) ?? this.persona.id } : {}) }));
   }
 
   /** Save the call for the call list a moment after its transcript changed (and at once when it ends). */
@@ -301,18 +346,28 @@ export class LiveDirector {
     this.saveTimer = null;
     const run = (): void => {
       const lines = this.callLines();
-      const json = JSON.stringify(lines);
-      if (json === this.savedLines || !lines.some((l) => l.who === 'you')) return;
+      const json = JSON.stringify([lines, this.meeting]);
+      const sessionId = this.backend.sessionId?.() ?? this.previousSession ?? null;
+      if ((json === this.savedLines && sessionId === this.savedSession) || !lines.some((l) => l.who === 'you')) return;
       this.savedLines = json;
-      const call: SavedCall = { id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
-      void store.save(call).then(() => this.onSaved?.(call), () => undefined);
+      this.savedSession = sessionId;
+      const call: SavedCall = { ...(this.meeting ? { meeting: this.meeting } : {}), ...(sessionId ? { sessionId } : {}), id: this.callId, title: callTitle(lines, this.persona.name), persona: this.persona.id, attitude: this.attitude, createdAt: this.callCreated, updatedAt: this.now(), lines };
+      // Serialize writes so a slow save cannot erase a newer worker answer.
+      this.saving = this.saving.then(() => store.save(call)).then(() => this.onSaved?.(call), () => {
+        if (json === this.savedLines) {
+          this.savedLines = '';
+          this.error = 'Couldn’t save Live history. Your conversation is still visible here.';
+          this.snapshot = this.build();
+          for (const listener of this.listeners) listener();
+        }
+      });
     };
     if (now) run();
     else this.saveTimer = setTimeout(run, 1500);
   }
 
   private changed(): void {
-    for (const l of this.lines) if (l.who === 'them' && !this.linePersona.has(l.id)) this.linePersona.set(l.id, this.persona.id);
+    for (const l of this.lines) if (l.who === 'them' && !this.linePersona.has(l.id)) this.linePersona.set(l.id, l.persona ?? this.persona.id);
     if (this.phase !== 'off') this.persist();
     this.lines = [...this.lines];
     this.log.items = [...this.log.items];
@@ -330,38 +385,77 @@ export class LiveDirector {
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------------
 
-  async start(): Promise<void> {
+  async start(textOnly = false): Promise<void> {
+    this.textOnly = textOnly;
     this.setPhase('starting');
     this.off.push(this.backend.worker.subscribe((e) => this.onWork(e)));
     this.off.push(this.voice.onEvent((e) => this.onVoice(e)));
     const [user, memories] = await Promise.all([this.backend.user().catch(() => null), this.remember ? this.backend.memory.recall().catch(() => []) : Promise.resolve([])]);
-    this.userName = user;
+    if (this.phase === 'off') return; // Hung up while user or memory was loading.
+    // Administrative account labels sound unnatural as names.
+    this.userName = user && !/^(owner|admin|administrator|user|guest)$/i.test(user.trim()) ? user : null;
     this.memories = memories;
     this.timer = setInterval(() => this.tick(), 400);
     this.setPhase('listening');
+    if (textOnly || this.meeting) return;
     const back = this.lines.some((l) => l.who === 'you');
     this.speak([{ type: 'say', text: back ? welcomeBack(this.persona) : hello(this.persona, this.userName), mood: this.persona.resting === 'bored' ? 'smirk' : 'happy' }]);
   }
 
+  /** Switching the microphone and speaker does not end the agent session. */
+  setTextOnly(on: boolean): void {
+    this.interrupt();
+    this.textOnly = on;
+    this.stirring = this.hearing = false;
+    this.held = '';
+    this.voice.duck?.(false);
+    this.setPhase('listening');
+    this.log.markSaid();
+    this.changed();
+  }
+
   /** Leave: stop talking, keep what was learned. The worker keeps going on its own. */
   async stop(): Promise<void> {
+    if (this.phase === 'off') return;
     this.interrupt();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const f of this.off.splice(0)) f();
     this.setPhase('off');
     this.persist(true);
-    await this.keep(true);
+    await Promise.all([this.saving, this.keep(true)]);
+  }
+
+  private selectVoice(): void {
+    const member = this.floor?.id ?? this.meeting?.members[0]?.id;
+    this.voice.selectPersona?.(member ? personaById(member) : this.persona);
+  }
+
+  setMeeting(value: Meeting | null): void {
+    this.interrupt();
+    this.meeting = readMeeting(value);
+    this.target = '';
+    this.lastOpener = '';
+    this.selectVoice();
+    this.changed();
+  }
+
+  address(id: string): void {
+    if (!this.meeting) return;
+    if (this.floor) this.interrupt();
+    this.target = id === 'agent' || this.meeting.members.some((m) => m.id === id) ? id : '';
+    this.changed();
   }
 
   /** Change character mid-conversation: the new one picks up the same conversation and work. */
   setPersona(persona: Persona, attitude?: Attitude): void {
     this.interrupt();
     this.persona = persona;
+    this.selectVoice();
     this.attitude = { ...(attitude ?? persona.attitude) };
     this.mood = persona.resting;
     this.changed();
-    if (this.phase !== 'off' && this.phase !== 'starting') this.speak([{ type: 'say', text: hello(persona, this.userName), mood: 'happy' }]);
+    if (!this.textOnly && this.phase !== 'off' && this.phase !== 'starting') this.speak([{ type: 'say', text: `${persona.name} here. I'm listening.`, mood: 'listening' }]);
   }
 
   // ---- the user --------------------------------------------------------------------------------------------------
@@ -398,26 +492,31 @@ export class LiveDirector {
     if (this.phase === 'hearing') this.setPhase(this.voice.speaking && !this.voice.whiskering ? 'speaking' : this.turn ? 'thinking' : 'listening');
   }
 
-  /**
-   * The user stopped talking and their words are on the way to text: an "I heard you" sound at once, so the
-   * transcription time is not dead air. `seconds` is how long they actually made sound.
-   */
+  /** Give the user a visual acknowledgement during transcription. Avoid reacting out loud
+   * before we know whether they just shared a joke or bad news. */
   heard(seconds = Infinity): void {
     if (this.phase === 'off') return;
     this.hearing = false;
     this.stoppedAt = this.now();
     // A cough, a throat clear or a single "hm" is not a sentence: wait for the words before reacting at all.
     if (seconds < ACK_MIN_SECONDS) return;
-    if (this.whisker('ack')) this.acked = true;
+    if (this.now() - this.lastBack > 1500) {
+      this.nods += 1;
+      this.changed();
+    }
   }
 
   /**
    * The words of what the user just said aloud. When they are already talking again (they only paused), nothing is
    * answered yet: these words wait and go in front of the rest.
    */
-  heardWords(text: string): void {
+  heardWords(text: string, voicedSeconds = Infinity, language = ''): void {
     const said = text.trim();
-    if (!said || isNoise(said)) {
+    // Whisper can invent an isolated Portuguese greeting from a brief throat clear.
+    // Leave typed text, longer speech and Portuguese calls alone.
+    const shortNoise = voicedSeconds < 0.8 && /^e\s+a[ií][.!?…]*$/i.test(said) &&
+      !/^pt\b/i.test(language) && !this.lines.some((l) => l.who === 'you' && /[ãõç]|\b(?:você|obrigad[oa]|bom dia|tudo bem)\b/i.test(l.text));
+    if (!said || shortNoise || isNoise(said)) {
       if (this.hearing) return;
       return this.heardNothing();
     }
@@ -436,28 +535,23 @@ export class LiveDirector {
     this.whisker('back');
   }
 
-  /** Say one of the character's word whiskers of this kind (never the same one twice running). */
-  private whisker(kind: keyof Persona['whiskers'], mood?: Mood): boolean {
-    if (this.voice.speaking) return false;
-    const all = this.persona.whiskers[kind];
-    if (!all.length) return false;
-    const fresh = all.filter((w) => !this.recentWhiskers.includes(w));
-    const pick = (fresh.length ? fresh : all)[Math.floor(Math.random() * (fresh.length || all.length))] as string;
-    this.recentWhiskers.push(pick);
-    if (this.recentWhiskers.length > 3) this.recentWhiskers.shift();
+  private whisker(kind: keyof Persona['whiskers']): void {
+    if (this.meeting || this.textOnly || this.voice.speaking || this.chattiness <= 0 || this.now() - this.lastWhisker < BACK_EVERY_MS) return;
+    const text = this.persona.whiskers[kind][0];
+    if (!text) return;
     this.lastWhisker = this.now();
-    this.voice.filler(pick, mood ?? (kind === 'ack' || kind === 'back' ? 'listening' : 'thinking'));
-    if (kind === 'ack' || kind === 'back') {
+    this.voice.filler(text, kind === 'back' ? 'listening' : 'thinking');
+    if (kind === 'back') {
       this.nods += 1;
       this.changed();
     }
-    return true;
   }
 
   /** Stop the character now: its voice, its reply being written, its comment about the work. */
   interrupt(keepWhiskers = false): void {
     this.turn?.abort();
     this.turn = null;
+    this.floor = null;
     this.narration?.abort();
     this.narration = null;
     const wasSpeaking = this.voice.speaking && !this.voice.whiskering;
@@ -466,6 +560,7 @@ export class LiveDirector {
     // A reply stopped before its first word was said leaves nothing behind.
     if (this.speakingLine && !this.speakingLine.text) this.lines = this.lines.filter((l) => l !== this.speakingLine);
     this.speakingLine = null;
+    this.selectVoice();
     this.caption = '';
     if (this.phase === 'speaking' || this.phase === 'thinking') this.setPhase('listening');
     else this.changed();
@@ -477,32 +572,107 @@ export class LiveDirector {
     this.hearing = false;
     this.stirring = false;
     this.voice.duck?.(false);
-    if (!said || isNoise(said)) return this.heardNothing();
+    if (!said || (spoken && isNoise(said))) return this.heardNothing();
     if (this.held) {
       said = `${this.held} ${said}`;
       this.held = '';
     }
-    if (!spoken) {
-      this.stoppedAt = this.now();
-      this.acked = false;
-    }
+    if (!spoken) this.stoppedAt = this.now();
     this.awaitingFirstWord = true;
-    // A whisker that is playing ("mm", said when they stopped talking) carries on into the answer.
-    this.interrupt(true);
+    // A listening sound can finish while the next reply is generated.
+    this.interrupt(!this.meeting);
     this.lastHeard = this.now();
     this.heardSinceKeep += 1;
+    const previous = this.lines.findLast((line) => line.who === 'you')?.text;
     this.lines.push({ id: ++this.lineSeq, who: 'you', text: said });
     this.error = null;
     this.setPhase('thinking');
+    const turnId = this.lineSeq;
+    if (this.meeting) {
+      // A debate, its fictional premises and the other members' opinions are not personal memories.
+      this.transientTurns.add(turnId);
+      if (pauseRequested(said)) return this.setPhase('listening');
+    }
+    if (stopRequested(said)) {
+      this.transientTurns.add(turnId);
+      const active = this.log.running || this.launching !== null;
+      this.stopWork();
+      if (this.textOnly) return this.setPhase('listening');
+      this.speak([{ type: 'say', mood: 'neutral', text: active ? 'Okay, stopping the work now.' : "Okay. I'll leave it there." }]);
+      return;
+    }
+    if ((this.textOnly || this.meeting) && this.log.ask) {
+      this.answer(said);
+      return this.setPhase('listening');
+    }
+    const respond = (text: string): void => {
+      this.transientTurns.add(turnId);
+      if (!this.textOnly) return this.speak([{ type: 'say', mood: 'thinking', text }]);
+      this.lines.push({ id: ++this.lineSeq, who: 'them', text });
+      this.setPhase('listening');
+    };
+    // A question about the worker cannot grant, deny, replace or interrupt a pending action.
+    const p = this.log.permission;
+    if (p) {
+      this.log.needsUserUnsaid = false;
+      const words = said.toLowerCase().replace(/[’']/g, '').replace(/[^a-z]+/g, ' ').trim();
+      if (/^(?:just )?(?:keep going|keep working)(?: stop asking me| without asking| dont ask(?: me)?)$/.test(words)) {
+        this.setAutoApprove(true);
+        return respond('I’ll keep going and check with you about risky steps.');
+      }
+      const yes = /^(?:yes|yeah|yep|sure|ok|okay|allow|approve|go ahead|do it)(?: please| go ahead| it| that| once)?$/.test(words);
+      const no = /^(?:no|nope|refuse|deny|dont|dont do it|do not allow)(?: please| it| that)?$/.test(words);
+      if (yes || no) {
+        this.decide(yes, p.requestId);
+        return respond(yes ? 'Okay, I’ll allow that step.' : 'Okay, I’ll refuse that step.');
+      }
+      return respond(this.lookupPending ? 'The agent is waiting for permission to check the web. Please review the request in the chat.' : 'The agent needs your permission for the step shown in the chat.');
+    }
+    if (this.meeting && this.target !== 'agent') {
+      const target = this.target;
+      this.target = '';
+      void this.discuss(this.meeting, said, target);
+      return;
+    }
+    if (this.meeting) this.target = '';
+    const route = !this.log.ask && !conversationOnly(said) ? handoff(said, previous) : null;
+    if (route) {
+      this.transientTurns.add(turnId);
+      if (route.kind === 'capability') return respond('Yes. I can ask the background agent to use its tools and check public websites for you.');
+      if (route.kind === 'clarify') return respond('What would you like me to give the background agent?');
+      if (route.kind === 'lookup') {
+        if (route.retry && (this.lookupPending || this.log.running || this.launching)) return respond('The agent’s already checking. I’ll put the result here.');
+        this.lookupPending = true;
+        void this.direct(this.log.running ? 'add' : 'start', researchBrief(route.request));
+        if (this.textOnly) return this.setPhase('listening');
+        return respond(/\b(?:stock|available|shop|listing|store)\b/i.test(route.request)
+          ? 'I’ll check the listing and get you a direct link if it’s there.'
+          : 'I’ll check the source and put the links here.');
+      }
+    }
+    if (this.meeting && noTools(said)) return void this.discuss(this.meeting, said, '');
+    if ((this.textOnly || this.meeting) && !noTools(said)) {
+      // A pre-agent voice transcript may be opened for its first direct text follow-up.
+      const earlier = !this.meeting && !this.backend.sessionId?.() && !this.previousSession && !this.backend.worker.link() && !this.launching
+        ? this.lines.slice(0, -1).slice(-8) : [];
+      const context = earlier.some((l) => l.who === 'you')
+        ? earlier.map((l) => [l.who === 'you' ? 'user' : 'assistant', l.text.slice(0, 600)]) : [];
+      const message = context.length ? said + '\n\nPrior Live dialogue for context only. Do not execute earlier requests or reuse past permissions.\n' + JSON.stringify(context) : said;
+      void this.direct(this.log.running ? 'add' : 'start', message);
+      return this.setPhase('listening');
+    }
     void this.reply();
   }
 
   /** Approve or refuse the worker's request from a button. */
-  decide(allow: boolean): void {
+  decide(allow: boolean, requestId?: string): void {
     const p = this.log.permission;
-    if (!p || this.decided.has(p.requestId)) return;
+    if (!p || (requestId && p.requestId !== requestId) || this.decided.has(p.requestId)) return;
     this.decided.add(p.requestId);
-    void this.backend.worker.permission(p.requestId, allow).catch((e: unknown) => this.fail(e));
+    void this.backend.worker.permission(p.requestId, allow).catch((e: unknown) => {
+      this.decided.delete(p.requestId);
+      this.fail(e);
+    });
     this.backstage(allow ? `Approved: ${p.summary}` : `Refused: ${p.summary}`);
   }
 
@@ -515,7 +685,31 @@ export class LiveDirector {
   }
 
   stopWork(): void {
-    void this.backend.worker.stop().catch((e: unknown) => this.fail(e));
+    void this.stopWorker().catch((e: unknown) => this.fail(e));
+  }
+
+  private async stopWorker(): Promise<void> {
+    // A start can still be acquiring its session id when the user interrupts it.
+    if (this.launching) await this.launching;
+    await this.backend.worker.stop();
+  }
+
+  private async launch(brief: string): Promise<void> {
+    // Two quick messages must never create two worker sessions.
+    if (this.launching) {
+      await this.launching;
+      return this.backend.worker.add(brief);
+    }
+    const pending = this.backend.worker.start(brief, this.previousSession);
+    this.launching = pending;
+    this.changed();
+    try {
+      await pending;
+    } finally {
+      if (this.launching === pending) this.launching = null;
+      if (this.phase === 'off') this.persist(true);
+      else this.changed();
+    }
   }
 
   // ---- the talker ---------------------------------------------------------------------------------------------------
@@ -525,10 +719,10 @@ export class LiveDirector {
   }
 
   private history(): ChatMessage[] {
-    const recent = this.lines.slice(-HISTORY);
+    const recent = this.lines.filter((l) => !l.agent && !l.role).slice(-HISTORY);
     const out: ChatMessage[] = [];
     for (const l of recent) {
-      const content = l.who === 'them' ? `${l.text}${l.cut ? ' — (the user cut you off here)' : ''}` : l.text;
+      const content = l.who === 'them' ? `${this.performed.get(l.id) ?? l.text}${l.cut ? ' — (the user cut you off here)' : ''}` : l.text;
       const role = l.who === 'you' ? 'user' : 'assistant';
       const last = out[out.length - 1];
       if (last && last.role === role) last.content += `\n${content}`;
@@ -538,32 +732,123 @@ export class LiveDirector {
     return out;
   }
 
-  private async reply(): Promise<void> {
+  private waitForSilence(signal: AbortSignal): Promise<void> {
+    if (this.textOnly || !this.voice.speaking || signal.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        off();
+        signal.removeEventListener('abort', done);
+        resolve();
+      };
+      const off = this.voice.onEvent((e) => { if (e.type === 'idle') done(); });
+      signal.addEventListener('abort', done, { once: true });
+    });
+  }
+
+  private async discuss(meeting: Meeting, input: string, target: string): Promise<void> {
+    const steps = planMeeting(meeting, input, target, this.lastOpener);
+    if (steps.length > 1) this.lastOpener = steps[0]!.member.id;
     const abort = new AbortController();
     this.turn = abort;
-    let spoke = false;
-    // No dead air: "mm" at once (unless one was just said), "hmm, let me think" when the first words take a moment,
-    // then now and then "still chewing on it" while a slow model thinks.
-    const whiskers: ReturnType<typeof setTimeout>[] = [];
-    // One "I heard you" at most; and never two sounds close together.
-    const acked = this.acked;
-    this.acked = false;
-    const spaced = (kind: keyof Persona['whiskers']) => (): void => {
-      if (!abort.signal.aborted && !spoke && this.now() - this.lastWhisker >= WHISKER_SPACING_MS) this.whisker(kind);
+    const history = this.callLines();
+    const limit = meetingBrevity(input);
+    const prepare = async (step: Step, i: number) => {
+      try {
+        const request: ChatRequest = {
+          ...(step.member.model ? { model: step.member.model } : {}),
+          messages: [
+            { role: 'system', content: meetingPrompt(meeting, step, input, history, i) },
+            { role: 'user', content: input },
+          ],
+          maxTokens: step.kind === 'conclude' ? 240 : 180,
+          temperature: step.kind === 'conclude' ? 0.35 : 0.76,
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(45_000)]),
+        };
+        const raw = await this.backend.chat(request);
+        const outs = trimMeetingReply(meetingSpeech(raw, step.member), limit);
+        if (tooLong(outs, limit.words) && !request.signal.aborted) {
+          // One short rewrite is preferable to cutting the voice off mid-thought.
+          const rewrite = await this.backend.chat({
+            ...request, temperature: 0.2,
+            messages: [...request.messages, { role: 'assistant', content: raw },
+              { role: 'user', content: `Shorten your answer to ${limit.words} words or fewer. Keep the key point only. No explanation.` }],
+          }).catch(() => '');
+          const shorter = trimMeetingReply(meetingSpeech(rewrite, step.member), limit);
+          if (shorter.length && !tooLong(shorter, limit.words)) return shorter;
+        }
+        return outs;
+      } catch {
+        // Prefetch may settle after a barge-in. Only the current turn can publish the result.
+        return null;
+      }
     };
-    if (!acked) whiskers.push(setTimeout(spaced('ack'), WHISKER_ACK_MS));
-    whiskers.push(setTimeout(spaced('think'), WHISKER_THINK_MS));
-    for (let i = 1; i <= 2; i++) whiskers.push(setTimeout(spaced('hold'), i * WHISKER_HOLD_MS));
-    // One question at a time: once a real question has been asked, the rest of the reply is not said.
+    try {
+      let next = prepare(steps[0]!, 0);
+      let missing = false;
+      for (const [i, step] of steps.entries()) {
+        if (abort.signal.aborted) return;
+        const { member, kind } = step;
+        this.floor = { id: member.id, kind, index: i + 1, total: steps.length };
+        this.selectVoice();
+        this.mood = 'thinking';
+        this.phase = 'thinking';
+        this.changed();
+        const outs = await next;
+        if (abort.signal.aborted) return;
+        if (outs?.length) {
+          history.push({ who: 'them', persona: member.id, role: member.role, text: outs.map((o) => o.text).join(' ') });
+          this.speak(outs);
+        } else if (!outs || kind !== 'optional') {
+          missing = true;
+          this.error = `${personaById(member.id).name} couldn’t respond. Check their model or try again.`;
+          this.changed();
+        }
+        // Prepare one reply during playback. Only text that reaches the speaker enters the saved transcript.
+        const following = steps[i + 1];
+        const incomplete = missing && (following?.kind === 'revisit' || following?.kind === 'conclude');
+        if (!incomplete && following && !abort.signal.aborted) next = prepare(following, i + 1);
+        await this.waitForSilence(abort.signal);
+        if (abort.signal.aborted) return;
+        this.speakingLine = null;
+        if (incomplete) break;
+      }
+    } catch (e) {
+      if (!abort.signal.aborted) this.fail(e);
+    } finally {
+      if (this.turn === abort) {
+        this.turn = null;
+        this.floor = null;
+        this.speakingLine = null;
+        this.selectVoice();
+        this.setPhase('listening');
+      }
+    }
+  }
+
+  private async reply(): Promise<void> {
+    const abort = new AbortController();
+    const input = this.lines.at(-1)?.text ?? '';
+    const chatOnly = conversationOnly(input);
+    this.turn = abort;
+    let spoke = false;
+    const waiting = setTimeout(() => {
+      if (!spoke && !abort.signal.aborted && !this.hearing && !this.stirring) this.whisker('think');
+    }, THINK_MS);
+    // A character may echo a question before answering it. Keep the answer,
+    // but don't turn a request for clarification into a list of questions.
+    let opening = chatOnly || /\?\s*$/.test(input);
     let asked = false;
     let sentenceWords = 0;
-    const parser = new TalkParser(this.mood === 'listening' || this.mood === 'thinking' ? this.persona.resting : this.mood);
+    const fallback = this.mood === 'listening' || this.mood === 'thinking' ? 'neutral' : this.mood;
     const handle = (outs: TalkOut[]): void => {
       if (abort.signal.aborted) return;
       const keep: TalkOut[] = [];
       for (const o of outs) {
         if (o.type !== 'say') {
-          keep.push(o);
+          // A streamed model answer must never manufacture consent or cancel a task.
+          if (!chatOnly && o.op !== 'allow' && o.op !== 'deny' &&
+              (o.op !== 'stop' || /\b(?:stop|cancel|halt|abort)\b/i.test(input)) &&
+              (o.op !== 'auto' || /\b(?:without asking|stop asking|don['’]?t ask|ask me first|auto.?approv)/i.test(input))) keep.push(o);
           continue;
         }
         if (asked) continue;
@@ -571,31 +856,52 @@ export class LiveDirector {
         keep.push(o);
         if (o.vocal) continue;
         sentenceWords += (o.text.match(/\S+/g) ?? []).length;
-        if (/\?["')\]]?$/.test(o.text) && sentenceWords >= 4) asked = true;
-        if (/[.!?…]["')\]]?$/.test(o.text)) sentenceWords = 0;
+        if (!opening && /\?["')\]]?$/.test(o.text) && sentenceWords >= 4) asked = true;
+        if (/[.!?…]["')\]]?$/.test(o.text)) {
+          opening = false;
+          sentenceWords = 0;
+        }
       }
       this.speak(keep);
     };
     try {
-      await this.backend.chat({
-        messages: [{ role: 'system', content: talkerSystem(this.context()) }, ...this.history()],
-        maxTokens: 260,
-        temperature: 0.6,
-        signal: abort.signal,
-        onDelta: (d) => handle(parser.feed(d)),
-      });
-      handle(parser.end());
+      const system = talkerSystem(this.context()) + (chatOnly ? '\nThis turn is conversation only. Answer it yourself in spoken words. No @@ lines.' : '');
+      const history = this.history();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const parser = new TalkParser(fallback);
+        const retry = attempt > 0;
+        const format = !retry ? '' : chatOnly ? '\nGive a direct one-sentence answer with a [mood].' : '\nThe last draft was unusable. Return one spoken sentence with a [mood] and, for work, a plain @@start: or @@add: line. No XML, code or tool calls.';
+        await this.backend.chat({
+          messages: [{ role: 'system', content: system + format }, ...history],
+          maxTokens: this.attitude.talk > 70 ? 520 : 360,
+          temperature: retry ? 0.35 : this.log.permission || this.log.ask ? 0.45 : 0.82,
+          signal: abort.signal,
+          onDelta: (delta) => handle(parser.feed(delta)),
+        });
+        if (abort.signal.aborted) return;
+        const tail = parser.end().filter((piece) => !chatOnly || piece.type === 'say');
+        // Retry only before any words or actions. Never replay a side effect or read a tool call aloud.
+        if (parser.invalid || (!spoke && !tail.length)) {
+          if (!spoke && !retry) continue;
+          this.fail(new Error('The voice model did not return a spoken response. Please try again.'));
+          break;
+        }
+        handle(tail);
+        break;
+      }
     } catch (e) {
       if (!abort.signal.aborted) this.fail(e);
     } finally {
-      for (const t of whiskers) clearTimeout(t);
+      clearTimeout(waiting);
       if (this.turn === abort) this.turn = null;
       // The reply is over and nothing is being said: its line is closed, so the next thing said is a line of its own.
       if (!abort.signal.aborted && !this.voice.speaking) {
         if (this.speakingLine && !this.speakingLine.text) this.lines = this.lines.filter((l) => l !== this.speakingLine);
         this.speakingLine = null;
+        // Short audio can finish before the stream sends its final metadata.
+        // In that order the idle event still saw a live turn and showed Thinking.
+        if (this.phase === 'thinking') this.setPhase('listening');
       }
-      if (!abort.signal.aborted && !spoke && !this.voice.speaking) this.setPhase('listening');
     }
     if (this.remember && this.heardSinceKeep >= KEEP_EVERY) void this.keep(false);
   }
@@ -605,10 +911,16 @@ export class LiveDirector {
     for (const o of outs) {
       if (o.type === 'say') {
         if (!this.speakingLine) {
-          this.speakingLine = { id: ++this.lineSeq, who: 'them', text: '', mood: o.mood };
+          const member = this.meeting?.members.find((m) => m.id === this.floor?.id) ?? this.meeting?.members[0];
+          this.speakingLine = { id: ++this.lineSeq, who: 'them', persona: member?.id ?? this.persona.id,
+            ...(member ? { role: member.role } : {}), ...(this.floor?.kind === 'conclude' ? { conclusion: true } : {}), text: '', mood: o.mood };
           this.lines.push(this.speakingLine);
         }
-        this.voice.say(o.vocal ? vocalText(this.persona, o.vocal) : o.text, o.mood);
+        if (this.textOnly) {
+          this.speakingLine.text = (this.speakingLine.text + ' ' + o.text).trim();
+          this.changed();
+        } else if (o.vocal) this.voice.react(o.vocal);
+        else this.voice.say(o.text, o.mood);
       } else void this.direct(o.op, o.arg);
     }
   }
@@ -620,15 +932,13 @@ export class LiveDirector {
         case 'start':
           if (!arg) return;
           this.backstage(`Brief: ${arg}`, 'brief');
-          this.log.add({ kind: 'note', state: 'running', title: 'Started working on it', weight: 0 });
-          this.changed();
-          await w.start(arg);
+          await this.launch(arg);
           return;
         case 'add':
           if (!arg) return;
           this.backstage(`More details: ${arg}`, 'brief');
           if (this.log.running) await w.add(arg);
-          else await w.start(arg);
+          else await this.launch(arg);
           return;
         case 'answer': {
           const a = this.log.ask;
@@ -648,7 +958,7 @@ export class LiveDirector {
         }
         case 'stop':
           this.backstage('Stop the work', 'brief');
-          await w.stop();
+          await this.stopWorker();
           return;
         case 'tune':
           if (arg) this.setAttitude(tuneAttitude(this.attitude, arg, this.persona.attitude), true);
@@ -688,6 +998,12 @@ export class LiveDirector {
         this.firstWordMs = Math.max(0, this.now() - this.stoppedAt);
       }
       if (!e.filler && this.speakingLine) {
+        // The model sees the performed beats on the next turn. Nonverbal cues have accessible captions.
+        const id = this.speakingLine.id;
+        const previous = this.performed.get(id);
+        const tag = previous && this.speakingLine.mood === e.mood ? '' : `[${e.mood}] `;
+        this.performed.set(id, (previous ? previous + ' ' : '') + tag + e.text);
+        for (const old of this.performed.keys()) if (old <= id - HISTORY) this.performed.delete(old);
         this.speakingLine.text = this.speakingLine.text ? `${this.speakingLine.text} ${e.text}` : e.text;
         this.speakingLine.mood = e.mood;
       }
@@ -703,7 +1019,7 @@ export class LiveDirector {
       this.lines = this.lines.filter((l) => l !== this.speakingLine);
       this.speakingLine = null;
     }
-    this.mood = this.persona.resting;
+    this.mood = this.hearing ? 'listening' : this.turn ? 'thinking' : 'neutral';
     if (this.phase === 'speaking') this.phase = this.hearing ? 'hearing' : this.turn ? 'thinking' : 'listening';
     this.changed();
   }
@@ -739,12 +1055,21 @@ export class LiveDirector {
     this.decided.add(p.requestId);
     this.log.needsUserUnsaid = false;
     this.backstage(`Approved without asking: ${p.summary || p.tool}`);
-    void this.backend.worker.permission(p.requestId, true).catch((e: unknown) => this.fail(e));
+    void this.backend.worker.permission(p.requestId, true).catch((e: unknown) => {
+      this.decided.delete(p.requestId);
+      this.fail(e);
+    });
   }
 
   private onWork(e: WorkerEvent): void {
     const item = this.log.apply(e, this.now());
-    if (e.type === 'permission_requested') this.approveIfSafe();
+    if (e.type === 'run_finished') {
+      this.lookupPending = false;
+      if (item?.kind === 'done' && this.log.finalText) {
+        this.lines.push({ id: ++this.lineSeq, who: 'them', agent: true, text: this.log.finalText });
+      }
+    }
+    if (e.type === 'permission_requested' || e.type === 'permission_resolved') this.approveIfSafe();
     if (e.type === 'run_finished' && this.remember) void this.keep(false);
     if (item || e.type === 'run_started' || e.type === 'run_finished' || e.type.endsWith('_resolved')) this.changed();
   }
@@ -756,7 +1081,7 @@ export class LiveDirector {
   }
 
   private tick(): void {
-    if (this.phase === 'off' || this.narration) return;
+    if (this.phase === 'off' || this.narration || this.textOnly || this.floor) return;
     const busy = this.voice.speaking || this.turn !== null || this.hearing || this.stirring || this.phase === 'hearing';
     const gate = shouldNarrate({
       now: this.now(),
@@ -771,6 +1096,15 @@ export class LiveDirector {
       awaitingAnswer: this.awaitingAnswer(),
     });
     if (!gate.ask) return;
+    if (this.log.permission && this.log.needsUserUnsaid) {
+      this.log.markSaid();
+      const text = this.lookupPending
+        ? 'Can I use the web for this? You can review each request in the chat.'
+        : 'I need your okay for the next step. Can you check the request in the chat?';
+      this.speak([{ type: 'say', mood: 'thinking', text }]);
+      return;
+    }
+    if (this.lookupPending && !this.log.ask) return;
     void this.narrate(gate.must, gate.reason);
   }
 
@@ -833,7 +1167,7 @@ export class LiveDirector {
   private async keep(final: boolean): Promise<void> {
     if (!this.remember) return;
     if (this.keeper) return final ? this.keeper : undefined;
-    const fresh = this.lines.slice(this.keptThrough);
+    const fresh = this.lines.slice(this.keptThrough).filter((l) => !l.agent && !l.role && !this.transientTurns.has(l.id));
     if (!fresh.some((l) => l.who === 'you')) return;
     this.keptThrough = this.lines.length;
     this.heardSinceKeep = 0;
@@ -861,6 +1195,16 @@ export class LiveDirector {
   }
 
   private async saveFacts(facts: MemoryFact[]): Promise<void> {
+    // Models occasionally return a remembered preference with a new slug.
+    const normalize = (fact: string) => fact.toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.?!]+$/, '');
+    const seen = new Set(this.memories.map(normalize));
+    facts = facts.filter(({ fact }) => {
+      const key = normalize(fact);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!facts.length) return;
     const saved = await this.backend.memory.save(facts);
     if (!saved) return;
     for (const f of facts) if (!this.memories.includes(f.fact)) this.memories.unshift(f.fact);
@@ -869,6 +1213,7 @@ export class LiveDirector {
   }
 
   private fail(e: unknown): void {
+    if (!this.log.running) this.lookupPending = false;
     this.error = e instanceof Error ? e.message : String(e);
     if (this.phase === 'thinking') this.phase = 'listening';
     this.changed();
