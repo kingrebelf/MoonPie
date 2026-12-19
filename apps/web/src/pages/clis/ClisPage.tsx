@@ -73,6 +73,16 @@ export default function ClisPage() {
       {!data && !status.error && <Skeleton height={160} />}
       {data && (
         <>
+          {data.providers.some((provider) => provider.installed && provider.enabled && provider.sign_in !== 'signed_in') && (
+            <Callout tone="info" title="Getting started">
+              <ol className="clis-steps">
+                <li>Press <strong>Sign in</strong> on a card below. A terminal opens under the cards.</li>
+                <li>Follow what the CLI prints there: open the link it shows, sign in with your own subscription (Claude, ChatGPT or Google) and paste the code back into the terminal.</li>
+                <li>When the card says <strong>Signed in</strong> (press Check again if it does not), pick that CLI as the model in a chat, an agent, Live or a meeting.</li>
+              </ol>
+              {!data.terminal && <p>The sign-in terminal needs python3 on the server; ask the server's owner to install it.</p>}
+            </Callout>
+          )}
           <section className="clis-grid">
             {data.providers.map((provider) => (
               <Card key={provider.provider} className="clis-card" title={provider.label} subtitle={provider.installed ? `${provider.version ?? 'installed'} · model ${provider.model_id}` : 'Not installed on the server'}>

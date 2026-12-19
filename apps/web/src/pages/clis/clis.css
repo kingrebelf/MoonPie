@@ -22,3 +22,10 @@
 .frontier-approval__actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .frontier-tray { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 12px; border-radius: 14px; background: var(--mp-surface-1); box-shadow: var(--mp-shadow-3); }
 .frontier-tray__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+.clis-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 4px;
+}

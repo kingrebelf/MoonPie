@@ -227,6 +227,12 @@ export class FrontierService implements VirtualLlm {
       mkdirSync(home, { recursive: true, mode: 0o700 });
       chmodSync(join(this.root(), 'accounts', account.slug), 0o700);
     }
+    // The CLIs refuse to start when their config folder is missing (Codex: "CODEX_HOME points to ..., but that path
+    // does not exist"), so every folder envFor points at exists before anything runs.
+    for (const sub of ['.claude', '.codex', '.gemini', '.config', join('.local', 'share'), join('.local', 'state'), join('.local', 'bin')]) {
+      const dir = join(home, sub);
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+    }
     return home;
   }
 
@@ -428,6 +434,12 @@ export class FrontierService implements VirtualLlm {
     this.makeRoom(session.account, session.id);
     const cfg = this.cfg();
     const binary = await this.binaryOf(session.provider);
+    // A cached "not signed in" is checked again: the person may have just signed in with the terminal still open.
+    let signIn = await this.signIn(session.account, session.provider, binary);
+    if (signIn.state === 'signed_out') signIn = await this.signIn(session.account, session.provider, binary, true);
+    if (signIn.state === 'signed_out') {
+      throw new ApiError(503, 'model_unavailable', `${FRONTIER_PROVIDER_LABELS[session.provider]} is not signed in for your account yet. Open CLIs in the sidebar, press Sign in on its card and follow the steps in the terminal, then try again.`);
+    }
     const mcp = this.mcpFor(session.account);
     const providerCfg = cfg[session.provider];
     const localModels = this.ctx.models.list().filter((model) => !model.embeddings).slice(0, 12).map((model) => `${model.id}${model.label ? ` (${model.label})` : ''}`);

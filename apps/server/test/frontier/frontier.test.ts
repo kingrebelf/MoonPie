@@ -1,7 +1,7 @@
 /**
  * The frontier CLIs (docs/FRONTIER-CLIS.md) against stand-ins for Claude Code, Codex and Antigravity: they show up
  * as models for admins only, a chat streams through the CLI, its approval is answered in Moon-Pie, each account gets
- * its own CLI home, and Gemini refuses background (sub-agent) work on a personal plan.
+ * its own CLI home (with every config folder made), a run without a sign-in says how to sign in, and Gemini refuses background (sub-agent) work on a personal plan.
  */
 import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,7 +62,16 @@ describe('frontier CLIs', () => {
     expect(status.providers.find((p: { provider: string }) => p.provider === 'gemini').policy).toMatch(/drive/);
   });
 
+  it('asks for a sign-in first, with the steps, when the CLI is not signed in', async () => {
+    const res = await server.call('/v1/chat/completions', { key: admin, body: { model: 'claude-code', messages: [{ role: 'user', content: 'hi' }] } });
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(res.json)).toMatch(/not signed in for your account yet.*Sign in/);
+  });
+
   it('streams a chat through Claude Code and takes its approval in Moon-Pie', async () => {
+    // Sign the stand-in Claude Code in: the sign-in check looks for its credentials file in the account's own home.
+    const accounts = join(server.home, 'frontier', 'accounts');
+    for (const slug of readdirSync(accounts)) writeFileSync(join(accounts, slug, 'home', '.claude', '.credentials.json'), '{}');
     const reply = rawRequest(server.port, '/v1/chat/completions', { key: admin, body: { model: 'claude-code', stream: true, messages: [{ role: 'user', content: 'run echo hi' }] }, headers: { 'x-moonpie-conversation': 'conv-1' } });
     let approval: { id: string; title: string } | undefined;
     await waitFor(async () => {
@@ -89,6 +98,8 @@ describe('frontier CLIs', () => {
     await waitFor(() => existsSync(accounts) && readdirSync(accounts).length >= 1, 5000, 'account homes');
     const homes = readdirSync(accounts);
     expect(new Set(homes).size).toBe(homes.length);
+    // Every config folder the CLIs are pointed at exists (Codex refuses to start when CODEX_HOME is missing).
+    for (const slug of homes) for (const sub of ['.claude', '.codex', '.gemini']) expect(existsSync(join(accounts, slug, 'home', sub))).toBe(true);
   });
 
   it('refuses Gemini as a background sub-agent on a personal plan, and lets Codex do it', async () => {
