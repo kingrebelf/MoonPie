@@ -278,6 +278,12 @@ export interface ModelInfo {
   contextWindow: number | null;
   /** What runs it on the server (`llama.cpp`, `ninfer`, ...); null when the server does not say. */
   engine?: string | null;
+  /** A frontier CLI's heading in model menus ("Claude Code", "Codex (this PC)"); absent for the server's own models. */
+  group?: string | null;
+  /** The CLI's own model this entry runs, for menus ("Opus"); absent: the CLI's default. */
+  choice?: string | null;
+  /** One line about the CLI's model, when the CLI says. */
+  description?: string | null;
 }
 
 export interface ConnectionStep {
