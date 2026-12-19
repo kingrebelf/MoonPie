@@ -68,6 +68,9 @@ beforeAll(() => {
   manifest('bad');
   manifest('slow');
   manifest('silent');
+  mkdirSync(join(root, 'moved', 'repo'), { recursive: true });
+  writeFileSync(join(root, 'moved', 'repo', 'model.bin'), 'm');
+  manifest('moved', { model_paths: [join(root, 'default', 'repo', 'model.bin')], spawn: { env: { MOVED_SOURCE_DIR: join(root, 'default', 'repo') } } });
   manifest('voice-cosyvoice', { python_env: '${MOONPIE_VOICE_ENVS}/voice-cosyvoice', model_paths: ['${MOONPIE_VOICE_MODELS}/cosyvoice/llm.pt'], self_check: { binaries: ['definitely-not-a-real-binary-xyz'] } });
   // A variant manifest beside another: `good-post`.
   writeFileSync(join(workersDir, 'good', 'manifest.post.json'), JSON.stringify({ id: 'good-post', kind: '3d', entry: 'workers/good/post.py', python_env: envDir }));
@@ -85,7 +88,7 @@ const defOf = (id: string) => {
 
 describe('discovery and disk inspection', () => {
   it('finds one id per manifest, variants included, and skips folders without one', () => {
-    expect(discoverWorkerIds(workersDir)).toEqual(['bad', 'good', 'good-post', 'noisy', 'silent', 'slow', 'voice-cosyvoice']);
+    expect(discoverWorkerIds(workersDir)).toEqual(['bad', 'good', 'good-post', 'moved', 'noisy', 'silent', 'slow', 'voice-cosyvoice']);
     expect(discoverWorkerIds(join(root, 'nope'))).toEqual([]);
   });
 
@@ -93,6 +96,17 @@ describe('discovery and disk inspection', () => {
     const install = inspectInstall(defOf('good'), root);
     expect(install).toMatchObject({ python_found: true, entry_found: true, required_paths: 1, required_paths_missing: 0, optional_paths_missing: 1, download_bytes: 1024, installed: true });
     expect(install.missing).toEqual([expect.stringMatching(/^Optional file: absent\.bin \(extra voice\)/)]);
+  });
+
+  it('follows a folder that config.pool.models.<id>.spawn.env moved, as the worker does', () => {
+    const at = (env?: Record<string, string>) => {
+      const models = env ? { moved: { kind: 'sound', spawn: { env } } } : {};
+      const item = describeWorkers(pool(models), workersDir, { home: join(root, 'home'), env: {} }).find((candidate) => candidate.id === 'moved');
+      return inspectInstall(item!.def!, root);
+    };
+    expect(at().installed).toBe(false);
+    expect(at().missing).toContain(`Weight file: model.bin at ${join(root, 'default', 'repo', 'model.bin')}`);
+    expect(at({ MOVED_SOURCE_DIR: join(root, 'moved', 'repo') })).toMatchObject({ installed: true, required_paths_missing: 0 });
   });
 
   it('names what an uninstalled optional worker lacks, in plain English', () => {

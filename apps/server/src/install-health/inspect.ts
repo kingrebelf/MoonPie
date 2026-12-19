@@ -82,10 +82,23 @@ function modelPaths(def: WorkerDef, repo: string): { path: string; required: boo
   const env = def.manifest.python_env ?? '';
   const home = process.env.HOME ?? '';
   const expand = (value: string): string => value.replaceAll('${ENV}', env).replaceAll('${REPO}', repo).replace(/^~(?=\/|$)/, home);
+  // A folder variable of the manifest (`spawn.env`, e.g. VIDEO_ANIMATE_SOURCE_DIR) that config.pool.models.<id>.spawn.env
+  // points somewhere else moves the files below its default place with it, as the worker would read them.
+  const moved: { from: string; to: string }[] = [];
+  for (const [name, value] of Object.entries(def.manifest.spawn?.env ?? {})) {
+    const from = expand(String(value)).replace(/\/+$/, '');
+    const to = def.env[name]?.replace(/\/+$/, '');
+    if (to && from.startsWith('/') && to !== from) moved.push({ from, to });
+  }
+  const place = (value: string): string => {
+    const path = expand(value);
+    const hit = moved.find(({ from }) => path === from || path.startsWith(`${from}/`));
+    return hit ? hit.to + path.slice(hit.from.length) : path;
+  };
   const out: { path: string; required: boolean; note: string }[] = [];
   for (const item of extras.model_paths ?? []) {
-    if (typeof item === 'string') out.push({ path: expand(item), required: true, note: '' });
-    else if (item && typeof item.path === 'string') out.push({ path: expand(item.path), required: item.required !== false, note: item.note ?? '' });
+    if (typeof item === 'string') out.push({ path: place(item), required: true, note: '' });
+    else if (item && typeof item.path === 'string') out.push({ path: place(item.path), required: item.required !== false, note: item.note ?? '' });
   }
   return out;
 }
