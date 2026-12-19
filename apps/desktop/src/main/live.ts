@@ -30,6 +30,7 @@ export class LiveService {
         max_tokens: req.maxTokens,
         temperature: req.temperature,
         stream: req.stream,
+        tool_choice: 'none',
         chat_template_kwargs: { enable_thinking: false },
       };
       const res = await genFetch(this.deps.auth(), '/v1/chat/completions', { json: body, timeoutMs: 600_000, signal: abort.signal });

@@ -434,7 +434,7 @@ const AssistantRow = memo(function AssistantRow({
           <div className="chat-queue" role="status" aria-live="polite" data-testid="chat-compacting">
             <div className="chat-queue__text">
               <span className="chat-shimmer">Summarising older messages to make room…</span>
-              <span className="mp-muted">This chat reached its compaction point. The answer starts right after.</span>
+              <span className="mp-muted">{run.manualCompact ? 'Keeping the latest exchange and the full transcript.' : 'This chat reached 80% of its context. The answer starts right after.'}</span>
             </div>
           </div>
         )}

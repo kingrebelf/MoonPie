@@ -115,57 +115,6 @@ def align_to(ref: np.ndarray, img: np.ndarray) -> tuple[float, int, int]:
     return best if top > plain + 0.01 else (1.0, *shift_to(ref, img))
 
 
-FEATHER = 22  # source pixels over which a cell's top and bottom fade into the background
-MAX_TURN = 22.0  # degrees: the most a head is turned upright
-
-
-def upright(ref: np.ndarray, img: np.ndarray) -> tuple[np.ndarray, float]:
-    """How to turn, size and move `img` (RGB) as a whole so its head sits as the head in `ref` does: the 3x3 map from a
-    point of `ref` to the same point of `img`, and the turn (degrees) taken out. The sheets tilt the head differently from photo to photo ("listening" leans, "thinking" tips
-    back). An in-between of two tilts made by moving points looks like a face being squeezed, because only the middle of
-    the face is moved and the outline is not; so every photo gets the neutral photo's pose, and the live face tilts
-    its head itself, as a whole. Found from where the stiff parts of the head (forehead, eye sockets, nose, ears) are
-    in both photos, twice over."""
-    import cv2
-    h, w = ref.shape[:2]
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    # The stiff part of the head: from the hairline to just under the nose.
-    v = ys / h
-    u = np.abs(xs / w - 0.5)
-    stiff = (v > 0.12) & (v < 0.62) & (u < 0.36)
-    out = img
-    turn, size = 0.0, 1.0
-    total = np.eye(3)
-    a = cv2.GaussianBlur(np.clip(gray(ref), 0, 255).astype(np.uint8), (0, 0), 1.5)
-    for _ in range(3):
-        b = cv2.GaussianBlur(np.clip(gray(out), 0, 255).astype(np.uint8), (0, 0), 1.5)
-        dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-        fwd = dis.calc(a, b, None)
-        bwd = dis.calc(b, a, None)
-        back = cv2.remap(bwd, xs + fwd[..., 0], ys + fwd[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        ok = stiff & (np.sqrt(((fwd + back) ** 2).sum(-1)) < 1.5)
-        ok[::, ::] &= (np.indices((h, w)).sum(0) % 3 == 0)
-        if ok.sum() < 200:
-            break
-        src = np.stack([xs[ok], ys[ok]], 1)
-        dst = src + fwd[ok]
-        m, _ = cv2.estimateAffinePartial2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=2.0)
-        if m is None:
-            break
-        s = float(np.hypot(m[0, 0], m[1, 0]))
-        ang = float(np.degrees(np.arctan2(m[1, 0], m[0, 0])))
-        if abs(ang) < 0.15 and abs(s - 1) < 0.004 and abs(m[0, 2]) + abs(m[1, 2]) < 0.6:
-            break
-        if abs(turn + ang) > MAX_TURN or not 0.88 < size * s < 1.12:
-            break
-        turn += ang
-        size *= s
-        # m maps a point of `ref` to the same point of the photo as it is now: read the photo there.
-        total = total @ np.vstack([m, [0, 0, 1]])
-        out = cv2.warpAffine(img, total[:2], (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
-    return total, turn
-
-
 def tone(img: Image.Image) -> Image.Image:
     """Make the photos read well as ASCII, like a printed engraving: lift the face's broad tones to `MID` (dark and
     light skin alike) while making the small things (eyes, brows, lips, wrinkles, glasses) much stronger, and keep the
@@ -220,105 +169,9 @@ def find_regions(sprite: np.ndarray) -> dict:
     return {'mouth': m, 'eyes': e}
 
 
-FLOW_W, FLOW_H = 60, 73  # the grid a flow is kept on (a quarter of a cell each way)
-FLOW_MAX = 24.0  # px: the largest move kept
-
-
-def face_window() -> np.ndarray:
-    """1 over the face, fading to 0 toward the cell's edges: hair ends, ears, shoulders and background are never moved
-    (there the in-betweens are a plain soft dissolve), so nothing swims round the head."""
-    ys, xs = np.mgrid[0:CELL_H, 0:CELL_W].astype(np.float32)
-    dx = (xs / CELL_W - 0.5) / 0.44
-    dy = (ys / CELL_H - 0.56) / 0.50
-    r = np.sqrt(dx * dx + dy * dy)
-    edge = np.minimum(np.minimum(xs, CELL_W - 1 - xs), np.minimum(ys, CELL_H - 1 - ys))
-    return np.clip((1.0 - r) / 0.3, 0, 1) * np.clip((edge - 4) / 26, 0, 1)
-
-
-def flow_between(ref: np.ndarray, img: np.ndarray) -> tuple[np.ndarray, float]:
-    """Where each point of `ref` is in `img`: (H, W, 2) of (dx, dy) so that ref(x) looks like img(x + flow), and how
-    much of the face it could follow (0..1). Dense optical flow both ways; where going there and back does not come
-    home (a mouth that opens, an eye that shuts: things with no counterpart) the flow is taken from its surroundings."""
-    try:
-        import cv2
-    except ImportError as e:  # pragma: no cover
-        raise SystemExit('gen-live-faces.py needs OpenCV for the in-between frames: pip install opencv-python-headless') from e
-    a = cv2.GaussianBlur(np.clip(ref, 0, 255).astype(np.uint8), (0, 0), 1.2)
-    b = cv2.GaussianBlur(np.clip(img, 0, 255).astype(np.uint8), (0, 0), 1.2)
-    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    dis.setFinestScale(1)
-    fwd = dis.calc(a, b, None)
-    bwd = dis.calc(b, a, None)
-    ys, xs = np.mgrid[0:CELL_H, 0:CELL_W].astype(np.float32)
-    back = cv2.remap(bwd, xs + fwd[..., 0], ys + fwd[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    err = np.sqrt(((fwd + back) ** 2).sum(-1))
-    mag = np.sqrt((fwd ** 2).sum(-1))
-    conf = np.exp(-(err / 2.5) ** 2) * (mag < FLOW_MAX)
-    win = face_window()
-    # Confidence-weighted smoothing: unsure places take the movement of the sure places round them.
-    k = (0, 0)
-    num = cv2.GaussianBlur(fwd * conf[..., None], k, 6)
-    den = cv2.GaussianBlur(conf, k, 6)
-    smooth = num / np.maximum(den, 1e-3)[..., None]
-    smooth = cv2.GaussianBlur(smooth, k, 2.5)
-    trust = np.clip(den / 0.25, 0, 1)
-    flow = smooth * (win * trust)[..., None]
-    quality = float((conf * win).sum() / max(win.sum(), 1e-6))
-    return flow.astype(np.float32), quality
-
-
-def lids(neutral: np.ndarray, blink: np.ndarray, eyes: dict) -> list:
-    """The two eyes as boxes (0..1 of a cell): where the lid starts (the top of the open eye) and where the lashes
-    rest when shut, from what differs between the open-eyed and the blinking photo."""
-    def blur(a: np.ndarray, k: float) -> np.ndarray:
-        return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(k)), dtype=np.float32)
-    d = blur(np.abs(blink - neutral), 2)
-    y0, y1 = int(CELL_H * (eyes['y'] - 0.09)), int(CELL_H * (eyes['y'] + 0.09))
-    out = []
-    cx = int(CELL_W * eyes['x'])
-    for xa, xb in ((int(CELL_W * (eyes['x'] - 0.3)), cx - 4), (cx + 4, int(CELL_W * (eyes['x'] + 0.3)))):
-        part = d[y0:y1, xa:xb]
-        if part.size == 0 or part.max() < 8:
-            continue
-        m = part > part.max() * 0.45
-        ys, xs = np.nonzero(m)
-        w = part[m]
-        ex = float((xs * w).sum() / w.sum()) + xa
-        top, bottom = float(np.percentile(ys, 8)) + y0, float(np.percentile(ys, 92)) + y0
-        half = max(14.0, float(np.percentile(xs, 95) - np.percentile(xs, 5)) / 2 + 6)
-        out.append({'x': round(ex / CELL_W, 3), 'rx': round(half / CELL_W, 3), 'top': round(top / CELL_H, 3), 'lash': round(max(bottom, top + 5) / CELL_H, 3)})
-    return out
-
-
-def flows(sprite: np.ndarray, name: str) -> tuple[Image.Image, list, list]:
-    """The flow from the neutral photo to every other photo of a character, as one picture (red: dx, green: dy, each
-    around 128 and scaled per cell) on a coarse grid, the scale of each cell (px per 127), and how well each could be
-    followed."""
-    import cv2
-    n = sprite.shape[0] // CELL_H * 4
-    def cell(i: int) -> np.ndarray:
-        r, c = divmod(i, 4)
-        return gray(sprite[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W])
-    ref = cell(0)
-    atlas = np.full((FLOW_H * (n // 4), FLOW_W * 4, 3), 128, dtype=np.uint8)
-    atlas[..., 2] = 0
-    scales, quality = [0.0], [1.0]
-    for i in range(1, n):
-        f, q = flow_between(ref, cell(i))
-        small = cv2.resize(f, (FLOW_W, FLOW_H), interpolation=cv2.INTER_AREA)
-        scale = max(1.0, float(np.abs(small).max()))
-        r, c = divmod(i, 4)
-        enc = np.clip(np.round(small / scale * 127 + 128), 1, 255).astype(np.uint8)
-        atlas[r * FLOW_H:(r + 1) * FLOW_H, c * FLOW_W:(c + 1) * FLOW_W, :2] = enc
-        scales.append(round(scale, 3))
-        quality.append(round(q, 2))
-    return Image.fromarray(atlas), scales, quality
-
-
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     regions: dict = {}
-    flow_info: dict = {}
     for src in sorted(s for s in SRC.glob('*.jpg') if not s.stem.endswith('-2')):
         # The first sheet, then the second sheet of 16 more expressions when there is one (same person, same order of
         # cells as FRAME in packages/ui/src/live/photo.ts).
@@ -343,7 +196,6 @@ def main() -> None:
         pad = MAX_SHIFT
         out = Image.new('RGB', (CELL_W * 4, CELL_H * (len(cells) // 4)))
         shifts = []
-        turns = [0.0]
         for i, cell in enumerate(cells):
             scale, dy, dx = (1.0, 0, 0) if i == 0 else align_to(ref, gray(cell))
             shifts.append((scale, dy, dx))
@@ -351,55 +203,22 @@ def main() -> None:
             bg = np.median(np.concatenate([cell[:6].reshape(-1, 3), cell[:, :6].reshape(-1, 3), cell[:, -6:].reshape(-1, 3)]), axis=0)
             padded = np.empty((h + 2 * pad, w + 2 * pad, 3), dtype=np.float32)
             padded[:] = bg
-            # Where a sheet cuts the top of the hair or the shoulders at the cell's edge, a moved or turned photo would
-            # show that cut as a straight line: the cell's top and bottom fade into the background instead.
-            ramp = np.ones(h, dtype=np.float32)
-            ramp[:FEATHER] = np.linspace(0, 1, FEATHER) ** 0.7
-            ramp[-FEATHER:] = np.linspace(1, 0, FEATHER) ** 0.7
-            padded[pad:pad + h, pad:pad + w] = bg + (cell - bg) * ramp[:, None, None]
+            padded[pad:pad + h, pad:pad + w] = cell
             # Moving the image by (dy, dx) is the same as moving the crop window by (-dy, -dx).
             y, x = pad + y0 - dy, pad + x0 - dx
             piece = Image.fromarray(padded[y:y + crop_h, x:x + crop_w].astype(np.uint8)).resize((CELL_W, CELL_H), Image.LANCZOS)
-            if i == 0:
-                first = np.asarray(piece, dtype=np.float32)
-            else:
-                import cv2
-                m, turn = upright(first, np.asarray(piece, dtype=np.float32))
-                turns.append(turn)
-                if turn or not np.allclose(m, np.eye(3)):
-                    # Cut the cell again from the sheet itself, turned: the room round the head in the sheet fills
-                    # the corners, so no edge of the photo ever shows. In the crop's own pixels the map is the same
-                    # turn with the move scaled up.
-                    k = CELL_W / crop_w
-                    big = np.array([[m[0, 0], m[0, 1], m[0, 2] / k + x], [m[1, 0], m[1, 1], m[1, 2] / k + y]])
-                    cut = cv2.warpAffine(padded, big, (crop_w, crop_h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=tuple(float(c) for c in bg))
-                    piece = Image.fromarray(np.clip(cut, 0, 255).astype(np.uint8)).resize((CELL_W, CELL_H), Image.LANCZOS)
             out.paste(piece, ((i % 4) * CELL_W, (i // 4) * CELL_H))
         out = tone(out)
-        arr = np.asarray(out, dtype=np.float32)
-        regions[src.stem] = find_regions(arr)
-        regions[src.stem]['lids'] = lids(gray(arr[:CELL_H, :CELL_W]), gray(arr[:CELL_H, 2 * CELL_W:3 * CELL_W]), regions[src.stem]['eyes'])
-        atlas, scales, quality = flows(arr, src.stem)
-        atlas.save(OUT / f'{src.stem}.flow.png', optimize=True)
-        flow_info[src.stem] = {'scale': scales, 'quality': quality}
-        print('  flow quality:', ' '.join(f'{q:.2f}' for q in quality), f' {(OUT / (src.stem + ".flow.png")).stat().st_size // 1024} KB')
+        regions[src.stem] = find_regions(np.asarray(out, dtype=np.float32))
         dest = OUT / f'{src.stem}.webp'
         out.save(dest, 'WEBP', quality=76, method=6)
         print(f'{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB  {regions[src.stem]}')
         print('  sizes:', ' '.join(f'{sc:.2f}' for sc, _, _ in shifts))
-        print('  turned upright by (degrees):', ' '.join(f'{a:+.1f}' for a in turns))
     lines = [f'  {k}: {json.dumps(v).replace(chr(34), "")},' for k, v in sorted(regions.items())]
     (OUT / 'regions.ts').write_text(
         "// Made by scripts/gen-live-faces.py: where the mouth and eyes are in each character's photos (ellipses, 0..1 of a cell).\n"
         "import type { FaceRegions } from '../photo';\n\n"
         'export const FACE_REGIONS: Record<string, FaceRegions> = {\n' + '\n'.join(lines) + '\n};\n')
-    flines = [f'  {k}: {json.dumps(v).replace(chr(34), "")},' for k, v in sorted(flow_info.items())]
-    (OUT / 'flows.ts').write_text(
-        "// Made by scripts/gen-live-faces.py: how each character's photos map onto the neutral one (see ../morph.ts).\n"
-        "// `scale`: px (of a 240 x 292 cell) per 127 in <id>.flow.png, per cell; `quality`: how much of the face the flow\n"
-        "// could follow (low: that photo's in-betweens are mostly a dissolve).\n"
-        f'export const FLOW_GRID = {{ w: {FLOW_W}, h: {FLOW_H} }} as const;\n\n'
-        'export const FACE_FLOWS: Record<string, { scale: number[]; quality: number[] }> = {\n' + '\n'.join(flines) + '\n};\n')
 
 
 if __name__ == '__main__':

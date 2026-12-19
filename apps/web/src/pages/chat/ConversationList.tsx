@@ -1,3 +1,4 @@
+import { LiveHistory, type LiveHistoryProps } from '@moonpie/ui/live';
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
@@ -7,6 +8,7 @@ import { ImportCard, SyncChip, type HistorySyncView } from './HistorySync';
 import { groupConversations, previewOf, searchConversations, searchSnippet, type Conversation } from './lib/model';
 
 export interface ConversationListProps {
+  liveHistory?: LiveHistoryProps;
   conversations: readonly Conversation[];
   activeId: string | null;
   /** Conversations being answered right now. */
@@ -35,7 +37,7 @@ export interface ConversationListHandle {
 }
 
 export const ConversationList = forwardRef<ConversationListHandle, ConversationListProps>(function ConversationList(
-  { conversations, activeId, runningIds, onOpen, onNew, onRename, onPin, onDelete, onExportOne, onExportAll, onImport, incognito = [], onNewIncognito, onEndIncognito, onDeleteMany, sync = null }, ref,
+  { liveHistory, conversations, activeId, runningIds, onOpen, onNew, onRename, onPin, onDelete, onExportOne, onExportAll, onImport, incognito = [], onNewIncognito, onEndIncognito, onDeleteMany, sync = null }, ref,
 ) {
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
@@ -103,6 +105,7 @@ export const ConversationList = forwardRef<ConversationListHandle, ConversationL
       )}
       <p className="mp-sr-only" role="status" aria-live="polite">{searching ? `${matches.length} ${matches.length === 1 ? 'chat matches' : 'chats match'}` : ''}</p>
       <div className="chat-list__scroll">
+        {liveHistory && !selecting && <LiveHistory {...liveHistory} query={query} />}
         {incognito.length > 0 && !searching && (
           <section className="chat-list__group chat-list__group--incognito" aria-label="Incognito, this tab only" data-testid="chat-incognito-group">
             <h3 className="chat-list__label"><EyeOff size={11} /> Incognito · this tab only</h3>

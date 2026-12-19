@@ -4,8 +4,9 @@
  * its own; the panel's state is remembered per user (app/infoPanel.ts).
  */
 import { useMemo, type ReactNode } from 'react';
+import { Button } from '@moonpie/ui';
 import { Link } from 'react-router';
-import { Activity, Box, Brain, EyeOff, Film, Globe, Image as ImageIcon, Music, Plug, Server, Sparkles } from 'lucide-react';
+import { Activity, Box, Brain, FoldVertical, EyeOff, Film, Globe, Image as ImageIcon, Music, Plug, Server, Sparkles } from 'lucide-react';
 import {
   ContextBreakdown, InfoDisclosure, InfoEmpty, InfoFacts, InfoPanel, InfoRow, InfoSection, formatContextShare, type ContextView,
 } from '@moonpie/ui/context-meter';
@@ -27,6 +28,10 @@ export interface ChatInfoProps {
   view: ContextView | null;
   panel: InfoPanelControl;
   thinking: boolean;
+  compact: {
+    enabled: boolean; canCompact: boolean; canUndo: boolean; hasSummary: boolean;
+    busy: boolean; pending: boolean; onCompact: () => void; onUndo: () => void;
+  };
   incognito: boolean;
   /** Saved chats follow the user through the server (history sync on). */
   synced: boolean;
@@ -35,7 +40,7 @@ export interface ChatInfoProps {
   memory: { on: boolean; chars: number };
 }
 
-export function ChatInfo({ conv, model, status, view, panel, thinking, incognito, synced, web, media, memory }: ChatInfoProps) {
+export function ChatInfo({ conv, model, status, view, panel, compact, thinking, incognito, synced, web, media, memory }: ChatInfoProps) {
   const sec = (id: string) => ({ open: panel.isOpen(id), onToggle: () => panel.toggleSection(id) });
   const replicas = useMemo(() => (status?.replicas ?? []).filter((r) => r.model === model?.id), [status, model]);
   const outputs = useMemo(() => {
@@ -84,6 +89,20 @@ export function ChatInfo({ conv, model, status, view, panel, thinking, incognito
             )}
           </ContextBreakdown>
         ) : <InfoEmpty>Shown once a model is chosen.</InfoEmpty>}
+        <div className="chat-compact">
+          <div className="chat-compact__buttons">
+            <Button disabled={!compact.canCompact} onClick={compact.onCompact} data-testid="chat-compact-now">
+              <FoldVertical size={15} aria-hidden /> {compact.pending ? 'Compacting…' : 'Compact now'}
+            </Button>
+            {compact.hasSummary && <Button variant="ghost" disabled={!compact.canUndo} onClick={compact.onUndo}>Undo compaction</Button>}
+          </div>
+          <span className="mp-muted">
+            {compact.pending ? 'Summarising older messages…' : compact.busy ? 'Wait for an available chat slot.' : compact.canCompact
+              ? 'Keep the latest exchange in full and summarise older messages. Your transcript stays intact.'
+              : 'Available once there is an earlier exchange to summarise.'}
+            {' '}{!compact.enabled ? 'Automatic compaction is off.' : limit && limit > 0 ? 'Auto-compacts at 80%.' : 'Automatic compaction waits for a known context size.'}
+          </span>
+        </div>
       </InfoSection>
 
       <InfoSection title="Connectors" icon={<Plug size={14} />} testId="info-connectors" {...sec('connectors')}>

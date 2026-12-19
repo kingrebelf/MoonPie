@@ -129,7 +129,7 @@ download with the normal NInfer entry.
 - `host_ram_mb`: the n-gram table (10.7 GiB) and NInfer's host context (8.6 GiB) live in RAM; the process used
   about 22 GB.
 - Vision was off in the test below; with it on, less room is left for context.
-- The web chat compacts at 128k by default: raise **Compact at** or turn it off for this model
+- Web chat compacts at 80% by default. Use **Compact now** to summarise earlier or turn off automatic compaction
   ([CHAT-LONG.md](CHAT-LONG.md)).
 
 Measured on a V100S 32 GB (ninfer-volta ccad49ba, DFlash2 draft 7, one chat, `k8v4`): NInfer planned room for about

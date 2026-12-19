@@ -69,7 +69,12 @@ export class WorkLog {
   items: WorkItem[] = [];
   todos: Todo[] = [];
   ask: PendingAsk | null = null;
-  permission: PendingPermission | null = null;
+  // Parallel read-only tools can each ask for approval before either finishes.
+  private readonly permissions = new Map<string, { request: PendingPermission; item: WorkItem }>();
+  get permission(): PendingPermission | null {
+    return this.permissions.values().next().value?.request ?? null;
+  }
+  get pendingCount(): number { return this.permissions.size; }
   /** The worker is running a task. */
   running = false;
   /** The last thing it said (its running commentary), and its final summary. */
@@ -108,8 +113,9 @@ export class WorkLog {
       case 'run_started':
         this.running = true;
         this.startedAt = now;
+        this.lastText = '';
         this.finalText = '';
-        return null;
+        return this.add({ kind: 'note', state: 'info', title: 'Started working on it', weight: 0, at: now });
       case 'tool_call_started': {
         const args = (e['args'] && typeof e['args'] === 'object' ? e['args'] : {}) as Record<string, unknown>;
         const name = str(e['name']);
@@ -134,7 +140,7 @@ export class WorkLog {
       }
       case 'message_done': {
         const msg = e['message'] as { content?: unknown } | undefined;
-        const text = oneLine(typeof msg?.content === 'string' ? msg.content : Array.isArray(msg?.content) ? (msg.content as { text?: unknown }[]).map((p) => str(p?.text)).join(' ') : '');
+        const text = (typeof msg?.content === 'string' ? msg.content : Array.isArray(msg?.content) ? (msg.content as { text?: unknown }[]).map((p) => str(p?.text)).join(' ') : '').trim();
         if (!text) return null;
         this.lastText = text;
         return this.add({ kind: 'text', state: 'info', title: clip(text, 240), weight: 1, at: now });
@@ -158,14 +164,23 @@ export class WorkLog {
         this.settle('ask');
         return null;
       case 'permission_requested': {
-        this.permission = { requestId: str(e['requestId']), summary: str(e['summary']), tool: str(e['tool']), dangerous: e['dangerous'] === true || e['risk'] === 'danger' };
-        this.needsUserUnsaid = true;
-        return this.add({ kind: 'permission', state: 'waiting', title: clip(oneLine(`Wants to: ${this.permission.summary || this.permission.tool}`), 240), detail: str(e['reason']) || undefined, weight: 10, at: now });
+        const request = { requestId: str(e['requestId']), summary: str(e['summary']), tool: str(e['tool']), dangerous: e['dangerous'] === true || e['risk'] === 'danger' };
+        if (!request.requestId || this.permissions.has(request.requestId)) return null;
+        const item = this.add({ kind: 'permission', state: 'waiting', title: clip(oneLine(`Wants to: ${request.summary || request.tool}`), 240), detail: str(e['reason']) || undefined, weight: 10, at: now });
+        if (!this.permissions.size) this.needsUserUnsaid = true;
+        this.permissions.set(request.requestId, { request, item });
+        return item;
       }
-      case 'permission_resolved':
-        if (this.permission && this.permission.requestId === str(e['requestId'])) this.permission = null;
-        this.settle('permission');
+      case 'permission_resolved': {
+        const id = str(e['requestId']);
+        const entry = this.permissions.get(id);
+        if (!entry) return null;
+        const first = id === this.permission?.requestId;
+        entry.item.state = e['decision'] === 'deny' || e['timedOut'] ? 'failed' : 'ok';
+        this.permissions.delete(id);
+        if (first) this.needsUserUnsaid = !!this.permission || !!this.ask;
         return null;
+      }
       case 'subagent_started':
         return this.add({ kind: 'subagent', state: 'running', title: clip(`Helper: ${oneLine(str(e['description']))}`, 160), weight: 1.5, at: now });
       case 'subagent_finished':
@@ -175,11 +190,13 @@ export class WorkLog {
         return this.add({ kind: 'error', state: 'failed', title: clip(oneLine(str(e['message'])), 200), weight: 6, at: now });
       case 'run_finished': {
         this.running = false;
-        this.finalText = oneLine(str(e['final_text'])) || this.lastText;
+        this.finalText = str(e['final_text']).trim() || this.lastText;
         const status = str(e['status']) || 'completed';
         this.finishedUnsaid = true;
         this.ask = null;
-        this.permission = null;
+        for (const { item } of this.permissions.values()) item.state = 'failed';
+        this.permissions.clear();
+        this.needsUserUnsaid = false;
         const ok = status === 'completed';
         return this.add({ kind: ok ? 'done' : 'error', state: ok ? 'ok' : 'failed', title: ok ? 'Finished' : `Stopped (${status.replace('_', ' ')})`, detail: clip(this.finalText, 600) || undefined, weight: 10, at: now });
       }
