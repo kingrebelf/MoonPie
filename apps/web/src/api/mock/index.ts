@@ -46,6 +46,7 @@ import { registerPropShop } from './routes-prop-shop';
 // Recipes and Moonlight Shift (pages/workflows/recipes, pages/workflows/moonlight-shift).
 import { registerRecipes } from './routes-recipes';
 import { registerMoonlight } from './routes-moonlight';
+import { registerFrontier } from './routes-frontier';
 import { World, startWorld } from './world';
 import { scopesAllow, userScopes } from '../types';
 import type { Scope } from '../types';
@@ -105,6 +106,7 @@ export function buildRouter(world: World, flags: MockFlags): Router {
   // After the job routes: their steps and wishes make jobs through those routes.
   registerRecipes(router);
   registerMoonlight(router);
+  registerFrontier(router);
   return router;
 }
 

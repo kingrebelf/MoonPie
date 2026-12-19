@@ -1,0 +1,24 @@
+.clis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.clis-card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.clis-card__detail, .clis-card__policy { margin: 4px 0; font-size: 13px; color: var(--mp-ink-3); overflow-wrap: anywhere; }
+.clis-card__policy { font-style: italic; }
+.clis-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.clis-h { font-size: 15px; margin: 22px 0 10px; }
+.clis-sessions { display: flex; flex-direction: column; gap: 6px; }
+.clis-session { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--mp-surface-2); }
+.clis-session__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.clis-session__main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clis-session__meta { font-size: 12px; opacity: 0.75; }
+.clis-term { margin: 10px 0 18px; border-radius: 12px; overflow: hidden; border: 1px solid var(--mp-line-2); background: var(--mp-surface-inset); }
+.clis-term__bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--mp-surface-2); color: var(--mp-ink-1); }
+.clis-term__screen { height: min(60vh, 560px); padding: 6px; }
+.frontier-approvals { display: flex; flex-direction: column; gap: 8px; }
+.frontier-approval { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--mp-line-2); }
+.frontier-approval--danger { border-color: var(--mp-danger); }
+.frontier-approval__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.frontier-approval__title { font-weight: 600; overflow-wrap: anywhere; }
+.frontier-approval__reason { font-size: 13px; opacity: 0.8; }
+.frontier-approval__args { font-size: 12px; max-height: 160px; overflow: auto; margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--mp-surface-inset); white-space: pre-wrap; overflow-wrap: anywhere; }
+.frontier-approval__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.frontier-tray { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 12px; border-radius: 14px; background: var(--mp-surface-1); box-shadow: var(--mp-shadow-3); }
+.frontier-tray__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }

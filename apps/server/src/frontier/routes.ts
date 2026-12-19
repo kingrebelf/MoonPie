@@ -9,6 +9,7 @@ import {
   FrontierRunSchema,
   FrontierTerminalCreateSchema,
   WS_KEY_PROTOCOL_PREFIX,
+  WS_PROTOCOL,
   parseFrontierModel,
   type FrontierProviderId,
   type Profile,
@@ -120,7 +121,8 @@ export function frontierRoutes(ctx: AppContext, service: () => FrontierService |
   // ---- the terminal WebSocket ----
 
   const sockets = new Set<WebSocket>();
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_TERMINAL_FRAME });
+  // Only `moonpie` is echoed back: never the key a browser offered as a subprotocol.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_TERMINAL_FRAME, handleProtocols: (protocols) => (protocols.has(WS_PROTOCOL) ? WS_PROTOCOL : false) });
   const { revalidate, watchCredential } = credentialWatch(ctx, REVALIDATE_MS);
 
   const refuse = (socket: Duplex, error: ApiError): void => {

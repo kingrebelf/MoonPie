@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen, Boxes, Workflow, Brain, CalendarClock, Download, KeyRound, LayoutGrid, Library, MessageCircle, Radio, Settings, Activity, Palette, ScrollText, Siren, Telescope } from 'lucide-react';
+import { BookOpen, SquareTerminal, Boxes, Workflow, Brain, CalendarClock, Download, KeyRound, LayoutGrid, Library, MessageCircle, Radio, Settings, Activity, Palette, ScrollText, Siren, Telescope } from 'lucide-react';
 import { IconAgent, IconFleet, IconProject, IconQueue, KindBadge, type AccentTone } from '@moonpie/ui';
 import { ROLE_SCOPES, scopesAllow } from '../api';
 import type { Role, Scope } from '../api';
@@ -42,6 +42,7 @@ export const NAV: NavItem[] = [
   { to: '/incidents', label: 'Incidents', icon: <Siren size={18} />, tone: 'rose', scope: 'monitor:read', group: 'Run', keywords: 'alerts incidents watchdog notifications outage health down tunnel public address mute' },
   { to: '/queue', label: 'Job queue', icon: <IconQueue size={18} />, tone: 'gold', scope: 'admin', group: 'Run', keywords: 'jobs queue cancel priority waiting running generator bulk move front' },
   { to: '/chat', label: 'Chat', icon: <MessageCircle size={18} />, tone: 'violet', scope: 'llm', group: 'Run', primary: true, keywords: 'llm conversation model' },
+  { to: '/clis', label: 'CLIs', icon: <SquareTerminal size={18} />, tone: 'mint', scope: 'llm', group: 'Run', keywords: 'claude code codex chatgpt gemini antigravity frontier cli terminal subscription sign in login approvals' },
   { to: '/live', label: 'Live', icon: <Radio size={18} />, tone: 'rose', scope: 'agents', group: 'Run', keywords: 'live mode voice call talk avatar persona character ascii conversation orchestrator background agent' },
   { to: '/memory', label: 'Memory', icon: <Brain size={18} />, tone: 'orchid', scope: 'agents', group: 'Run', keywords: 'memories remember personalisation preferences facts import export chatgpt claude gemini' },
   {
