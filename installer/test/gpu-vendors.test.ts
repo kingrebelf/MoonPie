@@ -30,7 +30,8 @@ describe('GPU vendors in the installer', () => {
 
   it('with both image engines chosen, an RX 580 gets the sd.cpp one under the `image` pool id', () => {
     const machine = syntheticMachineOf([rx580], 32 * GB, { vulkan: true });
-    const answers = AnswersSchema.parse({ home: tempDir('rx580'), repo, generators: { image: { choice: 'install' }, 'image-vulkan': { choice: 'install' } } });
+    // A llama-server that does not exist: otherwise the test machine's own build (e.g. CUDA in ~/llama.cpp) decides the backend.
+    const answers = AnswersSchema.parse({ home: tempDir('rx580'), repo, llm: { binary: '/nonexistent/moonpie-test/llama-server' }, generators: { image: { choice: 'install' }, 'image-vulkan': { choice: 'install' } } });
     const resolved = resolveInstall(answers, catalog, machine, layoutOf(answers, repo));
     expect(resolved.hardware_state?.llm_backend).toBe('vulkan');
     expect(resolved.warnings.some((line) => line.startsWith('image is left out'))).toBe(true);

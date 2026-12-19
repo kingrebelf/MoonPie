@@ -13,7 +13,8 @@ if (!sceneDir || !outDir || !times.length) {
   process.exit(2);
 }
 mkdirSync(outDir, { recursive: true });
-const browser = await chromium.launch();
+// PLAYWRIGHT_CHROMIUM_PATH: a Chromium of your own when the one of this Playwright version is not installed.
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 await page.route(/^https?:/, (r) => r.abort());
 const problems = [];

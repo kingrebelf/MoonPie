@@ -23,7 +23,7 @@ describe('generators: owner=me|all on the list routes', () => {
 
   const make = (kind: JobKind, who: { keyId?: string | null; userId?: string | null }): string => {
     seq += 1;
-    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_' }[kind];
+    const prefix = { image: 'img_', cutout: 'cut_', '3d': 'a3d_', sound: 'snd_', music: 'mus_', video: 'vid_', avatar: 'avt_', voice: 'tts_', train: 'tr_', render: 'rnd_' }[kind];
     const id = `${prefix}${String(seq).padStart(4, '0')}ownrview`;
     const params = { op: 'generate', spec: {}, public: { prompt: `${kind} ${seq}` }, meta: {}, lease: true, attempts: 1, files: [], result: {} };
     const created = 1_700_000_000 + seq;

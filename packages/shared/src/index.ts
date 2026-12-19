@@ -88,3 +88,4 @@ export * from './moonlight.js';
 export * from './frontier.js';
 export * from './recast.js';
 export * from './mcp.js';
+export * from './render.js';

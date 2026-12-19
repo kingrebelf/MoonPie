@@ -125,9 +125,11 @@ export const GENERATOR_WORKER_MAKERS: Readonly<Record<string, string | null>> = 
   image: 'black-forest-labs', // FLUX.2 Klein
   'image-upscale': 'xinntao', // Real-ESRGAN (Xintao Wang et al.)
   'image-zimage': 'Tongyi-MAI', // Z-Image-Turbo (Alibaba Tongyi Lab)
+  'image-sdcpp': 'black-forest-labs', // FLUX.2 Klein run by stable-diffusion.cpp (GGUF re-upload by leejet)
   cutout: 'ZhengPeng7', // BiRefNet
   '3d': 'microsoft', // TRELLIS.2
   '3d-post': null, // Blender, open3d, xatlas: no model, no hub organisation
+  render: null, // Blender + Cycles: no model, no hub organisation
   sound: 'OpenMOSS-Team', // MOSS-SoundEffect
   'sound-sa3': 'stabilityai', // Stable Audio 3 Small
   'sound-post': null, // ffmpeg and numpy: no model, no hub organisation
@@ -165,9 +167,10 @@ export const ENGINE_MAKERS: Readonly<Record<string, string>> = {
 /**
  * Hub accounts that re-upload or convert someone else's model -> the maker (null: a helper, never the logo).
  * `KwaiVGI` is LivePortrait's old organisation name, now `KlingTeam`.
+ * `leejet` (stable-diffusion.cpp) converts FLUX.2 Klein to GGUF for the image-sdcpp worker.
  */
 const REUPLOADERS: Readonly<Record<string, string | null>> = {
-  linoyts: 'Wan-AI', lglg666: 'tencent', mobiuslabsgmbh: 'Systran', kwaivgi: 'KlingTeam', lightx2v: null,
+  linoyts: 'Wan-AI', lglg666: 'tencent', leejet: 'black-forest-labs', mobiuslabsgmbh: 'Systran', kwaivgi: 'KlingTeam', lightx2v: null,
 };
 
 /** Every organisation a generator logo may name (the logo route serves these, and the language-model makers). */

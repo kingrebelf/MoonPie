@@ -661,7 +661,7 @@ describe('conformance with the legacy services (flux_api.py, studio_api.py, sfx_
     const shared = unified.filter((route) => typeof route.auth === 'object' && 'anyScope' in route.auth).map((route) => `${route.method} ${route.path}`);
     expect(shared.sort()).toEqual(['DELETE /v1/jobs/:id', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'GET /v1/jobs/:id/events', 'GET /v1/jobs/:id/files/*', 'GET /v1/jobs/:id/result', 'GET /v1/jobs/:id/thumb', 'GET /v1/jobs/:id/translate', 'PATCH /v1/jobs/:id', 'POST /v1/jobs/:id/callback/redeliver', 'POST /v1/jobs/:id/cancel', 'POST /v1/jobs/:id/rerun', 'POST /v1/jobs/:id/translate', 'POST /v1/jobs/:id/translate/preview', 'POST /v1/jobs/bulk-delete', 'POST /v1/jobs/bulk-download', 'POST /v1/jobs/bulk-update']);
     // The media library's bulk routes and webhook redelivery serve the media kinds; the core job routes training runs too.
-    const media = ['images', '3d', 'sound', 'video', 'avatar', 'voice'];
+    const media = ['images', '3d', 'sound', 'video', 'avatar', 'voice', 'render'];
     for (const route of unified.filter((entry) => typeof entry.auth === 'object' && 'anyScope' in entry.auth)) {
       // Translate serves clips (voice) and songs (sound) only.
       const scopes = /\/translate/.test(route.path) ? ['voice', 'sound'] : /bulk-|callback/.test(route.path) ? media : [...media, 'training'];

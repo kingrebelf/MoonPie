@@ -1,0 +1,15 @@
+/* Render workflow (RenderPage.tsx). The frame and the cards reuse the Foley page's fo-* layout. */
+.rn-form { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; background: var(--mp-surface-1); box-shadow: inset 0 0 0 1px var(--mp-line-1); }
+.rn-form__row { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start; }
+.rn-form__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.rn-form__switches { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
+.rn-form__foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.rn-form__name { flex: 1 1 240px; max-width: 420px; }
+.rn-code { font-family: var(--mp-font-mono, ui-monospace, monospace); font-size: 12.5px; line-height: 1.5; tab-size: 4; white-space: pre; }
+.rn-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rn-card__media { aspect-ratio: 16 / 9; display: grid; place-items: center; color: var(--mp-ink-3); position: relative; }
+.rn-card__media img { width: 100%; height: 100%; object-fit: cover; }
+.rn-card__msg { color: var(--mp-ink-3); overflow-wrap: anywhere; }
+.rn-card__files { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 560px) { .rn-form { padding: 12px; } }
+.rn-form .mp-seg { width: max-content; max-width: 100%; }
