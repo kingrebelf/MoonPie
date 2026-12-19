@@ -144,6 +144,22 @@ export class LiveSpeaker implements LiveVoice {
   }
 
   /** Turn the voice down at once (someone may be starting to talk), or back up. */
+  /**
+   * Stop mid-word without losing anything (`true`), or carry on from exactly there (`false`): the audio clock itself
+   * is stopped, so everything queued keeps its place. For when the user may be interrupting, or may only be saying
+   * "yeah". Says whether it could (the browser's own voice cannot be stopped like this).
+   */
+  hold(on: boolean): boolean {
+    const ctx = this.ctx;
+    if (!ctx || this.browserOnly) return false;
+    this.onHold = on;
+    if (on) void ctx.suspend().catch(() => undefined);
+    else void ctx.resume().catch(() => undefined);
+    return true;
+  }
+
+  private onHold = false;
+
   duck(on: boolean): void {
     const g = this.gain;
     const ctx = this.ctx;
@@ -241,6 +257,7 @@ export class LiveSpeaker implements LiveVoice {
   }
 
   stop(): void {
+    if (this.onHold) this.hold(false);
     this.generation += 1;
     this.abort.abort();
     this.abort = new AbortController();

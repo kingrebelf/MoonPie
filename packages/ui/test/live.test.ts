@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LiveDirector, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
+import { LiveDirector, isBackchannel, looksUnfinished, parseFacts, type ChatRequest, type LiveBackend, type LiveVoice, type VoiceEvent } from '../src/live/director';
 import { initialMeeting, meetingSpeech, pauseRequested, planMeeting, readMeeting, type Meeting } from '../src/live/meeting';
 import { handoff } from '../src/live/delegation';
 import { project } from '../src/live/portrait';
@@ -386,6 +386,11 @@ class FakeVoice implements LiveVoice {
   duck(on: boolean): void {
     this.ducked = on;
   }
+  canHold = false;
+  holds: boolean[] = [];
+  get hold(): ((on: boolean) => boolean) | undefined {
+    return this.canHold ? (on) => (this.holds.push(on), true) : undefined;
+  }
   private l = new Set<(e: VoiceEvent) => void>();
   say(text: string, mood: never): void {
     this.said.push({ text, mood });
@@ -556,6 +561,59 @@ describe('director', () => {
     backend.chat = async () => 'SKIP';
     await d.stop();
     vi.useRealTimers();
+  });
+
+  it('"yeah" said over the character does not stop it; real words do; half a sentence waits for the rest', async () => {
+    vi.useFakeTimers();
+    const voice = new FakeVoice();
+    voice.canHold = true;
+    const { backend, calls } = fakeBackend(['[happy] Blue, got it.']);
+    const d = new LiveDirector({ persona: personaById('pip'), backend, voice });
+    await d.start();
+    expect(voice.speaking).toBe(true);
+    // The greeting is playing. The user says "yeah" over it.
+    const stops = voice.stops;
+    d.stir();
+    d.bargeIn();
+    expect(voice.holds).toEqual([true]);
+    expect(voice.stops).toBe(stops);
+    d.heard(0.6);
+    d.heardWords('Yeah.');
+    expect(voice.holds).toEqual([true, false]);
+    expect(voice.stops).toBe(stops);
+    expect(calls.length).toBe(0);
+    // A cough over it: the same.
+    d.stir();
+    d.bargeIn();
+    d.heardNothing();
+    expect(voice.holds).toEqual([true, false, true, false]);
+    expect(d.getState().phase).toBe('speaking');
+    // Real words: it stops for good.
+    d.stir();
+    d.bargeIn();
+    d.heard(1.5);
+    d.heardWords('Wait, make it blue and');
+    expect(voice.stops).toBeGreaterThan(stops);
+    // ... but "and" is not the end of a sentence: no answer yet.
+    await vi.advanceTimersByTimeAsync(500);
+    expect(calls.length).toBe(0);
+    d.stir();
+    d.bargeIn();
+    d.heard(1);
+    d.heardWords('a bit bigger.');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(calls.length).toBe(1);
+    expect(d.getState().lines.filter((l) => l.who === 'you').map((l) => l.text)).toEqual(['Wait, make it blue and a bit bigger.']);
+    backend.chat = async () => 'SKIP';
+    await d.stop();
+    vi.useRealTimers();
+  });
+
+  it('knows a listener\'s "yeah" from a turn, and half a sentence from a whole one', () => {
+    for (const t of ['Yeah.', 'uh-huh', 'Okay!', 'mm-hm', '[coughs]']) expect(isBackchannel(t)).toBe(true);
+    for (const t of ['Yeah, but make it blue', 'stop', 'no']) expect(isBackchannel(t)).toBe(false);
+    for (const t of ['I want it blue and', 'so the thing is,', 'maybe...']) expect(looksUnfinished(t)).toBe(true);
+    for (const t of ['Make it blue.', 'What time is it?', 'the blue one']) expect(looksUnfinished(t)).toBe(false);
   });
 
   it('stops at once when the user barges in and marks the line as cut off', async () => {

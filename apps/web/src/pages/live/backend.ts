@@ -201,8 +201,17 @@ export const webSpeech: SpeechFetch = async (text, voice, signal) => {
   return pcmFrom(await answer.audio.arrayBuffer());
 };
 
+/**
+ * The language to hear in: the browser's own. Left to guess, the speech-to-text takes a cough or half a word for a
+ * word in some other language ("Merci.", "Obrigado.") and the character answers it.
+ */
+export function hearingLanguage(): string {
+  const tag = typeof navigator !== 'undefined' ? navigator.language : '';
+  return /^[A-Za-z]{2,3}/.exec(tag ?? '')?.[0]?.toLowerCase() ?? 'en';
+}
+
 export async function webTranscribe(wav: Blob, signal: AbortSignal): Promise<string> {
-  const { text } = await api.studio.transcribe(wav, { filename: 'live.wav' }, { signal });
+  const { text } = await api.studio.transcribe(wav, { filename: 'live.wav', language: hearingLanguage() }, { signal });
   return text.trim();
 }
 

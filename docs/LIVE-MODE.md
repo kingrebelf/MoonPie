@@ -184,3 +184,15 @@ Opening a transcript leaves the microphone off. Start typing or turn on voice to
 - The GPU talking-head avatars (Avatar studio looks) as Live mode faces: the call would speak through
   `POST /v1/avatars/turn` with `say` and draw the frames in the ASCII feel.
 - Streaming speech-to-text: today a sentence is transcribed when you stop talking.
+
+## Interruptions and half sentences
+
+- **Speech language.** The microphone's words are transcribed in the browser's own language (`hearingLanguage`). Left to
+  guess, the speech-to-text takes a cough for a word in some other language ("Merci.", "Obrigado.").
+- **"Yeah" is not a turn.** When the user speaks over a character, its voice stops mid-word but nothing is thrown away
+  (`LiveSpeaker.hold`: the audio clock is suspended). A cough or a listener's "yeah", "uh-huh", "okay"
+  (`isBackchannel`) lets it carry on from the same word; real words cancel it. Not in meetings, and not with the
+  browser's own voice, which cannot be held: there it stops as before.
+- **Half a sentence waits.** Words that end on "and", "because", a comma or "..." (`looksUnfinished`) wait 1.4 s for
+  the rest before they are answered.
+- The server's voice is woken when the Live screen opens, so its loading time does not swallow the greeting.

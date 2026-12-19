@@ -383,6 +383,12 @@ export function LiveStage({ backend, speech, transcribe, remember = true, onOpen
     void director?.stop();
   }, [director]);
   useEffect(() => () => speaker.close(), [speaker]);
+  // Wake the server's voice while the user is still choosing who to talk to: loading it takes several seconds, which
+  // would otherwise swallow the greeting.
+  useEffect(() => {
+    if (!speech) return;
+    void speech('Mm.', personaRef.current.voice, AbortSignal.timeout(30_000)).catch(() => undefined);
+  }, [speech]);
 
   useEffect(() => {
     if (director) director.chattiness = Number(chatty);
