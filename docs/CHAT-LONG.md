@@ -18,22 +18,23 @@ the limit. The answer also stops when the model's context is full, whatever the 
 
 ## Automatic compaction in the web chat
 
-The web chat sends the whole conversation with every message. When a chat fills **128k tokens** of the model's
-context (the server's count of the last answer, plus the new message), the chat page first asks the model to
-summarise everything before the new message, then sends the summary (in the system message) and the new message
-only. The answer streams right after; while the summary is written the answer card says "Summarising older messages
-to make room…".
+Moon-Pie checks how full the selected model's window is before answering a new message. When it reaches
+**80%**, the chat first asks the model to summarise earlier messages. It sends the summary with the new
+question and keeps the full transcript on screen. The check uses the server's last measured count plus
+an estimate for new content. For a 1,048,576-token model the threshold is **838,861 tokens**. The reply
+still has to fit in the remaining space.
 
-- The older messages stay on screen. A line above the new message says how many were summarised; click it to read
-  the summary. Every later answer uses the summary too, and the next compaction folds the summary in.
-- The point is **Sampling → Limits and prompt → Compact at** (Off, or 8k to 1M), kept in this browser. It is never
-  more than three quarters of the model's context, so a 64k model compacts at 48k.
-- The context meter marks the point and, after a compaction, counts only the summary and what follows it.
-- With 96k replies and compaction at 128k, a 256k context has room for both.
-- For the 1M-context Qwen 4 ([NINFER.md](NINFER.md#one-chat-of-a-million-tokens)), raise it or turn it Off, or the chat
-  compacts at 128k and never uses the rest.
-- If the summary fails, the answer goes ahead with the whole chat.
-- The summary is stored with the chat (`summary` on the message it precedes), so it follows the chat to other
-  browsers through [chat history](CHAT-HISTORY.md). The code is `compactIfFull` in `apps/web/src/pages/chat/lib/engine.ts`.
+- To summarise early, choose **Chat actions → Compact now** or click the context meter and select
+  **Compact now**. The latest exchange stays in full. You need an earlier exchange to summarise.
+  This sends one summary request. It leaves the draft alone and does not start a new answer.
+- Open a summary divider to read the summary. **Undo compaction** in Chat actions or the context panel
+  restores the previous context. You can undo several summaries in reverse order.
+- **Sampling → Auto-compact at 80%** switches automatic summaries on or off in this browser. An older
+  Off preference stays off. Old positive thresholds now follow the selected window. When the window
+  is unknown, only manual compaction is available. Manual compaction also works with automatic off.
+- The next summary includes any previous summary. The context meter counts only the active summary and
+  later messages. Original messages remain in [chat history](CHAT-HISTORY.md).
+- Stopping a manual summary or getting an incomplete result leaves the chat unchanged. If an automatic
+  summary fails, Moon-Pie tries the answer with the existing context.
 
-Agent sessions compact on their own, with their own settings; this page is about the chat page only.
+Agent sessions have separate compaction settings.

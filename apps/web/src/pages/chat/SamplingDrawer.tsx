@@ -12,10 +12,6 @@ function Group({ icon, tone, title, children }: { icon: IconLike | ReactNode; to
   );
 }
 
-/** The slider's top: 256k. A stored value above it shows as 256k and is kept until moved. */
-// Up to a million: the 1M-context Qwen 4 entry is pointless if chats compact at a quarter of it.
-const COMPACT_SLIDER_MAX = 1_048_576;
-
 export interface SamplingDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -128,15 +124,12 @@ export function SamplingDrawer({ open, onClose, value, onApply, modelLabel }: Sa
               />
             </Field>
           </div>
-          <Slider
-            label="Compact at" value={Math.min(form.compactAt, COMPACT_SLIDER_MAX)} onChange={(v) => set('compactAt', v)}
-            min={0} max={COMPACT_SLIDER_MAX} step={8192}
-            format={(v) => (v === 0 ? 'Off' : `${Math.round(v / 1024)}k tokens`)}
+          <Switch
+            checked={form.autoCompact}
+            onChange={(v) => set('autoCompact', v)}
+            label="Auto-compact at 80%"
+            description="Summarise older messages before answering when the chat reaches 80% of the selected model’s context. You can still choose Compact now when this is off."
           />
-          <p className="chat-samp__note">
-            When a chat fills this much of the model's context, older messages are summarised before the next answer, so a long
-            chat never runs out of room. At most three quarters of the model's context. Off: the chat stops when the context is full.
-          </p>
           <Switch
             checked={form.useMemory}
             onChange={(v) => set('useMemory', v)}
