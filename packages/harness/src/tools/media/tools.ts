@@ -410,7 +410,7 @@ export function createMediaTools(options: MediaToolsOptions): Tool[] {
   tools.push(
     defineTool({
       name: 'list_media_capabilities',
-      description: 'List the media generators this server has (image, cut-out, 3D, sound, music, video, voice), whether each is loaded, and their limits.',
+      description: 'List the media generators this server has (image, cut-out, upscaler, 3D, sound, music, video, voice), whether each is loaded, and their limits.',
       schema: z.object({}),
       risk: 'read',
       summarize: () => 'List media generators',
@@ -536,6 +536,61 @@ export function createMediaTools(options: MediaToolsOptions): Tool[] {
             const file = await save(ctx, outputDir, 'cutout', stem, await provider.file(job!.id, 'result', ctx.signal), 'main', { job_id: job!.id });
             const meta: MediaResultMeta = { kind: 'cutout', tool: 'remove_background', settings: { image: a.image }, job_ids: [job!.id], files: [file], metadata: mergeMetadata([job!]), elapsed_s: Math.round((Date.now() - started) / 100) / 10 };
             return result(meta, ['Saved the cut-out:', fileLine(file), usable('3d') ? `It is ready for image_to_3d (image: "${file.path}").` : ''].filter(Boolean), attach ? [{ mimeType: file.mime, data: toBase64(await ctx.env.readFile(file.abs_path)) }] : []);
+          } catch (error) {
+            return failure(error);
+          }
+        },
+      }),
+    );
+  }
+
+  /* upscale_image */
+  if (usable('upscale')) {
+    const e = entry('upscale')!;
+    const maxSide = typeof e.limits.max_side === 'number' ? e.limits.max_side : 8192;
+    const maxSource = typeof e.limits.max_source_side === 'number' ? e.limits.max_source_side : 4096;
+    tools.push(
+      defineTool({
+        name: 'upscale_image',
+        description: `Make a finished picture 2x, 4x or 8x bigger with ${e.title} (keeps the look, adds pixels; transparency is kept). The long side of the result is capped at ${maxSide} px; sources up to ${maxSource} px. Saves a PNG under ${outputDir}/image/ unless output names a path.${stateNote('upscale')}`,
+        schema: z.object({
+          image: z.string().min(1).describe('Workspace path or job id of the picture (PNG, JPEG, WebP, GIF or BMP)'),
+          scale: z.union([z.literal(2), z.literal(4), z.literal(8)]).optional().describe('2, 4 (default) or 8. 1024 px -> 2048 / 4096 / 8192'),
+          output: z.string().min(1).optional().describe('Workspace path to write the result to, e.g. "textures/8k/wall.png" (folders are made; an existing file is replaced). Default: a new file under media/image/'),
+          name: z.string().max(60).optional().describe('Short file name when output is not given'),
+        }),
+        risk: 'write',
+        concurrencySafe: false,
+        aliases: { path: 'image', source: 'image', factor: 'scale', out: 'output', output_path: 'output', destination: 'output' },
+        summarize: (a) => `Upscale ${a.image} ${a.scale ?? 4}x${a.output ? ` to ${a.output}` : ''}${waitNote('upscale')}`,
+        permission: (a, pctx) => ({ path: pctx.env.resolve(a.output ?? outputDir), key: 'upscale_image' }),
+        async execute(a, ctx) {
+          const state: RunState = { tool: 'upscale_image', entry: entry('upscale'), ctx };
+          const scale = a.scale ?? 4;
+          try {
+            const started = Date.now();
+            const ref = a.image.trim();
+            const body: Record<string, unknown> = { scale, ...(JOB_ID.test(ref) ? { image_id: ref } : { image: await loadImage(provider, ctx, ref).then((l) => dataUrl(l.bytes, l.mime)) }) };
+            if (a.name) body.name = a.name;
+            const [job] = await runJobs(provider, state, 'upscale', body, pollMs);
+            emit(state, { job_id: job!.id, stage: 'downloading', message: 'Saving the upscaled picture' });
+            const bytes = await provider.file(job!.id, 'result', ctx.signal);
+            let file: MediaFile;
+            if (a.output) {
+              const rel = a.output.trim();
+              const abs = ctx.env.resolve(rel);
+              const slash = rel.lastIndexOf('/');
+              if (slash > 0) await ctx.env.mkdir(ctx.env.resolve(rel.slice(0, slash)), { recursive: true });
+              await ctx.env.writeFile(abs, bytes.bytes);
+              const png = bytes.mime === 'image/png' ? pngInfo(bytes.bytes) : null;
+              file = { path: rel, abs_path: abs, mime: bytes.mime, bytes: bytes.bytes.length, role: 'main', job_id: job!.id, ...(png ? { width: png.width, height: png.height } : {}) };
+            } else {
+              const stem = a.name ? slug(a.name, 'upscale') : `${slug(ref.split('/').pop()!.replace(/\.[a-z0-9]+$/i, ''), 'image')}-${scale}x`;
+              file = await save(ctx, outputDir, 'image', stem, bytes, 'main', { job_id: job!.id });
+            }
+            const meta: MediaResultMeta = { kind: 'image', tool: 'upscale_image', settings: { image: a.image, scale, ...(a.output ? { output: a.output } : {}) }, job_ids: [job!.id], files: [file], metadata: mergeMetadata([job!]), elapsed_s: Math.round((Date.now() - started) / 100) / 10 };
+            // The result can be 8192 px and tens of MB: it is not attached for the model to look at.
+            return result(meta, [`Saved the ${scale}x upscale${file.width ? ` (${file.width} × ${file.height})` : ''}:`, fileLine(file)]);
           } catch (error) {
             return failure(error);
           }
@@ -1136,6 +1191,7 @@ export const MEDIA_RESULT_KIND: Record<Exclude<MediaToolName, 'list_media_capabi
   generate_image: 'image',
   edit_image: 'image',
   remove_background: 'cutout',
+  upscale_image: 'image',
   image_to_3d: '3d',
   generate_sound: 'sound',
   generate_music: 'music',

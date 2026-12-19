@@ -82,6 +82,8 @@ export const MEDIA_TOOL_NAMES = [
   'generate_image',
   'edit_image',
   'remove_background',
+  /** A picture made 2x-8x bigger by the upscaler (`POST /v1/images/upscale`, Real-ESRGAN). */
+  'upscale_image',
   'image_to_3d',
   'generate_sound',
   'generate_music',

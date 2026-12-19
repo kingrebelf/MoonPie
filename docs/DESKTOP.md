@@ -1223,7 +1223,7 @@ session's event log, so they come back after a restart. Details: [SWARM.md](SWAR
 
 When the active server has generators and the key holds a generator scope, a session's agent gets the harness
 media tools on top of the built-in ones: `list_media_capabilities`, `generate_image`, `edit_image`,
-`remove_background`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_speech`, `generate_video`, plus
+`remove_background`, `upscale_image`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_speech`, `generate_video`, plus
 `list_voices` and `voice_swap` for the voice library and songs sung in a cloned voice (only those the server has
 installed and the key may use; see [AGENTS.md](AGENTS.md#media-tools)). Each tool card shows its own icon (a
 microphone for "Sing in a voice", a book stack for "List voices"), and a song card says "Sung by …" when it was sung

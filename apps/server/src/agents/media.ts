@@ -21,7 +21,7 @@ import { toApiError } from '../http/errors.js';
  * into the project through the session's `SandboxedEnvironment`, i.e. through `SafeFs` and the project's quota.
  */
 
-const KIND_SCOPE: Record<MediaJobKind | 'voice', Scope> = { image: 'images', cutout: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice' };
+const KIND_SCOPE: Record<MediaJobKind | 'voice', Scope> = { image: 'images', cutout: 'images', upscale: 'images', '3d': '3d', sound: 'sound', music: 'sound', video: 'video', voice: 'voice' };
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.opus': 'audio/opus', '.aac': 'audio/aac', '.pcm': 'audio/pcm', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
 
 function mediaError(error: unknown): Error {
@@ -81,6 +81,9 @@ export class InProcessMediaProvider implements MediaProvider {
           break;
         case 'cutout':
           records = [api.gen.cutout(caller, typeof body.image_id === 'string' ? { record: api.job(principal, body.image_id, ['image', 'cutout'], 'Unknown image id') } : { image: body.image }, { name: typeof body.name === 'string' ? body.name.slice(0, 80) : null })];
+          break;
+        case 'upscale':
+          records = [api.gen.upscale(caller, typeof body.image_id === 'string' ? api.job(principal, body.image_id, ['image', 'cutout'], 'Unknown image id') : { image: body.image }, body)];
           break;
         case '3d':
           records = await api.gen.assets(caller, body);

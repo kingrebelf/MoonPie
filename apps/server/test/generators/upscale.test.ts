@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deflateSync } from 'node:zlib';
 import { upscaleChoices, upscaleSize } from '@moonpie/shared';
 import { fakeModel, machineModels, startGenServer, waitJob, type GenServer } from './helpers.js';
 
@@ -17,6 +18,37 @@ describe('upscale sizes (shared by the server and both Studios)', () => {
     expect(upscaleChoices(null, null).map((c) => c.scale)).toEqual([2, 4, 8]);
   });
 });
+
+/** A PNG of w x h (grey, RGB) as a data URL; the header is what the size rules read. */
+function pngDataUrl(w: number, h: number): string {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer): number => {
+    let c = ~0;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
+    return ~c >>> 0;
+  };
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, sum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h, 0x80);
+  for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;
+  const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  return `data:image/png;base64,${bytes.toString('base64')}`;
+}
 
 describe('POST /v1/images/upscale', () => {
   let server: GenServer;
@@ -65,6 +97,19 @@ describe('POST /v1/images/upscale', () => {
     expect(seed.json.error.message).toMatch(/no seed or prompt/);
     const again = await server.call(`/v1/jobs/${id}/rerun`, { key, body: {} });
     expect(again.status, again.text).toBe(202);
+  });
+
+  it('upscales an uploaded picture (a workspace file of an agent) with the same size rules', async () => {
+    const created = await server.call('/v1/images/upscale', { key, body: { image: pngDataUrl(64, 32), scale: 4, name: 'Wall texture' } });
+    expect(created.status, created.text).toBe(202);
+    const job = created.json.jobs?.[0] ?? created.json;
+    expect(job).toMatchObject({ kind: 'image', model: 'image-upscale', parent_id: null, name: 'Wall texture', params: { scale: 4, width: 256, height: 128 } });
+    expect((await waitJob(server, key, job.id)).state).toBe('succeeded');
+    const big = await server.call('/v1/images/upscale', { key, body: { image: pngDataUrl(4100, 2), scale: 2 } });
+    expect(big.status, big.text).toBe(422);
+    expect(big.json.error.message).toMatch(/up to 4096 px/);
+    const notPicture = await server.call('/v1/images/upscale', { key, body: { image: `data:text/plain;base64,${Buffer.from('hello').toString('base64')}`, scale: 2 } });
+    expect(notPicture.status).toBe(422);
   });
 
   it('is listed in the capabilities as its own kind', async () => {

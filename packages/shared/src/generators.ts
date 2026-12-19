@@ -146,8 +146,10 @@ export interface CutoutRequest {
  * The long side of the result is capped at 8192 px (a bigger ask is shrunk to fit); sources up to 4096 px.
  */
 export interface UpscaleRequest {
-  /** A finished image or cutout. */
-  image_id: string;
+  /** A finished image or cutout. One of `image_id` and `image`. */
+  image_id?: string;
+  /** Or an uploaded picture (base64 or a data URL, up to 64 MiB): a new library image with no parent. */
+  image?: string;
   /** More than 1, at most 8. Default 4. 2: 1024 -> 2048, 4: -> 4096, 8: -> 8192. */
   scale?: number;
   /** Default: "<source name> (<scale>x)" when the source has a name. */

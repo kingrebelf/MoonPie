@@ -146,6 +146,20 @@ describe('running a media call', () => {
     expect(out.media?.files.map((f) => [f.role, f.abs_path])).toEqual([['glb', '/v1/jobs/a3d_1/glb'], ['poster', '/v1/jobs/img_9/result']]);
   });
 
+  it('upscale_image: offered with the upscaler, posts /v1/images/upscale with the scale', async () => {
+    const image = ALL.generators.find((g) => g.kind === 'image')!;
+    const withUp: CapabilitiesResponse = { ...ALL, generators: [...ALL.generators, { ...image, kind: 'upscale', title: 'Upscaler (Real-ESRGAN)', model: 'image-upscale', limits: { scale: [1, 8], max_side: 8192, max_source_side: 4096 } }] };
+    expect(names(ALL)).not.toContain('upscale_image');
+    expect(names(withUp)).toContain('upscale_image');
+    expect(props(withUp, 'upscale_image')['scale']).toMatchObject({ enum: [2, 4, 8] });
+    on('POST', /^\/v1\/images\/upscale$/, () => json(job('img_up', { state: 'queued', model: 'image-upscale' }), 202));
+    on('GET', /^\/v1\/jobs\/img_up\/events$/, () => sse([{ event: 'done', data: { type: 'done', job: job('img_up', { model: 'image-upscale' }) } }]));
+    const out = await runMediaTool({ name: 'upscale_image', arguments: '{"image_job_id":"img_9","scale":8}' }, ctx(withUp));
+    expect(calls.find((c) => c.path === '/v1/images/upscale')?.body).toEqual({ image_id: 'img_9', scale: 8 });
+    expect(out.media?.tool).toBe('upscale_image');
+    expect(out.media?.kind).toBe('image');
+  });
+
   it('image_to_3d: the engine can be chosen; a preset resolution the engine lacks is dropped', async () => {
     expect(props(ALL, 'image_to_3d')['engine']).toMatchObject({ enum: ['trellis2', 'pixal3d'] });
     on('POST', /^\/v1\/images\/img_9\/to-3d$/, () => json({ job_id: 'a3d_2', cutout_id: null, studio_url: null }, 202));

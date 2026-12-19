@@ -10,7 +10,11 @@ appears beside it in the Studio, named "<name> (8x)", with the original as its p
   `8x · 8K`. Each choice shows the size it comes out at.
 - **Desktop app, Images:** the picture's ⋯ menu, **Upscale 2x / 4x / 8x**.
 - **API:** `POST /v1/images/upscale` with `{"image_id": "img_…", "scale": 8}` (scope `images`). See [API](API.md).
+- **API, uploaded picture:** `{"image": "data:image/png;base64,…", "scale": 4}` upscales a picture that is not in the library yet.
 - **Agents (MCP):** the `upscale_image` tool ([MCP](MCP.md)).
+- **Agents in the desktop app, web Agents and web chat:** the `upscale_image` media tool. On the desktop and web Agents
+  it takes a workspace path or a job id, `scale` (2, 4 or 8) and an optional `output` path, so an agent can upscale a
+  folder of textures file by file ([AGENTS.md](AGENTS.md#media-tools)).
 
 The buttons only show when the server has the upscaler installed (`upscale` in `GET /v1/capabilities`).
 

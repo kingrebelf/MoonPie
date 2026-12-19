@@ -36,6 +36,7 @@ export const MEDIA_TOOL_KIND: Record<Exclude<MediaToolName, 'list_media_capabili
   generate_image: 'image',
   edit_image: 'image',
   remove_background: 'cutout',
+  upscale_image: 'upscale',
   image_to_3d: '3d',
   generate_sound: 'sound',
   generate_music: 'music',
@@ -121,6 +122,10 @@ export function buildMediaTools(caps: CapabilitiesResponse | null | undefined): 
     }, ['image_job_id', 'prompt']));
   }
   if (get('cutout')) out.push(fn('remove_background', 'Cut out the subject of an earlier image (transparent background).', { image_job_id: JOB }, ['image_job_id']));
+  if (get('upscale')) out.push(fn('upscale_image', 'Make an earlier image 2x, 4x or 8x bigger (Real-ESRGAN; long side up to 8192 px).', {
+    image_job_id: JOB,
+    scale: { type: 'integer', enum: [2, 4, 8], description: '2, 4 (default) or 8. 1024 px becomes 2048 / 4096 / 8192.' },
+  }, ['image_job_id']));
   const model3d = get('3d');
   if (model3d) {
     out.push(fn('image_to_3d', 'Turn an earlier image into a 3D model (GLB). Best with one object on a plain background.', {
@@ -291,7 +296,7 @@ export async function waitForJob(id: string, signal: AbortSignal, report: (job: 
 }
 
 const KIND_OF_TOOL: Record<MediaToolName, MediaResultKind> = {
-  list_media_capabilities: 'image', generate_image: 'image', edit_image: 'image', remove_background: 'cutout', image_to_3d: '3d', generate_sound: 'sound', generate_music: 'music', generate_speech: 'speech', generate_video: 'video',
+  list_media_capabilities: 'image', generate_image: 'image', edit_image: 'image', remove_background: 'cutout', upscale_image: 'image', image_to_3d: '3d', generate_sound: 'sound', generate_music: 'music', generate_speech: 'speech', generate_video: 'video',
   list_voices: 'speech', voice_swap: 'music', add_sound_to_video: 'video',
 };
 
@@ -439,6 +444,14 @@ export async function runMediaTool(call: { name: string; arguments: string }, ct
         if (!id) return failure('remove_background needs "image_job_id".');
         Object.assign(settings, { image_id: id });
         created = jobsOf(await api.studio.cutout({ image_id: id }, call$));
+        break;
+      }
+      case 'upscale_image': {
+        const id = jobId(args['image_job_id']);
+        if (!id) return failure('upscale_image needs "image_job_id".');
+        const scale = [2, 4, 8].includes(Number(args['scale'])) ? Number(args['scale']) : 4;
+        Object.assign(settings, { image_id: id, scale });
+        created = jobsOf(await api.studio.upscale({ image_id: id, scale }, call$));
         break;
       }
       case 'image_to_3d': {

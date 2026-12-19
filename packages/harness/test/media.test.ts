@@ -1,5 +1,6 @@
 import http from 'node:http';
 import nodePath from 'node:path';
+import nodeFs from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { deflateSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
@@ -89,7 +90,7 @@ class FakeProvider implements MediaProvider {
   async create(kind: MediaJobKind, body: Record<string, unknown>): Promise<MediaJob[]> {
     this.created.push({ kind, body });
     const count = typeof body.variations === 'number' ? body.variations : 1;
-    const prefix = { image: 'img', cutout: 'img', '3d': 'a3d', sound: 'snd', music: 'mus', video: 'vid' }[kind];
+    const prefix = { image: 'img', cutout: 'img', upscale: 'img', '3d': 'a3d', sound: 'snd', music: 'mus', video: 'vid' }[kind];
     const out: MediaJob[] = [];
     for (let i = 0; i < count; i++) {
       const id = `${prefix}_${String(++this.n).padStart(20, '0')}`;
@@ -118,6 +119,7 @@ class FakeProvider implements MediaProvider {
     const job = this.jobs.get(id)!;
     if (job.kindName === 'image') return { bytes: png(64, 64, false), mime: 'image/png' };
     if (job.kindName === 'cutout') return { bytes: png(64, 64, true), mime: 'image/png' };
+    if (job.kindName === 'upscale') return { bytes: png(256, 256, false), mime: 'image/png' };
     if (job.kindName === 'video') return which === 'poster' ? { bytes: new Uint8Array([0xff, 0xd8, 1]), mime: 'image/jpeg' } : { bytes: new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]), mime: 'video/mp4' };
     return { bytes: new Uint8Array(Buffer.from('RIFF0000WAVE')), mime: 'audio/wav' };
   }
@@ -266,6 +268,52 @@ describe('media tools: generate_music', () => {
     const { ctx } = await ctxFor();
     const r = await tool.execute(tool.schema!.parse({ prompt: 'ballad', lyrics: '[Verse]\nla' }), ctx);
     expect(((r.meta as any).media as MediaResultMeta).license).toMatchObject({ engine: 'levo', commercial_use: false, note: expect.stringMatching(/Personal, research and education/) });
+  });
+});
+
+describe('media tools: upscale_image', () => {
+  const UP = caps([entry('upscale', { title: 'Upscaler (Real-ESRGAN)', scope: 'images', limits: { scale: [1, 8], max_side: 8192, max_source_side: 4096 } })]);
+  const ctxFor = async () => {
+    const dir = await tmpDir('mp-upscale-');
+    const env = new LocalEnvironment({ cwd: dir });
+    envs.push(env);
+    return { dir, ctx: { env, cwd: dir, signal: new AbortController().signal, toolCallId: 't', agentId: 'a', progress: () => undefined, maxOutputChars: 20000, services: { todos: { get: () => [], set: () => undefined } }, state: new Map() } as any };
+  };
+  const tool = (provider: FakeProvider) => createMediaTools({ provider, capabilities: UP, pollMs: 1 }).find((t) => t.name === 'upscale_image')!;
+
+  it('is offered when the server has the upscaler, and only then', () => {
+    expect(names(UP)).toEqual(['list_media_capabilities', 'upscale_image']);
+    expect(names(ALL)).not.toContain('upscale_image');
+    const p: any = toolParameters(tool(new FakeProvider(UP)));
+    expect(p.properties.scale.anyOf ?? p.properties.scale.enum).toBeDefined();
+    expect(tool(new FakeProvider(UP)).description).toMatch(/8192 px.*4096 px/);
+  });
+
+  it('uploads a workspace picture, defaults to 4x and saves under media/image/', async () => {
+    const provider = new FakeProvider(UP);
+    const t = tool(provider);
+    const { dir, ctx } = await ctxFor();
+    await nodeFs.mkdir(nodePath.join(dir, 'textures'), { recursive: true });
+    await nodeFs.writeFile(nodePath.join(dir, 'textures/wall.png'), png(64, 64, false));
+    const r = await t.execute(t.schema!.parse({ image: 'textures/wall.png' }), ctx);
+    expect(r.isError, r.content).toBeFalsy();
+    expect(provider.created[0]!.kind).toBe('upscale');
+    expect(provider.created[0]!.body).toMatchObject({ scale: 4, image: expect.stringMatching(/^data:image\/png;base64,/) });
+    const meta = (r.meta as any).media as MediaResultMeta;
+    expect(meta).toMatchObject({ kind: 'image', tool: 'upscale_image', settings: { scale: 4 } });
+    expect(meta.files[0]).toMatchObject({ path: 'media/image/wall-4x.png', width: 256, height: 256 });
+    expect(r.content).toMatch(/256 × 256/);
+  });
+
+  it('sends a job id as image_id and writes to an output path', async () => {
+    const provider = new FakeProvider(UP);
+    const t = tool(provider);
+    const { dir, ctx } = await ctxFor();
+    const r = await t.execute(t.schema!.parse({ image: 'img_00000000000000000042', scale: 8, output: 'out/8k/wall.png' }), ctx);
+    expect(r.isError, r.content).toBeFalsy();
+    expect(provider.created[0]!.body).toEqual({ scale: 8, image_id: 'img_00000000000000000042' });
+    expect(await exists(nodePath.join(dir, 'out/8k/wall.png'))).toBe(true);
+    expect(() => t.schema!.parse({ image: 'x.png', scale: 3 })).toThrow();
   });
 });
 

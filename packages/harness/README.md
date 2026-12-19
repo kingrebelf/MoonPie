@@ -639,7 +639,7 @@ action returns a fresh screenshot.
 
 `src/tools/media/`: tools that call a Moon-Pie server's generators and save the results in the workspace
 (`media/<kind>/<name>.<ext>`): `list_media_capabilities`, `generate_image`, `edit_image`, `remove_background`,
-`image_to_3d`, `generate_sound`, `generate_music`, `generate_speech`, `generate_video`, `list_voices`, `voice_swap`. They are
+`upscale_image`, `image_to_3d`, `generate_sound`, `generate_music`, `generate_speech`, `generate_video`, `list_voices`, `voice_swap`. They are
 not built in: a host adds them when it is connected to a server.
 
 ```ts
