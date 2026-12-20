@@ -13,6 +13,8 @@
 .clis-term__bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--mp-surface-2); color: var(--mp-ink-1); }
 .clis-term__screen { height: min(60vh, 560px); padding: 6px; }
 .frontier-approvals { display: flex; flex-direction: column; gap: 8px; }
+.frontier-approvals--chat { margin: 8px 0; max-width: 640px; }
+.frontier-approvals--chat .frontier-approval { border-color: var(--mp-accent); }
 .frontier-approval { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--mp-line-2); }
 .frontier-approval--danger { border-color: var(--mp-danger); }
 .frontier-approval__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

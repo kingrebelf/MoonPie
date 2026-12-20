@@ -192,6 +192,11 @@ describe('frontier helpers', () => {
     expect(frontierContext({ provider: 'codex', surface: 'live', mcpServerName: 'moonpie' })).toContain('moonpie.run_local_agent');
   });
 
+  it('asks a chat CLI to answer in the chat, not in a file that waits for approval', () => {
+    expect(frontierContext({ provider: 'gemini', surface: 'chat' })).toContain('Write your answer straight into this conversation');
+    expect(frontierContext({ provider: 'gemini', surface: 'agent' })).not.toContain('Write your answer straight into this conversation');
+  });
+
   it('reads Antigravity\'s sign-in past its keyring log line', async () => {
     const dir = mkdtempSync(nodePath.join(tmpdir(), 'agy-'));
     const agy = nodePath.join(dir, 'agy');

@@ -25,6 +25,7 @@ export function frontierContext(input: FrontierContextInput): string {
   const lines: string[] = [];
   lines.push(`You are ${FRONTIER_LABELS[input.provider]}, running inside Moon-Pie, the person's self-hosted AI server. Your output streams into Moon-Pie's ${input.surface === 'live' ? 'Live voice call' : input.surface === 'meeting' ? 'meeting room' : input.surface === 'agent' ? 'agent session screen' : input.surface === 'subagent' ? 'parent agent' : 'chat'}${input.person ? `, where ${input.person} reads it` : ''}. Your approval prompts appear there as approval cards and are answered there.`);
   if (input.surface === 'live') lines.push('This is a spoken conversation: answer in short, natural spoken sentences, no markdown, no lists, no code blocks unless asked.');
+  if (input.surface === 'chat' || input.surface === 'meeting') lines.push('Write your answer straight into this conversation, however long it is (an essay, a story, a report, code to read): the person reads it here. Write files only when they ask for a file or the work is on files in your folder; a file write waits for their approval and leaves the chat empty until they answer it.');
   if (input.surface === 'subagent') lines.push('Another agent gave you this task. Do it, then end with a short report of what you did and found; the report is your whole answer to that agent.');
   if (input.mcpServerName) {
     const prefix = input.provider === 'claude' ? `mcp__${input.mcpServerName}__` : `${input.mcpServerName}.`;
