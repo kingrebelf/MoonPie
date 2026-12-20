@@ -1,7 +1,7 @@
 {
   "name": "@moonpie/desktop",
   "productName": "Moon-Pie",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "private": true,
   "description": "Moon-Pie desktop: an agentic harness app that runs on your computer and talks to a Moon-Pie server.",
   "license": "MIT",
