@@ -42,8 +42,9 @@ owner signs Antigravity in with an AI Studio key (or Gemini Enterprise) and sets
    it stops at once and says to sign in.
 3. Pick **Claude Code**, **Codex** or **Antigravity** as the model anywhere a model is chosen. The chat model picker
    lists each CLI under its own heading: its plain entry (the CLI's default model), then its own models. Claude Code
-   offers Opus, Fable, Sonnet and Haiku (its aliases for the newest of each); Codex offers what its model list shows
-   your account (read from its own cache once it has run); Antigravity offers what `agy models` lists once signed in.
+   offers Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 (its aliases `fable`, `opus`, `sonnet`, `haiku`, which follow
+   the newest of each line; all run with a 1M-token window on a Claude plan, per Claude Code's model docs in Dec 2026); Codex offers what its model list shows
+   your account, with each model's context window (read from its own cache once it has run); Antigravity offers what `agy models` lists once signed in.
    `frontier.<cli>.models` adds names of your own.
 
 **Every Moon-Pie account signs in for itself.** Each account gets its own home folder for the CLIs under

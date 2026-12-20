@@ -567,9 +567,9 @@ const frontierModel = (provider: string, group: string, base: string, context: n
   frontier: { provider, group, model, model_label: label, ...(description ? { description } : {}), version: '1.0.0', policy: null },
 });
 const FRONTIER_MODELS: LlmModelInfo[] = [
-  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, null, 'Its default model'),
-  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, 'opus', 'Opus', 'The most capable model for hard work'),
-  frontierModel('claude', 'Claude Code', 'claude-code', 200_000, 'sonnet', 'Sonnet', 'Fast and capable for everyday work'),
+  frontierModel('claude', 'Claude Code', 'claude-code', 1_000_000, null, 'Its default model'),
+  frontierModel('claude', 'Claude Code', 'claude-code', 1_000_000, 'opus', 'Opus 5.5', 'claude-opus-5-5: the most capable Opus for complex work'),
+  frontierModel('claude', 'Claude Code', 'claude-code', 1_000_000, 'sonnet', 'Sonnet 5.5', 'claude-sonnet-5-5: fast and capable for everyday work'),
   frontierModel('codex', 'Codex', 'codex', 272_000, null, 'Its default model'),
   frontierModel('codex', 'Codex', 'codex', 272_000, 'gpt-6-luna', 'GPT-6-Luna', 'Fast and affordable model for easier tasks.'),
   frontierModel('gemini', 'Gemini (Antigravity)', 'antigravity', 1_000_000, null, 'Its default model'),

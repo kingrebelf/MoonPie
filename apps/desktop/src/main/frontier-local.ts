@@ -12,7 +12,8 @@ import type { ServerAuth } from './server-api.js';
 export const PC_PREFIX = 'pc:';
 
 const MODEL_OF: Record<FrontierProvider, string> = { claude: 'claude-code', codex: 'codex', gemini: 'antigravity' };
-const CONTEXT: Record<FrontierProvider, number> = { claude: 200_000, codex: 272_000, gemini: 1_000_000 };
+/** Context window of a CLI's default model (Claude Code's models all run 1M, Dec 2026). */
+const CONTEXT: Record<FrontierProvider, number> = { claude: 1_000_000, codex: 272_000, gemini: 1_000_000 };
 
 /** `pc:claude-code` (or `pc:claude-code:opus`) to the provider and the CLI's own model; null for other models. */
 export function parsePcModel(id: string | null | undefined): { provider: FrontierProvider; model: string | null } | null {
@@ -68,7 +69,7 @@ export async function pcModels(): Promise<ModelInfo[]> {
     const common = { vision: true, contextWindow: CONTEXT[provider], engine: 'cli-on-this-pc', group };
     out.push({ id: base, label: group, choice: null, ...common });
     for (const choice of await choicesOf(provider, found[provider]!.binary)) {
-      out.push({ id: `${base}:${choice.id}`, label: `${group} · ${choice.label}`, choice: choice.label, description: choice.description ?? null, ...common });
+      out.push({ id: `${base}:${choice.id}`, label: `${group} · ${choice.label}`, choice: choice.label, description: choice.description ?? null, ...common, contextWindow: choice.context ?? CONTEXT[provider] });
     }
   }
   return out;

@@ -112,14 +112,20 @@ export interface FrontierModelChoice {
   id: string;
   label: string;
   description?: string;
+  /** Context window in tokens, when known. */
+  context?: number;
 }
 
-/** Claude Code's model aliases: each always means the newest model of that line (`claude --help`). */
+/**
+ * Claude Code's model aliases and what they run on a Claude subscription (code.claude.com/docs/en/model-config,
+ * checked 20 Dec 2026): each alias follows the newest model of its line, and all four run with a 1M-token window.
+ * The label names the version the alias means today; a run reports the exact model it used.
+ */
 export const CLAUDE_MODEL_CHOICES: readonly FrontierModelChoice[] = [
-  { id: 'opus', label: 'Opus', description: 'The most capable model for hard work' },
-  { id: 'fable', label: 'Fable', description: 'The frontier model' },
-  { id: 'sonnet', label: 'Sonnet', description: 'Fast and capable for everyday work' },
-  { id: 'haiku', label: 'Haiku', description: 'The fastest, for quick tasks' },
+  { id: 'fable', label: 'Fable 5.2', description: 'claude-fable-5-2: for the hardest and longest-running work', context: 1_000_000 },
+  { id: 'opus', label: 'Opus 5.5', description: 'claude-opus-5-5: the most capable Opus for complex work', context: 1_000_000 },
+  { id: 'sonnet', label: 'Sonnet 5.5', description: 'claude-sonnet-5-5: fast and capable for everyday work', context: 1_000_000 },
+  { id: 'haiku', label: 'Haiku 5.5', description: 'claude-haiku-5-5: the fastest, for quick tasks', context: 1_000_000 },
 ];
 
 /**
@@ -139,7 +145,12 @@ export async function frontierModels(provider: FrontierProvider, binary: string,
         .filter((m) => typeof m.slug === 'string' && m.visibility !== 'hide')
         .sort((a, b) => (Number(a.priority) || 99) - (Number(b.priority) || 99))
         .slice(0, 12)
-        .map((m) => ({ id: m.slug as string, label: typeof m.display_name === 'string' && m.display_name ? m.display_name : (m.slug as string), ...(typeof m.description === 'string' ? { description: m.description.slice(0, 120) } : {}) }));
+        .map((m) => ({
+          id: m.slug as string,
+          label: typeof m.display_name === 'string' && m.display_name ? m.display_name : (m.slug as string),
+          ...(typeof m.description === 'string' ? { description: m.description.slice(0, 120) } : {}),
+          ...(typeof m.context_window === 'number' && m.context_window > 0 ? { context: m.context_window } : {}),
+        }));
     } catch {
       return [];
     }
@@ -161,7 +172,25 @@ export function parseAgyModels(out: string): FrontierModelChoice[] {
     if (!match || seen.has(match[1]!)) continue;
     seen.add(match[1]!);
     const rest = match[2]?.replace(/\)$/, '').trim();
-    models.push({ id: match[1]!, label: match[1]!, ...(rest ? { description: rest.slice(0, 120) } : {}) });
+    const context = contextOf(line.slice(match[1]!.length));
+    models.push({ id: match[1]!, label: prettyGemini(match[1]!), ...(rest ? { description: rest.slice(0, 120) } : {}), ...(context ? { context } : {}) });
   }
   return models.slice(0, 12);
+}
+
+/** "gemini-3.5-pro" -> "Gemini 3.5 Pro"; other ids as they are. */
+function prettyGemini(id: string): string {
+  if (!/^gemini-/i.test(id)) return id;
+  return id.split('-').map((part) => (/^\d/.test(part) ? part : part.charAt(0).toUpperCase() + part.slice(1))).join(' ');
+}
+
+/** A context size written in a line: "1M", "2M tokens", "1,048,576 tokens", "200k". */
+function contextOf(text: string): number | null {
+  const m = /(\d[\d,.]*)\s*([km])?\s*(?:tokens?|context|ctx)?/i.exec(text.match(/(\d[\d,.]*\s*[km]?)\s*(?:tokens?|token context|context)/i)?.[0] ?? '');
+  if (!m) return null;
+  const n = Number(m[1]!.replace(/,/g, ''));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const unit = m[2]?.toLowerCase();
+  const value = unit === 'm' ? n * 1_000_000 : unit === 'k' ? n * 1_000 : n;
+  return value >= 8_000 ? Math.round(value) : null;
 }

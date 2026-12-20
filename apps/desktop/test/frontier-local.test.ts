@@ -40,7 +40,7 @@ describe('frontier CLIs on this PC', () => {
     await detectPcClis(true);
     const models = await pcModels();
     // The plain entry, then Claude Code's own models, all under its heading.
-    expect(models.map((m) => m.id)).toEqual(['pc:claude-code', 'pc:claude-code:opus', 'pc:claude-code:fable', 'pc:claude-code:sonnet', 'pc:claude-code:haiku']);
+    expect(models.map((m) => m.id)).toEqual(['pc:claude-code', 'pc:claude-code:fable', 'pc:claude-code:opus', 'pc:claude-code:sonnet', 'pc:claude-code:haiku']);
     expect(new Set(models.map((m) => m.group))).toEqual(new Set(['Claude Code (this PC)']));
     const events: { type: string; requestId?: string }[] = [];
     const agent = await createPcAgent({ model: 'pc:claude-code', cwd: work, permissionMode: 'ask', server: null, unattended: false, onEvent: (event) => {

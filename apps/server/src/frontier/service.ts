@@ -164,6 +164,9 @@ const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg'
  * The frontier CLIs on the server (docs/FRONTIER-CLIS.md): per-account sign-in folders, the CLI sessions behind chats,
  * Live, meetings, sub-agents and Image Studio, their approvals, and the terminals that show the CLIs' own screens.
  */
+/** Context window of a CLI's default model, when the entry names none: Claude Code's models all run 1M (Dec 2026). */
+const DEFAULT_CONTEXT: Record<FrontierProviderId, number> = { claude: 1_000_000, codex: 272_000, gemini: 1_000_000 };
+
 export class FrontierService implements VirtualLlm {
   private readonly sessions = new Map<string, CliSession>();
   private readonly approvals = new Map<string, OpenApproval>();
@@ -400,8 +403,8 @@ export class FrontierService implements VirtualLlm {
           aliases: [],
           label: `${FRONTIER_PROVIDER_LABELS[provider]}${choice ? ` · ${choice.label}` : ''}`,
           engine: 'frontier-cli',
-          context_length: provider === 'claude' ? 200_000 : provider === 'codex' ? 272_000 : 1_000_000,
-          max_context_length: provider === 'claude' ? 200_000 : provider === 'codex' ? 272_000 : 1_000_000,
+          context_length: choice?.context ?? DEFAULT_CONTEXT[provider],
+          max_context_length: choice?.context ?? DEFAULT_CONTEXT[provider],
           capabilities: { chat: true, embeddings: false, vision: true },
           frontier: {
             provider,
