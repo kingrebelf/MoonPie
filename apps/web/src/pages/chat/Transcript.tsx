@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChatApprovals } from '../../app/FrontierApprovals';
 import clsx from 'clsx';
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { ArrowDown, Check, ChevronsDownUp, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, GitBranch, Globe, ImageOff, MessageSquareDashed, Pencil, RefreshCw, Search, Trash2, TriangleAlert, Wrench } from 'lucide-react';
@@ -444,6 +445,7 @@ const AssistantRow = memo(function AssistantRow({
         <div aria-busy={live || undefined} className="chat-msg__body" data-testid="chat-answer-text">
           {splitAroundTools(v, live, run?.runningCall ?? null)}
         </div>
+        {live && <ChatApprovals />}
         {v.error && <ErrorLine text={v.error} retryAt={v.retryAt} disabled={disabled} onRetry={() => onRegenerate(v.id)} />}
         {live && run && !waiting && <LiveStats run={run} />}
         {!live && m && (

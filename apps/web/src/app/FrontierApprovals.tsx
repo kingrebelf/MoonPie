@@ -80,6 +80,20 @@ export function FrontierApprovalList({ empty }: { empty?: string }) {
   );
 }
 
+/**
+ * The approvals a CLI asks for in a chat, shown under the answer it holds up. A CLI that wants to write a file waits
+ * here with nothing in the answer yet, so the question has to sit where the person is looking.
+ */
+export function ChatApprovals() {
+  const list = useFrontierApprovals().filter((approval) => approval.surface === 'chat');
+  if (list.length === 0) return null;
+  return (
+    <div className="frontier-approvals frontier-approvals--chat" role="group" aria-label="Waiting for your approval" data-testid="chat-approvals">
+      {list.map((approval) => <ApprovalItem key={approval.id} approval={approval} />)}
+    </div>
+  );
+}
+
 /** The app-wide watcher and corner tray. Renders nothing while no CLI waits for an answer. */
 export function FrontierApprovals() {
   const { has } = useAuth();
@@ -113,17 +127,20 @@ export function FrontierApprovals() {
   }, [enabled]);
 
   const shown = list.filter((approval) => !hidden.includes(approval.id));
-  if (!enabled || shown.length === 0 || pathname.startsWith('/clis')) return null;
+  // A chat shows its own approvals under the answer; the tray keeps the rest.
+  const onChat = pathname.startsWith('/chat');
+  const tray = onChat ? shown.filter((approval) => approval.surface !== 'chat') : shown;
+  if (!enabled || tray.length === 0 || pathname.startsWith('/clis')) return null;
   return (
     <aside className="frontier-tray" aria-live="polite" aria-label="CLI approvals">
       <div className="frontier-tray__head">
         <ShieldQuestion size={18} />
-        <strong>{shown.length === 1 ? 'A CLI is asking' : `${shown.length} CLI requests`}</strong>
+        <strong>{tray.length === 1 ? 'A CLI is asking' : `${tray.length} CLI requests`}</strong>
         <span className="mp-grow" />
         <Button size="sm" variant="ghost" onClick={() => setHidden(list.map((a) => a.id))}>Later</Button>
       </div>
       <div className="frontier-approvals">
-        {shown.slice(0, 3).map((approval) => <ApprovalItem key={approval.id} approval={approval} />)}
+        {tray.slice(0, 3).map((approval) => <ApprovalItem key={approval.id} approval={approval} />)}
       </div>
     </aside>
   );
