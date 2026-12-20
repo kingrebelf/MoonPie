@@ -204,15 +204,17 @@ describe('frontier helpers', () => {
 
   it('lists each CLI\'s own models', async () => {
     const dir = mkdtempSync(nodePath.join(tmpdir(), 'cli-models-'));
-    expect((await frontierModels('claude', '/x/claude', { HOME: dir })).map((m) => m.id)).toEqual(['opus', 'fable', 'sonnet', 'haiku']);
+    expect((await frontierModels('claude', '/x/claude', { HOME: dir })).map((m) => m.id)).toEqual(['fable', 'opus', 'sonnet', 'haiku']);
+    expect((await frontierModels('claude', '/x/claude', { HOME: dir }))[1]).toMatchObject({ label: 'Opus 5.5', context: 1_000_000 });
     mkdirSync(nodePath.join(dir, '.codex'));
     writeFileSync(nodePath.join(dir, '.codex', 'models_cache.json'), JSON.stringify({ models: [
-      { slug: 'gpt-b', display_name: 'GPT-B', visibility: 'list', priority: 2 },
+      { slug: 'gpt-b', display_name: 'GPT-B', visibility: 'list', priority: 2, context_window: 272000 },
       { slug: 'hidden', display_name: 'Hidden', visibility: 'hide', priority: 1 },
       { slug: 'gpt-a', display_name: 'GPT-A', visibility: 'list', priority: 1, description: 'Fast' },
     ] }));
-    expect(await frontierModels('codex', '/x/codex', { HOME: dir })).toEqual([{ id: 'gpt-a', label: 'GPT-A', description: 'Fast' }, { id: 'gpt-b', label: 'GPT-B' }]);
+    expect(await frontierModels('codex', '/x/codex', { HOME: dir })).toEqual([{ id: 'gpt-a', label: 'GPT-A', description: 'Fast' }, { id: 'gpt-b', label: 'GPT-B', context: 272000 }]);
     expect(await frontierModels('codex', '/x/codex', { HOME: dir, CODEX_HOME: nodePath.join(dir, 'none') })).toEqual([]);
+    expect(parseAgyModels('gemini-3.5-pro  1M tokens  Most capable\n')).toEqual([{ id: 'gemini-3.5-pro', label: 'Gemini 3.5 Pro', context: 1_000_000 }]);
     expect(parseAgyModels('Fetching available models...\n  gemini-3.5-pro - Most capable\n* gemini-3.5-flash (default)\nW1219 12:00:00.1 x.go:1] noise\n').map((m) => m.id)).toEqual(['gemini-3.5-pro', 'gemini-3.5-flash']);
   });
 });
