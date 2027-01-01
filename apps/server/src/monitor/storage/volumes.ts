@@ -42,21 +42,37 @@ const DATA_FS = new Set(['ext4', 'ext3', 'ext2', 'xfs', 'btrfs', 'zfs', 'f2fs', 
 export const isNetwork = (mount: Pick<MountInfo, 'fs'>): boolean => NETWORK_FS.has(mount.fs);
 const SKIP_MOUNT = /^\/(boot|efi|snap|var\/snap|var\/lib\/docker|var\/lib\/containers|var\/lib\/kubelet)(\/|$)/;
 
+/** The same for every mount of one file system. */
+const fsKey = (entry: MountInfo): string => (entry.device.startsWith('/') || entry.fs === 'zfs' || NETWORK_FS.has(entry.fs) ? entry.device : entry.dev);
+
 /**
- * The mount of every file system, each once: one that is mounted in several places (bind mounts, subvolumes, a
- * service sandbox) counts at its shortest mount point. `/` counts whatever it is (an overlay inside a container).
+ * The mount of every file system, each once. One that is mounted in several places (bind mounts, subvolumes, a service
+ * sandbox) counts at `/`, else where all of it is mounted and not just one of its folders, else at its shortest mount
+ * point. `/` counts whatever it is (an overlay inside a container).
  */
 export function dataMounts(all: readonly MountInfo[]): MountInfo[] {
   const best = new Map<string, MountInfo>();
+  const rank = (entry: MountInfo): number => (entry.mount === '/' ? 0 : entry.root === '/' ? 1 : 2);
   // A later line covers an earlier one at the same place.
   const visible = new Map(all.map((entry) => [entry.mount, entry]));
   for (const entry of visible.values()) {
     if (entry.mount !== '/' && ((!DATA_FS.has(entry.fs) && !NETWORK_FS.has(entry.fs)) || SKIP_MOUNT.test(entry.mount))) continue;
-    const key = entry.device.startsWith('/') || entry.fs === 'zfs' || NETWORK_FS.has(entry.fs) ? entry.device : entry.dev;
+    const key = fsKey(entry);
     const known = best.get(key);
-    if (!known || entry.mount.length < known.mount.length) best.set(key, entry);
+    if (!known || rank(entry) < rank(known) || (rank(entry) === rank(known) && entry.mount.length < known.mount.length)) best.set(key, entry);
   }
   return [...best.values()].sort((a, b) => a.mount.localeCompare(b.mount));
+}
+
+/** Where a scan meets a path: one inside a bind mount is found in the folder that is mounted there. */
+export function scannedPath(path: string, all: readonly MountInfo[]): string {
+  const under = (child: string, parent: string): boolean => child === parent || child.startsWith(parent === '/' ? '/' : `${parent}/`);
+  const join = (base: string, rest: string): string => (rest === '' ? base : base === '/' ? rest : base + rest);
+  const after = (child: string, parent: string): string => (parent === '/' ? (child === '/' ? '' : child) : child.slice(parent.length));
+  const on = [...new Map(all.map((entry) => [entry.mount, entry])).values()].filter((entry) => under(path, entry.mount)).sort((a, b) => b.mount.length - a.mount.length)[0];
+  const listed = on && dataMounts(all).find((entry) => fsKey(entry) === fsKey(on));
+  if (!on || !listed || on.mount === listed.mount || !under(on.root, listed.root)) return path;
+  return join(join(listed.mount, after(on.root, listed.root)), after(path, on.mount));
 }
 
 /**

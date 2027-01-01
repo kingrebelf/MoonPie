@@ -32,6 +32,12 @@ export const fullness = (pct: number): Fullness => (pct >= 90 ? 'full' : pct >= 
 /** Space in use that the scan did not account for: folders it may not open, and what changed since. */
 export const unseen = (fs: StorageFilesystem): number => (fs.usage ? Math.max(0, fs.used_bytes - fs.usage.bytes) : 0);
 
+/** How far the scanned files add up past the space in use, when that is enough to notice. */
+export const surplus = (fs: StorageFilesystem): number => {
+  const over = fs.usage ? fs.usage.bytes - fs.used_bytes : 0;
+  return over > fs.used_bytes * 0.02 ? over : 0;
+};
+
 /** Used space by kind of file, then what the scan could not see, then free: adds up to the file system's size. */
 export function segmentsOf(fs: StorageFilesystem): BarSegment[] {
   const out: BarSegment[] = [];

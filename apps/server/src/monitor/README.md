@@ -88,7 +88,8 @@ Pss for this, which costs a page-table walk per read).
 
 **Storage section.** `storage/volumes.ts` lists every mounted file system once (`/proc/self/mountinfo`, `statfs`) with
 the drives under it (`/sys/class/block`: partitions, LVM, software RAID), at most every two seconds and only when
-asked. A network drive is asked for its space only when it is a watched path, because `statfs` on a dead one never
+asked. One that is mounted in several places is listed at `/`, else where all of it is mounted, else at its shortest
+path. A network drive is asked for its space only when it is a watched path, because `statfs` on a dead one never
 returns. What fills each file system comes from a folder scan, `storage/scan-child.ts`: a separate process, so a busy
 disk never holds up the event loop or its file threads. It calls `lstat` on one entry at a time at idle CPU and disk
 priority, rests 60 ms after every 40 ms of work, and 300 or 1000 ms while `/proc/pressure/io` shows programs waiting
