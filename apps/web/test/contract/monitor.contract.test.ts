@@ -17,7 +17,7 @@ import type { Harness } from './harness';
 import { LIVE_URL, liveEnabled, liveSession } from './live';
 import {
   ErrorSchema, MonitorAlertEventSchema, MonitorAlertsResponseSchema, MonitorAuditResponseSchema, MonitorCatalogueSchema, MonitorFrameSchema, MonitorLifetimeSchema, MonitorRequestsResponseSchema,
-  MonitorSeriesResponseSchema, MonitorSnapshotSchema, MonitorSwitchesResponseSchema, MonitorUsageResponseSchema, PoolGpuActionSchema, PoolLoadSchema, PoolModelPatchedSchema, PoolReplicaSchema,
+  MonitorSeriesResponseSchema, MonitorSnapshotSchema, MonitorStorageSchema, MonitorSwitchesResponseSchema, MonitorUsageResponseSchema, PoolGpuActionSchema, PoolLoadSchema, PoolModelPatchedSchema, PoolReplicaSchema,
   PoolSnapshotSchema, PoolSwitchSchema, PoolTunablesPatchedSchema, PoolUnloadSchema,
 } from './schemas/monitor';
 import { z as zod } from 'zod';
@@ -257,6 +257,19 @@ describe('monitor contract: usage, requests, switches, lifetime, alerts, audit',
     expect(empty).toMatchObject({ tokens: { total_tokens: 0, requests: 0 }, savings: { total: 0 }, baseline: null });
   });
 
+  test('GET /api/monitor/storage and POST .../scan', async () => {
+    const h = busy(10);
+    const s = conforms(MonitorStorageSchema, await h.json('/api/monitor/storage'), 'storage');
+    for (const fs of s.filesystems) {
+      expect(fs.used_bytes + fs.free_bytes + fs.reserved_bytes).toBeCloseTo(fs.total_bytes, -2);
+      expect(s.drives.map((d) => d.name)).toEqual(expect.arrayContaining(fs.drives));
+    }
+    const scanning = conforms(MonitorStorageSchema, await (await h.call('POST', '/api/monitor/storage/scan')).json(), 'scan');
+    expect(scanning.scan.running).toBe(true);
+    expect(conforms(MonitorStorageSchema, await harness({ role: 'viewer' }).json('/api/monitor/storage'), 'viewer').filesystems.every((fs) => fs.usage?.tree === null && fs.usage.largest === null)).toBe(true);
+    expect(conforms(MonitorStorageSchema, await harness({ empty: true }).json('/api/monitor/storage'), 'never scanned').filesystems[0]?.usage).toBeNull();
+  });
+
   test('GET /api/monitor/alerts', async () => {
     const a = conforms(MonitorAlertsResponseSchema, await harness().json('/api/monitor/alerts'), 'alerts');
     expect(a.firing).toEqual([]);
@@ -346,8 +359,8 @@ describe('pool contract', () => {
 });
 
 describe('monitor and pool: who may call what', () => {
-  const READS = ['/api/monitor/snapshot', '/api/monitor/stream', '/api/monitor/catalogue', '/api/monitor/series', '/api/monitor/usage', '/api/monitor/requests', '/api/monitor/switches', '/api/monitor/lifetime', '/api/monitor/audit', '/api/monitor/alerts', '/metrics', '/api/pool', '/api/pool/switches', '/api/pool/events'];
-  const WRITES: [string, string][] = [['POST', '/api/pool/models/trellis2/load'], ['POST', '/api/pool/models/trellis2/unload'], ['POST', '/api/pool/gpus/0/drain'], ['POST', '/api/pool/gpus/0/resume'], ['PATCH', '/api/pool/models/trellis2'], ['PATCH', '/api/pool']];
+  const READS = ['/api/monitor/snapshot', '/api/monitor/stream', '/api/monitor/catalogue', '/api/monitor/series', '/api/monitor/usage', '/api/monitor/requests', '/api/monitor/switches', '/api/monitor/lifetime', '/api/monitor/audit', '/api/monitor/alerts', '/api/monitor/storage', '/metrics', '/api/pool', '/api/pool/switches', '/api/pool/events'];
+  const WRITES: [string, string][] = [['POST', '/api/monitor/storage/scan'], ['POST', '/api/pool/models/trellis2/load'], ['POST', '/api/pool/models/trellis2/unload'], ['POST', '/api/pool/gpus/0/drain'], ['POST', '/api/pool/gpus/0/resume'], ['PATCH', '/api/pool/models/trellis2'], ['PATCH', '/api/pool']];
 
   test('every role reads the monitor; only a role with `admin` runs the pool', () => {
     harness();
@@ -378,6 +391,7 @@ describe.runIf(liveEnabled)(`monitor contract against ${LIVE_URL}`, () => {
     conforms(MonitorRequestsResponseSchema, await live.json('/api/monitor/requests?limit=50'), 'live requests');
     conforms(MonitorSwitchesResponseSchema, await live.json('/api/monitor/switches'), 'live switches');
     conforms(MonitorLifetimeSchema, await live.json('/api/monitor/lifetime'), 'live lifetime');
+    conforms(MonitorStorageSchema, await live.json('/api/monitor/storage'), 'live storage');
     conforms(MonitorAlertsResponseSchema, await live.json('/api/monitor/alerts'), 'live alerts');
     conforms(MonitorAuditResponseSchema, await live.json('/api/monitor/audit?limit=20'), 'live audit');
     conforms(PoolSnapshotSchema, await live.json('/api/pool'), 'live pool');

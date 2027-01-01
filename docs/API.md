@@ -1556,6 +1556,8 @@ listener serves no monitor route.
 | GET | `/api/monitor/lifetime` | Lifetime tokens, jobs, energy and the savings estimate |
 | GET | `/api/monitor/audit?limit=&before=&action=&actor=` | The audit log |
 | GET | `/api/monitor/alerts` | `firing`, `history`, `rules`, `webhook_configured` |
+| GET | `/api/monitor/storage` | `MonitorStorage`: `filesystems` (space, inodes, drives and RAID underneath, 14-day trend, and `usage`, what the last folder scan found), `drives` (model, type, temperature, busy time, rates), `scan`. Folder names and file paths (`usage.tree`, `usage.largest`) are null without `admin`. Starts a scan when the last one is older than `monitor.storage_scan_hours` |
+| POST | `/api/monitor/storage/scan` | Needs `admin`. Starts a folder scan now (nothing happens when one is running) and answers as the GET does |
 | GET | `/metrics` | Prometheus text 0.0.4 (`moonpie_*`) |
 
 ```

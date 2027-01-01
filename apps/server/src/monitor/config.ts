@@ -48,6 +48,7 @@ export const MonitorConfigSchema = z.object({
   sensors_stale_s: z.number().min(5).default(30).describe('A sensors file older than this is ignored.'),
   legacy_power_file: z.string().nullable().default(null).describe('Optional: the legacy power.json, read when no sensors file exists (before cutover).'),
   disks: z.array(z.string()).default([]).describe('Extra paths whose mounts are watched, besides the data directory and model files.'),
+  storage_scan_hours: z.number().min(0).max(8760).default(24).describe('Opening the Monitor starts a new folder scan (what fills each disk) when the last one is older than this many hours. 0: only the Scan button does.'),
   price_per_kwh: z.number().min(0).nullable().default(null).describe('Electricity price. Default: prices.electricity_per_kwh.'),
   prices: z
     .object({

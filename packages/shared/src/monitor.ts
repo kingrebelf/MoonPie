@@ -662,5 +662,114 @@ export interface MonitorAlertsResponse {
   webhook_configured: boolean;
 }
 
+// ---- storage --------------------------------------------------------------------------------------------------
+
+/** What a file is, told from its name. The order is the order of the chart's colours. */
+export const STORAGE_KINDS = ['models', 'images', 'video', 'audio', 'archives', 'data', 'code', 'other'] as const;
+export type StorageKind = (typeof STORAGE_KINDS)[number];
+export type StorageDriveType = 'nvme' | 'ssd' | 'hdd' | 'virtual' | 'unknown';
+
+/** One physical drive (a whole disk, or a logical volume of a hardware RAID controller, which looks the same). */
+export interface StorageDrive {
+  /** Kernel name: `sda`, `nvme0n1`. */
+  name: string;
+  model: string | null;
+  type: StorageDriveType;
+  size_bytes: number;
+  removable: boolean;
+  temp_c: number | null;
+  /** Share of the time the drive was working between the last two readings. Null until there are two. */
+  busy_pct: number | null;
+  read_bps: number | null;
+  write_bps: number | null;
+  /** Mount points of the file systems that live on it; empty for a drive nothing uses. */
+  mounts: string[];
+}
+
+export interface StorageKindUse {
+  kind: StorageKind;
+  bytes: number;
+  files: number;
+}
+
+/** A folder (or one large file) in the folder map. What `children` do not add up to is small files and folders. */
+export interface StorageNode {
+  name: string;
+  bytes: number;
+  files: number;
+  /** The kind that takes most of it. */
+  kind: StorageKind;
+  /** True for a single file. */
+  file?: boolean;
+  children?: StorageNode[];
+}
+
+/** What the last folder scan found on one file system. Sizes are the space taken on disk, hard links counted once. */
+export interface StorageUsage {
+  scanned_at: number;
+  duration_s: number;
+  /** False when the scan hit its time limit: the numbers are a lower bound. */
+  complete: boolean;
+  bytes: number;
+  files: number;
+  folders: number;
+  /** Folders the server's user may not open. Their contents are part of "used" but of nothing below. */
+  denied: number;
+  kinds: StorageKindUse[];
+  /** Moon-Pie's own parts that live here (models, outputs, database ...), largest first. */
+  areas: { label: string; bytes: number; files: number }[];
+  /** Folder names and file paths are for admins: null for everyone else. */
+  tree: StorageNode | null;
+  largest: { path: string; bytes: number; modified_at: number; kind: StorageKind }[] | null;
+}
+
+export interface StorageFilesystem {
+  mount: string;
+  device: string;
+  fs: string;
+  label: string | null;
+  read_only: boolean;
+  network: boolean;
+  /** Names of the physical drives underneath. */
+  drives: string[];
+  type: StorageDriveType | 'network';
+  /** Linux software RAID underneath, for example `raid0`. */
+  raid: { level: string; degraded: boolean } | null;
+  total_bytes: number;
+  used_bytes: number;
+  /** What an ordinary program can still write. */
+  free_bytes: number;
+  /** Kept back by the file system for root. */
+  reserved_bytes: number;
+  used_pct: number;
+  /** Null on file systems without a fixed number of inodes (btrfs, NTFS). */
+  inodes: { total: number; used: number; used_pct: number } | null;
+  /** Moon-Pie parts whose free space the monitor watches here (the same labels as `host.disks[].holds`). */
+  holds: string[];
+  /** Straight-line trend over the stored history (at most 14 days); null with less than a day of it. */
+  trend: { days: number; bytes_per_day: number; full_in_days: number | null } | null;
+  usage: StorageUsage | null;
+}
+
+export interface StorageScanState {
+  running: boolean;
+  /** File system being read now. */
+  mount: string | null;
+  files: number;
+  started_at: number | null;
+  finished_at: number | null;
+  error: string | null;
+  /** Hours after which opening the page starts a new scan; 0: only the button does. */
+  every_hours: number;
+}
+
+/** `GET /api/monitor/storage`. `POST /api/monitor/storage/scan` (admin) starts a folder scan and answers the same. */
+export interface MonitorStorage {
+  time: number;
+  filesystems: StorageFilesystem[];
+  drives: StorageDrive[];
+  scan: StorageScanState;
+}
+
 /** Table names the core creates for the monitor (see apps/server/src/db/migrations.ts). */
 export const METRIC_TABLES = { raw: 'metric_samples', minute: 'metric_rollup_1m', hour: 'metric_rollup_1h' } as const;

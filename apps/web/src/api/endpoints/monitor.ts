@@ -4,10 +4,10 @@
  */
 import type {
   MonitorAlertEvent, MonitorAlertsResponse, MonitorAuditResponse, MonitorCatalogue, MonitorFrame, MonitorLifetime, MonitorRequestsResponse,
-  MonitorSeriesResponse, MonitorSnapshot, MonitorSwitchesResponse, MonitorUsageGroup, MonitorUsageResponse, UsageRange,
+  MonitorSeriesResponse, MonitorSnapshot, MonitorStorage, MonitorSwitchesResponse, MonitorUsageGroup, MonitorUsageResponse, UsageRange,
 } from '@moonpie/shared';
 import { request } from '../http';
-import { ROUTES, get, sig, sseStream } from './core';
+import { ROUTES, get, post, sig, sseStream } from './core';
 import type { CallOptions } from './core';
 
 export interface SeriesQuery {
@@ -57,6 +57,10 @@ export const monitor = {
   lifetime: (o?: CallOptions) => get<MonitorLifetime>(ROUTES.monitorLifetime, o),
   audit: (q?: { limit?: number; before?: number; action?: string; actor?: string }, o?: CallOptions) => get<MonitorAuditResponse>(ROUTES.monitorAudit, o, { ...q }),
   alerts: (o?: CallOptions) => get<MonitorAlertsResponse>(ROUTES.monitorAlerts, o),
+  /** Drives, file systems and the last folder scan. Opening it starts a new scan when the last one is old (`monitor.storage_scan_hours`). */
+  storage: (o?: CallOptions) => get<MonitorStorage>(ROUTES.monitorStorage, o),
+  /** Start a folder scan now. Admin only. */
+  scanStorage: () => post<MonitorStorage>(ROUTES.monitorStorageScan, {}),
   /** Prometheus text exposition (a key with `monitor:read`, or a session). `full` listeners only. */
   prometheus: (o?: CallOptions) => request<string>('GET', ROUTES.prometheus, { ...sig(o), as: 'text', headers: { Accept: 'text/plain' } }),
 };

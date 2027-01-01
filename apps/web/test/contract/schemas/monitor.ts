@@ -4,13 +4,13 @@
  * compiling. Strict objects: an extra field in a mock answer fails too. The same schemas check a real server (live).
  */
 import { z } from 'zod';
-import { AuditEntrySchema, PriorityClassSchema, QueueSnapshotSchema, ReplicaSnapshotSchema, ReplicaStateSchema, SERVICE_STATES, USAGE_RANGES } from '@moonpie/shared';
+import { AuditEntrySchema, PriorityClassSchema, QueueSnapshotSchema, ReplicaSnapshotSchema, ReplicaStateSchema, SERVICE_STATES, STORAGE_KINDS, USAGE_RANGES } from '@moonpie/shared';
 import type {
   MetricDef, MonitorAlert, MonitorAlertEvent, MonitorAlertRule, MonitorAlertsResponse, MonitorAuditResponse, MonitorAuth, MonitorCatalogue, MonitorCollectorHealth, MonitorDisk, MonitorErrors,
   MonitorFleet, MonitorFrame, MonitorGenerators, MonitorGpu, MonitorGpuProcess, MonitorHost, MonitorLifetime, MonitorLlm, MonitorLlmReplica, MonitorLlmSlot, MonitorPool, MonitorPower, MonitorPrices,
   MonitorProcessGroup, MonitorQueue, MonitorRequestRow, MonitorRequestsResponse, MonitorSeriesLine, MonitorSeriesResponse, MonitorService, MonitorSnapshot, MonitorSwitchRow, MonitorSwitchStats,
-  MonitorSwitchesResponse, MonitorTunnel, MonitorUsageBucket, MonitorUsageCounts, MonitorUsageResponse, MonitorUsageRow, PoolDecision, PoolGpu, PoolLease, PoolModelStatus, PoolQueue, PoolReplica,
-  PoolSnapshot, PoolSwitch, PoolTunables,
+  MonitorStorage, MonitorSwitchesResponse, MonitorTunnel, MonitorUsageBucket, MonitorUsageCounts, MonitorUsageResponse, MonitorUsageRow, PoolDecision, PoolGpu, PoolLease, PoolModelStatus, PoolQueue, PoolReplica,
+  PoolSnapshot, PoolSwitch, PoolTunables, StorageNode, StorageUsage,
 } from '@moonpie/shared';
 import { mirror } from '../harness';
 
@@ -125,6 +125,32 @@ export const MonitorHostSchema = mirror<MonitorHost>()(
     processes: z.array(MonitorProcessGroupSchema), disks: z.array(MonitorDiskSchema), io: z.strictObject({ read_bps: nn, write_bps: nn }),
     net: z.strictObject({ rx_bps: nn, tx_bps: nn, interfaces: z.array(z.strictObject({ name: str, rx_bps: num, tx_bps: num })) }),
     temps: z.array(z.strictObject({ chip: str, label: str, temp_c: num, crit_c: nn })),
+  }),
+);
+
+const storageKind = z.enum(STORAGE_KINDS);
+const driveType = z.enum(['nvme', 'ssd', 'hdd', 'virtual', 'unknown']);
+export const StorageNodeSchema: z.ZodType<StorageNode> = z.lazy(() =>
+  z.strictObject({ name: str, bytes: num, files: count, kind: storageKind, file: z.boolean().optional(), children: z.array(StorageNodeSchema).optional() }),
+);
+export const StorageUsageSchema = mirror<StorageUsage>()(
+  z.strictObject({
+    scanned_at: time, duration_s: num, complete: z.boolean(), bytes: num, files: count, folders: count, denied: count,
+    kinds: z.array(z.strictObject({ kind: storageKind, bytes: num, files: count })), areas: z.array(z.strictObject({ label: str, bytes: num, files: count })),
+    tree: StorageNodeSchema.nullable(), largest: z.array(z.strictObject({ path: str, bytes: num, modified_at: num, kind: storageKind })).nullable(),
+  }),
+);
+export const MonitorStorageSchema = mirror<MonitorStorage>()(
+  z.strictObject({
+    time,
+    filesystems: z.array(z.strictObject({
+      mount: str, device: str, fs: str, label: sn, read_only: z.boolean(), network: z.boolean(), drives: z.array(str), type: z.enum(['nvme', 'ssd', 'hdd', 'virtual', 'unknown', 'network']),
+      raid: z.strictObject({ level: str, degraded: z.boolean() }).nullable(), total_bytes: num, used_bytes: num, free_bytes: num, reserved_bytes: num, used_pct: pct,
+      inodes: z.strictObject({ total: num, used: num, used_pct: pct }).nullable(), holds: z.array(str),
+      trend: z.strictObject({ days: num, bytes_per_day: num, full_in_days: nn }).nullable(), usage: StorageUsageSchema.nullable(),
+    })),
+    drives: z.array(z.strictObject({ name: str, model: sn, type: driveType, size_bytes: num, removable: z.boolean(), temp_c: nn, busy_pct: pct.nullable(), read_bps: nn, write_bps: nn, mounts: z.array(str) })),
+    scan: z.strictObject({ running: z.boolean(), mount: sn, files: count, started_at: nn, finished_at: nn, error: sn, every_hours: num }),
   }),
 );
 

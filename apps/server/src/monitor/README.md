@@ -9,6 +9,7 @@ alerts, the `/api/monitor/*` routes and Prometheus `/metrics`. It is a `ServerEx
 index.ts               the extension, and what other modules import
 service.ts             the sampler loop: collect, build the snapshot, stream, store, alert
 collectors/gpu.ts      nvidia-smi (one long-running loop process, plus short queries)
+storage/               drives, file systems, and the folder scan (its own process)
 collectors/host.ts     /proc and /sys: CPU, RAM, disks, network, temperatures, process trees
 collectors/power.ts    the sensors helper's JSON, the GPU-only fallback, energy and cost
 collectors/llama.ts    llama-server /metrics and /slots
@@ -85,6 +86,17 @@ Memory of Moon-Pie's own processes is grouped by model: anonymous memory of ever
 largest file/shm mapping, so worker ranks that map the same weights are counted once (the legacy monitor used
 Pss for this, which costs a page-table walk per read).
 
+**Storage section.** `storage/volumes.ts` lists every mounted file system once (`/proc/self/mountinfo`, `statfs`) with
+the drives under it (`/sys/class/block`: partitions, LVM, software RAID), at most every two seconds and only when
+asked. A network drive is asked for its space only when it is a watched path, because `statfs` on a dead one never
+returns. What fills each file system comes from a folder scan, `storage/scan-child.ts`: a separate process, so a busy
+disk never holds up the event loop or its file threads. It calls `lstat` on one entry at a time at idle CPU and disk
+priority, rests 60 ms after every 40 ms of work, and 300 or 1000 ms while `/proc/pressure/io` shows programs waiting
+for the disks. It never opens a file, skips network drives, and stops after two hours. Opening the page starts one
+when the last is older than `storage_scan_hours` (24; 0: only the button); a page refresh never does. The result is
+kept in `state/storage-scan.json` (mode 600). Mounts that are not watched are stored as `host.disk_used_pct` too, for
+the history, but raise no `disk_low` alert.
+
 **Power.** Reads `state/sensors.json` (then `/run/moonpie-sensors/sensors.json`) written by `moonpie-sensors`.
 `total_w` is the wall reading when there is one, else GPUs + CPU + DRAM, else GPU board power alone;
 `power.basis` (`wall` | `components` | `gpus` | `none`) says which. Energy is integrated from `total_w` each tick
@@ -142,6 +154,7 @@ listeners (key with `monitor:read`).
 | `GET /api/monitor/switches?since=&limit=` | `MonitorSwitchesResponse` |
 | `GET /api/monitor/lifetime` | `MonitorLifetime` |
 | `GET /api/monitor/audit?limit=&before=&action=&actor=` | `MonitorAuditResponse` |
+| `GET /api/monitor/storage`, `POST /api/monitor/storage/scan` (`admin`) | `MonitorStorage`, see Storage section below |
 | `GET /api/monitor/alerts` | `MonitorAlertsResponse`: firing, history (last 500 transitions), rules |
 | `GET /metrics` | Prometheus text 0.0.4 |
 
@@ -371,6 +384,7 @@ in `snapshot.generators`, the usage table and lifetime totals. Put the unit coun
   "sensors_file": null,                       // default: state/sensors.json, then /run/moonpie-sensors/sensors.json
   "sensors_stale_s": 30,
   "legacy_power_file": null,                  // "/var/lib/ai3d-power/power.json" before cutover
+  "storage_scan_hours": 24,                   // age at which opening the page starts a new folder scan; 0: button only
   "disks": [],                                // extra paths whose mounts are watched
   "price_per_kwh": null,                      // default: prices.electricity_per_kwh
   "prices": { "currency": "USD", "llm_input_per_m": 0.15, "llm_cached_input_per_m": 0.016, "llm_output_per_m": 0.47,

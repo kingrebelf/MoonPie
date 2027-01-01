@@ -187,6 +187,17 @@ export const MONITOR_HELP: HelpTable = {
     related: [{ label: 'Alert rules', setting: 'monitor.alerts.rules' }],
     keywords: ['mount', 'free space', 'storage'],
   },
+  'monitor.storage_scan_hours': {
+    title: 'Folder scan: how often',
+    summary: 'How old the last folder scan may be before opening the Monitor page starts a new one.',
+    details: 'The Storage section shows which folders and kinds of files fill each disk. That needs a walk through every folder, which reads names and sizes only, never contents. It runs in a separate process at the lowest CPU and disk priority, rests more than half of the time, slows down further while the disks are busy, and stops after two hours. The free space of the disks is always live and does not need a scan. Network drives are never scanned.',
+    when: 'Raise it, or set 0 to scan only when you press the button, if this machine has many millions of files or very busy disks.',
+    risk: 'safe',
+    recommended: '24 hours.',
+    range: { unit: 'hours', typical: '24 to 168', low: '0: only the "Scan now" button starts a scan.', high: 'Large values: the folder map may be out of date; its age is always shown.' },
+    related: [{ label: 'Extra disks to watch', setting: 'monitor.disks' }],
+    keywords: ['disk usage', 'storage', 'folders', 'treemap', 'file types'],
+  },
   'monitor.price_per_kwh': {
     title: 'Electricity price (live panel)',
     summary: 'What a kWh costs here, for the live power panel. Empty uses `prices.electricity_per_kwh`.',

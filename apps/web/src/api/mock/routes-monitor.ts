@@ -12,6 +12,7 @@ import { err, json, sse, text } from './router';
 import type { MockFlags, Router } from './router';
 import { addCounts, emptyCounts, keyProfile, kindProfile, monitorUsageSeries } from './usage';
 import type { UsageProfile } from './usage';
+import { registerStorage } from './storage';
 import { FAST_EVERY, HISTORY_DAYS, MOCK_METRICS, SESSION_KEY, SLOW_EVERY } from './world';
 import type { World } from './world';
 
@@ -327,6 +328,8 @@ export function registerMonitor(router: Router, world: World, flags: MockFlags):
     const body: MonitorSwitchesResponse = { since, stats: switchStats(all), rows: all.slice(0, limit), failed: all.reduce((n, r) => n + (r.ok ? 0 : 1), 0) };
     return json(body);
   });
+
+  registerStorage(router, world, flags);
 
   router.get('/api/monitor/lifetime', () => json(lifetime(world, flags.empty)));
 
