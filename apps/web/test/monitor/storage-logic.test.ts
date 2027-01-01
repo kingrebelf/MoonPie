@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageFilesystem, StorageNode } from '../../src/api';
-import { REST, segmentsOf, size, squarify, tilesOf, trendText, unseen, walkTo } from '../../src/pages/monitor/storage-logic';
+import { REST, segmentsOf, size, squarify, surplus, tilesOf, trendText, unseen, walkTo } from '../../src/pages/monitor/storage-logic';
 
 const fs = (over: Partial<StorageFilesystem> = {}): StorageFilesystem => ({
   mount: '/', device: '/dev/sda2', fs: 'ext4', label: null, read_only: false, network: false, drives: ['sda'], type: 'ssd', raid: null,
@@ -21,6 +21,10 @@ describe('storage bars', () => {
     expect(sum(scanned)).toBe(1000);
     // Files were deleted after the scan: the kinds shrink with what is in use now.
     expect(sum(fs({ usage: usage(1400) }))).toBeCloseTo(1000);
+  });
+
+  it('says when files add up to more than the space in use', () => {
+    expect([surplus(fs()), surplus(fs({ usage: usage(600) })), surplus(fs({ usage: usage(705) })), surplus(fs({ usage: usage(900) }))]).toEqual([0, 0, 0, 200]);
   });
 
   it('writes sizes the way a file manager does', () => {

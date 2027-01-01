@@ -8,7 +8,7 @@ import type { ProcFs } from '../collectors/host.js';
 import { round } from '../collectors/types.js';
 import type { MetricPoint } from '../hooks.js';
 import type { ScanJob, ScanMessage } from './scan-child.js';
-import { dataMounts, isNetwork, listDrives, listFilesystems, parseIoCounters, parseMountinfo, scanTargets, type FilesystemFacts, type IoCounters, type MountInfo } from './volumes.js';
+import { dataMounts, isNetwork, listDrives, listFilesystems, parseIoCounters, parseMountinfo, scanTargets, scannedPath, type FilesystemFacts, type IoCounters, type MountInfo } from './volumes.js';
 
 /** A scan under way. */
 export interface ScanHandle {
@@ -225,13 +225,14 @@ export class StorageService {
     };
   }
 
-  private areas(): ScanJob['areas'] {
+  private areas(mounts: readonly MountInfo[]): ScanJob['areas'] {
+    const at = (path: string): string => scannedPath(path, mounts);
     const watched = this.deps.watched();
     const entries = Object.entries(watched).flatMap(([name, path]) => {
       const label = name.startsWith('model:') ? 'Models' : AREA_LABELS[name];
-      return label ? [{ label, path: this.deps.fs.realpath(path) }] : [];
+      return label ? [{ label, path: at(this.deps.fs.realpath(path)) }] : [];
     });
-    return watched.home ? [...entries, { label: 'Backups', path: join(this.deps.fs.realpath(watched.home), 'backups') }] : entries;
+    return watched.home ? [...entries, { label: 'Backups', path: at(join(this.deps.fs.realpath(watched.home), 'backups')) }] : entries;
   }
 
   /** Start a folder scan. False when one is running already. */
@@ -240,7 +241,7 @@ export class StorageService {
     const mounts = this.mounts();
     const targets = scanTargets(mounts, listFilesystems(mounts, this.deps.fs, () => false));
     this.scan = { ...this.scan, running: true, mount: null, files: 0, started_at: this.deps.now(), error: null };
-    const handle = this.deps.run({ targets, areas: this.areas(), limit_s: SCAN_LIMIT_S }, (message) => {
+    const handle = this.deps.run({ targets, areas: this.areas(mounts), limit_s: SCAN_LIMIT_S }, (message) => {
       this.scan.mount = message.mount;
       if (message.type === 'progress') this.scan.files = message.files;
       else this.usage.set(message.mount, message.usage);

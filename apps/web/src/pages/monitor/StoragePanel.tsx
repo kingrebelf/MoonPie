@@ -12,7 +12,7 @@ import { STORAGE_KINDS, api, invalidateQueries, useQuery, type MonitorStorage, t
 import { useAuth } from '../../app/auth';
 import { Kv, Panel, PanelState, Quiet } from './Panel';
 import { orDash, useLive } from './store';
-import { KIND_META, TYPE_LABEL, fullness, segmentsOf, size, tilesOf, trendText, unseen, walkTo, type Tile } from './storage-logic';
+import { KIND_META, TYPE_LABEL, fullness, segmentsOf, size, surplus, tilesOf, trendText, unseen, walkTo, type Tile } from './storage-logic';
 import './storage-panel.css';
 
 const KEY = 'monitor-storage';
@@ -157,6 +157,7 @@ function Breakdown({ fs, scanning, expanded }: { fs: StorageFilesystem; scanning
   const views = u.tree ? VIEWS : VIEWS.filter((v) => v.value === 'kinds' || v.value === 'moonpie');
   const shown = views.some((v) => v.value === view) ? view : 'kinds';
   const gap = unseen(fs);
+  const extra = surplus(fs);
   return (
     <div className="mon-stack mon-stack--tight">
       <Segmented size="sm" aria-label="What to show" value={shown} onChange={setView} options={views} />
@@ -185,6 +186,11 @@ function Breakdown({ fs, scanning, expanded }: { fs: StorageFilesystem; scanning
       {shown === 'moonpie' && (u.areas.length > 0
         ? <Bars total={fs.used_bytes} rows={u.areas.map((a) => ({ id: a.label, label: a.label, bytes: a.bytes, files: a.files, color: 'var(--mp-series-1)' }))} />
         : <Quiet icon={<HardDrive size={16} />} title="Nothing of Moon-Pie's here">Its data folder and its chat models are on other drives.</Quiet>)}
+      {extra > 0 && (
+        <p className="mon-small mp-muted" data-testid="storage-surplus">
+          The files add up to {size(extra)} more than the space in use. Copies of a file can share the same space on a drive, and files may have been deleted since the scan. Deleting one copy can free less than its size.
+        </p>
+      )}
       {(!u.complete || u.denied > 0) && (
         <p className="mon-small mp-muted">
           {!u.complete && 'The scan stopped at its two-hour limit, so these numbers are a lower bound. '}

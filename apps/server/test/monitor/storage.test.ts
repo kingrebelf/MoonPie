@@ -7,7 +7,7 @@ import { STORAGE_KINDS, type MonitorStorage, type StorageNode } from '@moonpie/s
 import { FakeProcFs } from '../../src/monitor/collectors/host.js';
 import { KINDS, kindIndex, makeThrottle, scanFilesystem, type ScanJob, type ScanMessage } from '../../src/monitor/storage/scan-child.js';
 import { StorageService, runScanProcess, trendOf, type ScanRunner, type StorageDeps } from '../../src/monitor/storage/service.js';
-import { dataMounts, drivesUnder, listDrives, listFilesystems, mountsToSkip, parseMountinfo } from '../../src/monitor/storage/volumes.js';
+import { dataMounts, drivesUnder, listDrives, listFilesystems, mountsToSkip, parseMountinfo, scannedPath } from '../../src/monitor/storage/volumes.js';
 import { login, waitFor } from '../helpers.js';
 import { startMonitorServer, type MonitorServer } from './helpers.js';
 
@@ -86,6 +86,20 @@ describe('file systems and drives', () => {
     const skip = mountsToSkip(mounts[0] as (typeof mounts)[number], mounts);
     expect(skip).toEqual(expect.arrayContaining(['/proc', '/mnt/raid0', '/home/u/shared']));
     expect(skip).not.toContain('/home/u/data');
+  });
+
+  it('lists a drive where all of it is mounted, not at a shorter path that shows one of its folders', () => {
+    const line = (dev: string, root: string, mount: string, fs = 'ext4', device = '/dev/sdb1'): string => `40 22 ${dev} ${root} ${mount} rw - ${fs} ${device} rw`;
+    const all = parseMountinfo([line('8:2', '/', '/', 'ext4', '/dev/sda2'), line('8:17', '/old-hdd', '/mnt/hdd-400'), line('8:17', '/', '/mnt/ssd-2tb-1'), line('8:17', '/media', '/home/u/media')].join('\n'));
+    for (const order of [all, [...all].reverse()]) expect(dataMounts(order).map((entry) => entry.mount)).toEqual(['/', '/mnt/ssd-2tb-1']);
+    expect(mountsToSkip(all[2] as (typeof all)[number], all)).toEqual([]);
+    // Moon-Pie's folders are looked up where the scan meets them.
+    expect(['/mnt/hdd-400/models/x.gguf', '/mnt/hdd-400', '/mnt/hdd-4000/x', '/mnt/ssd-2tb-1/a', '/home/u/a'].map((path) => scannedPath(path, all))).toEqual(['/mnt/ssd-2tb-1/old-hdd/models/x.gguf', '/mnt/ssd-2tb-1/old-hdd', '/mnt/hdd-4000/x', '/mnt/ssd-2tb-1/a', '/home/u/a']);
+    // Only folders of it are mounted: the shortest path, as before. And `/` wins over the whole of a btrfs drive.
+    expect(dataMounts(parseMountinfo([line('8:17', '/a', '/mnt/long'), line('8:17', '/b', '/mnt/b')].join('\n'))).map((entry) => entry.mount)).toEqual(['/mnt/b']);
+    const btrfs = parseMountinfo([line('0:30', '/', '/mnt/top', 'btrfs'), line('0:31', '/@', '/', 'btrfs'), line('0:32', '/@home', '/home', 'btrfs')].join('\n'));
+    expect(dataMounts(btrfs).map((entry) => entry.mount)).toEqual(['/']);
+    expect(scannedPath('/home/u', btrfs)).toBe('/home/u');
   });
 
   it('reads the drives', () => {
