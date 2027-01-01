@@ -1745,13 +1745,19 @@ export class World {
     if (!def) return [];
     const label = def.labels[0];
     if (!label) return [{ key: metric, labels: {} }];
-    const values = label === 'gpu' ? this.gpus.map((g) => String(g.index)) : label === 'socket' ? ['0', '1'] : label === 'model' ? this.models.filter((m) => !m.external).map((m) => m.id) : [];
+    const values = label === 'gpu' ? this.gpus.map((g) => String(g.index)) : label === 'socket' ? ['0', '1'] : label === 'model' ? this.models.filter((m) => !m.external).map((m) => m.id) : label === 'mount' ? Object.keys(MOCK_DISK_TREND) : [];
     return values.map((v) => ({ key: `${metric}{${label}=${v}}`, labels: { [label]: v } }));
   }
 
   /** Value of one series for the bucket starting at `t` (ms): the live ring when it covers it, otherwise synthesised with a daily rhythm. Null before the mock's "install date" and in the future. */
   seriesValue(key: string, t: number, stepMs: number): number | null {
     if (t > this.now || t < this.startedAt - HISTORY_DAYS * 86_400_000) return null;
+    const mount = /^host\.disk_used_pct\{mount=(.*)\}$/.exec(key)?.[1];
+    if (mount !== undefined) {
+      const [now, perDay] = MOCK_DISK_TREND[mount] ?? [50, 0];
+      const days = (this.now - t) / 86_400_000;
+      return Math.max(1, now - perDay * days + Math.sin(days * 2.1) * perDay * 0.8);
+    }
     if (t >= this.history.coveredFrom) {
       const v = this.history.at(key, t, stepMs);
       if (v === v) return v;
@@ -1760,6 +1766,9 @@ export class World {
     return synthValue(key, t);
   }
 }
+
+/** Space used now (%), and its growth a day, per mount of the mock's storage section. */
+export const MOCK_DISK_TREND: Record<string, [number, number]> = { '/': [91.6, 0.35], '/mnt/models': [63.2, 0.5], '/mnt/outputs': [40.4, 0.25], '/mnt/raid0': [82.1, 0.1] };
 
 /** Ticks between `fast` frames of the mock stream, and seconds the snapshot reports as `interval_s`. */
 export const FAST_EVERY = 2;
@@ -1786,6 +1795,7 @@ const FAST_DEFS: Def[] = [
   ['host.net_tx_bps', 'B/s', 'Network transmit rate, physical interfaces'],
   ['host.disk_read_bps', 'B/s', 'Disk read rate, all physical disks'],
   ['host.disk_write_bps', 'B/s', 'Disk write rate, all physical disks'],
+  ['host.disk_used_pct', '%', 'Space used on a mount', ['mount']],
   ['power.total_w', 'W', 'Best available system power: wall meter, else GPUs + CPU + DRAM, else GPUs'],
   ['power.wall_w', 'W', 'Wall (AC input) power from the sensors helper'],
   ['power.gpus_w', 'W', 'Sum of GPU board power'],

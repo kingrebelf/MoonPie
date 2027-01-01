@@ -6,7 +6,7 @@ import { SchemaFields, useRestKeys } from '../SchemaForm';
 import { ConfigGate, SetCard } from '../shared';
 
 const SAMPLING = ['enabled', 'fast_interval_s', 'idle_interval_s', 'slow_interval_s', 'store_interval_s', 'slow_store_interval_s', 'gpu_power_interval_s', 'gpu_power_watched_interval_s', 'process_scan_interval_s'] as const;
-const SENSORS = ['nvidia_smi', 'sensors_file', 'sensors_stale_s', 'legacy_power_file', 'disks'] as const;
+const SENSORS = ['nvidia_smi', 'sensors_file', 'sensors_stale_s', 'legacy_power_file', 'disks', 'storage_scan_hours'] as const;
 
 function Inner() {
   const { get } = useSettingsDraft();

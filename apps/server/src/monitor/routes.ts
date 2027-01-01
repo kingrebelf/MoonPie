@@ -266,6 +266,24 @@ export function monitorRoutes(ctx: AppContext, service: MonitorService): RouteDe
     },
     {
       method: 'GET',
+      path: ROUTES.monitorStorage,
+      profiles: ADMIN_PROFILES,
+      auth: monitorRead,
+      // Folder names and file paths tell more about the machine than a dashboard should know: admins only.
+      handler: (rc) => service.storage.report({ details: !!rc.principal && isAdmin(rc.principal), start: true }),
+    },
+    {
+      method: 'POST',
+      path: ROUTES.monitorStorageScan,
+      profiles: ADMIN_PROFILES,
+      auth: { scope: 'admin' },
+      handler: (rc) => {
+        if (service.storage.startScan()) ctx.audit.record({ action: 'monitor.storage_scan', actor: rc.principal, ip: rc.client.ip });
+        return service.storage.report({ details: true });
+      },
+    },
+    {
+      method: 'GET',
       path: ROUTES.prometheus,
       // Operational data (GPU, host, queue and key activity): `full` listeners only, like the rest of the monitor.
       // ARCHITECTURE section 4: a `public-api` listener serves `/v1/*` and `/health`, nothing else.

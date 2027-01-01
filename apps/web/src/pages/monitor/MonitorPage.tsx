@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, BellRing, Brain, Cable, Pause, Play, RefreshCw, Server, ZoomOut } from 'lucide-react';
+import { Activity, BellRing, Brain, Cable, HardDrive, Pause, Play, RefreshCw, Server, ZoomOut } from 'lucide-react';
 import { type ToneValue, Badge, Button, Callout, EmptyScene, EmptyState, IconGpu, IconOrbit, IconQueue, IconTile, Kbd, Segmented, Skeleton, Tooltip, formatClock, formatDateTime } from '@moonpie/ui';
 import { setMonitorPaused, useConnection } from '../../api';
 import { useAuth } from '../../app/auth';
@@ -10,6 +10,7 @@ import { GpuCards, GpuHeatPanel, PoolLink, SwapPanel } from './GpuSection';
 import { CpuPanel, DiskPanel, MemoryPanel, NetworkPanel, PowerPanel } from './HostPanels';
 import { GeneratorsPanel, LlmQualityPanel, ModelStatePanel, QueuesPanel, SchedulerPanel, SlotsPanel, ThroughputPanel } from './LlmPanels';
 import { AlertsPanel, AuditPanel, FleetPanel, HealthPanel, SecurityPanel, ServicesPanel, SwarmPanel, TunnelPanel } from './OpsPanels';
+import { StoragePanel } from './StoragePanel';
 import { SchedulesPanel } from './SchedulesPanel';
 import { Overview } from './Overview';
 import { LifetimePanel, RequestsPanel, SwitchTablePanel, UsagePanel } from './UsagePanels';
@@ -26,6 +27,7 @@ const SECTIONS = [
   { id: 'queues', label: 'Queues' },
   { id: 'power', label: 'Power' },
   { id: 'host', label: 'Host' },
+  { id: 'storage', label: 'Storage' },
   { id: 'usage', label: 'Usage' },
   { id: 'requests', label: 'Requests' },
   { id: 'savings', label: 'Savings' },
@@ -274,6 +276,11 @@ function Board({ viewer }: { viewer: boolean }) {
         <Live span={8}><MemoryPanel order={o++} /></Live>
         <Live span={4}><DiskPanel order={o++} /></Live>
         <Live span={12}><PreloadPanel order={o++} /></Live>
+      </div>
+
+      <SectionHead id="storage" eyebrow="Disks" title="Storage" icon={<HardDrive size={22} />} tone="ice" />
+      <div className="mon-grid">
+        <Live span={12}><StoragePanel order={o++} /></Live>
       </div>
 
       <SectionHead id="usage" eyebrow="Accounting" title="Usage and requests" icon={<Activity size={22} />} tone="orchid" />

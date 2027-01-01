@@ -49,6 +49,7 @@ import { ENERGY_KEY, foldLifetime, readSetting, writeSetting } from './lifetime.
 import { LegacyMetricsCarryOver, directSink, openMetricsDbOrReset, writerSink } from './metrics-db.js';
 import { MetricsWriter } from './metrics-writer.js';
 import { MetricStore, sampleRows } from './store.js';
+import { StorageService, runScanProcess, type ScanRunner } from './storage/service.js';
 import { StreamHub } from './stream.js';
 
 const ALERTS_KEY = 'monitor.alerts';
@@ -70,6 +71,8 @@ export interface MonitorDeps {
    * to by itself when the thread cannot start). Default true.
    */
   metricsThread?: boolean;
+  /** Runs a folder scan (the Storage section). Default: a separate low-priority process. */
+  storageScan?: ScanRunner;
   /** Epoch seconds. */
   now?: () => number;
   /** False: no timers; the test calls `tick()` itself. */
@@ -88,6 +91,8 @@ export class MonitorService {
   readonly stream: StreamHub;
   readonly routeStats: RouteStats;
   readonly rateLimits: RateLimitCounter;
+  /** Disks, file systems and what fills them (`/api/monitor/storage`). */
+  readonly storage: StorageService;
 
   private readonly gpu: GpuCollector;
   private readonly host: HostCollector;
@@ -105,6 +110,7 @@ export class MonitorService {
   private currentJson: { seq: number; json: string } | null = null;
   private latestPoints: MetricPoint[] = [];
   private sourcePoints: MetricPoint[] = [];
+  private diskPoints: MetricPoint[] = [];
   private sourceHealth = new Map<string, CollectorHealth>();
   private storageHealth: CollectorHealth = { ok: true, note: null, lastOkAt: null };
   private poolSnapshot: PoolSnapshot | null = null;
@@ -159,6 +165,16 @@ export class MonitorService {
       });
       this.carry.setSink(writerSink(this.writer));
     }
+    this.storage = new StorageService({
+      fs: this.procfs,
+      stateDir: ctx.paths.state,
+      now: this.now,
+      everyHours: () => this.cfg.storage_scan_hours,
+      watched: () => this.watchedPaths(),
+      history: (days) => this.diskHistory(days),
+      run: deps.storageScan ?? runScanProcess,
+      warn: (error, message) => ctx.log.warn({ error: errorMessage(error) }, message),
+    });
     const energy = readSetting<EnergyState>(ctx.db, ENERGY_KEY) ?? { kwh: 0, since: start, day: new Date(start * 1000).toISOString().slice(0, 10), day_kwh: 0 };
     this.power = new PowerCollector(this.powerOptions(), energy, deps.readJson ?? readJsonFile);
     this.alerts = new AlertEngine(() => (this.hooks.alertRules.length ? [...DEFAULT_RULES, ...this.hooks.alertRules] : DEFAULT_RULES), readSetting<MonitorAlert[]>(ctx.db, ALERTS_KEY) ?? []);
@@ -273,6 +289,18 @@ export class MonitorService {
   }
 
   /** Paths whose mounts are worth watching: the data directory's parts, model files, and what config adds. */
+  private diskHistory(days: number): { mount: string; points: { time: number; pct: number }[] }[] {
+    const now = this.now();
+    const { times, series } = this.store.series({ metrics: ['host.disk_used_pct'], from: now - days * 86_400, to: now, step: 6 * 3600 }, this.metricDefs(), now);
+    return series.map((line) => ({
+      mount: line.labels.mount ?? '',
+      points: times.flatMap((time, index) => {
+        const pct = line.avg[index];
+        return pct === null || pct === undefined ? [] : [{ time, pct }];
+      }),
+    }));
+  }
+
   private watchedPaths(): Record<string, string> {
     const { paths } = this.ctx;
     const watched: Record<string, string> = { home: paths.home, db: paths.db, models: paths.models, outputs: paths.outputs, projects: paths.projects, logs: paths.logs };
@@ -325,6 +353,7 @@ export class MonitorService {
     this.idleTimer = null;
     this.carryTimer = null;
     this.gpu.stop();
+    this.storage.stop();
     this.stream.close();
     this.restoreLimits?.();
     this.restoreLimits = null;
@@ -653,6 +682,8 @@ export class MonitorService {
       const loopDelay = loopWatchdog.takeMaxDelayMs();
       if (loopDelay !== null) slow.push({ metric: 'server.event_loop_delay_ms', value: loopDelay });
     }
+    if (slowDue) this.safe('storage_points', () => (this.diskPoints = this.storage.points(snapshot.host.disks)));
+    slow.push(...this.diskPoints);
     slow.push(...this.sourcePoints);
     this.latestPoints = [...fast, ...slow];
     const batch: MetricPoint[] = [];

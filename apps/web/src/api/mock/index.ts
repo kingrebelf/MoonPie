@@ -151,6 +151,7 @@ const RULES: [method: string, path: RegExp, need: Need][] = [
   // The push topic is for a signed-in owner; the route checks that itself.
   ['*', /^\/api\/watchdog\/push$/, 'session'],
   ['*', /^\/api\/watchdog(\/|$)/, 'admin'],
+  ['POST', /^\/api\/monitor\/storage\/scan$/, 'admin'],
   ['*', /^\/(api\/monitor\/|metrics$)/, 'monitor:read'],
   ['*', /^\/api\/projects\/[^/]+\/sessions$/, 'agents'],
   ['*', /^\/api\/projects(\/|$)/, 'projects'],

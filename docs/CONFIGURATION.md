@@ -511,6 +511,7 @@ section falls back to the defaults as a whole; the reason is logged.
 | `monitor.sensors_stale_s` | number | `30` | min 5 | A sensors file older than this is ignored. |
 | `monitor.legacy_power_file` | string \| null | `null` |  | Optional: the legacy power.json, read when no sensors file exists (before cutover). |
 | `monitor.disks` | array of string | `[]` |  | Extra paths whose mounts are watched, besides the data directory and model files. |
+| `monitor.storage_scan_hours` | number | `24` | min 0, max 8760 | Opening the Monitor starts a new folder scan (what fills each disk) when the last one is older than this many hours. 0: only the Scan button does. |
 | `monitor.price_per_kwh` | number \| null | `null` | min 0 | Electricity price. Default: prices.electricity_per_kwh. |
 | `monitor.prices` | object |  |  | What a comparable hosted API would charge: the basis of the savings estimate. |
 | `monitor.prices.currency` | string | `"USD"` |  | Currency of every price. |

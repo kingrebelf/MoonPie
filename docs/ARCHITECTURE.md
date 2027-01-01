@@ -300,7 +300,7 @@ after the start and each table is dropped once it is empty.
 
 Routes (session, or key with `monitor:read`): `GET /api/monitor/snapshot`, `GET /api/monitor/stream` (SSE),
 `GET /api/monitor/series?metric=&from=&to=&step=`, `GET /api/monitor/usage?range=&group=key|model|kind`,
-`GET /api/monitor/requests`, `GET /api/monitor/switches`, `GET /api/monitor/lifetime`, `GET /api/monitor/audit`,
+`GET /api/monitor/requests`, `GET /api/monitor/switches`, `GET /api/monitor/lifetime`, `GET /api/monitor/storage`, `POST /api/monitor/storage/scan` (admin), `GET /api/monitor/audit`,
 `GET /metrics` (Prometheus text, key with `monitor:read`). All of them, `/metrics` included, exist on `full`
 listeners only.
 

@@ -242,6 +242,8 @@ export const ROUTES = {
   monitorLifetime: '/api/monitor/lifetime',
   monitorAudit: '/api/monitor/audit',
   monitorAlerts: '/api/monitor/alerts',
+  monitorStorage: '/api/monitor/storage',
+  monitorStorageScan: '/api/monitor/storage/scan',
   prometheus: '/metrics',
   projects: '/api/projects',
   projectTemplates: '/api/projects/templates',

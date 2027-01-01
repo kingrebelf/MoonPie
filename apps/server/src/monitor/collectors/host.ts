@@ -8,7 +8,7 @@ export interface ProcFs {
   /** File content, or null when it cannot be read. */
   read(path: string): string | null;
   list(dir: string): string[];
-  statfs(path: string): { total: number; free: number; available: number } | null;
+  statfs(path: string): { total: number; free: number; available: number; files?: number; files_free?: number } | null;
   realpath(path: string): string;
 }
 
@@ -30,7 +30,7 @@ export const realProcFs: ProcFs = {
   statfs(path) {
     try {
       const s = statfsSync(path);
-      return { total: s.blocks * s.bsize, free: s.bfree * s.bsize, available: s.bavail * s.bsize };
+      return { total: s.blocks * s.bsize, free: s.bfree * s.bsize, available: s.bavail * s.bsize, files: s.files, files_free: s.ffree };
     } catch {
       return null;
     }
@@ -584,7 +584,8 @@ export class ProcessTable {
 export class FakeProcFs implements ProcFs {
   files = new Map<string, string>();
   dirs = new Map<string, string[]>();
-  stat = new Map<string, { total: number; free: number; available: number }>();
+  stat = new Map<string, { total: number; free: number; available: number; files?: number; files_free?: number }>();
+  links = new Map<string, string>();
 
   read(path: string): string | null {
     return this.files.get(path) ?? null;
@@ -594,11 +595,11 @@ export class FakeProcFs implements ProcFs {
     return this.dirs.get(dir) ?? [];
   }
 
-  statfs(path: string): { total: number; free: number; available: number } | null {
+  statfs(path: string): { total: number; free: number; available: number; files?: number; files_free?: number } | null {
     return this.stat.get(path) ?? null;
   }
 
   realpath(path: string): string {
-    return path;
+    return this.links.get(path) ?? path;
   }
 }
